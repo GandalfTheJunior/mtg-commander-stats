@@ -80,7 +80,11 @@ Its `edge`/`rim` colors paint the torn border, `surface` sits behind the grain
 image. Content on the sheet is wrapped in a nested `ThemeProvider` with
 `parchmentTheme`, which maps the same semantic paths (`text.*`, `primary`,
 `secondary`, `error`, `interaction.*`, `action.*`, `divider`, `background.*`)
-to dark ink values. Shared overrides for buttons, inputs and focus therefore
+to dark ink values. `createTheme(appTheme, …)` merges these values without
+recomputing the palette, so every inherited dark-mode value a parchment control
+uses must be overridden explicitly; this includes the `action.hover`,
+`action.focus` and `action.selected` overlays, which otherwise stay white.
+Shared overrides for buttons, inputs and focus therefore
 work unchanged; do not hard-code ink colors in components. Because `sx` on an
 ancestor resolves against the outer dark theme, a parchment container must
 re-assert focus and disabled-select colors with higher specificity, as
@@ -97,6 +101,7 @@ Measured with the WCAG formula against the darkest grain tone behind text
 | Burgundy `primary.main` | 5.48 / 4.54:1 |
 | Error | 5.59 / 4.63:1 |
 | Focus outline | 6.41 / 5.31:1 |
+| Focus outline on a focused menu item (`action.focus`, `#D3AD66`) | 5.55:1 |
 | Control border `interaction.border` | 4.25 / 3.52:1 |
 | Cream on contained accent button | 8.60:1 |
 

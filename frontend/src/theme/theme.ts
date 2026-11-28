@@ -260,7 +260,11 @@ export const parchmentTheme = createTheme(appTheme, {
     error: { main: parchment.error, light: parchment.error, dark: parchment.error, contrastText: '#F4EBDF' },
     text: { primary: parchment.ink, secondary: parchment.inkSecondary, disabled: parchment.disabled },
     divider: parchment.rim,
-    action: { active: parchment.ink, disabled: parchment.disabled, disabledBackground: parchment.disabledBackground },
+    // Overlays are replaced too: the merge does not recompute the dark theme's white `hover`/`focus`/`selected`.
+    action: {
+      active: parchment.ink, hover: parchment.hover, focus: parchment.pressed, selected: parchment.pressed,
+      disabled: parchment.disabled, disabledBackground: parchment.disabledBackground,
+    },
     interaction: {
       border: parchment.border,
       focus: parchment.focus,

@@ -254,6 +254,22 @@ test('tapping the grip offers moving up or down without dragging (#382)', async 
   await expect(page.getByRole('status')).toHaveText('Aragorn an Position 2 verschoben.')
 })
 
+test('the keyboard-opened move menu shows a visible ink focus outline on its first item (#382)', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(`/playgroups/${group.id}/games/new`)
+  await choose(page, 1, 1); await choose(page, 2, 2)
+  await page.getByRole('button', { name: 'Aragorn verschieben' }).focus()
+  await page.keyboard.press('Enter')
+  const item = page.getByRole('menuitem', { name: 'Spieler 1 nach unten' })
+  await expect(item).toBeFocused()
+  // The opening item has tabindex 0, so only the card's own rule paints its outline; the background uses ink-based overlays.
+  const style = await item.evaluate(element => {
+    const computed = getComputedStyle(element)
+    return { outline: `${computed.outlineStyle} ${computed.outlineWidth} ${computed.outlineColor}`, background: computed.backgroundColor }
+  })
+  expect(style).toEqual({ outline: 'solid 3px rgb(88, 44, 28)', background: 'rgb(211, 173, 102)' })
+})
+
 for (const width of [375, 390]) {
   test(`expanded card actions share one row at ${width}px (#382)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })

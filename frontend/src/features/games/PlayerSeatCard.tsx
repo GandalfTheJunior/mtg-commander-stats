@@ -48,6 +48,8 @@ export type PlayerSeatCardProps = {
 // Screen-reader-only text (same technique as the editor's live region).
 const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
 const focusOutline = { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 }
+// The item that receives focus when the menu opens has tabindex 0, so the global outline rule misses it.
+const menuItem = { minHeight: 48, '&.Mui-focusVisible': { ...focusOutline, outlineOffset: -3 } }
 const EXPAND_MS = 200
 
 // The original roll is 24×200 units, drawn 18px wide (0.75px per unit): the top cap covers
@@ -133,8 +135,8 @@ function SeatContent({ seatKey, position, count, name, deck, done, expanded, for
       {done && <Menu id={`game-${seatKey}-move`} anchorEl={moveMenu} open={Boolean(moveMenu)} onClose={() => setMoveMenu(null)}
         anchorOrigin={{ vertical: 'center', horizontal: 'right' }} transformOrigin={{ vertical: 'center', horizontal: 'left' }}
         slotProps={{ list: { 'aria-label': `${name} verschieben` } }}>
-        <MenuItem disabled={busy || position === 1} aria-label={`Spieler ${position} nach oben`} onClick={() => move(onMoveUp)} sx={{ minHeight: 48 }}>Nach oben</MenuItem>
-        <MenuItem disabled={busy || position === count} aria-label={`Spieler ${position} nach unten`} onClick={() => move(onMoveDown)} sx={{ minHeight: 48 }}>Nach unten</MenuItem>
+        <MenuItem disabled={busy || position === 1} aria-label={`Spieler ${position} nach oben`} onClick={() => move(onMoveUp)} sx={menuItem}>Nach oben</MenuItem>
+        <MenuItem disabled={busy || position === count} aria-label={`Spieler ${position} nach unten`} onClick={() => move(onMoveDown)} sx={menuItem}>Nach unten</MenuItem>
       </Menu>}
       <DeckArtwork deck={deck} />
       <Box sx={{ flex: 1, minWidth: 0 }}>

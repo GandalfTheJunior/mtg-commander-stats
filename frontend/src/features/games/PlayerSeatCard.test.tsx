@@ -28,9 +28,11 @@ test('collapsing hides the details from assistive technology and the tab order a
   rerender(<PlayerSeatCard {...props({ expanded: false })} />)
   expect(screen.getByRole('button', { name: 'Spieler 1 bearbeiten' })).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByRole('button', { name: 'Mitglied ändern' })).not.toBeInTheDocument()
-  // Still mounted for the exit animation, but inert.
+  // Still mounted for the exit animation, but inert and hidden from assistive technology.
   const details = document.getElementById('game-1-details')
-  if (details) expect(details).toHaveAttribute('inert')
+  expect(details).not.toBeNull()
+  expect(details).toHaveAttribute('inert')
+  expect(details).toHaveAttribute('aria-hidden', 'true')
 })
 
 test('with reduced motion the details unmount without an animation (#382)', async () => {
