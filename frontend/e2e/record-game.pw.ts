@@ -14,17 +14,24 @@ const group = { id: id(10), name: 'Die Gefährten', role: 'OWNER', members: [
   { userId: id(5), username: 'Hairy Zombie', role: 'MEMBER', quickProfile: true },
 ] }
 const deck = (n: number) => ({ id: id(100 + n), name: decks[n - 1], commanders: [card(commanders[n - 1])], colorIdentity: [] })
+// Opt-in members 6 and 7 for six-player drag checks (#384); Frodo's card is taller: two Commanders and a Companion.
+const extras = [
+  { n: 6, username: 'Frodo', deck: { id: id(106), name: 'Auenland', colorIdentity: [], companion: { ...card('Lutri, the Spellchaser'), oracleId: id(403) },
+    commanders: [{ ...card('Frodo, Adventurous Hobbit'), oracleId: id(401) }, { ...card('Sam, Loyal Attendant'), position: 2, oracleId: id(402) }] } },
+  { n: 7, username: 'Boromir', deck: { id: id(107), name: 'Gondor', colorIdentity: [], commanders: [card('Boromir, Warden of the Tower')] } },
+]
 
-async function mockApi(page: Page) {
+async function mockApi(page: Page, fellowship = false) {
   const writes: unknown[] = []
   let history: unknown[] = []
   await page.route('**/api/**', async route => {
     const request = route.request(), path = new URL(request.url()).pathname
     if (path === '/api/me') return route.fulfill({ json: { id: id(1), username: 'Aragorn' } })
     if (path === '/api/csrf') return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'synthetic' } })
-    if (path === `/api/groups/${group.id}`) return route.fulfill({ json: group })
+    if (path === `/api/groups/${group.id}`) return route.fulfill({ json: fellowship
+      ? { ...group, members: [...group.members, ...extras.map(extra => ({ userId: id(extra.n), username: extra.username, role: 'MEMBER', quickProfile: false }))] } : group })
     const member = path.match(/\/members\/([^/]+)\/decks$/)
-    if (member) { const n = Number(member[1].slice(-2)); return route.fulfill({ json: n <= 4 ? [deck(n)] : [] }) }
+    if (member) { const n = Number(member[1].slice(-2)); return route.fulfill({ json: n <= 4 ? [deck(n)] : extras.filter(extra => extra.n === n).map(extra => extra.deck) }) }
     if (path.endsWith('/games/history')) return route.fulfill({ json: { games: history, nextCursor: null } })
     if (path.endsWith('/games') && request.method() === 'POST') {
       const input = request.postDataJSON() as { playedOn: string; result: 'WIN'; alternateWinCon: boolean; participants: { userId: string; deckId: string; startPosition: number; placement?: number }[] }
@@ -47,7 +54,35 @@ async function choose(page: Page, slot: number, n: number) {
   await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: `${commanders[n - 1]} · ${decks[n - 1]}` }).click()
   await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
 }
+async function chooseExtra(page: Page, slot: number, n: 6 | 7) {
+  const extra = extras.find(candidate => candidate.n === n)!
+  if (slot > 4) await page.getByRole('button', { name: 'Spieler hinzufügen' }).click()
+  else await page.getByRole('button', { name: `Spieler ${slot} auswählen` }).click()
+  await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${extra.username} · `) }).click()
+  await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: new RegExp(` · ${extra.deck.name}$`) }).click()
+  await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
+}
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+const overlay = (page: Page) => page.locator('[data-seat-overlay]')
+const seat = (page: Page, slot: number) => page.getByRole('region', { name: `Spieler ${slot}` })
+// Drags a grip to the first card's top edge, or into the top edge band when that card is scrolled away,
+// and holds it until edge scrolling has stopped at the list top.
+async function settled(page: Page) {
+  let previous = NaN
+  await expect.poll(async () => { const now = await page.evaluate(() => scrollY); const stable = now === previous; previous = now; return stable }, { intervals: [150] }).toBe(true)
+}
+async function dragToTop(page: Page, player: string) {
+  // Focus restoration after a picker can still be scrolling the page: measure only once it rests.
+  await settled(page)
+  const grip = (await page.getByRole('button', { name: `${player} verschieben` }).boundingBox())!
+  const x = grip.x + grip.width / 2
+  const y = Math.max(30, (await seat(page, 1).boundingBox())!.y + 4)
+  await page.mouse.move(x, grip.y + grip.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x, y, { steps: 12 })
+  await settled(page)
+  await page.mouse.up()
+}
 
 for (const width of [320, 390, 1280]) {
   test(`records a game end to end at ${width}px`, async ({ page }, info) => {
@@ -69,14 +104,8 @@ for (const width of [320, 390, 1280]) {
     await expect(page.getByRole('button', { name: 'Spieler 1 auswählen' })).toBeFocused()
 
     for (const n of [1, 2, 3, 4]) await choose(page, n, n)
-    // Pointer drag on the left grip moves Gimli to the first seat, live, without expanding cards.
-    const grip = page.getByRole('button', { name: 'Gimli verschieben' })
-    const target = (await page.getByRole('region', { name: 'Spieler 1' }).boundingBox())!
-    const start = (await grip.boundingBox())!
-    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(start.x + start.width / 2, target.y + 20, { steps: 12 })
-    await page.mouse.up()
+    // Pointer drag on the left grip moves Gimli to the first seat on drop (edge-scrolling where needed), without expanding cards.
+    await dragToTop(page, 'Gimli')
     await expect(page.getByRole('region', { name: 'Spieler 1' }).getByRole('heading', { name: 'Gimli' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Mitglied ändern' })).toHaveCount(0)
     await expect(page.getByRole('menu')).toHaveCount(0)
@@ -284,3 +313,222 @@ for (const width of [375, 390]) {
     expect(await noOverflow(page)).toBe(true)
   })
 }
+
+test.describe('drag and drop of player cards (#384)', () => {
+  // Layout boxes ignore transforms: a preview that moved any card in the layout would change them.
+  const layout = (page: Page) => page.locator('[data-seat-key]').evaluateAll(cards => cards.map(card => {
+    const slot = card.parentElement as HTMLElement
+    return [slot.offsetTop, slot.offsetHeight]
+  }))
+  const shift = (page: Page, slot: number) => seat(page, slot).evaluate(card => new DOMMatrixReadOnly(getComputedStyle(card.parentElement!).transform).m42)
+  const names = (page: Page) => page.locator('[data-seat-key] h4').allTextContents()
+
+  for (const width of [320, 375, 390, 1280]) {
+    test(`the lifted overlay follows the pointer and 5 % thresholds with hysteresis decide the drop at ${width}px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 2000 })
+      await mockApi(page, true)
+      await page.goto(`/playgroups/${group.id}/games/new`)
+      for (const n of [1, 2, 3]) await choose(page, n, n)
+      await chooseExtra(page, 4, 6)
+      // Unequal heights: an expanded card, collapsed cards and a two-Commander card with a Companion.
+      await page.getByRole('button', { name: 'Spieler 2 bearbeiten' }).click()
+      await expect(seat(page, 2).locator('.MuiCollapse-entered')).toHaveCount(1)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      const targets = await page.locator('[data-seat-key]').evaluateAll(cards => cards.map(card => {
+        const rect = card.parentElement!.getBoundingClientRect()
+        return { top: rect.top, bottom: rect.bottom, height: rect.height }
+      }))
+      expect(new Set(targets.map(target => Math.round(target.height))).size).toBeGreaterThan(2)
+      const before = await layout(page)
+      const grip = (await page.getByRole('button', { name: 'Gandalf verschieben' }).boundingBox())!
+      const x = grip.x + grip.width / 2
+      await page.mouse.move(x, grip.y + grip.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(x, grip.y + grip.height / 2 + 20, { steps: 4 })
+      await expect(overlay(page)).toHaveCount(1)
+      await expect(seat(page, 2).locator('xpath=..')).toHaveAttribute('data-seat-placeholder', 'true')
+      // The overlay is the whole parchment card: same size, grain sheet and rolled edge.
+      const card = (await seat(page, 2).boundingBox())!
+      const lifted = (await overlay(page).boundingBox())!
+      expect(Math.abs(lifted.width - card.width)).toBeLessThan(6)
+      expect(await overlay(page).locator('section').evaluate(element => getComputedStyle(element, '::after').backgroundSize))
+        .toBe('100% 9px, 100% 10.5px, 100% calc(100% - 18px)')
+      // Downward into card 3: entry at exactly 5 %, retreat only beyond 6px.
+      const down = targets[2].top + targets[2].height * .05
+      await page.mouse.move(x, Math.ceil(down) - 1)
+      await expect.poll(() => shift(page, 3)).toBe(0)
+      await page.mouse.move(x, Math.ceil(down))
+      await expect.poll(() => shift(page, 3)).toBeLessThan(0)
+      await page.mouse.move(x, Math.ceil(down) - 3)
+      await expect.poll(() => shift(page, 3)).toBeLessThan(0)
+      await page.mouse.move(x, Math.floor(down) - 7)
+      await expect.poll(() => shift(page, 3)).toBe(0)
+      // Upward into card 1 the same way.
+      const up = targets[0].bottom - targets[0].height * .05
+      await page.mouse.move(x, Math.ceil(up) + 1)
+      await expect.poll(() => shift(page, 1)).toBe(0)
+      await page.mouse.move(x, Math.floor(up))
+      await expect.poll(() => shift(page, 1)).toBeGreaterThan(0)
+      await page.mouse.move(x, Math.floor(up) + 3)
+      await expect.poll(() => shift(page, 1)).toBeGreaterThan(0)
+      // Several cards down, back and down again: only transforms move, the order and layout stay until the drop.
+      await page.mouse.move(x, targets[3].bottom - 10, { steps: 6 })
+      await expect.poll(() => shift(page, 4)).toBeLessThan(0)
+      await page.mouse.move(x, Math.floor(up), { steps: 6 })
+      await expect.poll(() => shift(page, 1)).toBeGreaterThan(0)
+      await page.mouse.move(x, targets[3].bottom - 10, { steps: 6 })
+      await expect.poll(() => shift(page, 4)).toBeLessThan(0)
+      expect(await layout(page)).toEqual(before)
+      expect(await names(page)).toEqual(['Aragorn', 'Gandalf', 'Legolas', 'Frodo'])
+      await expect(seat(page, 2).getByText('Startplatz 2')).toBeVisible()
+      await page.screenshot({ path: info.outputPath(`drag-preview-${width}.png`) })
+      await page.mouse.up()
+      await expect(overlay(page)).toHaveCount(0)
+      expect(await names(page)).toEqual(['Aragorn', 'Legolas', 'Frodo', 'Gandalf'])
+      await expect(seat(page, 4).getByText('Startplatz 4')).toBeVisible()
+      await expect(page.getByRole('status')).toHaveText('Gandalf an Position 4 verschoben.')
+      await expect(page.getByRole('menu')).toHaveCount(0)
+      expect(await noOverflow(page)).toBe(true)
+    })
+  }
+
+  test('edge scrolling carries a held card through a long list while the overlay stays under the finger', async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 700 })
+    await mockApi(page, true)
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    for (const n of [1, 2, 3, 4]) await choose(page, n, n)
+    await chooseExtra(page, 5, 6)
+    await chooseExtra(page, 6, 7)
+    for (const slot of [2, 4]) await page.getByRole('button', { name: `Spieler ${slot} bearbeiten` }).click()
+    await expect(page.locator('.MuiCollapse-entered')).toHaveCount(2)
+    // Down: from the first card into the bottom edge band until the list end.
+    await seat(page, 1).evaluate(card => { card.scrollIntoView({ block: 'start' }); window.scrollBy(0, -100) })
+    const grip = (await page.getByRole('button', { name: 'Aragorn verschieben' }).boundingBox())!
+    const x = grip.x + grip.width / 2
+    await page.mouse.move(x, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x, 680, { steps: 10 })
+    const startScroll = await page.evaluate(() => scrollY)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(startScroll + 200)
+    // The fixed overlay stays where the finger is while the page scrolls underneath.
+    const held = (await overlay(page).boundingBox())!
+    expect(held.y).toBeLessThan(680)
+    expect(held.y + held.height).toBeGreaterThan(680 - 40)
+    await settled(page)
+    await page.screenshot({ path: info.outputPath('edge-scroll-bottom.png') })
+    await page.mouse.up()
+    await expect(overlay(page)).toHaveCount(0)
+    expect(await names(page)).toEqual(['Gandalf', 'Legolas', 'Gimli', 'Frodo', 'Boromir', 'Aragorn'])
+    // Up: the last card back to the top through the top edge band.
+    await dragToTop(page, 'Aragorn')
+    await expect(overlay(page)).toHaveCount(0)
+    expect(await names(page)).toEqual(['Aragorn', 'Gandalf', 'Legolas', 'Gimli', 'Frodo', 'Boromir'])
+    await expect(page.getByRole('button', { name: 'Aragorn verschieben' })).toBeFocused()
+    expect(await noOverflow(page)).toBe(true)
+  })
+
+  test('the drop lands with a short glide; reduced motion, also switched live, commits without landing', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 1400 })
+    await mockApi(page)
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    for (const n of [1, 2, 3]) await choose(page, n, n)
+    const drop = async (player: string, slot: number) => {
+      const grip = (await page.getByRole('button', { name: `${player} verschieben` }).boundingBox())!
+      const target = (await seat(page, slot).boundingBox())!
+      await page.mouse.move(grip.x + 20, grip.y + 20)
+      await page.mouse.down()
+      await page.mouse.move(grip.x + 20, target.y + 10, { steps: 8 })
+      await expect(overlay(page)).toHaveCount(1)
+      // Release and sample the overlay on the next frames in the same task as the release.
+      return page.evaluate(async () => {
+        const seen: number[] = []
+        for (let frame = 0; frame < 6; frame++) {
+          await new Promise(requestAnimationFrame)
+          seen.push(document.querySelectorAll('[data-seat-overlay]').length)
+        }
+        return seen
+      }).then(async () => {
+        await page.mouse.up()
+        return page.evaluate(async () => {
+          const seen: number[] = []
+          for (let frame = 0; frame < 4; frame++) { await new Promise(requestAnimationFrame); seen.push(document.querySelectorAll('[data-seat-overlay]').length) }
+          return seen
+        })
+      })
+    }
+    // With motion the overlay stays for the landing frames, then retires.
+    expect((await drop('Legolas', 1)).at(-1)).toBe(1)
+    await expect(overlay(page)).toHaveCount(0)
+    expect(await names(page)).toEqual(['Legolas', 'Aragorn', 'Gandalf'])
+    // Reduced motion switched on while the page is open: the commit is immediate, nothing lands.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    expect(await drop('Gandalf', 1)).toEqual([0, 0, 0, 0])
+    expect(await names(page)).toEqual(['Gandalf', 'Legolas', 'Aragorn'])
+  })
+
+  test('a short press under the activation distance opens the move menu; a drag does not', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 1400 })
+    await mockApi(page)
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    await choose(page, 1, 1); await choose(page, 2, 2)
+    const grip = (await page.getByRole('button', { name: 'Gandalf verschieben' }).boundingBox())!
+    await page.mouse.move(grip.x + 20, grip.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + 24, grip.y + 25, { steps: 3 })
+    await expect(overlay(page)).toHaveCount(0)
+    await page.mouse.up()
+    await expect(page.getByRole('menuitem', { name: 'Spieler 2 nach oben' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    // The menu's invisible backdrop leaves with its exit transition.
+    await expect(page.locator('.MuiModal-backdrop')).toHaveCount(0)
+    await page.mouse.move(grip.x + 20, grip.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + 20, grip.y + 60, { steps: 4 })
+    await expect(overlay(page)).toHaveCount(1)
+    await page.mouse.up()
+    await expect(overlay(page)).toHaveCount(0)
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    // Arrow keys still move by one seat and announce it.
+    await page.getByRole('button', { name: 'Gandalf verschieben' }).focus()
+    await page.keyboard.press('ArrowUp')
+    await expect(seat(page, 1).getByRole('heading', { name: 'Gandalf' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Gandalf verschieben' })).toBeFocused()
+    await expect(page.getByRole('status')).toHaveText('Gandalf an Position 1 verschoben.')
+  })
+
+  test('collapsing a card right before and during a drag keeps order, sizes and focus consistent', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 1600 })
+    await mockApi(page)
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    for (const n of [1, 2, 3]) await choose(page, n, n)
+    const heights = async () => Object.fromEntries(await page.locator('[data-seat-key]:has(h4)').evaluateAll(cards =>
+      cards.map(card => [card.querySelector('h4')!.textContent, card.getBoundingClientRect().height])))
+    // Measure once every card has finished collapsing (collapsed details unmount).
+    await expect(page.locator('[data-seat-key] .MuiCollapse-root')).toHaveCount(0)
+    const collapsed = await heights()
+    await page.getByRole('button', { name: 'Spieler 1 bearbeiten' }).click()
+    await expect(seat(page, 1).locator('.MuiCollapse-entered')).toHaveCount(1)
+    // Start collapsing card 1 and pick up card 3 while the height animation runs.
+    await page.getByRole('button', { name: 'Spieler 1 einklappen' }).click()
+    const grip = (await page.getByRole('button', { name: 'Legolas verschieben' }).boundingBox())!
+    await page.mouse.move(grip.x + 20, grip.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + 20, grip.y - 10, { steps: 3 })
+    await expect(overlay(page)).toHaveCount(1)
+    await expect.poll(async () => (await seat(page, 1).boundingBox())!.height).toBe(collapsed.Aragorn)
+    // After the collapse the thresholds follow the new geometry: 5 % into the collapsed first card.
+    const first = (await seat(page, 1).boundingBox())!
+    await page.mouse.move(grip.x + 20, first.y + first.height * .9, { steps: 6 })
+    await expect.poll(() => shift(page, 1)).toBeGreaterThan(0)
+    await page.mouse.up()
+    await expect(overlay(page)).toHaveCount(0)
+    await expect(page.locator('[data-seat-placeholder]')).toHaveCount(0)
+    expect(await names(page)).toEqual(['Legolas', 'Aragorn', 'Gandalf'])
+    expect(await heights()).toEqual(collapsed)
+    await expect(page.getByRole('button', { name: 'Legolas verschieben' })).toBeFocused()
+    // Expanding right after the drop works on the moved card.
+    await page.getByRole('button', { name: 'Spieler 1 bearbeiten' }).click()
+    await expect(seat(page, 1).getByRole('button', { name: 'Mitglied ändern' })).toBeVisible()
+  })
+})

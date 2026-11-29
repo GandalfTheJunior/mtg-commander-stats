@@ -3,6 +3,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import GameEditor from './GameEditor'
 import { renderApp } from '../../test/renderApp'
+import { MemoryRouter } from 'react-router'
+import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { deckFor, deferred, gameApi, group, recorded, response, uid } from '../../test/gameFixtures'
 import { gameCard as card, selectGameDeck, selectGameMember, selectGamePlayer, selectGameWinner } from '../../test/gameEntry'
 import { browserTimeZone, futurePlayedOn, invalidPlayedOn, missingPlayedOnZone } from './playedOn'
@@ -370,28 +372,136 @@ test('the grip reorders only starting seats by keyboard; the result follows its 
     .toEqual([[uid(3), 1, 1], [uid(1), 2, undefined], [uid(2), 3, undefined]])
 })
 
-test('pointer moves that arrive before the reorder renders keep the hovered seat', async () => {
+// jsdom has no layout: player slots are 100px cards with 16px gaps in a list starting at y=100.
+function seatGeometry() {
+  vi.stubGlobal('PointerEvent', class extends MouseEvent { pointerId = 1 })
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  Element.prototype.setPointerCapture = vi.fn()
+  vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(77)
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const box = (top: number, height: number) => ({ x: 0, y: top, left: 0, top, width: 300, height, right: 300, bottom: top + height, toJSON() {} }) as DOMRect
+    if (this.firstElementChild?.matches('[data-seat-key]')) return box(100 + [...this.parentElement!.children].indexOf(this) * 116, 100)
+    if (this.firstElementChild?.firstElementChild?.matches('[data-seat-key]')) return box(100, this.children.length * 116 - 16)
+    return box(0, 0)
+  })
+}
+const overlay = () => document.querySelector('[data-seat-overlay]')
+const pickUp = (n: number, player = n) => {
+  const grip = card(n).getByRole('button', { name: `${name(player)} verschieben` })
+  fireEvent.pointerDown(grip, { button: 0, clientX: 30, clientY: 100 + (n - 1) * 116 + 30 })
+  return grip
+}
+const commanders = () => [1, 2, 3].map(n => card(n).getByRole('heading', { level: 4 }).textContent)
+
+test('a pointer drag previews by transform and commits order, seats and announcement only on drop (#384)', async () => {
+  gameApi(); const { onSubmit } = show()
+  await fill(1, 2, 3)
+  seatGeometry()
+  const grip = pickUp(3)
+  // Below the 8px activation distance nothing is lifted yet.
+  fireEvent.pointerMove(grip, { clientX: 30, clientY: 362 })
+  expect(overlay()).toBeNull()
+  // Past 5 % of the second card it previews above it; 5 % into the first card (bottom at y=200) needs y=195.
+  fireEvent.pointerMove(grip, { clientX: 30, clientY: 196 })
+  expect(overlay()).not.toBeNull()
+  expect(overlay()).toHaveAttribute('aria-hidden', 'true')
+  // The snapshot keeps the parchment card but no ids or seat keys.
+  expect(overlay()!.querySelector('[id], [data-seat-key]')).toBeNull()
+  const slots = () => [...document.querySelectorAll<HTMLElement>('[data-seat-key]')].map(seat => seat.parentElement!)
+  expect(slots()[2]).toHaveAttribute('data-seat-placeholder')
+  expect(slots()[0]).toHaveStyle({ transform: 'translateY(0px)' })
+  expect(slots()[1]).toHaveStyle({ transform: 'translateY(116px)' })
+  expect(slots()[2]).toHaveStyle({ transform: 'translateY(-116px)' })
+  fireEvent.pointerMove(grip, { clientX: 30, clientY: 195 })
+  expect(slots()[0]).toHaveStyle({ transform: 'translateY(116px)' })
+  expect(slots()[1]).toHaveStyle({ transform: 'translateY(116px)' })
+  expect(slots()[2]).toHaveStyle({ transform: 'translateY(-232px)' })
+  // Nothing is committed during the drag.
+  expect(commanders()).toEqual([name(1), name(2), name(3)])
+  expect(card(1).getByText('Startplatz 1')).toBeInTheDocument()
+  expect(screen.getByRole('status', { hidden: true })).toHaveTextContent('Karte aufgenommen. Escape bricht ab.')
+  fireEvent.pointerUp(grip, { clientX: 30, clientY: 195 })
+  expect(commanders()).toEqual([name(3), name(1), name(2)])
+  expect(overlay()).toBeNull()
+  expect(document.querySelector('[data-seat-placeholder]')).toBeNull()
+  expect(card(1).getByText('Startplatz 1')).toBeInTheDocument()
+  expect(screen.getByRole('status', { hidden: true })).toHaveTextContent(`${name(3)} an Position 1 verschoben.`)
+  expect(card(1).getByRole('button', { name: `${name(3)} verschieben` })).toHaveFocus()
+  // A drag never opens the move menu, even though the browser fires a click after it.
+  fireEvent.click(card(1).getByRole('button', { name: `${name(3)} verschieben` }))
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  selectGameWinner(name(1)); save()
+  expect(onSubmit.mock.lastCall![0].participants.map((p: { userId: string; startPosition: number }) => [p.userId, p.startPosition]))
+    .toEqual([[uid(3), 1], [uid(1), 2], [uid(2), 3]])
+})
+
+test.each(['Escape', 'pointercancel', 'lost capture', 'outside drop', 'blur', 'hidden page', 'resize'])('%s cancels the drag and keeps the original order (#384)', async mode => {
   gameApi(); show()
   await fill(1, 2, 3)
-  const seats = () => [...document.querySelectorAll('[data-seat-key]')]
-  const firstSeat = seats()[0]
-  const grip = card(3).getByRole('button', { name: `${name(3)} verschieben` })
-  // Both moves hover the first seat. Inside one act React renders only afterwards,
-  // as when a browser delivers several pointermoves before the next commit.
-  // jsdom has no hit testing; this test supplies it and removes it afterwards.
-  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => firstSeat })
-  try {
-    fireEvent.pointerDown(grip, { button: 0, pointerId: 1 })
-    act(() => {
-      fireEvent.pointerMove(grip, { pointerId: 1 })
-      fireEvent.pointerMove(grip, { pointerId: 1 })
-    })
-    fireEvent.pointerUp(grip, { pointerId: 1 })
-  } finally {
-    Reflect.deleteProperty(document, 'elementFromPoint')
-  }
-  expect(card(1).getByText('Commander 3')).toBeInTheDocument()
-  expect(screen.getByRole('status', { hidden: true })).toHaveTextContent(`${name(3)} an Position 1 verschoben.`)
+  seatGeometry()
+  const grip = pickUp(3)
+  fireEvent.pointerMove(grip, { clientX: 30, clientY: 150 })
+  expect(overlay()).not.toBeNull()
+  if (mode === 'Escape') fireEvent.keyDown(window, { key: 'Escape' })
+  if (mode === 'pointercancel') fireEvent.pointerCancel(grip)
+  if (mode === 'lost capture') fireEvent.lostPointerCapture(grip)
+  if (mode === 'outside drop') fireEvent.pointerUp(grip, { clientX: 400, clientY: 150 })
+  if (mode === 'blur') fireEvent.blur(window)
+  if (mode === 'hidden page') fireEvent(document, new Event('visibilitychange'))
+  if (mode === 'resize') fireEvent(window, new Event('resize'))
+  expect(overlay()).toBeNull()
+  expect(window.cancelAnimationFrame).toHaveBeenCalledWith(77)
+  expect(screen.getByRole('status', { hidden: true })).toHaveTextContent('Verschieben abgebrochen. Reihenfolge unverändert.')
+  // A late release of the cancelled gesture commits nothing.
+  fireEvent.pointerUp(grip, { clientX: 30, clientY: 150 })
+  expect(commanders()).toEqual([name(1), name(2), name(3)])
+  expect([...document.querySelectorAll<HTMLElement>('[data-seat-key]')].map(seat => seat.parentElement!.style.transform)).toEqual(['', '', '', ''])
+})
+
+test('a drag back to the original slot commits nothing; a tap still opens the move menu (#384)', async () => {
+  gameApi(); show()
+  await fill(1, 2, 3)
+  seatGeometry()
+  let grip = pickUp(3)
+  fireEvent.pointerMove(grip, { clientX: 30, clientY: 150 })
+  fireEvent.pointerMove(grip, { clientX: 30, clientY: 362 })
+  fireEvent.pointerUp(grip, { clientX: 30, clientY: 362 })
+  expect(commanders()).toEqual([name(1), name(2), name(3)])
+  expect(screen.getByRole('status', { hidden: true })).not.toHaveTextContent('verschoben')
+  grip = pickUp(3)
+  fireEvent.pointerMove(grip, { clientX: 33, clientY: 364 })
+  fireEvent.pointerUp(grip, { clientX: 33, clientY: 364 })
+  fireEvent.click(grip)
+  expect(overlay()).toBeNull()
+  expect(screen.getByRole('menuitem', { name: 'Spieler 3 nach oben' })).toBeInTheDocument()
+})
+
+test('a reorder by keyboard during a drag ends the drag; the stale release commits nothing (#384)', async () => {
+  gameApi(); show()
+  await fill(1, 2, 3)
+  seatGeometry()
+  const grip = pickUp(3)
+  fireEvent.pointerMove(grip, { clientX: 30, clientY: 150 })
+  fireEvent.keyDown(card(2).getByRole('button', { name: `${name(2)} verschieben` }), { key: 'ArrowUp' })
+  expect(overlay()).toBeNull()
+  expect(commanders()).toEqual([name(2), name(1), name(3)])
+  fireEvent.pointerUp(grip, { clientX: 30, clientY: 150 })
+  expect(commanders()).toEqual([name(2), name(1), name(3)])
+})
+
+test('starting a save ends the drag without reordering (#384)', async () => {
+  gameApi()
+  const props = { group, game: null, currentUserId: uid(1), onSubmit: vi.fn(), onAccessError: vi.fn() }
+  const { rerender } = renderApp(<GameEditor {...props} busy={false} />)
+  await fill(1, 2, 3)
+  seatGeometry()
+  const grip = pickUp(3)
+  fireEvent.pointerMove(grip, { clientX: 30, clientY: 150 })
+  rerender(<AppThemeProvider><MemoryRouter><GameEditor {...props} busy /></MemoryRouter></AppThemeProvider>)
+  expect(overlay()).toBeNull()
+  fireEvent.pointerUp(grip, { clientX: 30, clientY: 150 })
+  expect(commanders()).toEqual([name(1), name(2), name(3)])
 })
 
 test('edit keeps saved seats, results, unknown ranks and an unknown date; historical pairs stay valid', async () => {

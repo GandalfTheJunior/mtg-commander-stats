@@ -98,6 +98,13 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
   the left drag grip, the chevron toggle and the editing
   behavior. Moving up/down moved from card buttons into a menu opened by
   tapping the grip (PO decision during #382).
+- **Drag and drop (PO decision, 2026-11-28, #384):** reordering adopts the
+  Lounge playground's sortable-table behavior as a whole: a slightly tilted,
+  lifted copy of the whole parchment card follows the finger, the held slot
+  stays as a dashed placeholder, the other cards preview their places by
+  transform, the order commits on drop with a short landing (about 260ms,
+  ease-out; skipped under reduced motion), and the page edge-scrolls. Only the
+  behavior is adopted; Lounge lighting and materials remain unapproved.
 - **Not approved:** the mini wax-seal toggle, playground deck-mark tiles,
   serif player names, wood backdrop, stone, firelight or any other Lounge
   material, and parchment on any other surface or screen. Each needs its own
