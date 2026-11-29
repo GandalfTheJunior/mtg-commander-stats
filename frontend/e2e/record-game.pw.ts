@@ -507,28 +507,32 @@ test.describe('drag and drop of player cards (#384)', () => {
     // Measure once every card has finished collapsing (collapsed details unmount).
     await expect(page.locator('[data-seat-key] .MuiCollapse-root')).toHaveCount(0)
     const collapsed = await heights()
-    await page.getByRole('button', { name: 'Spieler 1 bearbeiten' }).click()
-    await expect(seat(page, 1).locator('.MuiCollapse-entered')).toHaveCount(1)
-    // Start collapsing card 1 and pick up card 3 while the height animation runs.
-    await page.getByRole('button', { name: 'Spieler 1 einklappen' }).click()
-    const grip = (await page.getByRole('button', { name: 'Legolas verschieben' }).boundingBox())!
-    await page.mouse.move(grip.x + 20, grip.y + 20)
+    await page.getByRole('button', { name: 'Spieler 2 bearbeiten' }).click()
+    await expect(seat(page, 2).locator('.MuiCollapse-entered')).toHaveCount(1)
+    // Measure the first card's grip while nothing animates: cards above a collapsing card stay in place,
+    // so the press below cannot miss a grip that is still moving.
+    const grip = (await page.getByRole('button', { name: 'Aragorn verschieben' }).boundingBox())!
+    const x = grip.x + 20
+    // Start collapsing card 2 and pick up card 1 while the height animation runs.
+    await page.getByRole('button', { name: 'Spieler 2 einklappen' }).click()
+    await page.mouse.move(x, grip.y + 20)
     await page.mouse.down()
-    await page.mouse.move(grip.x + 20, grip.y - 10, { steps: 3 })
+    await page.mouse.move(x, grip.y + 8, { steps: 3 })
     await expect(overlay(page)).toHaveCount(1)
-    await expect.poll(async () => (await seat(page, 1).boundingBox())!.height).toBe(collapsed.Aragorn)
-    // After the collapse the thresholds follow the new geometry: 5 % into the collapsed first card.
-    const first = (await seat(page, 1).boundingBox())!
-    await page.mouse.move(grip.x + 20, first.y + first.height * .9, { steps: 6 })
-    await expect.poll(() => shift(page, 1)).toBeGreaterThan(0)
+    await expect.poll(async () => (await seat(page, 2).boundingBox())!.height).toBe(collapsed.Gandalf)
+    // After the collapse the thresholds follow the new geometry: well past 5 % into the last card.
+    expect(await shift(page, 3)).toBe(0)
+    const last = (await seat(page, 3).boundingBox())!
+    await page.mouse.move(x, last.y + last.height * .5, { steps: 6 })
+    await expect.poll(() => shift(page, 3)).toBeLessThan(0)
     await page.mouse.up()
     await expect(overlay(page)).toHaveCount(0)
     await expect(page.locator('[data-seat-placeholder]')).toHaveCount(0)
-    expect(await names(page)).toEqual(['Legolas', 'Aragorn', 'Gandalf'])
+    expect(await names(page)).toEqual(['Gandalf', 'Legolas', 'Aragorn'])
     expect(await heights()).toEqual(collapsed)
-    await expect(page.getByRole('button', { name: 'Legolas verschieben' })).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Aragorn verschieben' })).toBeFocused()
     // Expanding right after the drop works on the moved card.
-    await page.getByRole('button', { name: 'Spieler 1 bearbeiten' }).click()
-    await expect(seat(page, 1).getByRole('button', { name: 'Mitglied ändern' })).toBeVisible()
+    await page.getByRole('button', { name: 'Spieler 3 bearbeiten' }).click()
+    await expect(seat(page, 3).getByRole('button', { name: 'Mitglied ändern' })).toBeVisible()
   })
 })
