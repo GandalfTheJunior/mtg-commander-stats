@@ -8,7 +8,7 @@ import { commanderNames, createDeck, listDecks, type Deck } from '../decks/api'
 import { createQuickProfile, createQuickProfileDeck, listQuickProfileDecks, type GroupDetails, type GroupMember } from '../groups/api'
 import { memberDecks, type DeckSelection, type Game, type GameInput } from './api'
 import { DeckArtwork, PlayerSeatCard } from './PlayerSeatCard'
-import { useSeatDrag } from './useSeatDrag'
+import { seatSlotSx, useSeatDrag } from './useSeatDrag'
 import { DeckForm, type DeckFormContext } from '../decks/DeckEditor'
 import { EditorGuard, EditorLeave, useEditorGuard, type EditorGuardOptions } from '../../app/editorGuard'
 import {
@@ -38,12 +38,6 @@ type Props = {
 const MAX_PLAYERS = 6
 const DEFAULT_SLOTS = 4
 const focusOutline = { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 }
-// While a card is held, its slot stays as a dashed placeholder that previews the drop position (#384).
-const seatSlot = {
-  minWidth: 0, borderRadius: '5px 8px 5px 7px',
-  '&[data-seat-placeholder]': { outline: '1px dashed', outlineColor: 'secondary.main', bgcolor: 'rgb(219 185 119 / .07)' },
-  '&[data-seat-placeholder] > *': { opacity: 0 },
-} as const
 
 // One lifetime per selected active member. A slow or failed request cannot hold
 // other cards hostage, overwrite a replacement member, or expire a later session.
@@ -439,7 +433,7 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
       const name = label(row.userId)
       const recorded = original(row.userId)
       return <Box key={row.key} ref={attachSlot(row.key)} data-seat-placeholder={placeholder(row.key) || undefined}
-        style={slotStyle(row.key)} sx={seatSlot}>
+        style={slotStyle(row.key)} sx={seatSlotSx}>
       <PlayerSeatCard key={row.key} seatKey={row.key} position={index + 1} count={rows.length}
         name={row.userId ? name : undefined} deck={deck} done={done} expanded={row.expanded || (Boolean(row.userId) && !done)}
         former={Boolean(row.userId && !active(row.userId) && recorded)} archived={Boolean(deck && recorded?.deckId === row.deckId && recorded.deck.archived)}

@@ -25,6 +25,13 @@ type Box = { left: number; top: number; width: number; height: number }
 type View<K> = { key: K; order: K[]; slots: Slot[]; preview: K[]; valid: boolean; box: Box }
 type Settling<K> = { key: K; order: K[]; before: Map<K, DOMRect>; release: OverlayPose; viewportWidth: number }
 
+/** Slot style for `attachSlot`/`placeholder`: while a card is held, its slot stays as a dashed placeholder that previews the drop position. */
+export const seatSlotSx = {
+  minWidth: 0, borderRadius: '5px 8px 5px 7px',
+  '&[data-seat-placeholder]': { outline: '1px dashed', outlineColor: 'secondary.main', bgcolor: 'rgb(219 185 119 / .07)' },
+  '&[data-seat-placeholder] > *': { opacity: 0 },
+} as const
+
 export type SeatDragOptions<K> = {
   /** Current keys in rendered order. */
   order: K[]
