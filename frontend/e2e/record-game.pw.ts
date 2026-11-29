@@ -65,8 +65,14 @@ async function chooseExtra(page: Page, slot: number, n: 6 | 7) {
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 const overlay = (page: Page) => page.locator('[data-seat-overlay]')
 const seat = (page: Page, slot: number) => page.getByRole('region', { name: `Spieler ${slot}` })
+// Current preview shift of a slot: the transform the drag applies, not its layout position.
+const slotShift = (page: Page, slot: number) => seat(page, slot).evaluate(card => new DOMMatrixReadOnly(getComputedStyle(card.parentElement!).transform).m42)
+// Edge scrolling speed depends on rendered frames, which are slow and uneven on CI WebKit: wait for the preview
+// to reach the target instead of guessing when scrolling has stopped.
+const reached = (page: Page, slot: number, sign: 1 | -1) =>
+  expect.poll(async () => Math.sign(await slotShift(page, slot)), { timeout: 30_000 }).toBe(sign)
 // Drags a grip to the first card's top edge, or into the top edge band when that card is scrolled away,
-// and holds it until edge scrolling has stopped at the list top.
+// and holds it until the first card makes room for the held card.
 async function settled(page: Page) {
   let previous = NaN
   await expect.poll(async () => { const now = await page.evaluate(() => scrollY); const stable = now === previous; previous = now; return stable }, { intervals: [150] }).toBe(true)
@@ -80,7 +86,7 @@ async function dragToTop(page: Page, player: string) {
   await page.mouse.move(x, grip.y + grip.height / 2)
   await page.mouse.down()
   await page.mouse.move(x, y, { steps: 12 })
-  await settled(page)
+  await reached(page, 1, 1)
   await page.mouse.up()
 }
 
@@ -320,7 +326,7 @@ test.describe('drag and drop of player cards (#384)', () => {
     const slot = card.parentElement as HTMLElement
     return [slot.offsetTop, slot.offsetHeight]
   }))
-  const shift = (page: Page, slot: number) => seat(page, slot).evaluate(card => new DOMMatrixReadOnly(getComputedStyle(card.parentElement!).transform).m42)
+  const shift = slotShift
   const names = (page: Page) => page.locator('[data-seat-key] h4').allTextContents()
 
   for (const width of [320, 375, 390, 1280]) {
@@ -393,6 +399,8 @@ test.describe('drag and drop of player cards (#384)', () => {
   }
 
   test('edge scrolling carries a held card through a long list while the overlay stays under the finger', async ({ page }, info) => {
+    // Two full edge scrolls through six cards take longer than the default budget on slow CI engines.
+    test.setTimeout(90_000)
     await page.setViewportSize({ width: 390, height: 700 })
     await mockApi(page, true)
     await page.goto(`/playgroups/${group.id}/games/new`)
@@ -414,7 +422,8 @@ test.describe('drag and drop of player cards (#384)', () => {
     const held = (await overlay(page).boundingBox())!
     expect(held.y).toBeLessThan(680)
     expect(held.y + held.height).toBeGreaterThan(680 - 40)
-    await settled(page)
+    // Until the last card makes room, i.e. the held card previews at the end.
+    await reached(page, 6, -1)
     await page.screenshot({ path: info.outputPath('edge-scroll-bottom.png') })
     await page.mouse.up()
     await expect(overlay(page)).toHaveCount(0)
