@@ -4,11 +4,12 @@ import { useState } from 'react'
 import { useSeatDrag } from './useSeatDrag'
 
 // Minimal list: the hook owns geometry, preview, overlay and landing; GameEditor tests cover the editor.
-function Harness({ reduced = false, onCommit }: { reduced?: boolean; onCommit?: (next: string[]) => void }) {
+function Harness({ reduced = false, onCommit }: { reduced?: boolean; onCommit?: (next: string[]) => void; tick?: number }) {
   const [order, setOrder] = useState(['a', 'b', 'c'])
   const [message, announce] = useState('')
   const { attachList, attachSlot, slotStyle, placeholder, grip, overlay } = useSeatDrag({
-    order, busy: false, reduced, announce, onCommit: next => { setOrder(next); onCommit?.(next) },
+    // A fresh array on every render, like GameEditor's rows.map(row => row.key).
+    order: [...order], busy: false, reduced, announce, onCommit: next => { setOrder(next); onCommit?.(next) },
   })
   return <>
     <ol ref={attachList}>
@@ -64,6 +65,40 @@ test('a valid drop commits at once and keeps one overlay until the measured land
   expect(overlay()).toBeNull()
   expect(document.querySelector('[data-placeholder]')).toBeNull()
   expect(effects.every(effect => effect.cancel.mock.calls.length === 1)).toBe(true)
+})
+
+test('a host re-render during the landing neither restarts it nor starts a second clock', () => {
+  animated()
+  const { rerender } = render(<Harness />)
+  dragAToEnd()
+  const animations = vi.mocked(Element.prototype.animate).mock.calls.length
+  const frames = vi.mocked(window.requestAnimationFrame).mock.calls.length
+  rerender(<Harness tick={1} />)
+  rerender(<Harness tick={2} />)
+  expect(Element.prototype.animate).toHaveBeenCalledTimes(animations)
+  expect(window.requestAnimationFrame).toHaveBeenCalledTimes(frames)
+  expect(effects.every(effect => effect.cancel.mock.calls.length === 0)).toBe(true)
+  act(() => effects.at(-1)!.onfinish!())
+  expect(overlay()).toBeNull()
+  expect(effects.every(effect => effect.cancel.mock.calls.length === 1)).toBe(true)
+})
+
+test('a reorder from outside during the landing ends it and keeps the new order', () => {
+  animated()
+  function Outside() {
+    const [order, setOrder] = useState(['a', 'b', 'c'])
+    const { attachList, attachSlot, slotStyle, grip, overlay: lifted } = useSeatDrag({ order: [...order], busy: false, reduced: false, announce: () => {}, onCommit: setOrder })
+    return <><ol ref={attachList}>{order.map(key => <li key={key} ref={attachSlot(key)} style={slotStyle(key)}>
+      <section data-seat-key={key}><button type="button" {...grip(key)}>{key}</button></section></li>)}</ol>
+      <button type="button" onClick={() => setOrder(current => [...current].reverse())}>reverse</button>{lifted}</>
+  }
+  render(<Outside />)
+  dragAToEnd()
+  expect(overlay()).not.toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'reverse' }))
+  expect(overlay()).toBeNull()
+  expect(screen.getAllByRole('button').slice(0, 3).map(button => button.textContent)).toEqual(['a', 'c', 'b'])
+  expect(effects.every(effect => effect.cancel.mock.calls.length === 1 && effect.onfinish === null)).toBe(true)
 })
 
 test('reduced motion commits without any landing animation or rotation', () => {

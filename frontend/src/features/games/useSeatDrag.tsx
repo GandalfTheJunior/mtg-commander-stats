@@ -134,9 +134,11 @@ export function useSeatDrag<K>({ order, busy, reduced, onCommit, announce }: Sea
     animation.onfinish = () => { if (settlingRef.current === pending) finishSettling() }
   }, [finishSettling])
 
+  // Starts once per drop. It depends on `settling` only: the host passes a fresh `order` array on every render,
+  // and a re-render during the landing must neither restart the glide nor start a second clock.
   useLayoutEffect(() => {
     if (!settling) { stopAnimations(); return }
-    if (reduced || !same(settling.order, order) || !overlay.current?.animate) { finishSettling(); return }
+    if (latest.current.reduced || !same(settling.order, latest.current.order) || !overlay.current?.animate) { finishSettling(); return }
     if (!slots.current.get(settling.key)) { finishSettling(); return }
     // Invert the measured pre-commit visuals before paint, after React reordered the keyed slots.
     for (const [key, node] of slots.current) {
@@ -163,7 +165,8 @@ export function useSeatDrag<K>({ order, busy, reduced, onCommit, announce }: Sea
       if (progress === time.duration) time.endpoint = animation
       return true
     })
-  }, [settling, reduced, order, finishSettling, animateLanding, stopAnimations])
+    return () => { stopLandingClock.current?.(); stopLandingClock.current = null }
+  }, [settling, finishSettling, animateLanding, stopAnimations])
 
   const placeOverlay = useCallback(() => {
     const g = gesture.current, node = overlay.current
@@ -290,12 +293,17 @@ export function useSeatDrag<K>({ order, busy, reduced, onCommit, announce }: Sea
     }
   }, [cancel, finishSettling, stopAnimations, animateLanding, refresh])
 
-  // Saving, or any other change to the list (a removed or added player), ends the gesture.
+  // Saving, or any other change to the list (a removed or added player), ends the gesture. A different order
+  // than the dropped one, or reduced motion switched on, ends a running landing on the committed layout.
   const orderKey = order.join('\u0000')
   useEffect(() => {
     const g = gesture.current
     if (g && (busy || !same(g.order, latest.current.order))) cancel()
   }, [busy, orderKey, cancel])
+  useLayoutEffect(() => {
+    const pending = settlingRef.current
+    if (pending && (reduced || !same(pending.order, latest.current.order))) finishSettling()
+  }, [reduced, orderKey, finishSettling])
 
   const grip = (key: K): SeatGripHandlers => ({
     onPointerDown: event => {
