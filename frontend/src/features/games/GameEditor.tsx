@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   Alert, Box, Button, Card, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-  FormControlLabel, IconButton, List, ListItemButton, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  FormControlLabel, IconButton, List, ListItemButton, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery,
 } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { commanderNames, createDeck, listDecks, type Deck } from '../decks/api'
 import { createQuickProfile, createQuickProfileDeck, listQuickProfileDecks, type GroupDetails, type GroupMember } from '../groups/api'
 import { memberDecks, type DeckSelection, type Game, type GameInput } from './api'
 import { DeckArtwork, PlayerSeatCard } from './PlayerSeatCard'
+import { seatSlotSx, useSeatDrag } from './useSeatDrag'
 import { DeckForm, type DeckFormContext } from '../decks/DeckEditor'
 import { EditorGuard, EditorLeave, useEditorGuard, type EditorGuardOptions } from '../../app/editorGuard'
 import {
@@ -118,8 +119,6 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
   const [profile, setProfile] = useState<{ busy: boolean; error: string }>({ busy: false, error: '' })
   const [confirmPartial, setConfirmPartial] = useState(false)
   const [movement, setMovement] = useState('')
-  const dragKey = useRef<number | null>(null)
-  const dragMoved = useRef(false)
   const lifetime = useRef<AbortController | null>(null)
   const profileOperation = useRef<object | null>(null)
   useLayoutEffect(() => {
@@ -187,6 +186,17 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
     setRows(next)
     if (announce) setMovement(`${label(current[from].userId)} an Position ${target + 1} verschoben.`)
   }
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const { attachList, attachSlot, slotStyle, placeholder, grip: seatGrip, overlay: seatOverlay } = useSeatDrag({
+    order: rows.map(row => row.key), busy, reduced: reducedMotion, announce: setMovement,
+    // Commit on drop (#384): order, starting seats and the editor guard change once per valid release.
+    onCommit: (keys, key) => {
+      const next = keys.map(candidate => rows.find(row => row.key === candidate)).filter(row => row !== undefined)
+      if (next.length !== rows.length) return
+      setRows(next)
+      setMovement(`${label(rows.find(row => row.key === key)!.userId)} an Position ${keys.indexOf(key) + 1} verschoben.`)
+    },
+  })
   function remove(key: number) {
     const index = rows.findIndex(row => row.key === key)
     const next = rows.filter(row => row.key !== key)
@@ -415,50 +425,27 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
       </Typography>
     </Box>
     <Typography role="status" aria-live="polite" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{movement}</Typography>
+    {/* Positioned list: drag measurements are relative to its top edge; no scroll anchoring while previews shift. */}
+    <Box ref={attachList} sx={{ position: 'relative', display: 'grid', gap: 2, minWidth: 0, overflowAnchor: 'none' }}>
     {rows.map((row, index) => {
       const deck = selectedDeck(row)
       const done = valid(row)
       const name = label(row.userId)
       const recorded = original(row.userId)
-      return <PlayerSeatCard key={row.key} seatKey={row.key} position={index + 1} count={rows.length}
+      return <Box key={row.key} ref={attachSlot(row.key)} data-seat-placeholder={placeholder(row.key) || undefined}
+        style={slotStyle(row.key)} sx={seatSlotSx}>
+      <PlayerSeatCard key={row.key} seatKey={row.key} position={index + 1} count={rows.length}
         name={row.userId ? name : undefined} deck={deck} done={done} expanded={row.expanded || (Boolean(row.userId) && !done)}
         former={Boolean(row.userId && !active(row.userId) && recorded)} archived={Boolean(deck && recorded?.deckId === row.deckId && recorded.deck.archived)}
         startSeat={complete.indexOf(row) + 1} error={attempted ? errors.get(row.key) : undefined} busy={busy}
         result={{ mode, draft: row.outcome, count: complete.length, hasWinner: winMode !== null && complete.some(other => outcomeValue(other.outcome, winMode) === 1) }}
         grip={{
+          ...seatGrip(row.key),
           onKeyDown: event => {
             if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
             event.preventDefault()
             move(row.key, index + (event.key === 'ArrowUp' ? -1 : 1))
           },
-          onPointerDown: event => {
-            if (busy || event.button !== 0) return
-            dragKey.current = row.key
-            dragMoved.current = false
-            event.currentTarget.setPointerCapture?.(event.pointerId)
-          },
-          onPointerMove: event => {
-            if (dragKey.current === null) return
-            const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-seat-key]')
-            if (!target?.parentElement) return
-            // Live movement: the dragged card takes the hovered seat immediately. Use the
-            // seat's rendered position, not the hovered player: several pointermoves can
-            // arrive before React renders the previous move, and the stale card's new
-            // index would move the dragged card back again.
-            const seat = Array.from(target.parentElement.querySelectorAll(':scope > [data-seat-key]')).indexOf(target)
-            const from = rowsRef.current.findIndex(candidate => candidate.key === dragKey.current)
-            if (seat < 0 || seat === from) return
-            dragMoved.current = true
-            move(dragKey.current, seat, false)
-          },
-          onPointerUp: () => {
-            const key = dragKey.current
-            dragKey.current = null
-            if (key === null || !dragMoved.current) return
-            const position = rowsRef.current.findIndex(candidate => candidate.key === key)
-            setMovement(`${name} an Position ${position + 1} verschoben.`)
-          },
-          onPointerCancel: () => { dragKey.current = null },
         }}
         onSelect={() => openMemberPicker(row.key)}
         onToggle={() => update(row.key, current => ({ ...current, expanded: !current.expanded }))}
@@ -468,7 +455,10 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
         onRemove={() => remove(row.key)}
         onDraw={value => update(row.key, current => ({ ...current, outcome: { ...current.outcome, draw: value } }))}
         onResult={value => setResult(row.key, value)} />
+      </Box>
     })}
+    </Box>
+    {seatOverlay}
     <Button id="game-add-player" variant="outlined" color="secondary" disabled={busy || rows.length >= MAX_PLAYERS} sx={{ minHeight: 56 }}
       onClick={() => {
         const key = nextKey.current++
