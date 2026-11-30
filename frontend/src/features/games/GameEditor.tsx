@@ -8,6 +8,7 @@ import { commanderNames, createDeck, listDecks, type Deck } from '../decks/api'
 import { createQuickProfile, createQuickProfileDeck, listQuickProfileDecks, type GroupDetails, type GroupMember } from '../groups/api'
 import { memberDecks, type DeckSelection, type Game, type GameInput } from './api'
 import { DeckArtwork, PlayerSeatCard } from './PlayerSeatCard'
+import { WaxSealButton } from '../../shared/ui/WaxSealButton'
 import { seatSlotSx, useSeatDrag } from './useSeatDrag'
 import { DeckForm, type DeckFormContext } from '../decks/DeckEditor'
 import { EditorGuard, EditorLeave, useEditorGuard, type EditorGuardOptions } from '../../app/editorGuard'
@@ -174,6 +175,7 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
   const update = (key: number, change: (row: Assignment) => Assignment) =>
     setRows(current => current.map(row => row.key === key ? change(row) : row))
   const complete = rows.filter(valid)
+  const atPlayerLimit = rows.length >= MAX_PLAYERS
   const winMode = mode === 'DRAW' ? null : mode
 
   function move(key: number, target: number, announce = true) {
@@ -459,22 +461,23 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
     })}
     </Box>
     {seatOverlay}
-    <Button id="game-add-player" variant="outlined" color="secondary" disabled={busy || rows.length >= MAX_PLAYERS} sx={{ minHeight: 56 }}
-      onClick={() => {
-        const key = nextKey.current++
-        setRows(current => [...current, { key, userId: '', deckId: '', expanded: true, added: true, outcome: {} }])
-        setProfile({ busy: false, error: '' })
-        setPicker({ kind: 'member', key })
-      }}><Box component="span" aria-hidden="true" sx={{ mr: 1, fontSize: 22 }}>+</Box>Spieler hinzufügen</Button>
     {writeError && <Alert id="game-write-error" tabIndex={-1} severity="error">{writeError}</Alert>}
     {attempted && (errors.size > 0 || countError || outcome.error) && <Alert id="game-errors" tabIndex={-1} severity="error">
       Bitte die markierten Angaben korrigieren. {countError} {outcome.error}
       {rows.filter(row => errors.has(row.key)).map(row => <Typography key={row.key}>Spieler {rows.indexOf(row) + 1}: {errors.get(row.key)}</Typography>)}
     </Alert>}
-    <Box sx={{ pt: 2, mt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
-      <Button type="submit" variant="contained" fullWidth disabled={busy} sx={{ minHeight: 56, fontSize: '1.0625rem' }}>
-        {busy ? 'Spiel wird gespeichert…' : 'Spiel speichern'}
-      </Button>
+    {atPlayerLimit && <Typography id="game-player-limit" variant="body2" sx={{ color: 'text.secondary', textAlign: 'center' }}>Maximal {MAX_PLAYERS} Spieler</Typography>}
+    {/* Approved action bar (#388): add player left, save right, at the end of the form. */}
+    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, px: 1, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+      <WaxSealButton id="game-add-player" symbol="addPlayer" label="Spieler hinzufügen" size={88} disabled={busy || atPlayerLimit}
+        aria-describedby={atPlayerLimit ? 'game-player-limit' : undefined}
+        onClick={() => {
+          const key = nextKey.current++
+          setRows(current => [...current, { key, userId: '', deckId: '', expanded: true, added: true, outcome: {} }])
+          setProfile({ busy: false, error: '' })
+          setPicker({ kind: 'member', key })
+        }} />
+      <WaxSealButton type="submit" symbol="save" label={busy ? 'Spiel wird gespeichert…' : 'Spiel speichern'} size={88} busy={busy} />
     </Box>
     {picker?.kind === 'member' && pickerRow && <MemberPicker groupName={group.name} slot={pickerSlot} busy={profile.busy} error={profile.error}
       people={people.filter(person => !rows.some(other => other.key !== pickerRow.key && other.userId && sameId(other.userId, person.userId)))

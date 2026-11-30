@@ -2,34 +2,13 @@ import type { ButtonHTMLAttributes } from 'react'
 import { useId } from 'react'
 import { keyframes } from '@emotion/react'
 import Box from '@mui/material/Box'
+import { useTheme } from '@mui/material/styles'
 
 /**
- * Icon-only wax-seal button: design candidate for the game editor actions (#387).
- * Not yet approved for production and not used by any screen. The look follows
- * the Lounge prototype (#160, src/playground/WaxSealButton.tsx) without its
- * visible label or any dependency on Playground code.
- *
- * The wax colors stay local until the PO approves the design; shared theme
- * tokens follow with the adoption in the game editor (#388).
+ * Icon-only wax-seal button (#387), approved only for the game editor's add-player
+ * and save actions (#388). The look follows the Lounge prototype (#160) without
+ * its visible label or any dependency on Playground code. Colors: `palette.wax`.
  */
-const wax = {
-  rimHighlight: '#F58B77',
-  rimLight: '#A7273E',
-  rimDeep: '#580D20',
-  rimMid: '#9C2336',
-  rimShadow: '#3E0A17',
-  rimWarm: '#D85C53',
-  outline: '#3B0915',
-  bezel: '#430B19',
-  bezelEdge: '#ED8B70',
-  coreLight: '#902336',
-  coreDeep: '#500E20',
-  coreEdge: '#BA4850',
-  innerRing: '#E1A16E',
-  relief: '#F1CB8E',
-  reliefShadow: '#310713',
-  dropShadow: '#10060BB3',
-}
 
 export type WaxSealSymbol = 'addPlayer' | 'save'
 
@@ -47,6 +26,7 @@ const spin = keyframes({ to: { transform: 'rotate(360deg)' } })
 
 export function WaxSealButton({ symbol, label, busy = false, size = 72, disabled, type = 'button', ...props }: WaxSealButtonProps) {
   const id = useId()
+  const { wax } = useTheme().palette
   return <Box component="button" type={type} {...props} aria-label={label} aria-busy={busy || undefined}
     disabled={disabled || busy} data-busy={busy || undefined}
     sx={{

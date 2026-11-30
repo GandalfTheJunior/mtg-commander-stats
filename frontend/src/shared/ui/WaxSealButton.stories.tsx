@@ -1,19 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import Box from '@mui/material/Box'
-import Typography from '@mui/material/Typography'
 import { fn } from 'storybook/test'
 import { WaxSealButton } from './WaxSealButton'
 
 /**
- * Icon-only wax-seal button candidate for the game editor actions (#387).
- * Not approved for production; adoption in the game editor is #388.
- * The seal has no visible text: `label` is its accessible name.
+ * Icon-only wax-seal button (#387), approved only for the game editor's add-player
+ * and save actions at 88px (#388). The seal has no visible text: `label` is its
+ * accessible name.
  */
 const meta = {
-  title: 'Experiments/Wax seal button',
+  title: 'Components/WaxSealButton',
   component: WaxSealButton,
-  tags: ['experiment'],
-  args: { onClick: fn(), symbol: 'addPlayer', label: 'Spieler hinzufügen' },
+  args: { onClick: fn(), symbol: 'addPlayer', label: 'Spieler hinzufügen', size: 88 },
 } satisfies Meta<typeof WaxSealButton>
 
 export default meta
@@ -30,15 +28,10 @@ export const SaveDisabled: Story = { args: { symbol: 'save', label: 'Spiel speic
 /** While saving, the caller switches the accessible name. Under reduced motion the arc becomes a static dotted ring. */
 export const SaveBusy: Story = { args: { symbol: 'save', label: 'Spiel wird gespeichert…', busy: true } }
 
-/** Both seals side by side on the dark page, at the two candidate sizes, laid out like the approved #388 action bar. */
-export const SideBySide: Story = {
-  render: args => <Box sx={{ display: 'grid', gap: 4, maxWidth: 343 }}>
-    {[64, 88].map(size => <Box key={size}>
-      <Typography variant="overline" component="p" sx={{ color: 'text.secondary' }}>About {size}px</Typography>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 2, pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
-        <WaxSealButton {...args} symbol="addPlayer" label="Spieler hinzufügen" size={size} />
-        <WaxSealButton {...args} symbol="save" label="Spiel speichern" size={size} />
-      </Box>
-    </Box>)}
+/** Both seals as in the game editor's action bar (#388): add player left, save right, below a divider. */
+export const ActionBar: Story = {
+  render: args => <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, px: 1, pt: 2, maxWidth: 343, borderTop: '1px solid', borderColor: 'divider' }}>
+    <WaxSealButton {...args} symbol="addPlayer" label="Spieler hinzufügen" />
+    <WaxSealButton {...args} symbol="save" label="Spiel speichern" />
   </Box>,
 }

@@ -1,6 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { fireEvent, render as renderPlain, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { WaxSealButton } from './WaxSealButton'
+import { AppThemeProvider } from '../../theme/AppThemeProvider'
+
+// The seal reads its colors from `palette.wax`, as inside the app.
+const render = (ui: ReactElement) => renderPlain(ui, { wrapper: AppThemeProvider })
 
 test('renders one native button named by its label, with the seal hidden from assistive technology (#387)', () => {
   const onClick = vi.fn()
