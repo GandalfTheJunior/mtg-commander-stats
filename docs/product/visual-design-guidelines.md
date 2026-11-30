@@ -93,7 +93,9 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
   its art. A Companion appears as a small round badge on the lower-right corner
   and as an italic name line. The card text shows player and commanders only,
   not the deck name. The deck picker uses the same tile. (A diagonal split was
-  tried and rejected.)
+  tried and rejected.) The tile is the shared `DeckArtwork` component
+  (`frontend/src/shared/ui/DeckArtwork.tsx`) so other views can reuse it;
+  adopting it in a further view is decided per view.
 - **Kept from the existing foundations:** system sans-serif typography,
   the left drag grip, the chevron toggle and the editing
   behavior. Moving up/down moved from card buttons into a menu opened by
