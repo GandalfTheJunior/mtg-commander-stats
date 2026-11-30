@@ -1,0 +1,50 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
+import { WaxSealButton } from './WaxSealButton'
+
+test('renders one native button named by its label, with the seal hidden from assistive technology (#387)', () => {
+  const onClick = vi.fn()
+  const { container } = render(<WaxSealButton symbol="addPlayer" label="Spieler hinzufügen" onClick={onClick} />)
+  const button = screen.getByRole('button', { name: 'Spieler hinzufügen' })
+  expect(button).toHaveAttribute('type', 'button')
+  expect(button).toHaveTextContent('')
+  expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  expect(container.querySelector('svg')).toHaveAttribute('focusable', 'false')
+  fireEvent.click(button)
+  expect(onClick).toHaveBeenCalledTimes(1)
+})
+
+test('a disabled seal does not activate', () => {
+  const onClick = vi.fn()
+  render(<WaxSealButton symbol="save" label="Spiel speichern" disabled onClick={onClick} />)
+  const button = screen.getByRole('button', { name: 'Spiel speichern' })
+  expect(button).toBeDisabled()
+  fireEvent.click(button)
+  expect(onClick).not.toHaveBeenCalled()
+})
+
+test('type="submit" submits the surrounding form', () => {
+  const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault())
+  render(<form onSubmit={onSubmit}><WaxSealButton symbol="save" label="Spiel speichern" type="submit" /></form>)
+  fireEvent.click(screen.getByRole('button', { name: 'Spiel speichern' }))
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+})
+
+test('busy blocks activation and submission and marks the button busy under its new name', () => {
+  const onClick = vi.fn()
+  const onSubmit = vi.fn()
+  render(<form onSubmit={onSubmit}><WaxSealButton symbol="save" label="Spiel wird gespeichert…" type="submit" busy onClick={onClick} /></form>)
+  const button = screen.getByRole('button', { name: 'Spiel wird gespeichert…' })
+  expect(button).toBeDisabled()
+  expect(button).toHaveAttribute('aria-busy', 'true')
+  fireEvent.click(button)
+  expect(onClick).not.toHaveBeenCalled()
+  expect(onSubmit).not.toHaveBeenCalled()
+})
+
+test('each symbol draws its own relief', () => {
+  const { container, rerender } = render(<WaxSealButton symbol="addPlayer" label="Spieler hinzufügen" />)
+  const addPlayer = container.querySelector('.wax-symbol')?.innerHTML
+  rerender(<WaxSealButton symbol="save" label="Spiel speichern" />)
+  expect(container.querySelector('.wax-symbol')?.innerHTML).not.toBe(addPlayer)
+})
