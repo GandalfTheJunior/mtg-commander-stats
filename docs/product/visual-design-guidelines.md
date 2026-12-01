@@ -149,11 +149,14 @@ The PO approved the walnut wood backdrop from the inverse Mana material study
 [#392](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/392), so
 the parchment player cards visibly lie and move on a table.
 
-- **Adopted:** the original local walnut texture with its even 8% dark glaze,
-  one `cover` image without tiling, behind the whole page below the app header
-  and across the full window width; the content column stays centered on it.
-- **Scrolling:** #392 approved a still table; a variant whose table scrolls
-  with the page is under PO comparison on its own branch and not approved yet.
+- **Adopted:** the original local walnut texture with its even 8% dark glaze
+  as the page background behind the whole page below the app header and across
+  the full window width; the content column stays centered on it.
+- **Scrolls with the page (PO decision, 2026-12-01):** the table moves with
+  the content, so the page reads as looking down at items on a table. It
+  replaces the still table first specified in #392. The texture repeats
+  downwards as a tile of itself and its vertically mirrored copy, without a
+  visible seam.
 - **Unchanged:** app header, parchment cards, wax seals, the dark date/outcome
   cards, alerts, pickers and drag and drop. Adapting the form cards to the wood
   is a separate, not yet specified redesign.
