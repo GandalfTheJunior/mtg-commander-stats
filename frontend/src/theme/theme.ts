@@ -9,6 +9,7 @@ declare module '@mui/material/styles' {
     mana: Record<'W' | 'U' | 'B' | 'R' | 'G' | 'C', string>
     parchment: Parchment
     wax: Wax
+    wood: Wood
     interaction: {
       border: string
       focus: string
@@ -21,6 +22,7 @@ declare module '@mui/material/styles' {
     mana?: Palette['mana']
     parchment?: Parchment
     wax?: Wax
+    wood?: Wood
     interaction?: Palette['interaction']
   }
   interface TypographyVariants {
@@ -127,6 +129,20 @@ const wax: Wax = {
   dropShadow: '#10060BB3',
 }
 
+/**
+ * Walnut table behind the game editor page (#392), approved for that page only.
+ * `base` shows until the texture has loaded; `glaze` (with alpha) darkens the texture evenly.
+ */
+export type Wood = {
+  base: string
+  glaze: string
+}
+
+const wood: Wood = {
+  base: '#46281C',
+  glaze: '#160B0814',
+}
+
 // Keep product colors here. Screens consume semantic theme tokens through sx.
 export const appTheme = createTheme({
   palette: {
@@ -134,6 +150,7 @@ export const appTheme = createTheme({
     mana: { W: '#F4EBDF', U: '#8DBBFF', B: '#19171B', R: '#FF9C90', G: '#A6CFAB', C: '#A7ADB5' },
     parchment,
     wax,
+    wood,
     contrastThreshold: 4.5,
     background: { default: '#19171B', paper: '#29242A', raised: '#342A31' },
     primary: { main: '#854358', light: '#C98C9F', dark: '#71364A', contrastText: '#F4EBDF' },

@@ -117,6 +117,34 @@ paint a decorative graphic only; the seal carries no text. The button's focus
 outline uses the shared `interaction.focus` token. Do not reuse `wax` for other
 surfaces without a PO decision.
 
+## Wood backdrop
+
+`palette.wood` holds the walnut table behind the game editor page only (#392,
+see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-wood-table-backdrop-in-the-game-editor)).
+`WoodBackdrop` (`frontend/src/features/games/`) sets the document (`:root`)
+background to the texture `wood/walnut-tile.webp` under an even `glaze`, so the
+table scrolls with the page, covers its full height and the overscroll areas,
+and Safari tints its status bar and toolbar areas with the wood rather than the
+legacy light page colour from `index.css`. The tile is the original walnut
+texture stacked on its vertically mirrored copy, so it repeats downwards without
+a seam; each half is at least one large viewport tall and the tile at least as
+wide as the window. `base` shows until the texture has loaded. The styles are
+global only while the page is mounted. An empty `data-wood-backdrop` marker lets
+the app shell's root drop its own `background.default` through a
+`:has([data-wood-backdrop])` rule; the header and navigation keep their opaque
+`background.paper`. Do not reuse `wood` on other pages without a PO decision.
+
+Text and focus outlines that sit directly on the wood use the regular dark-theme
+tokens. Measured with the WCAG formula over every pixel of the decoded texture
+with the glaze applied (lightest grain relative luminance 0.0457, darkest 0.0059):
+
+| Token on wood | Ratio (lightest / darkest grain) |
+| --- | ---: |
+| `text.primary` (title, group name, "Spieler", status text) | 9.29 / 15.93:1 |
+| `text.secondary` (overline, count, reorder hint, player-limit hint) | 6.11 / 10.47:1 |
+| Focus outline `interaction.focus` | 5.86 / 10.04:1 |
+
 ## Coexistence and fixture
 
 There is deliberately **no CssBaseline or global theme reset**. Emotion retains
