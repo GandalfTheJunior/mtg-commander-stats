@@ -8,6 +8,7 @@ declare module '@mui/material/styles' {
   interface Palette {
     mana: Record<'W' | 'U' | 'B' | 'R' | 'G' | 'C', string>
     parchment: Parchment
+    wax: Wax
     interaction: {
       border: string
       focus: string
@@ -19,6 +20,7 @@ declare module '@mui/material/styles' {
   interface PaletteOptions {
     mana?: Palette['mana']
     parchment?: Parchment
+    wax?: Wax
     interaction?: Palette['interaction']
   }
   interface TypographyVariants {
@@ -82,12 +84,56 @@ const parchment: Parchment = {
   disabledBackground: '#E6C98A',
 }
 
+/**
+ * Burgundy wax seal (#387/#388), approved only for the game editor's add-player and save actions.
+ * `rim*` stops shade the irregular rim and drips, `core*` the embossed centre, `relief` the symbol.
+ * `dropShadow` carries its own alpha.
+ */
+export type Wax = {
+  rimHighlight: string
+  rimLight: string
+  rimDeep: string
+  rimMid: string
+  rimShadow: string
+  rimWarm: string
+  outline: string
+  bezel: string
+  bezelEdge: string
+  coreLight: string
+  coreDeep: string
+  coreEdge: string
+  innerRing: string
+  relief: string
+  reliefShadow: string
+  dropShadow: string
+}
+
+const wax: Wax = {
+  rimHighlight: '#F58B77',
+  rimLight: '#A7273E',
+  rimDeep: '#580D20',
+  rimMid: '#9C2336',
+  rimShadow: '#3E0A17',
+  rimWarm: '#D85C53',
+  outline: '#3B0915',
+  bezel: '#430B19',
+  bezelEdge: '#ED8B70',
+  coreLight: '#902336',
+  coreDeep: '#500E20',
+  coreEdge: '#BA4850',
+  innerRing: '#E1A16E',
+  relief: '#F1CB8E',
+  reliefShadow: '#310713',
+  dropShadow: '#10060BB3',
+}
+
 // Keep product colors here. Screens consume semantic theme tokens through sx.
 export const appTheme = createTheme({
   palette: {
     mode: 'dark',
     mana: { W: '#F4EBDF', U: '#8DBBFF', B: '#19171B', R: '#FF9C90', G: '#A6CFAB', C: '#A7ADB5' },
     parchment,
+    wax,
     contrastThreshold: 4.5,
     background: { default: '#19171B', paper: '#29242A', raised: '#342A31' },
     primary: { main: '#854358', light: '#C98C9F', dark: '#71364A', contrastText: '#F4EBDF' },

@@ -73,7 +73,7 @@ The specific **wood backdrop / parchment foreground** interpretation in the
 [Mana material comparison](../development/motion-playground.md#inverse-mana-material-study-182)
 is still a Playground experiment. Neither material, texture nor component has
 been approved for production by this high-level direction. The only approved
-adoption so far is the component-scoped exception below.
+adoptions so far are the component-scoped exceptions below.
 
 ## Approved: parchment player cards in the game editor
 
@@ -100,6 +100,13 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
   the left drag grip, the chevron toggle and the editing
   behavior. Moving up/down moved from card buttons into a menu opened by
   tapping the grip (PO decision during #382).
+- **Drag and drop (PO decision, 2026-11-28, #384):** reordering adopts the
+  Lounge playground's sortable-table behavior as a whole: a slightly tilted,
+  lifted copy of the whole parchment card follows the finger, the held slot
+  stays as a dashed placeholder, the other cards preview their places by
+  transform, the order commits on drop with a short landing (about 260ms,
+  ease-out; skipped under reduced motion), and the page edge-scrolls. Only the
+  behavior is adopted; Lounge lighting and materials remain unapproved.
 - **Not approved:** the mini wax-seal toggle, playground deck-mark tiles,
   serif player names, wood backdrop, stone, firelight or any other Lounge
   material, and parchment on any other surface or screen. Each needs its own
@@ -107,6 +114,33 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
 
 Colors come from the `parchment` palette entry and the nested `parchmentTheme`
 described in the [theme guidance](../development/frontend-theme.md#parchment-surface).
+
+## Approved: wax-seal action buttons in the game editor
+
+The PO approved an icon-only wax seal for **two actions only**: "Spieler
+hinzufügen" and "Spiel speichern" in the game editor ("Spiel erfassen" /
+"Spiel bearbeiten"). The component `WaxSealButton` was built as a candidate in
+[#387](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/387) and
+adopted in [#388](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/388).
+
+- **Adopted:** the burgundy seal of the Lounge prototype (#160): irregular rim,
+  small drips, embossed core and a cream/gold relief symbol; hover/focus
+  brightening, a short press compression, a desaturated disabled state and a
+  rotating arc while saving (a static dotted ring under reduced motion).
+- **Icon-only:** no visible label. The symbols are a person with an offset "+"
+  (add player) and a floppy disk (save). The accessible names stay "Spieler
+  hinzufügen", "Spiel speichern" and, while saving, "Spiel wird gespeichert…".
+- **Size and layout:** 88px seals in one action bar at the end of the form,
+  add player on the left, save on the right, error alerts directly above the
+  bar ([approved wireframe](../design/388/README.md)). The bar scrolls with the
+  form and is not fixed to the viewport. At six players a short line
+  "Maximal 6 Spieler" above the bar explains the disabled add-player seal.
+- **Not approved:** wax seals on any other action, dialog or screen, the
+  visible-label variant of the prototype, the mini wax-seal toggle on player
+  cards and any other Lounge material. Each needs its own PO decision.
+
+Colors come from the `wax` palette entry described in the
+[theme guidance](../development/frontend-theme.md#wax-seal).
 
 ## Exploration: not yet binding
 

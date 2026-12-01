@@ -6,12 +6,13 @@ import type { DeckSelection } from './api'
 import { DeckArtwork } from '../../shared/ui/DeckArtwork'
 import { outcomeValue, type OutcomeDraft, type OutcomeMode, type OutcomeValue } from './gameOutcome'
 import { parchmentTheme } from '../../theme/theme'
+import { DRAG_ACTIVATION_PX } from './seatDragGeometry'
 import paperGrain from './parchment/paper-grain.webp'
 import rollTop from './parchment/paper-roll-top.svg'
 import rollShaft from './parchment/paper-roll-shaft.svg'
 import rollBottom from './parchment/paper-roll-bottom.svg'
 
-export type GripHandlers = Pick<ComponentProps<'button'>, 'onKeyDown' | 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel'>
+export type GripHandlers = Pick<ComponentProps<'button'>, 'onKeyDown' | 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'>
 
 export type PlayerSeatCardProps = {
   /** Stable row key: element ids and the drag target attribute derive from it. */
@@ -122,7 +123,8 @@ function SeatContent({ seatKey, position, count, name, deck, done, expanded, for
         }}
         onPointerMove={event => {
           const start = pressed.current
-          if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) dragged.current = true
+          // The same activation distance starts the editor's drag (#384), so a tap never drags and a drag never opens the menu.
+          if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= DRAG_ACTIVATION_PX) dragged.current = true
           grip?.onPointerMove?.(event)
         }}
         onClick={event => {

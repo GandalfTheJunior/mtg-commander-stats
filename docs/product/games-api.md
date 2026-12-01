@@ -502,10 +502,19 @@ The PO-approved #196 functional wireframes are archived in
   and, in the same row, a trash icon button named **Spieler N entfernen** (this
   match only, seats compact). Changing
   the member clears that card's deck and its results in every mode; changing only
-  the deck keeps them. The grip reorders by pointer/touch drag (live) or arrow
-  keys; tapping or activating it without dragging opens a menu with **Nach oben**
-  and **Nach unten**, the single-pointer alternative to dragging (#382). Reordering
-  changes starting seats only. Former members can keep
+  the deck keeps them. The grip reorders by pointer/touch drag or arrow keys;
+  tapping or activating it without dragging (less than 8px of movement) opens a
+  menu with **Nach oben** and **Nach unten**, the single-pointer alternative to
+  dragging (#382). While dragging (#384), a lifted copy of the card follows the
+  finger, its slot stays as a dashed placeholder and the other cards make room by
+  transform; a neighbour is passed once the pointer reaches 5 % into it, with a
+  small hysteresis on reversal. Order, starting seats and the unsaved-changes guard
+  change only on a valid release inside the list, followed by a short landing
+  (none under reduced motion). Releasing outside the list, Escape, a cancelled
+  pointer, leaving the page or window, resizing and saving cancel the drag and keep
+  the order. Within 80px of the visible viewport edge the page scrolls (up to
+  480px/s) while the card stays under the finger. Reordering changes starting
+  seats only. Former members can keep
   only their exact recorded pair.
 - **Results:** every complete card has one result row below its summary. Without a
   winner, WIN cards show **Sieger des Spiels**; the winner shows a trophy with

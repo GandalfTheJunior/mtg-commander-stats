@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Stack } from '@mui/material'
+import { Box, Stack, Typography, useMediaQuery } from '@mui/material'
 import { fn } from 'storybook/test'
 import type { MagicColor } from '../decks/api'
 import type { DeckSelection } from './api'
 import { PlayerSeatCard, type PlayerSeatCardProps } from './PlayerSeatCard'
+import { seatSlotSx, useSeatDrag } from './useSeatDrag'
 import { savedCommander } from '../../test/commanderFixtures'
 
 const uid = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`
@@ -85,23 +86,56 @@ export const TwoCommandersCompanion: Story = {
 
 export const Busy: Story = { args: { busy: true, expanded: true } }
 
-/** Several seats as the editor stacks them; each toggle works, so collapse and expand animate here. */
+/**
+ * Several seats stacked like the editor, wired to the editor's drag hook (#384): drag a grip for the lifted
+ * overlay, transform preview, 5 % thresholds, commit on drop and landing; near the frame edge the page scrolls.
+ * Tapping a grip opens the move menu, arrow keys move by one seat, and each toggle animates its card.
+ */
 export const SeatList: Story = {
-  name: 'Seat list (interactive toggle)',
+  name: 'Seat list (drag, menu, toggle)',
   render: args => <SeatListDemo {...args} />,
 }
 
+const seatList: Partial<PlayerSeatCardProps>[] = [
+  { seatKey: 1, name: 'Ada', deck: atraxa },
+  { seatKey: 2, name: 'Linus', deck: krenko },
+  { seatKey: 3, name: 'Margaret', deck: deck(4, 'Blue Farm', ['Tymna the Weaver', 'Thrasios, Triton Hero'], ['W', 'U', 'B', 'G']) },
+  { seatKey: 4, name: 'Grace', deck: withCompanion(deck(5, 'Spell Slinger', ['Kraum, Ludevic’s Opus', 'Tymna the Weaver'], ['W', 'U', 'B', 'R'])) },
+  { seatKey: 5, name: 'Alan', deck: deck(6, 'Elf Ball', ['Marwyn, the Nurturer'], ['G']) },
+]
+
 function SeatListDemo(args: PlayerSeatCardProps) {
+  const [order, setOrder] = useState(seatList.map(seat => seat.seatKey!))
   const [open, setOpen] = useState<Record<number, boolean>>({ 2: true })
-  const seats: Partial<PlayerSeatCardProps>[] = [
-    { seatKey: 1, name: 'Ada', deck: atraxa, result: { mode: 'WIN', draft: { win: 1 }, count: 3, hasWinner: true } },
-    { seatKey: 2, name: 'Linus', deck: krenko, result: { mode: 'WIN', draft: {}, count: 3, hasWinner: true } },
-    { seatKey: 3, name: 'Margaret', deck: deck(4, 'Blue Farm', ['Tymna the Weaver', 'Thrasios, Triton Hero'], ['W', 'U', 'B', 'G']),
-      result: { mode: 'WIN', draft: {}, count: 3, hasWinner: true } },
-  ]
+  const [message, setMessage] = useState('')
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const nameOf = (key: number) => seatList.find(seat => seat.seatKey === key)!.name
+  const reorder = (next: number[], key: number) => { setOrder(next); setMessage(`${nameOf(key)} an Position ${next.indexOf(key) + 1} verschoben.`) }
+  const move = (key: number, target: number) => {
+    if (target < 0 || target >= order.length) return
+    const next = order.filter(candidate => candidate !== key)
+    next.splice(target, 0, key)
+    reorder(next, key)
+  }
+  const { attachList, attachSlot, slotStyle, placeholder, grip, overlay } = useSeatDrag({ order, busy: args.busy, reduced, announce: setMessage, onCommit: reorder })
   return <>
-    {seats.map((seat, index) => <PlayerSeatCard key={seat.seatKey} {...args} {...seat} seatKey={seat.seatKey!} position={index + 1} count={4} startSeat={index + 1}
-      expanded={Boolean(open[seat.seatKey!])} onToggle={() => setOpen(current => ({ ...current, [seat.seatKey!]: !current[seat.seatKey!] }))} />)}
-    <PlayerSeatCard {...args} seatKey={4} position={4} count={4} name={undefined} deck={undefined} done={false} startSeat={0} />
+    <Box ref={attachList} sx={{ position: 'relative', display: 'grid', gap: 2, minWidth: 0, overflowAnchor: 'none' }}>
+      {order.map((key, index) => {
+        const seat = seatList.find(candidate => candidate.seatKey === key)!
+        return <Box key={key} ref={attachSlot(key)} data-seat-placeholder={placeholder(key) || undefined} style={slotStyle(key)} sx={seatSlotSx}>
+          <PlayerSeatCard {...args} {...seat} seatKey={key} position={index + 1} count={order.length} startSeat={index + 1}
+            result={{ mode: 'WIN', draft: key === 1 ? { win: 1 } : {}, count: order.length, hasWinner: true }}
+            expanded={Boolean(open[key])} onToggle={() => setOpen(current => ({ ...current, [key]: !current[key] }))}
+            onMoveUp={() => move(key, index - 1)} onMoveDown={() => move(key, index + 1)}
+            grip={{ ...grip(key), onKeyDown: event => {
+              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+              event.preventDefault()
+              move(key, index + (event.key === 'ArrowUp' ? -1 : 1))
+            } }} />
+        </Box>
+      })}
+    </Box>
+    {overlay}
+    <Typography role="status" variant="body2" sx={{ color: 'text.secondary', minHeight: 20 }}>{message}</Typography>
   </>
 }
