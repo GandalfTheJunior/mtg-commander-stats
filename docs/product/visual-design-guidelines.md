@@ -152,7 +152,8 @@ the parchment player cards visibly lie and move on a table.
 - **Adopted:** the original local walnut texture with its even 8% dark glaze,
   one `cover` image without tiling, behind the whole page below the app header
   and across the full window width; the content column stays centered on it.
-- **Still table:** the backdrop does not scroll; content moves over it.
+- **Scrolling:** #392 approved a still table; a variant whose table scrolls
+  with the page is under PO comparison on its own branch and not approved yet.
 - **Unchanged:** app header, parchment cards, wax seals, the dark date/outcome
   cards, alerts, pickers and drag and drop. Adapting the form cards to the wood
   is a separate, not yet specified redesign.

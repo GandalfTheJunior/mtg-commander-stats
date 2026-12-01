@@ -1,30 +1,35 @@
 import Box from '@mui/material/Box'
 import GlobalStyles from '@mui/material/GlobalStyles'
-import walnut from './wood/walnut.webp'
+import walnutTile from './wood/walnut-tile.webp'
 
-// The layer overhangs the viewport so it still covers the area behind Safari's
-// translucent toolbars and while those toolbars collapse or expand.
-const OVERHANG = '20vh'
+// Variant: the table scrolls with the page. The tile is the walnut texture stacked on
+// its vertically mirrored copy, so it repeats downwards without a visible seam. Each half
+// is at least one viewport tall (as in the still variant) and at least as wide as the window.
+const TILE = 'max(100vw, 200vh)'
+const TILE_LVH = 'max(100vw, 200lvh)'
 
 /**
- * Still walnut table behind the game editor page (#392), approved for that page only.
+ * Walnut table behind the game editor page (#392), approved for that page only.
  *
- * A fixed layer one step below the page content: it does not scroll, so the parchment
- * cards move over a resting table. `background-attachment: fixed` is avoided because
- * iOS Safari ignores it. The layer is decorative and takes no pointer or touch input.
- * The app shell makes its own background transparent while this layer is present, and
- * the document background takes the wood base colour, which Safari uses for the status
- * bar, toolbar and overscroll areas instead of the legacy light page colour.
+ * The texture is the document (`:root`) background, so it scrolls with the content,
+ * covers the whole page height and the overscroll areas, and Safari tints its status bar
+ * and toolbar areas with the wood base colour instead of the legacy light page colour.
+ * The empty marker element lets the app shell drop its own background while this page
+ * is shown; the styles are removed again when the page unmounts.
  */
 export function WoodBackdrop() {
   return <>
-    <GlobalStyles styles={theme => ({ ':root': { backgroundColor: theme.palette.wood.base } })} />
-    <Box aria-hidden="true" data-wood-backdrop="" sx={theme => ({
-      position: 'fixed', top: `-${OVERHANG}`, left: 0, width: '100%', height: `calc(100vh + 2 * ${OVERHANG})`,
-      zIndex: -1, pointerEvents: 'none',
-      '@supports (height: 100lvh)': { height: `calc(100lvh + 2 * ${OVERHANG})` },
-      // The wood base colour shows until the texture has loaded.
-      background: `linear-gradient(${theme.palette.wood.glaze}, ${theme.palette.wood.glaze}), url("${walnut}") center / cover no-repeat ${theme.palette.wood.base}`,
-    })} />
+    <GlobalStyles styles={theme => {
+      const glaze = `linear-gradient(${theme.palette.wood.glaze}, ${theme.palette.wood.glaze})`
+      const wood = (size: string) => `${glaze}, url("${walnutTile}") center top / ${size} repeat-y ${theme.palette.wood.base}`
+      return {
+        ':root': {
+          backgroundColor: theme.palette.wood.base,
+          background: wood(TILE),
+          '@supports (height: 100lvh)': { background: wood(TILE_LVH) },
+        },
+      }
+    }} />
+    <Box aria-hidden="true" data-wood-backdrop="" sx={{ display: 'none' }} />
   </>
 }

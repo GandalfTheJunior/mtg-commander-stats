@@ -122,18 +122,18 @@ surfaces without a PO decision.
 `palette.wood` holds the walnut table behind the game editor page only (#392,
 see the
 [visual design guidelines](../product/visual-design-guidelines.md#approved-wood-table-backdrop-in-the-game-editor)).
-`WoodBackdrop` (`frontend/src/features/games/`) paints the texture
-`wood/walnut.webp` under an even `glaze` on a fixed, decorative layer
-(`z-index: -1`, no pointer events), so it stays still while the page scrolls;
-`background-attachment: fixed` is avoided because iOS Safari ignores it. The
-layer overhangs the large viewport by 20vh at the top and bottom, so it also
-covers the area behind Safari's translucent toolbars while they collapse or
-expand. `base` shows until the texture has loaded. While the layer is mounted,
-it also sets the document (`:root`) background to `base`: Safari paints the
-status bar, toolbar and overscroll areas with that colour, which otherwise is
-the legacy light page colour from `index.css`. The app shell's root drops its
-own `background.default` through a `:has([data-wood-backdrop])` rule; the
-header and navigation keep their opaque `background.paper`. Do not reuse `wood` on other pages without a PO decision.
+`WoodBackdrop` (`frontend/src/features/games/`) sets the document (`:root`)
+background to the texture `wood/walnut-tile.webp` under an even `glaze`, so the
+table scrolls with the page, covers its full height and the overscroll areas,
+and Safari tints its status bar and toolbar areas with the wood rather than the
+legacy light page colour from `index.css`. The tile is the original walnut
+texture stacked on its vertically mirrored copy, so it repeats downwards without
+a seam; each half is at least one large viewport tall and the tile at least as
+wide as the window. `base` shows until the texture has loaded. The styles are
+global only while the page is mounted. An empty `data-wood-backdrop` marker lets
+the app shell's root drop its own `background.default` through a
+`:has([data-wood-backdrop])` rule; the header and navigation keep their opaque
+`background.paper`. Do not reuse `wood` on other pages without a PO decision.
 
 Text and focus outlines that sit directly on the wood use the regular dark-theme
 tokens. Measured with the WCAG formula over every pixel of the decoded texture
