@@ -1156,3 +1156,51 @@ the environment's HTTP 403 domain policy; CI supplies that engine's checks.
 Physical iPhone Safari, VoiceOver, thermal performance and PO preference remain
 human review steps. Neither passing CI nor merging an experiment selects a
 production design.
+
+## Worn wood table study
+
+A Storybook study (`Experiments/Wood table`) for the PO's request to make the
+game editor's walnut backdrop read more like a table top: lightly worn, with a
+few knots, no board joints. It compares three variants behind the editor's
+heading and parchment seat cards, on a page taller than the window so the table
+can be scrolled:
+
+| Story | Backdrop |
+| --- | --- |
+| Current walnut | The production tile and scale from #392, unchanged |
+| Worn walnut, no light | The new worn walnut texture under the same `wood.glaze` |
+| Worn walnut, with light | The same, plus a fixed lamp light: a faint warm pool near the top of the window and a darker falloff towards its edges |
+
+Nothing here changes the production `WoodBackdrop`; adopting a variant needs a
+PO decision recorded in the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-wood-table-backdrop-in-the-game-editor).
+
+`wood-table/worn-walnut.webp` is original procedural artwork: 2048×2048 pixels,
+93,520 bytes. The PO's three reference photos were only looked at for character
+(light wear, knots, warm horizontal grain); no reference pixels are used, and
+one of them is a watermarked stock photo that must not be redistributed. The
+source is `tools/ui/generate-table-wood.py` (seed 2026); run
+`python tools/ui/generate-table-wood.py` from the repository root with NumPy and
+Pillow as offline authoring tools. Every random field is built in the frequency
+domain, so the texture is periodic and repeats downwards without a seam and
+without the mirrored copy the production tile needs. It contains warped fibres,
+pores, growth lines, a slow patina, a few slightly rubbed areas, three knots with
+the grain parting around them, fine scratches mostly along the grain, and some
+small nicks and dents.
+
+The worn texture is drawn at `max(100vw, 1200px)` wide (about 1.7 texture pixels
+per CSS pixel on a phone), sharper than the production scale. The knots sit
+where the page leaves wood visible at that scale: one beside the heading on
+every width, two in the desktop side margins. The lamp light is a
+`position: fixed` layer at `z-index: -1`, between the root background and the
+content, so it stays in place while the table scrolls.
+
+WCAG contrast against the lightest decoded texture pixel, with the glaze and,
+for the lit variant, the full strength of the warm pool applied (the falloff
+only darkens):
+
+| Token on wood | Worn, no light | Worn, with light |
+| --- | ---: | ---: |
+| `text.primary` | 7.64:1 | 7.02:1 |
+| `text.secondary` | 5.02:1 | 4.61:1 |
+| Focus outline `interaction.focus` | 4.81:1 | 4.42:1 |
