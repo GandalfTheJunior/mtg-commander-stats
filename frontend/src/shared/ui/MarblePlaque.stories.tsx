@@ -14,7 +14,7 @@ import walnut from '../../features/games/wood/walnut-tile.webp'
 /**
  * Marble plaque trial for the game editor's "Spieldatum" and "Spielausgang" tiles; not
  * approved for production. Shown on the walnut table with the editor's controls, in the
- * three candidate stones after the PO's references.
+ * three candidate stones after the PO's references; the PO chose cream with gold veins.
  */
 const table = `linear-gradient(#160b0814, #160b0814), url("${walnut}") center top / max(100vw, 200vh) repeat-y #46281c`
 
@@ -56,15 +56,15 @@ const meta = {
   decorators: [Story => <Box lang="de" sx={{ minHeight: '100vh', background: table, p: 2, boxSizing: 'border-box' }}>
     <Box sx={{ maxWidth: 720, mx: 'auto' }}><Story /></Box>
   </Box>],
-  args: { tone: 'white' },
+  args: { tone: 'cream' },
   argTypes: { tone: { control: 'inline-radio', options: ['white', 'cream', 'greige'] } },
 } satisfies Meta<typeof EditorTiles>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** White stone with grey veins (references 1 and 3); used in the app trial. */
-export const White: Story = {}
+/** Cream stone with gold veins (reference 2); the PO's choice, used in the app trial. */
+export const Cream: Story = {}
 
 /** The three candidate stones one above the other. */
 export const Tones: Story = {

@@ -26,7 +26,7 @@ export const marbles: Record<MarbleTone, MarblePalette> = {
   greige: { light: '#E6E1D8', base: '#D3CBBE', shade: '#B9AE9E', vein: '#F2EBDD', fineVein: '#8F8474', cloud: '#A79A88', highlight: '#F7F3EC', groove: '#7F7466', engraving: '#2B241D' },
 }
 
-export const marble = marbles.white
+export const marble = marbles.cream
 
 /** Serif heading cut into the stone: dark recess with a lit lower edge. */
 export const engravedFor = (stone: MarblePalette) => ({

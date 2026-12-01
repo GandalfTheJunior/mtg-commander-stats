@@ -395,7 +395,7 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
       <Typography component="p" variant="h6">{group.name}</Typography>
     </Box>
     {/* Trial: marble plaques on the wood table (after the gold plaque experiment); not yet approved. */}
-    <MarblePlaque>
+    <MarblePlaque tone="cream">
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
       <Typography component="label" htmlFor="game-played-on" sx={{ ...engravedFor(marble), fontSize: '1.2rem' }}>Spieldatum</Typography>
       <Box sx={{ textAlign: 'right' }}>
@@ -409,7 +409,7 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
       </Box>
     </Box>
     </MarblePlaque>
-    <MarblePlaque>
+    <MarblePlaque tone="cream">
     <Box component="fieldset" sx={{ p: 0, m: 0, border: 'none', display: 'grid', gap: 1.5, minWidth: 0 }}>
       <Typography component="legend" sx={{ ...engravedFor(marble), fontSize: '1.2rem', float: 'left', mb: 1.5, p: 0 }}>Spielausgang</Typography>
       <ToggleButtonGroup exclusive fullWidth value={mode === 'DRAW' ? 'DRAW' : 'WIN'} disabled={busy} aria-label="Spielausgang"

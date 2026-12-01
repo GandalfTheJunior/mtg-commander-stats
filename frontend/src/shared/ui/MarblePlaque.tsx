@@ -63,7 +63,7 @@ const layer = (d: number, background: string): SxProps<Theme> => ({
   position: 'absolute', inset: `${d}px`, background, pointerEvents: 'none', mask: concave(CORNER, d), WebkitMask: concave(CORNER, d),
 })
 
-export function MarblePlaque({ tone = 'white', children, sx }: { tone?: MarbleTone; children: ReactNode; sx?: SxProps<Theme> }) {
+export function MarblePlaque({ tone = 'cream', children, sx }: { tone?: MarbleTone; children: ReactNode; sx?: SxProps<Theme> }) {
   const m = marbles[tone], surface = stone(m)
   return <Box sx={[{
     position: 'relative', isolation: 'isolate', color: m.engraving,
