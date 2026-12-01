@@ -10,6 +10,7 @@ declare module '@mui/material/styles' {
     parchment: Parchment
     wax: Wax
     wood: Wood
+    marble: Marble
     interaction: {
       border: string
       focus: string
@@ -23,6 +24,7 @@ declare module '@mui/material/styles' {
     parchment?: Parchment
     wax?: Wax
     wood?: Wood
+    marble?: Marble
     interaction?: Palette['interaction']
   }
   interface TypographyVariants {
@@ -143,6 +145,44 @@ const wood: Wood = {
   glaze: '#160B0814',
 }
 
+/**
+ * Cream marble with gold veins (#395), approved only for the game editor's date and outcome plaques.
+ * `light`/`base`/`shade` shade the stone from the lit upper left; `vein`/`fineVein`/`cloud` draw
+ * its pattern; `highlight`/`groove` cut the frame. Controls sit in dark `well`s with `wellText`;
+ * `engraving` colours the serif headings, `focus` the focus outline and `error` messages on the stone.
+ */
+export type Marble = {
+  light: string
+  base: string
+  shade: string
+  vein: string
+  fineVein: string
+  cloud: string
+  highlight: string
+  groove: string
+  engraving: string
+  well: string
+  wellText: string
+  focus: string
+  error: string
+}
+
+const marble: Marble = {
+  light: '#F6EFE6',
+  base: '#E7DACB',
+  shade: '#CDBBA8',
+  vein: '#B0864A',
+  fineVein: '#8E7560',
+  cloud: '#B8A08A',
+  highlight: '#FFFBF4',
+  groove: '#8C7660',
+  engraving: '#33261B',
+  well: '#2B2722',
+  wellText: '#F4EBDF',
+  focus: '#2B2722',
+  error: '#7E1B17',
+}
+
 // Keep product colors here. Screens consume semantic theme tokens through sx.
 export const appTheme = createTheme({
   palette: {
@@ -151,6 +191,7 @@ export const appTheme = createTheme({
     parchment,
     wax,
     wood,
+    marble,
     contrastThreshold: 4.5,
     background: { default: '#19171B', paper: '#29242A', raised: '#342A31' },
     primary: { main: '#854358', light: '#C98C9F', dark: '#71364A', contrastText: '#F4EBDF' },

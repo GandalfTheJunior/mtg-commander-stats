@@ -43,7 +43,8 @@ Preserve the already agreed and implemented [shared visual system](frontend-rede
 the warm dark palette with burgundy and muted gold; readable cream text;
 modern system sans-serif for controls with restrained serif wordmark;
 8px spacing, modest rounding, touch-friendly controls, visible focus and
-semantically distinguishable states. Use semantic tokens from
+semantically distinguishable states. (Scoped exception: engraved serif headings
+on the game editor's marble plaques, see below.) Use semantic tokens from
 `frontend/src/theme/theme.ts` instead of hard-coded new colors. Follow the
 [theme guidance](../development/frontend-theme.md) for component states and
 contrast checks.
@@ -74,7 +75,7 @@ The specific **wood backdrop / parchment foreground** interpretation in the
 is a Playground experiment. This high-level direction approves no material,
 texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
-buttons and the wood backdrop, each for the game editor only.
+buttons, the wood backdrop and the marble plaques, each for the game editor only.
 
 ## Approved: parchment player cards in the game editor
 
@@ -171,6 +172,35 @@ the parchment player cards visibly lie and move on a table.
 
 Colors come from the `wood` palette entry described in the
 [theme guidance](../development/frontend-theme.md#wood-backdrop).
+
+## Approved: marble plaques in the game editor
+
+The PO designed this element from scratch together with the agent and approved
+it for **two sections only**: "Spieldatum" and "Spielausgang" in the game editor
+("Spiel erfassen" / "Spiel bearbeiten"), implemented in
+[#395](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/395).
+They replace the dark form cards and lie on the wood table.
+
+- **Adopted:** two separate plaques of polished **cream marble with gold veins**
+  (finer taupe veins, soft clouding, sheen from the upper left), with concave
+  corners and a stepped double frame cut into the stone, casting a shadow on
+  the table. Drawn with CSS and SVG noise; no images.
+- **Engraving:** the headings "Spieldatum" and "Spielausgang" and the label
+  "Alternative Siegbedingung" are engraved in a serif (Georgia stack): a dark
+  recess with a lit lower edge. This is a scoped exception to the system
+  sans-serif rule; all controls keep the system sans-serif.
+- **Controls:** date field, outcome toggle and switch sit in dark recessed
+  wells with cream text. The selected outcome is a raised, polished stone key
+  with engraved, underlined text. Focus uses a dark outline on the stone;
+  "Spieldatum unbekannt" uses the engraving colour and date errors dark red.
+- **Rejected during design:** a riveted straight plate, and gold, brass,
+  yellow-gold and bronze (too close to the parchment cards); white and greige
+  marble were not chosen.
+- **Not approved:** marble, plaques or engraved serif text on any other
+  element or screen. Each needs its own PO decision.
+
+Colors come from the `marble` palette entry described in the
+[theme guidance](../development/frontend-theme.md#marble-plaques).
 
 ## Exploration: not yet binding
 
