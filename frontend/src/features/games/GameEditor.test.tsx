@@ -49,6 +49,18 @@ test('a new group-scoped game starts with today, Sieg, alternate off and four em
   expect(pickerOpen('Gruppenmitglied auswählen')).not.toBeInTheDocument()
 })
 
+test('date and outcome sit on marble plaques with their labels and controls intact (#395)', () => {
+  pinClock(); gameApi(); show()
+  const date = screen.getByLabelText('Spieldatum')
+  // The fieldset and the toggle group are both named "Spielausgang"; the fieldset is the outer one.
+  const outcome = screen.getAllByRole('group', { name: 'Spielausgang' }).find(group => group.tagName === 'FIELDSET')!
+  expect(date.closest('[data-marble-plaque]')).not.toBeNull()
+  expect(outcome.closest('[data-marble-plaque]')).not.toBeNull()
+  expect(date.closest('[data-marble-plaque]')).not.toBe(outcome.closest('[data-marble-plaque]'))
+  expect(within(outcome).getByRole('button', { name: 'Sieg' })).toHaveAttribute('aria-pressed', 'true')
+  expect(within(outcome).getByRole('switch', { name: 'Alternative Siegbedingung' })).not.toBeChecked()
+})
+
 test.each([2, 3, 4, 5, 6])('%s participants chain member and deck pickers and submit seats, date and winner-only', async count => {
   pinClock()
   const api = gameApi()

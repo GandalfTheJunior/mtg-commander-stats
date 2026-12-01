@@ -145,6 +145,35 @@ with the glaze applied (lightest grain relative luminance 0.0457, darkest 0.0059
 | `text.secondary` (overline, count, reorder hint, player-limit hint) | 6.11 / 10.47:1 |
 | Focus outline `interaction.focus` | 5.86 / 10.04:1 |
 
+## Marble plaques
+
+`palette.marble` holds the cream marble with gold veins of `MarblePlaque`
+(`frontend/src/shared/ui/`), approved only for the game editor's date and
+outcome sections (#395, see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-marble-plaques-in-the-game-editor)).
+`light`, `base` and `shade` shade the stone from the lit upper left; `vein`,
+`fineVein` and `cloud` colour the pattern drawn with SVG noise; `highlight`
+and `groove` cut the stepped frame. Content styles live in `marblePlaqueSx.ts`:
+`engraved` (serif text in `engraving` with a lit lower edge), controls in dark
+`well`s with `wellText`, the raised selected toggle key, the switch, `error`
+for validation messages and the dark `focus` outline, which the plaque applies
+to everything focused inside it. Disabled controls dim to 60% opacity. Do not
+reuse `marble` on other elements without a PO decision.
+
+Measured with the WCAG formula over every pixel of the rendered stone inside
+both plaques at 320, 375 and 1280px, veins included (relative luminance
+0.501 to 0.910):
+
+| Token pair | Ratio (darkest / lightest stone) |
+| --- | ---: |
+| `engraving` on stone | 7.68 / 13.39:1 |
+| `error` on stone | 5.36 / 9.34:1 |
+| `focus` outline on stone | 7.78 / 13.56:1 |
+| `well` against the stone (control boundary) | 7.78 / 13.56:1 |
+| `wellText` on `well` | 12.57:1 |
+| Selected key (`light` / `base` / `shade`) against `well` | 13.00 / 10.80 / 7.96:1 |
+| `engraving` on the selected key (`shade`, darkest end) | 7.86:1 |
+
 ## Coexistence and fixture
 
 There is deliberately **no CssBaseline or global theme reset**. Emotion retains
