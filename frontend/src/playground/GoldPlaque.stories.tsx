@@ -8,7 +8,7 @@ import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { GoldPlaque, type PlaqueShape } from './GoldPlaque'
-import { engraved, gold } from './goldPlaqueStyle'
+import { engravedFor, golds, type GoldTone } from './goldPlaqueStyle'
 import walnut from './mana-walnut.webp'
 
 /**
@@ -22,7 +22,7 @@ const table = `linear-gradient(#160b0814, #160b0814), url("${walnut}") center / 
 // A dark well cut into the plate, holding a control with cream text.
 const well = {
   bgcolor: '#2A1D0Ce6',
-  boxShadow: `inset 0 2px 3px #000a, 0 1px 0 ${gold.highlight}80`,
+  boxShadow: 'inset 0 2px 3px #000a, 0 1px 0 #f3dda480',
   color: '#F4EBDF',
 }
 
@@ -34,7 +34,7 @@ const dateField = {
   '& input': { minHeight: 32, color: '#F4EBDF', colorScheme: 'dark' },
 }
 
-const toggles = {
+const togglesFor = (gold: (typeof golds)[GoldTone]) => ({
   ...well, borderRadius: '8px', p: '3px', gap: '3px',
   '& .MuiToggleButton-root': {
     minHeight: 46, px: 1, border: 0, borderRadius: '6px !important', textTransform: 'none', fontWeight: 600,
@@ -47,27 +47,28 @@ const toggles = {
     boxShadow: `0 1px 2px #000a, inset 0 1px 0 #fff8`,
     textShadow: `0 1px 0 ${gold.highlight}`,
   },
-}
+})
 
-const switchSx = {
+const switchFor = (gold: (typeof golds)[GoldTone]) => ({
   '& .MuiSwitch-track': { ...well, opacity: '1 !important' },
   '& .MuiSwitch-thumb': { bgcolor: gold.highlight, boxShadow: '0 1px 2px #000a' },
   '& .Mui-checked + .MuiSwitch-track': { bgcolor: `${gold.deep} !important` },
   '& .Mui-focusVisible .MuiSwitch-thumb': focus,
-}
+})
 
-function EditorTiles({ shape }: { shape: PlaqueShape }) {
+function EditorTiles({ shape, tone = 'brass' }: { shape: PlaqueShape; tone?: GoldTone }) {
+  const gold = golds[tone], engraved = engravedFor(gold), toggles = togglesFor(gold), switchSx = switchFor(gold)
   const [date, setDate] = useState('2026-12-01')
   const [result, setResult] = useState<'WIN' | 'DRAW'>('WIN')
   const [alternate, setAlternate] = useState(false)
   return <Box sx={{ display: 'grid', gap: 2.5 }}>
-    <GoldPlaque shape={shape}>
+    <GoldPlaque shape={shape} tone={tone}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
-        <Typography component="label" htmlFor={`date-${shape}`} sx={{ ...engraved, fontSize: '1.2rem' }}>Spieldatum</Typography>
-        <TextField id={`date-${shape}`} type="date" size="small" value={date} onChange={event => setDate(event.target.value)} sx={dateField} />
+        <Typography component="label" htmlFor={`date-${shape}-${tone}`} sx={{ ...engraved, fontSize: '1.2rem' }}>Spieldatum</Typography>
+        <TextField id={`date-${shape}-${tone}`} type="date" size="small" value={date} onChange={event => setDate(event.target.value)} sx={dateField} />
       </Box>
     </GoldPlaque>
-    <GoldPlaque shape={shape}>
+    <GoldPlaque shape={shape} tone={tone}>
       <Box component="fieldset" sx={{ border: 0, m: 0, p: 0, display: 'grid', gap: 1.5, minWidth: 0 }}>
         <Typography component="legend" sx={{ ...engraved, fontSize: '1.2rem', mb: 1.5, p: 0, float: 'left' }}>Spielausgang</Typography>
         <ToggleButtonGroup exclusive fullWidth value={result} aria-label="Spielausgang" sx={{ ...toggles, clear: 'both' }}
@@ -92,18 +93,31 @@ const meta = {
   decorators: [Story => <Box lang="de" sx={{ minHeight: '100vh', background: table, p: 2, boxSizing: 'border-box' }}>
     <Box sx={{ maxWidth: 720, mx: 'auto' }}><Story /></Box>
   </Box>],
-  args: { shape: 'riveted' },
-  argTypes: { shape: { control: 'inline-radio', options: ['riveted', 'ornate'] } },
+  args: { shape: 'ornate', tone: 'brass' },
+  argTypes: {
+    shape: { control: 'inline-radio', options: ['riveted', 'ornate'] },
+    tone: { control: 'inline-radio', options: ['brass', 'yellow', 'bronze'] },
+  },
 } satisfies Meta<typeof EditorTiles>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Straight plate with a raised rim, one groove and four rivets (reference 1). */
-export const Riveted: Story = {}
+/** Concave corners with a stepped double frame (references 2–4); the shape the PO chose. */
+export const Ornate: Story = {}
 
-/** Concave corners with a stepped double frame (references 2–4). */
-export const Ornate: Story = { args: { shape: 'ornate' } }
+/** Straight plate with a raised rim, one groove and four rivets (reference 1); not chosen. */
+export const Riveted: Story = { args: { shape: 'riveted' } }
+
+/** The chosen ornate shape in the three candidate gold tones, for choosing the colour. */
+export const Tones: Story = {
+  render: () => <Box sx={{ display: 'grid', gap: 4 }}>
+    {(['brass', 'yellow', 'bronze'] as const).map(tone => <Box key={tone}>
+      <Typography variant="overline" component="p" sx={{ color: '#F4EBDF', mb: 1 }}>{{ brass: 'Brass (first draft)', yellow: 'Yellow gold', bronze: 'Bronze' }[tone]}</Typography>
+      <EditorTiles shape="ornate" tone={tone} />
+    </Box>)}
+  </Box>,
+}
 
 /** Both shapes one above the other, for a direct comparison on the phone. */
 export const Comparison: Story = {
