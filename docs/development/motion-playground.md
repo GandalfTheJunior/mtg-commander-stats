@@ -299,40 +299,21 @@ every finish/interruption/unmount path.
 
 ### Repeatable browser verification
 
-Test-only `@playwright/test` is pinned in the lockfile. From `frontend/`:
+**The Playground experiments are no longer covered by browser tests** (#397,
+PO decision of 2026-12-01). The Playwright specs that exercised `/dev/lounge.html`
+and `/dev/theme.html` (`commander-art`, `firelight`, `firelight-performance`,
+`hall`, `hall-online`, `landing`, `mana`, `mana-materials`, `parchment`,
+`pointer-threshold`, `stone-wall` and `wax-seal`) were removed, and CI no longer
+publishes `playground-browser-evidence-*` artifacts. The Playground's Vitest unit
+tests (`npm test -- src/playground`) remain. Production browser tests and their CI
+jobs are described under
+[browser tests in CI](testing.md#browser-tests-in-ci).
 
-```sh
-npm ci
-npx playwright install --with-deps chromium webkit
-npm run test:browser
-```
-
-`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium` can use a locally installed
-Chromium. Dedicated CI matrix jobs run Chromium and WebKit with real browser layout,
-requestAnimationFrame and Web Animations. The test harness does not pause, seek
-or mock them; it observes the production frame-driven clock.
-CI uses the matching official Playwright container with preinstalled browsers/OS
-libraries, avoiding the observed ~53-minute Ubuntu apt-mirror delay. Each engine
-keeps one test worker and the existing 15-minute job bound. Running engines in
-separate jobs avoids exhausting that bound with the expanded 128-case combined
-suite; no test, assertion or timeout is relaxed. Each uploads HTML reports,
-frame-position JSON, failure traces/screenshots and videos as
-`playground-browser-evidence-chromium` or `playground-browser-evidence-webkit`
-(14-day retention). Browser tests are separate from
-Vitest and included in lint/typecheck. Existing frontend/backend checks still apply.
-
-The suite checks upward/downward edge scrolling, unequal heights, exact release
-pose, surrounding-card continuity across DOM reorder and intermediate movement,
-unchanged insertion, stale pointer cancellation, scrolling during landing,
-rapid consecutive drags, an actual 180ms main-thread stall, outside/Escape rollback, native keyboard focus and
-reduced motion. Chromium additionally uses continuous native CDP touch input;
-WebKit runs the pointer/layout cases. The upward-edge setup wait derives from
-measured travel at the 270px/s edge ramp, allowing two travel periods plus 2s
-for cold WebKit rendering/poll overhead; the default 5s expired just before the
-list reached the edge in a recorded run. Landing position assertions are unchanged. Final-coordinate and stale-cancel scenarios
-synthesize only their terminal input; animation/layout remain native. This is not
-physical iPhone evidence. Local WebKit download was blocked by the session's
-network allowlist; GitHub's browser job provides the separate WebKit run.
+Verification notes in this document that name `e2e/*.pw.ts` commands, browser
+CI jobs or `playground-browser-evidence` artifacts record how each experiment was
+checked at the time. They are historical: the specs remain available in Git
+history before #397, but they are not maintained or run. Physical-device and PO
+visual review steps below are unaffected.
 
 ### Physical iPhone Safari acceptance
 
@@ -1116,6 +1097,11 @@ is also cream for contrast against wood. Data, sorting, exact values, 605ms
 motion, bubbles and reduced-motion behavior are unchanged.
 
 ### Reproducing the visual comparison
+
+Historical: `mana.pw.ts` and `mana-materials.pw.ts` were removed in #397 and CI
+no longer checks out the comparison history. The steps below describe how the
+comparison was produced at the time; see
+[repeatable browser verification](#repeatable-browser-verification).
 
 From `frontend/`, with the merged reference available in Git history:
 

@@ -129,17 +129,21 @@ jobs:
       - name: Smoke-check Docker Compose discovery without a daemon
         run: node tools/demo/compose-smoke.mjs
 
-  playground-browser:
-    name: playground browser (${{ matrix.browser }})
+  browser:
+    name: browser (${{ matrix.browser }}, ${{ matrix.shard }}/2)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
-    # Keep one test worker per engine; isolate engines to fit the existing bound.
+    # Every engine runs as two shards, each with one test worker: timing-,
+    # animation- and pixel-sensitive tests must not run in parallel. Sharding,
+    # not a higher limit, keeps a job bounded as browser tests are added; when
+    # a shard approaches this limit, add a shard instead of raising it.
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        shard: [1, 2]
     # Match the pinned test package; browsers/OS libraries are preinstalled.
     # Avoid apt mirror stalls in playwright install --with-deps.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -148,25 +152,17 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-        with:
-          # The Mana A/B capture reads the exact merged #181 CSS from history.
-          fetch-depth: 0
-      - name: Trust browser checkout and verify comparison history
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git show 2e83ab5940bb865951132aeaa1969fc34a2dad42:frontend/src/playground/mana.css > /dev/null
-          git diff --exit-code
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm run test:browser -- --project=${{ matrix.browser }}
+      - run: npm run test:browser -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playground-browser-evidence-${{ matrix.browser }}
+          name: browser-evidence-${{ matrix.browser }}-${{ matrix.shard }}-of-2
           path: |
             frontend/playwright-report/
             frontend/test-results/
@@ -225,7 +221,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-    # Same image, history and single worker as the playground browser job.
+    # Same image and single worker as the browser job.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
     defaults:
       run:
