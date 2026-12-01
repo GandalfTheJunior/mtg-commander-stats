@@ -124,12 +124,16 @@ see the
 [visual design guidelines](../product/visual-design-guidelines.md#approved-wood-table-backdrop-in-the-game-editor)).
 `WoodBackdrop` (`frontend/src/features/games/`) paints the texture
 `wood/walnut.webp` under an even `glaze` on a fixed, decorative layer
-(`z-index: -1`, no pointer events, large-viewport height), so it stays still
-while the page scrolls; `background-attachment: fixed` is avoided because iOS
-Safari ignores it. `base` shows until the texture has loaded. While the layer is
-present, the app shell's root drops its own `background.default` through a
-`:has([data-wood-backdrop])` rule; the header and navigation keep their opaque
-`background.paper`. Do not reuse `wood` on other pages without a PO decision.
+(`z-index: -1`, no pointer events), so it stays still while the page scrolls;
+`background-attachment: fixed` is avoided because iOS Safari ignores it. The
+layer overhangs the large viewport by 20vh at the top and bottom, so it also
+covers the area behind Safari's translucent toolbars while they collapse or
+expand. `base` shows until the texture has loaded. While the layer is mounted,
+it also sets the document (`:root`) background to `base`: Safari paints the
+status bar, toolbar and overscroll areas with that colour, which otherwise is
+the legacy light page colour from `index.css`. The app shell's root drops its
+own `background.default` through a `:has([data-wood-backdrop])` rule; the
+header and navigation keep their opaque `background.paper`. Do not reuse `wood` on other pages without a PO decision.
 
 Text and focus outlines that sit directly on the wood use the regular dark-theme
 tokens. Measured with the WCAG formula over every pixel of the decoded texture
