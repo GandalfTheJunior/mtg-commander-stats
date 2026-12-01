@@ -5,6 +5,7 @@ import { ApiError } from '../../shared/http/client'
 import { getGame, saveGame, type Game, type GameInput } from './api'
 import { getGroup, type GroupDetails } from '../groups/api'
 import GameEditor from './GameEditor'
+import { WoodBackdrop } from './WoodBackdrop'
 import type { Notice } from '../../app/App'
 import { groupUnavailable, groupUrl } from '../groups/groupNavigation'
 import { gameUrl, mayManageGame } from './gamePresentation'
@@ -124,6 +125,7 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
     } finally { if (!signal.aborted) setBusy(false) }
   }
   return <Stack component="section" aria-labelledby="game-editor-heading" sx={{ gap: 2, maxWidth: 720, width: '100%', mx: 'auto', minWidth: 0 }}>
+    <WoodBackdrop />
     <Stack direction="row" sx={{ alignItems: 'center', gap: 1, pb: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
       <IconButton component={Link} to={gameId ? gameUrl(groupId, gameId) : groupUrl(groupId, 'games')} aria-label={gameId ? 'Zurück zum Spiel' : 'Zur Spielehistorie'}
         sx={{ width: 48, height: 48, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>

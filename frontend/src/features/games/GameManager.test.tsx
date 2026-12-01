@@ -45,6 +45,18 @@ test('direct new-game route verifies group and mounts the existing focused edito
   expect(screen.queryByRole('tablist', { name: 'Playgroup-Bereiche' })).not.toBeInTheDocument()
 })
 
+test('the editor page lies on the decorative wood table; leaving it restores the plain background (#392)', async () => {
+  setup([])
+  renderApp(<App />, editorPath)
+  await screen.findByRole('form', { name: 'Spiel erfassen' })
+  const backdrop = document.querySelector('[data-wood-backdrop]')
+  expect(backdrop).toHaveAttribute('aria-hidden', 'true')
+  expect(backdrop).toBeEmptyDOMElement()
+  fireEvent.click(screen.getByRole('link', { name: 'Zur Spielehistorie' }))
+  await waitFor(() => expect(screen.queryByRole('form', { name: 'Spiel erfassen' })).not.toBeInTheDocument())
+  expect(document.querySelector('[data-wood-backdrop]')).toBeNull()
+})
+
 test('confirmed save uses the selected group and returns to refreshed Games history', async () => {
   const { api } = setup([])
   api.state.statistics = statistics()

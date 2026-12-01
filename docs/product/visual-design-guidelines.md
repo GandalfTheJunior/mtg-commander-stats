@@ -71,9 +71,10 @@ not authorize production changes or a palette inversion.
 
 The specific **wood backdrop / parchment foreground** interpretation in the
 [Mana material comparison](../development/motion-playground.md#inverse-mana-material-study-182)
-is still a Playground experiment. Neither material, texture nor component has
-been approved for production by this high-level direction. The only approved
-adoptions so far are the component-scoped exceptions below.
+is a Playground experiment. This high-level direction approves no material,
+texture or component for production by itself. The only approved adoptions so
+far are the scoped exceptions below: parchment player cards, wax-seal action
+buttons and the wood backdrop, each for the game editor only.
 
 ## Approved: parchment player cards in the game editor
 
@@ -106,9 +107,9 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
   ease-out; skipped under reduced motion), and the page edge-scrolls. Only the
   behavior is adopted; Lounge lighting and materials remain unapproved.
 - **Not approved:** the mini wax-seal toggle, playground deck-mark tiles,
-  serif player names, wood backdrop, stone, firelight or any other Lounge
-  material, and parchment on any other surface or screen. Each needs its own
-  PO decision.
+  serif player names, stone, firelight or any other Lounge material, and
+  parchment on any other surface or screen. Each needs its own PO decision.
+  (The wood backdrop behind this page was approved later, see below.)
 
 Colors come from the `parchment` palette entry and the nested `parchmentTheme`
 described in the [theme guidance](../development/frontend-theme.md#parchment-surface).
@@ -139,6 +140,31 @@ adopted in [#388](https://github.com/GandalfTheJunior/mtg-commander-stats/issues
 
 Colors come from the `wax` palette entry described in the
 [theme guidance](../development/frontend-theme.md#wax-seal).
+
+## Approved: wood table backdrop in the game editor
+
+The PO approved the walnut wood backdrop from the inverse Mana material study
+(#182) as a **page backdrop for the game editor only** ("Spiel erfassen" /
+"Spiel bearbeiten"), implemented in
+[#392](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/392), so
+the parchment player cards visibly lie and move on a table.
+
+- **Adopted:** the original local walnut texture with its even 8% dark glaze,
+  one `cover` image without tiling, behind the whole page below the app header
+  and across the full window width; the content column stays centered on it.
+- **Still table:** the backdrop does not scroll; content moves over it.
+- **Unchanged:** app header, parchment cards, wax seals, the dark date/outcome
+  cards, alerts, pickers and drag and drop. Adapting the form cards to the wood
+  is a separate, not yet specified redesign.
+- **Material, not illustration:** the PO treats the texture as a surface
+  material; it is a deliberate exception to the redesign's exclusion of
+  background illustrations, limited to this page.
+- **Not approved:** wood on any other page, a wood "table top" panel,
+  wood-specific drag shadows, stone, firelight, the window or any other Lounge
+  material. Each needs its own PO decision.
+
+Colors come from the `wood` palette entry described in the
+[theme guidance](../development/frontend-theme.md#wood-backdrop).
 
 ## Exploration: not yet binding
 
