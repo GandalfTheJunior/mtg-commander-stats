@@ -2,6 +2,7 @@ package io.github.gandalfthejunior.mtgcommanderstats;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,6 +17,8 @@ class GameHistoryQueryPlanTest extends GameTestSupport {
     @Test
     void indexSupportsBoundedFirstKnownAndUnknownPagesOnLargeHistory() throws Exception {
         Fixture f = fixture();
+        // The fixture games are recorded now, so the cursor must lie after them rather than on a fixed date.
+        Instant cursor = Instant.now().plus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
         UUID source = createGame(f.creator().id(), f.groupId(), assignments(f), GameResult.DRAW, null).id();
         transactions.executeWithoutResult(status -> {
             jdbc.update("""
@@ -39,7 +42,7 @@ class GameHistoryQueryPlanTest extends GameTestSupport {
                 String sql = queryMethod.getAnnotation(Query.class).value()
                         .replace(":groupId", "'" + f.groupId() + "'::uuid")
                         .replace(":playedOn", "DATE '2026-10-10'")
-                        .replace(":recordedAt", "TIMESTAMPTZ '2026-12-01T00:00:00Z'")
+                        .replace(":recordedAt", "TIMESTAMPTZ '" + cursor + "'")
                         .replace(":id", "'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid");
                 String plan = String.join("\n", jdbc.queryForList("EXPLAIN (ANALYZE, BUFFERS) " + sql, String.class));
                 assertThat(plan).as(method).contains("games_group_play_date_history_index")
@@ -48,8 +51,8 @@ class GameHistoryQueryPlanTest extends GameTestSupport {
             }
             assertThat(games.historyStart(f.groupId())).hasSize(21);
             assertThat(games.historyKnown(f.groupId(), LocalDate.of(2026, 10, 10),
-                    Instant.parse("2026-12-01T00:00:00Z"), UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff"))).hasSize(21);
-            assertThat(games.historyUnknown(f.groupId(), Instant.parse("2026-12-01T00:00:00Z"),
+                    cursor, UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff"))).hasSize(21);
+            assertThat(games.historyUnknown(f.groupId(), cursor,
                     UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff"))).hasSize(21);
         });
     }
