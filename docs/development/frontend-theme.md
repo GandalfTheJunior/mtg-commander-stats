@@ -105,6 +105,18 @@ Measured with the WCAG formula against the darkest grain tone behind text
 | Control border `interaction.border` | 4.25 / 3.52:1 |
 | Cream on contained accent button | 8.60:1 |
 
+## Wax seal
+
+`palette.wax` holds the burgundy wax colors of `WaxSealButton`
+(`frontend/src/shared/ui/`), approved only for the game editor's add-player and
+save actions (#388, see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-wax-seal-action-buttons-in-the-game-editor)).
+The `rim*` entries are gradient stops of the rim and drips, `core*` shade the
+embossed centre and `relief` colors the symbol and the busy arc. These values
+paint a decorative graphic only; the seal carries no text. The button's focus
+outline uses the shared `interaction.focus` token. Do not reuse `wax` for other
+surfaces without a PO decision.
+
 ## Coexistence and fixture
 
 There is deliberately **no CssBaseline or global theme reset**. Emotion retains

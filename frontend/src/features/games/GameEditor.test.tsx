@@ -92,6 +92,28 @@ test('closing the picker collapses an original slot, removes an added slot, and 
   expect(screen.getAllByRole('region', { name: /^Spieler \d$/ })).toHaveLength(5)
 })
 
+test('at six players a hint explains the disabled add-player seal and disappears when a player is removed (#388)', async () => {
+  const api = gameApi()
+  const details = { ...group, members: [...group.members, ...[5, 6].map(n => ({ userId: uid(n), username: `Player ${n}`, role: 'MEMBER' as const }))] }
+  for (const n of [5, 6]) api.next(`/api/groups/${group.id}/members/${uid(n)}/decks`, () => response([deckFor(n)]))
+  show(null, details)
+  const add = () => screen.getByRole('button', { name: 'Spieler hinzufügen' })
+  expect(screen.queryByText('Maximal 6 Spieler')).not.toBeInTheDocument()
+  expect(add()).not.toHaveAttribute('aria-describedby')
+  for (const n of [5, 6]) {
+    fireEvent.click(add())
+    await selectGameMember(n, `Player ${n}`)
+    await selectGameDeck(n, deckFor(n))
+  }
+  expect(add()).toBeDisabled()
+  expect(add()).toHaveAccessibleDescription('Maximal 6 Spieler')
+  fireEvent.click(card(6).getByRole('button', { name: 'Spieler 6 bearbeiten' }))
+  fireEvent.click(card(6).getByRole('button', { name: 'Spieler 6 entfernen' }))
+  expect(add()).toBeEnabled()
+  expect(add()).not.toHaveAttribute('aria-describedby')
+  expect(screen.queryByText('Maximal 6 Spieler')).not.toBeInTheDocument()
+})
+
 test('closing the deck picker keeps the member expanded without a deck; save is blocked with field focus', async () => {
   gameApi(); const { onSubmit } = show()
   await fill(1, 2)
