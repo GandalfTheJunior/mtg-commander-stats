@@ -80,7 +80,13 @@ async function settled(page: Page) {
 async function dragToTop(page: Page, player: string) {
   // Focus restoration after a picker can still be scrolling the page: measure only once it rests.
   await settled(page)
-  const grip = (await page.getByRole('button', { name: `${player} verschieben` }).boundingBox())!
+  // A preceding edge-scrolled drop can leave the grip at or below the viewport's bottom edge, where a press
+  // misses the page and no drag starts (#399). Bring it into view and measure once the page rests again.
+  const handle = page.getByRole('button', { name: `${player} verschieben` })
+  await handle.evaluate(element => element.scrollIntoView({ block: 'center' }))
+  await settled(page)
+  const grip = (await handle.boundingBox())!
+  expect(grip.y + grip.height / 2).toBeLessThan(page.viewportSize()!.height)
   const x = grip.x + grip.width / 2
   const y = Math.max(30, (await seat(page, 1).boundingBox())!.y + 4)
   await page.mouse.move(x, grip.y + grip.height / 2)
