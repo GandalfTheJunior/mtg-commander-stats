@@ -118,10 +118,21 @@ claim an unexecuted or unsuccessful check passed. Follow the
 [workflow handoff standard](workflow.md#verification-and-handoff); required CI
 checks remain required even when local verification is limited.
 
-The development-only motion playground also has real Chromium/WebKit landing
-regressions. See [browser setup and evidence](motion-playground.md#repeatable-browser-verification)
-for commands and physical Safari acceptance checks; component mocks alone cannot
-verify animation continuity across React commits.
+### Browser tests in CI
+
+The Playwright specs in `frontend/e2e/` run in the `browser (<engine>, <n>/2)`
+jobs: each engine (Chromium, WebKit) is split into two shards with
+`--shard=<n>/2`, and every shard keeps a single worker, because timing-,
+animation- and pixel-sensitive tests must not run in parallel. Each shard
+uploads `browser-evidence-<engine>-<n>-of-2` with the HTML report, failure
+traces/screenshots and videos (14-day retention). The jobs keep a 20-minute
+limit; when a shard approaches it, add a shard rather than raising the limit.
+Locally, `npm run test:browser` runs the complete suite unsharded.
+
+The development-only motion playground is not covered by browser tests (#397);
+only its Vitest unit tests remain. Its browser verification notes in
+[motion-playground.md](motion-playground.md#repeatable-browser-verification)
+are historical.
 
 ## Quarantine for known flaky tests
 
@@ -357,7 +368,7 @@ PRs to `main` and pushes to `main` run the required `frontend` job with
 `npm run test`: the complete, uninstrumented Vitest suite, after install,
 lint and typecheck and before build. Demo tooling and Codespaces safety checks
 remain in that job. The required `backend` job (including JaCoCo), Windows
-tooling checks and Chromium/WebKit browser jobs remain unchanged. A failing
+tooling checks and Chromium/WebKit `browser` jobs remain unchanged. A failing
 test fails its job; coverage does not replace or conditionally skip these gates.
 Only [documentation-only changes](#documentation-only-changes) skip them.
 
@@ -400,7 +411,7 @@ alternatives, and function (frontend) / method (backend) coverage counts invoked
 functions/methods. Their denominators differ. JaCoCo and V8 use different language,
 compiler and instrumentation rules, so backend/frontend percentages are not
 directly comparable. A covered line or branch need not have a meaningful
-assertion. Playwright's `playground-browser` job and its evidence remain separate
+assertion. Playwright's `browser` jobs and their evidence remain separate
 and are not incorporated into Vitest coverage.
 
 The implementation PR records the first actual baseline with its commit SHA,
@@ -419,7 +430,7 @@ tooling check reads these paths; a check that starts reading one must remove
 that path from the classifier in the same change.
 
 For such a change `backend`, `frontend`, `demo tooling (Windows)` and the
-`playground browser` jobs are reported as skipped, which satisfies the required
+`browser` jobs are reported as skipped, which satisfies the required
 `backend` and `frontend` checks. Any other changed path, including workflow and
 tooling files, runs every job as before. A file moved between code and
 documentation counts as code. The gate fails open: if `changes` fails, is
