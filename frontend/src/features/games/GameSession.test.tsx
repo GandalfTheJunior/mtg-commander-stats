@@ -99,21 +99,32 @@ test.each([
   expect(screen.getByRole('heading', { name: group.name })).toBeInTheDocument()
 })
 
-test('App refreshes permanent own-deck usage after recording and retains it after game deletion', async () => {
+// Recording and deletion are separate tests: chained, the full-App flow took most of the 5 s test budget and
+// timed out on slower CI runners (#403).
+const expectGameplayLocked = () => {
+  expect(screen.getByRole('button', { name: 'Commander ändern (gesperrt)' })).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByRole('radio', { name: 'Pauper Commander' })).toHaveAttribute('aria-disabled', 'true')
+}
+
+test('App refreshes permanent own-deck usage after recording', async () => {
   setup(); render(<App />); await open(); await create()
   await goTo('Decks'); await openExistingDeck()
+  expectGameplayLocked()
   await openDeckAction('Archivieren')
   const archive = within(await screen.findByRole('dialog'))
   expect(archive.getByRole('button', { name: 'Deck archivieren' })).toBeInTheDocument()
   fireEvent.click(archive.getByRole('button', { name: 'Abbrechen' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  await open(); await screen.findByRole('article')
+})
+
+test('App retains permanent own-deck usage after game deletion', async () => {
+  const api = setup(); api.state.history = [recorded()]; api.server.deck.everUsed = true
+  render(<App />); await open(); await screen.findByRole('article')
   await gameAction('Löschen')
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Endgültig löschen' }))
   await screen.findByText('Tamiyo hat noch keine Aufzeichnungen angefertigt. Sobald ihr ein paar Runden gespielt habt, seht ihr hier eure Historie.')
   await goTo('Decks'); await openExistingDeck()
-  expect(screen.getByRole('button', { name: 'Commander ändern (gesperrt)' })).toHaveAttribute('aria-disabled', 'true')
-  expect(screen.getByRole('radio', { name: 'Pauper Commander' })).toHaveAttribute('aria-disabled', 'true')
+  expectGameplayLocked()
 })
 
 test('App refreshes history after own-deck archival', async () => {
