@@ -6,5 +6,13 @@
     "issue": "https://github.com/GandalfTheJunior/mtg-commander-stats/issues/399",
     "since": "2026-12-01",
     "until": "2026-12-15"
+  },
+  {
+    "runner": "vitest",
+    "file": "src/features/games/GameSession.test.tsx",
+    "test": "App refreshes permanent own-deck usage after recording and retains it after game deletion",
+    "issue": "https://github.com/GandalfTheJunior/mtg-commander-stats/issues/403",
+    "since": "2026-12-02",
+    "until": "2026-12-16"
   }
 ]
