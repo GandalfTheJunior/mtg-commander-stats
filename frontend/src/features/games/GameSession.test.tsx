@@ -118,7 +118,13 @@ test('App refreshes permanent own-deck usage after recording', async () => {
 })
 
 test('App retains permanent own-deck usage after game deletion', async () => {
-  const api = setup(); api.state.history = [recorded()]; api.server.deck.everUsed = true
+  // The deleted game includes the owner's Deck 1, as the recording flow would, so the test also fails if
+  // deletion cleared usage only for the decks of the deleted game.
+  const template = recorded().participants[0]
+  const ownGame = recorded({ creatorId: uid(1), winnerUserId: uid(1), participants: [1, 2].map((n) => ({ ...template,
+    startPosition: n, placement: n, stillInGame: n === 1, userId: uid(n), username: n === 1 ? 'Owner' : 'Same name',
+    deckId: deckFor(n).id, deck: { ...deckFor(n), archived: false } })) })
+  const api = setup(); api.state.history = [ownGame]; api.server.deck.everUsed = true
   render(<App />); await open(); await screen.findByRole('article')
   await gameAction('Löschen')
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Endgültig löschen' }))
