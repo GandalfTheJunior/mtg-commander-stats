@@ -9,6 +9,7 @@ import SvgIcon from '@mui/material/SvgIcon'
 import Typography from '@mui/material/Typography'
 import type { CurrentUser } from '../features/auth/api'
 import type { Notice } from './App'
+import { embroidered, feltSurface } from './feltHeaderSx'
 
 const destinations = [
   { path: '/dashboard', label: 'Dashboard', icon: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z' },
@@ -60,12 +61,13 @@ export function AppShell({ user, notice, onLogout, children }: {
       '&:has([data-wood-backdrop])': { bgcolor: 'transparent' } }}>
       <Button component="a" href="#app-content" color="inherit" sx={{ position: 'absolute', top: -100, left: 16, zIndex: 3,
         '&:focus': { top: 8, bgcolor: 'background.raised' } }}>Skip to content</Button>
-      <Box component="header" sx={{ m: 0, p: 2, bgcolor: 'background.paper' }}>
+      {/* Burgundy wool felt with an embroidered wordmark, on every page. */}
+      <Box component="header" data-felt-header="" sx={theme => ({ ...feltSurface(theme), m: 0, p: 2 })}>
         <Stack direction="row" useFlexGap sx={{ maxWidth: 1024, mx: 'auto', gap: 2, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Typography component="h1" variant="wordmark" sx={{ fontSize: { xs: '1.5rem', sm: '2rem' }, overflowWrap: 'anywhere' }}>MTG Commander Stats</Typography>
+          <Typography component="h1" variant="wordmark" sx={theme => ({ ...embroidered(theme), fontSize: { xs: '1.35rem', sm: '2rem' }, overflowWrap: 'anywhere' })}>MTG Commander Stats</Typography>
           <Button color="inherit" aria-haspopup="menu" aria-expanded={Boolean(accountMenu)}
             aria-controls={accountMenu ? 'account-menu' : undefined} onClick={event => setAccountMenu(event.currentTarget)}
-            sx={{ ml: 'auto', maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right', minHeight: 48 }}>
+            sx={{ ml: 'auto', maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right', minHeight: 48, textShadow: theme => `0 1px 2px ${theme.palette.felt.shadow}` }}>
             {user.username}
           </Button>
           <Menu id="account-menu" anchorEl={accountMenu} open={Boolean(accountMenu)} onClose={() => setAccountMenu(null)}>

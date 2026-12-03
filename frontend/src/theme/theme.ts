@@ -11,6 +11,7 @@ declare module '@mui/material/styles' {
     wax: Wax
     wood: Wood
     marble: Marble
+    felt: Felt
     interaction: {
       border: string
       focus: string
@@ -25,6 +26,7 @@ declare module '@mui/material/styles' {
     wax?: Wax
     wood?: Wood
     marble?: Marble
+    felt?: Felt
     interaction?: Palette['interaction']
   }
   interface TypographyVariants {
@@ -183,6 +185,32 @@ const marble: Marble = {
   error: '#7E1B17',
 }
 
+/**
+ * Burgundy wool felt with an embroidered wordmark, approved only for the app header.
+ * `base` is the even cloth colour, `fibre`/`shadow` colour the light and dark fibre grain
+ * (`shadow` also the header's shadow and the text shadows); `thread`, `threadLight`,
+ * `threadShade` and `threadEdge` draw the cream satin-stitch threads of the wordmark.
+ */
+export type Felt = {
+  base: string
+  fibre: string
+  shadow: string
+  thread: string
+  threadLight: string
+  threadShade: string
+  threadEdge: string
+}
+
+const felt: Felt = {
+  base: '#5A1422',
+  fibre: '#FFFFFF',
+  shadow: '#1C0306',
+  thread: '#F4EBDF',
+  threadLight: '#FFF9F0',
+  threadShade: '#D9C8AF',
+  threadEdge: '#BFAA8C',
+}
+
 // Keep product colors here. Screens consume semantic theme tokens through sx.
 export const appTheme = createTheme({
   palette: {
@@ -192,6 +220,7 @@ export const appTheme = createTheme({
     wax,
     wood,
     marble,
+    felt,
     contrastThreshold: 4.5,
     background: { default: '#19171B', paper: '#29242A', raised: '#342A31' },
     primary: { main: '#854358', light: '#C98C9F', dark: '#71364A', contrastText: '#F4EBDF' },

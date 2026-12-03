@@ -174,6 +174,34 @@ both plaques at 320, 375 and 1280px, veins included (relative luminance
 | Selected key (`light` / `base` / `shade`) against `well` | 13.00 / 10.80 / 7.96:1 |
 | `engraving` on the selected key (`shade`, darkest end) | 7.86:1 |
 
+## Felt app header
+
+`palette.felt` holds the burgundy wool felt of the app header and its
+embroidered wordmark, approved for the header on every page (see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-felt-app-header)).
+`base` is the even cloth colour; `fibre` and `shadow` colour the light and dark
+fibre grain drawn with SVG noise (`shadow` also the header's shadow and the
+account button's text shadow). `thread`, `threadLight`, `threadShade` and
+`threadEdge` draw the cream satin-stitch threads that `embroidered` clips to the
+wordmark. Both styles live in `frontend/src/app/feltHeaderSx.ts`. The account
+button keeps the global gold focus outline. Do not reuse `felt` on other
+elements without a PO decision.
+
+Measured with the WCAG formula over every pixel of the rendered cloth (header
+text hidden) at 320, 390 and 1280px, single bright fibre specks included
+(relative luminance 0.0165 to 0.1205):
+
+| Token pair | Ratio (lightest / darkest cloth) |
+| --- | ---: |
+| `thread` (account button, wordmark thread body) on cloth | 5.22 / 13.39:1 |
+| `threadShade` (wordmark thread flank) on cloth | 3.76 / 9.65:1 |
+| `threadEdge` (0.6px letter outline) on cloth | 2.74 / 7.03:1 |
+| Focus outline `interaction.focus` on cloth | 3.29 / 8.44:1 |
+
+The wordmark is large text (at least 21.6px, bold), so its threads need 3:1;
+only the thin `threadEdge` outline falls below that against the brightest
+single specks.
+
 ## Coexistence and fixture
 
 There is deliberately **no CssBaseline or global theme reset**. Emotion retains

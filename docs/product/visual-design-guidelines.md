@@ -43,8 +43,9 @@ Preserve the already agreed and implemented [shared visual system](frontend-rede
 the warm dark palette with burgundy and muted gold; readable cream text;
 modern system sans-serif for controls with restrained serif wordmark;
 8px spacing, modest rounding, touch-friendly controls, visible focus and
-semantically distinguishable states. (Scoped exception: engraved serif headings
-on the game editor's marble plaques, see below.) Use semantic tokens from
+semantically distinguishable states. (Scoped exceptions: engraved serif headings
+on the game editor's marble plaques and the embroidered wordmark on the felt app
+header, see below.) Use semantic tokens from
 `frontend/src/theme/theme.ts` instead of hard-coded new colors. Follow the
 [theme guidance](../development/frontend-theme.md) for component states and
 contrast checks.
@@ -75,7 +76,8 @@ The specific **wood backdrop / parchment foreground** interpretation in the
 is a Playground experiment. This high-level direction approves no material,
 texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
-buttons, the wood backdrop and the marble plaques, each for the game editor only.
+buttons, the wood backdrop and the marble plaques, each for the game editor only,
+and the felt app header on every page.
 
 ## Approved: parchment player cards in the game editor
 
@@ -201,6 +203,35 @@ They replace the dark form cards and lie on the wood table.
 
 Colors come from the `marble` palette entry described in the
 [theme guidance](../development/frontend-theme.md#marble-plaques).
+
+## Approved: felt app header
+
+The PO designed this element together with the agent (2026-12-03) and approved
+it for the **app header on every page**: the bar with the wordmark
+"MTG Commander Stats" and the account button, implemented in `AppShell`.
+
+- **Adopted:** evenly coloured **burgundy wool felt**: one cloth colour with a
+  fine light and dark fibre grain and a slightly coarser matted grain, so the
+  surface reads as fabric without visible colour patches; a faint fall-off
+  towards the lower edge and a soft shadow onto the page below. Drawn with CSS
+  and SVG noise; no images.
+- **Embroidered wordmark:** the wordmark keeps its serif and is shown as cream
+  satin-stitch embroidery: fine diagonal threads, bold, slightly raised by a
+  shadow. Without `background-clip: text` it falls back to plain cream text;
+  in forced-colours mode it uses the system text colour. The account button
+  keeps the system sans-serif in plain cream; only the wordmark is embroidered.
+  This is a scoped exception to the restrained serif wordmark; it does not
+  change the sign-in page's wordmark.
+- **Rejected during design:** crushed and smooth velvet (too much colour
+  variation), a stitched running-stitch hem along the lower edge, twill and
+  plain-weave textures.
+- **Unchanged:** the main navigation (bottom bar on phones, bar below the
+  header on wider screens), menus and all page content.
+- **Not approved:** felt, fabric or embroidery on any other element or screen,
+  including the navigation and the sign-in page. Each needs its own PO decision.
+
+Colors come from the `felt` palette entry described in the
+[theme guidance](../development/frontend-theme.md#felt-app-header).
 
 ## Exploration: not yet binding
 
