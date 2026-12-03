@@ -62,8 +62,34 @@ export const feltNavigation = (theme: Theme) => {
     color: f.thread,
     background: { xs: cloth(f, 'top'), sm: cloth(f, 'bottom') },
     boxShadow: { xs: drop(f, -1), sm: drop(f, 1) },
+    // On wider screens a woven gold band separates the navigation from the header above.
+    pt: { sm: `${BRAID}px` },
+    '&::before': { display: { xs: 'none', sm: 'block' }, ...goldBand(f) },
   } as const
 }
+
+const BRAID = 6
+
+/**
+ * A narrow, muted gold ribbon across the top edge of the navigation: fine woven threads,
+ * a faint metallic glitter and an irregular sheen along its length, with darker selvedges.
+ * Decorative only; it carries no information.
+ */
+const goldBand = (f: Felt) => ({
+  content: '""', position: 'absolute', top: 0, left: 0, right: 0, height: `${BRAID}px`, pointerEvents: 'none',
+  background: [
+    // Glitter: sparse light specks in the metal threads.
+    grain(f.braidLight, '1.1', 1, 31, '2.2 0 0 0 -1.6'),
+    // Weave: fine warp threads across, weft lines along the ribbon.
+    `repeating-linear-gradient(90deg, ${f.braidLight}33 0 1px, transparent 1px 2px)`,
+    `repeating-linear-gradient(0deg, ${f.braidShade}40 0 1px, transparent 1px 2px)`,
+    // Metallic sheen that comes and goes along the length.
+    `linear-gradient(90deg, transparent 5%, ${f.braidLight}55 18%, transparent 32%, ${f.braidLight}40 58%, transparent 70%, ${f.braidLight}50 88%, transparent)`,
+    // Rounded across: lit upper half, shaded selvedge at the bottom.
+    `linear-gradient(180deg, ${f.braidShade}, ${f.braidLight} 25%, ${f.braid} 60%, ${f.braidShade})`,
+  ].join(', '),
+  boxShadow: `0 -1px 0 ${f.shadow}aa, 0 1px 2px ${f.shadow}`,
+})
 
 /**
  * A navigation destination on the felt: cream text and icon; the current page is pressed into

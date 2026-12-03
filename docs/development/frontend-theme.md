@@ -185,7 +185,10 @@ fibre grain drawn with SVG noise (`shadow` also the drop shadows, the pressed
 destination's inner shadow and the text shadows). `hover` (white at 4%) lightens
 a hovered navigation destination or account button; `pressed` (`shadow` at 40%)
 darkens the current page's destination, which is also underlined in
-`secondary.main`. `threadLight`, `thread`, `threadShade` and `threadGap` fill
+`secondary.main`. `braid`, `braidLight` and `braidShade` colour the 6px woven
+gold band that separates header and navigation on wider screens (a decorative
+`::before` of the navigation, which gets the same top padding). `threadLight`,
+`thread`, `threadShade` and `threadGap` fill
 the cream satin-stitch threads that `embroidered` clips to the wordmark;
 `threadEdge` is used only for the thin letter outline. The styles
 (`feltHeader`, `feltNavigation`, `feltDestination`, `embroidered`) live in
