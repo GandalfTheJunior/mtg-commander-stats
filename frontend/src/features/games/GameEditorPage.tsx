@@ -127,14 +127,14 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
   }
   return <Stack component="section" aria-labelledby="game-editor-heading" sx={{ gap: 2, maxWidth: 720, width: '100%', mx: 'auto', minWidth: 0 }}>
     <WoodBackdrop />
-    {/* Title inlaid in maple into the wood table (trial); no divider below it. */}
+    {/* Title inlaid in maple into the wood table (#409); no divider below it. */}
     <Stack direction="row" sx={{ alignItems: 'center', gap: 1, pb: 1 }}>
       <IconButton component={Link} to={gameId ? gameUrl(groupId, gameId) : groupUrl(groupId, 'games')} aria-label={gameId ? 'Zurück zum Spiel' : 'Zur Spielehistorie'}
         sx={{ width: 48, height: 48, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
       </IconButton>
       <Typography component="h2" variant="h5" id="game-editor-heading" ref={heading} tabIndex={-1}
-        sx={{ ...inlaid(), '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>{gameId ? 'Spiel bearbeiten' : 'Spiel erfassen'}</Typography>
+        sx={theme => ({ ...inlaid(theme), '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } })}>{gameId ? 'Spiel bearbeiten' : 'Spiel erfassen'}</Typography>
     </Stack>
     {status === 'denied' && <Alert severity="warning">Dieses Spiel kann nicht bearbeitet werden.</Alert>}
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}

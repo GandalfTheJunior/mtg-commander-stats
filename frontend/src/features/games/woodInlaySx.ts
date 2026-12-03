@@ -1,27 +1,16 @@
+import type { Theme } from '@mui/material/styles'
+
 /**
- * Inlaid text for the game editor's wood table (#392): a candidate on trial in the game
- * editor, not yet approved. Light wood letters are set flush into the walnut (marquetry): a pale wood
- * with fine lengthwise grain, a thin dark joint around each letter and a faint varnish
- * sheen, no shadow, because the inlay is part of the table surface. Drawn with CSS
- * gradients and inline SVG noise clipped to the letters; no images. Colours are local
- * to this trial until a palette entry is approved.
+ * Maple wood inlay for the text lying on the game editor's wood table (#409): pale maple
+ * letters set flush into the walnut (marquetry), with a fine lengthwise grain, a faint varnish
+ * sheen and a thin dark joint around each letter, no shadow, because the inlay is part of the
+ * table surface. Drawn with CSS gradients and inline SVG noise clipped to the letters; no
+ * images. Colours come from `palette.inlay`.
  */
-
-export type InlayWood = 'maple' | 'holly'
-export type InlayFont = 'sans' | 'serif'
-
-const woods: Record<InlayWood, { light: string; base: string; grain: string }> = {
-  // Warm, slightly honey-coloured pale wood.
-  maple: { light: '#F4E4C6', base: '#E2C79B', grain: '#A57A47' },
-  // Almost white, cool pale wood.
-  holly: { light: '#FAF4E8', base: '#E9DDC6', grain: '#AD9877' },
-}
-
-const joint = '#120805b3'
 
 const rgb = (hex: string) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3))
 
-/** Lengthwise grain: noise stretched along the x axis, coloured `colour` where it is dark. */
+/** Lengthwise grain: noise stretched along the x axis, coloured `colour` where `alpha` keeps it. */
 function grain(colour: string, seed: number, alpha: string) {
   const [r, g, b] = rgb(colour)
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120"><filter id="f" x="0" y="0" width="100%" height="100%">'
@@ -31,39 +20,30 @@ function grain(colour: string, seed: number, alpha: string) {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0 / 400px 120px repeat`
 }
 
-/** The pale wood itself: grain lines, a faint varnish sheen and the base colour. */
-function inlayWood(wood: InlayWood) {
-  const w = woods[wood]
-  return [
-    // Darker late-wood lines and lighter streaks between them.
-    grain(w.grain, 7, '-3.2 0 0 0 1.75'),
-    grain(w.light, 13, '3 0 0 0 -1.45'),
-    `linear-gradient(170deg, ${w.light}cc, transparent 45%)`,
-    `linear-gradient(${w.base}, ${w.base})`,
-  ].join(', ')
+/** Inlaid text: bold serif maple letters. Use for headings and the group name. */
+export const inlaid = (theme: Theme) => {
+  const { light, base, grain: lines, joint } = theme.palette.inlay
+  return {
+    fontFamily: 'Georgia, "Times New Roman", serif',
+    fontWeight: 700,
+    color: base,
+    '@supports ((background-clip: text) or (-webkit-background-clip: text))': {
+      color: 'transparent',
+      background: [
+        // Darker late-wood lines and lighter streaks between them.
+        grain(lines, 7, '-3.2 0 0 0 1.75'),
+        grain(light, 13, '3 0 0 0 -1.45'),
+        `linear-gradient(170deg, ${light}cc, transparent 45%)`,
+        `linear-gradient(${base}, ${base})`,
+      ].join(', '),
+      WebkitBackgroundClip: 'text',
+      backgroundClip: 'text',
+    },
+    // A thin joint all around the letters, without blur: the inlay is cut into the table.
+    filter: [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(([x, y]) => `drop-shadow(${x}px ${y}px 0 ${joint})`).join(' '),
+    '@media (forced-colors: active)': { color: 'CanvasText', background: 'none', filter: 'none' },
+  }
 }
 
-/** A thin dark joint all around the letters, without blur: the inlay is cut into the table. */
-const jointOutline = `drop-shadow(0.5px 0 0 ${joint}) drop-shadow(-0.5px 0 0 ${joint}) drop-shadow(0 0.5px 0 ${joint}) drop-shadow(0 -0.5px 0 ${joint})`
-
-const fonts: Record<InlayFont, string> = {
-  sans: 'inherit',
-  serif: 'Georgia, "Times New Roman", serif',
-}
-
-export const inlaid = (wood: InlayWood = 'maple', font: InlayFont = 'serif') => ({
-  fontFamily: fonts[font],
-  fontWeight: 700,
-  color: woods[wood].base,
-  '@supports ((background-clip: text) or (-webkit-background-clip: text))': {
-    color: 'transparent',
-    background: inlayWood(wood),
-    WebkitBackgroundClip: 'text',
-    backgroundClip: 'text',
-  },
-  filter: jointOutline,
-  '@media (forced-colors: active)': { color: 'CanvasText', background: 'none', filter: 'none' },
-})
-
-/** Small inlaid text (hints, counts, overline): the same inlay in the regular weight. */
-export const inlaidSmall = (wood: InlayWood = 'maple', font: InlayFont = 'serif') => ({ ...inlaid(wood, font), fontWeight: 400 })
+/** Small inlaid text (overline, count, hints): the same inlay in the regular weight. */
+export const inlaidSmall = (theme: Theme) => ({ ...inlaid(theme), fontWeight: 400 })
