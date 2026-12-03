@@ -108,65 +108,111 @@ test('simulated HTTP registration, CSRF/session, /me and logout on first run/res
   assert.equal(registrations, 1); assert.equal(authenticated, false);
 });
 // In-memory model of the two demo groups behind the normal group API.
-function groupWorld({testerGroups = [], fail} = {}) {
+function groupWorld({testerGroups = [], fail, failLogout = false} = {}) {
   const w = {groups: {friday: {name: 'Demo Friday Table', owner: 'ada@commander.example'}, sunday: {name: 'Demo Sunday Table', owner: 'faye@commander.example'}},
-    tester: new Set(testerGroups), invitations: [], joins: [], logins: [], logouts: 0};
+    tester: new Set(testerGroups), invitations: [], joins: [], logins: [], active: new Set(), record: null};
   w.newSession = () => {
     let who;
-    return {
+    const session = {
       async login(address, value) {
         assert.equal(value, address === email ? password : 'demo-password');
-        w.logins.push(address); who = address; return {id: address};
+        w.logins.push(address); who = address; w.active.add(session); return {id: address};
       },
       async call(method, path, body) {
-        if (fail === method + ' ' + path.replace(/\/groups\/[a-z]+\//, '/groups/{id}/')) throw Error('secret-body');
-        if (method === 'DELETE' && path === '/session') { w.logouts++; return undefined; }
+        if (fail === method + ' ' + path.replace(/\/groups\/[a-z0-9]+\//, '/groups/{id}/')) throw Error('secret-body');
+        if (method === 'DELETE' && path === '/session') {
+          if (failLogout) throw Error('logout-body');
+          w.active.delete(session); return undefined;
+        }
         if (method === 'GET' && path === '/groups') {
           if (who === email) return [...w.tester].map(id => ({id, name: w.groups[id].name, role: 'MEMBER'}));
           return Object.entries(w.groups).filter(([, g]) => g.owner === who).map(([id, g]) => ({id, name: g.name, role: 'OWNER'}));
         }
-        const invite = path.match(/^\/groups\/([a-z]+)\/invitations$/);
+        const invite = path.match(/^\/groups\/([a-z0-9]+)\/invitations$/);
         if (method === 'POST' && invite) { assert.equal(w.groups[invite[1]].owner, who); w.invitations.push(invite[1]); return {code: 'code-' + invite[1]}; }
         if (method === 'POST' && path === '/groups/join') {
-          assert.equal(who, email); const id = body.code.slice(5); w.joins.push(id); w.tester.add(id);
+          assert.equal(who, email); const id = body.code.slice(5);
+          if (fail === 'join-wrong') return {id: 'other', role: 'MEMBER'};
+          w.joins.push(id); w.tester.add(id);
           return {id, name: w.groups[id].name, role: 'MEMBER'};
         }
         throw Error('unexpected ' + method + ' ' + path);
       },
     };
+    return session;
   };
-  w.options = {testerPassword: password, ownerPassword: 'demo-password', newSession: w.newSession};
+  w.options = {testerPassword: password, ownerPassword: 'demo-password', newSession: w.newSession, provenance: {volume: 'one'},
+    readGroups: () => w.record, writeGroups: value => { assert.equal(w.record, null); w.record = value; }};
   return w;
 }
-test('fresh tester joins both demo groups through owner invitations', async () => {
+const diagnostic = pattern => error => {
+  assert.match(error.message, pattern);
+  assert.doesNotMatch(error.message, /secret-body|logout-body|code-|demo-password|🔐/);
+  return true;
+};
+test('fresh tester joins both demo groups through owner invitations and records their IDs', async () => {
   const w = groupWorld();
   await joinDemoGroups(w.options);
   assert.deepEqual(w.invitations, ['friday', 'sunday']); assert.deepEqual(w.joins, ['friday', 'sunday']);
   assert.deepEqual([...w.tester].sort(), ['friday', 'sunday']);
   assert.deepEqual(w.logins.sort(), ['ada@commander.example', 'faye@commander.example', email].sort());
-  assert.equal(w.logouts, 3);
+  assert.deepEqual(w.record, {provenance: {volume: 'one'}, ids: {friday: 'friday', sunday: 'sunday'}});
+  assert.equal(w.active.size, 0);
 });
-test('restart with existing membership creates no invitation; partial membership joins only the missing group', async () => {
-  const both = groupWorld({testerGroups: ['friday', 'sunday']});
+test('restart with existing membership creates no invitation and signs in no owner; partial membership joins only the missing group', async () => {
+  const both = groupWorld();
   await joinDemoGroups(both.options);
-  assert.deepEqual(both.invitations, []); assert.deepEqual(both.joins, []);
+  both.invitations.length = 0; both.logins.length = 0;
+  await joinDemoGroups(both.options);
+  assert.deepEqual(both.invitations, []); assert.deepEqual(both.logins, [email]);
   const partial = groupWorld({testerGroups: ['friday']});
   await joinDemoGroups(partial.options);
   assert.deepEqual(partial.invitations, ['sunday']); assert.deepEqual(partial.joins, ['sunday']);
 });
-test('missing demo group or failing owner login, invitation or join fails with a fixed secret-free diagnostic', async () => {
-  const missing = groupWorld(); delete missing.groups.sunday;
-  await assert.rejects(joinDemoGroups(missing.options), error => /exactly one owned demo group/.test(error.message));
-  for (const fail of ['POST /groups/{id}/invitations', 'POST /groups/join', 'GET /groups']) {
-    const w = groupWorld({fail});
-    await assert.rejects(joinDemoGroups(w.options), error => {
-      assert.match(error.message, /^Demo group membership could not be ensured/);
-      assert.doesNotMatch(error.message, /secret-body|code-|demo-password|🔐/);
-      return true;
-    });
+test('recorded IDs survive ownership transfer, rename and a same-named new group', async () => {
+  const w = groupWorld();
+  await joinDemoGroups(w.options);
+  w.groups.sunday.owner = 'cleo@commander.example';
+  w.groups.friday.name = 'Renamed';
+  w.groups.newsunday = {name: 'Demo Sunday Table', owner: 'faye@commander.example'};
+  w.invitations.length = 0;
+  await joinDemoGroups(w.options);
+  assert.deepEqual(w.invitations, []);
+  // Missing membership in the recorded group: the same-named new group is never used.
+  w.groups.sunday.owner = 'faye@commander.example'; w.tester.delete('sunday');
+  await joinDemoGroups(w.options);
+  assert.deepEqual(w.invitations, ['sunday']); assert.ok(!w.tester.has('newsunday'));
+  // Transferred recorded group the tester lost: fail closed instead of joining another group.
+  w.groups.sunday.owner = 'cleo@commander.example'; w.tester.delete('sunday');
+  await assert.rejects(joinDemoGroups(w.options), diagnostic(/no longer owns a recorded demo group/));
+  assert.ok(!w.tester.has('newsunday'));
+});
+test('ambiguous first resolution and foreign or partial records fail closed', async () => {
+  const duplicate = groupWorld(); duplicate.groups.second = {name: 'Demo Sunday Table', owner: 'faye@commander.example'};
+  await assert.rejects(joinDemoGroups(duplicate.options), diagnostic(/exactly one owned demo group/));
+  assert.equal(duplicate.record, null); assert.deepEqual(duplicate.joins, ['friday']);
+  for (const record of [{provenance: {volume: 'other'}, ids: {friday: 'friday', sunday: 'sunday'}}, {provenance: {volume: 'one'}, ids: {friday: 'friday'}}]) {
+    const w = groupWorld(); w.record = record;
+    await assert.rejects(joinDemoGroups(w.options), diagnostic(/Recorded demo group identities/));
+    assert.deepEqual(w.logins, []);
   }
-  const badOwner = groupWorld({}); badOwner.options.ownerPassword = 'wrong';
-  await assert.rejects(joinDemoGroups(badOwner.options), error => /^Demo group membership could not be ensured/.test(error.message));
+});
+test('missing group or failing owner login, invitation, join or listing fails with a fixed diagnostic and signs every session out', async () => {
+  const missing = groupWorld(); delete missing.groups.sunday;
+  await assert.rejects(joinDemoGroups(missing.options), diagnostic(/exactly one owned demo group/));
+  assert.equal(missing.active.size, 0);
+  for (const fail of ['POST /groups/{id}/invitations', 'POST /groups/join', 'GET /groups', 'join-wrong']) {
+    const w = groupWorld({fail});
+    await assert.rejects(joinDemoGroups(w.options), diagnostic(fail === 'join-wrong' ? /identity verification/ : /^Demo group membership could not be ensured/));
+    assert.ok(w.logins.length > 0); assert.equal(w.active.size, 0, fail);
+  }
+  const badOwner = groupWorld(); badOwner.options.ownerPassword = 'wrong';
+  await assert.rejects(joinDemoGroups(badOwner.options), diagnostic(/^Demo group membership could not be ensured/));
+  assert.equal(badOwner.active.size, 0);
+});
+test('a failing cleanup logout keeps the original sanitized diagnostic', async () => {
+  const w = groupWorld({fail: 'POST /groups/join', failLogout: true});
+  await assert.rejects(joinDemoGroups(w.options), diagnostic(/^Demo group membership could not be ensured/));
 });
 const execute = (args, environment, cwd = repositoryRoot) => new Promise(resolve => {
   const child = spawn(process.execPath, args, {cwd, env: {...process.env, ...environment}});
@@ -284,6 +330,7 @@ test('full CLI simulated private Codespace: concurrent creation, restart, change
   for (const call of calls) { assert.equal(call.code, 0, call.output); assert.match(call.output, /verified demo group membership/); assert.doesNotMatch(call.output, /join-/); }
   assert.equal(registrations, 1);
   assert.deepEqual([...testerGroups].sort(), ['friday', 'sunday']); assert.equal(invitations, 2);
+  assert.deepEqual(JSON.parse(readFileSync(join(state, 'test-login-groups.json'))).ids, {friday: 'friday', sunday: 'sunday'});
   const marker = readFileSync(join(state, 'test-login.json'));
   assert.equal(JSON.parse(marker).accountId, 'test-id');
   const changed = await execute(['.devcontainer/provision-test-login.mjs'], {...environment, MTG_CODESPACE_TEST_PASSWORD: 'a-changed-password'}, repoRoot);

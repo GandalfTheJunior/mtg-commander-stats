@@ -295,8 +295,13 @@ regular member of both demo groups, so a fresh Codespace on any branch shows the
 seeded group history and statistics without signing in as Ada. The owners (Ada for
 Demo Friday Table, Faye for Demo Sunday Table) sign in with the unchanged
 per-Codespace demo password and create an invitation through the normal API; the
-tester joins with it. Groups the tester already belongs to are skipped. Join codes
-are never printed or stored. A non-secret `test-login: verified demo group membership.`
+tester joins with it. On the first run the imported groups are resolved by fixture
+owner and name and their IDs recorded in the protected
+`~/.local/state/mtg-commander-stats/test-login-groups.json`; later runs use only
+those IDs, so renames, ownership transfers or new same-named groups cannot redirect
+the join. Groups the tester already belongs to are skipped without signing in their
+owner; a recorded group the tester lost after a transfer fails closed. Join codes
+are never printed or stored, and every session is signed out, also after a failure. A non-secret `test-login: verified demo group membership.`
 line confirms the step; a missing demo group or a failed owner sign-in, invitation or
 join fails startup with a fixed diagnostic. In such a Codespace each demo group lists
 one more member than the canonical fixture (PO decision of 2026-12-03, issue #413).
