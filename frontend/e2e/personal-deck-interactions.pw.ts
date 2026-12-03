@@ -165,10 +165,16 @@ test.describe('desktop secondary deck controls (#415)', () => {
       const idle = await look(control)
       const box = (await control.boundingBox())!
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      await expect.poll(() => look(control), { message: 'Hover feedback must be visible' }).not.toBe(idle)
-      const hovered = await look(control)
+      // Wait until the hover tone has finished fading in (two equal reads that differ from idle).
+      let hovered = idle
+      await expect.poll(async () => {
+        const previous = hovered
+        hovered = await look(control)
+        return hovered !== idle && hovered === previous
+      }, { message: 'Hover feedback must be visible' }).toBe(true)
       await page.mouse.down()
       expect(await control.evaluate(element => element.matches(':active'))).toBe(true)
+      // Press responds immediately (no transition), so a single read must already differ.
       expect(await look(control), `Pressed feedback must differ from hover: ${await control.getAttribute('aria-label')}`).not.toBe(hovered)
       // Release outside the control, so the check opens neither a dialog nor a tab.
       await page.mouse.move(2, 150)
