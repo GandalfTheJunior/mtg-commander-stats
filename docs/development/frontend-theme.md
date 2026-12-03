@@ -181,9 +181,9 @@ embroidered wordmark, approved for the header on every page (see the
 [visual design guidelines](../product/visual-design-guidelines.md#approved-felt-app-header)).
 `base` is the even cloth colour; `fibre` and `shadow` colour the light and dark
 fibre grain drawn with SVG noise (`shadow` also the header's shadow and the
-account button's text shadow). `thread`, `threadLight`, `threadShade` and
-`threadEdge` draw the cream satin-stitch threads that `embroidered` clips to the
-wordmark. Both styles live in `frontend/src/app/feltHeaderSx.ts`. The account
+account button's text shadow). `threadLight`, `thread`, `threadShade` and
+`threadGap` fill the cream satin-stitch threads that `embroidered` clips to the
+wordmark; `threadEdge` is used only for the thin letter outline. Both styles live in `frontend/src/app/feltHeaderSx.ts`. The account
 button keeps the global gold focus outline. Do not reuse `felt` on other
 elements without a PO decision.
 
@@ -195,12 +195,20 @@ text hidden) at 320, 390 and 1280px, single bright fibre specks included
 | --- | ---: |
 | `thread` (account button, wordmark thread body) on cloth | 5.22 / 13.39:1 |
 | `threadShade` (wordmark thread flank) on cloth | 3.76 / 9.65:1 |
-| `threadEdge` (0.6px letter outline) on cloth | 2.74 / 7.03:1 |
+| `threadGap` (darkest wordmark fill stripe) on cloth | 3.44 / 8.81:1 |
+| `threadEdge` (0.6px letter outline only) on cloth | 2.74 / 7.03:1 |
 | Focus outline `interaction.focus` on cloth | 3.29 / 8.44:1 |
 
-The wordmark is large text (at least 21.6px, bold), so its threads need 3:1;
-only the thin `threadEdge` outline falls below that against the brightest
-single specks.
+The wordmark is large text (at least 20px, bold), so its fill needs 3:1. Measured
+per pixel against the same cloth pixel with the text hidden (Chromium, 3×
+device scale, outline and shadows disabled, interior fill pixels without
+anti-aliased edges), the darkest fill pixel reaches 3.99:1 at 320px, 3.85:1 at
+390px and 3.89:1 at 1280px. Only the thin `threadEdge` outline falls below 3:1,
+against the brightest single specks.
+
+Below the `sm` breakpoint the wordmark is 1.25rem with 0.01em letter spacing,
+narrower than the regular 1.5rem wordmark before the felt header, so account
+names that fit beside it before still fit (#406).
 
 ## Coexistence and fixture
 

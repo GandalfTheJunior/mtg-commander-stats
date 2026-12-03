@@ -51,7 +51,8 @@ export const embroidered = (theme: Theme) => {
     '@supports ((background-clip: text) or (-webkit-background-clip: text))': {
       color: 'transparent',
       // One thread per 2.6px: lit crest, body, shaded flank, then a thin gap between threads.
-      background: `repeating-linear-gradient(125deg, ${f.threadLight} 0 0.7px, ${f.thread} 0.7px 1.5px, ${f.threadShade} 1.5px 2.1px, ${f.threadEdge} 2.1px 2.6px)`,
+      // Every fill stop keeps at least 3:1 on the brightest cloth (large text, #406).
+      background: `repeating-linear-gradient(125deg, ${f.threadLight} 0 0.7px, ${f.thread} 0.7px 1.5px, ${f.threadShade} 1.5px 2.1px, ${f.threadGap} 2.1px 2.6px)`,
       WebkitBackgroundClip: 'text',
       backgroundClip: 'text',
       WebkitTextStroke: `0.6px ${f.threadEdge}`,

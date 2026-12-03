@@ -64,7 +64,7 @@ export function AppShell({ user, notice, onLogout, children }: {
       {/* Burgundy wool felt with an embroidered wordmark, on every page. */}
       <Box component="header" data-felt-header="" sx={theme => ({ ...feltSurface(theme), m: 0, p: 2 })}>
         <Stack direction="row" useFlexGap sx={{ maxWidth: 1024, mx: 'auto', gap: 2, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Typography component="h1" variant="wordmark" sx={theme => ({ ...embroidered(theme), fontSize: { xs: '1.35rem', sm: '2rem' }, overflowWrap: 'anywhere' })}>MTG Commander Stats</Typography>
+          <Typography component="h1" variant="wordmark" sx={theme => ({ ...embroidered(theme), fontSize: { xs: '1.25rem', sm: '2rem' }, letterSpacing: { xs: '0.01em', sm: '0.02em' }, overflowWrap: 'anywhere' })}>MTG Commander Stats</Typography>
           <Button color="inherit" aria-haspopup="menu" aria-expanded={Boolean(accountMenu)}
             aria-controls={accountMenu ? 'account-menu' : undefined} onClick={event => setAccountMenu(event.currentTarget)}
             sx={{ ml: 'auto', maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right', minHeight: 48, textShadow: theme => `0 1px 2px ${theme.palette.felt.shadow}` }}>
