@@ -7,28 +7,49 @@ export const motionDuration = 605
 const rowEasing = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const easeOut = (progress: number) => 1 - (1 - progress) ** 3
 
+/** What a mounted row showed when the filter changed: fill width, counter and position. */
+type Source = { fill?: number; counter?: number; top: number }
+
 /**
- * Report-wide memory of what was last painted. Before a player-count change,
- * `capture` records the rows' visual positions (including running transforms) and
- * starts a new generation. Every row of the selected data then animates once from
- * its last painted value and position; rows new to the filter fill from empty. Initial loads, retries and sort changes are not a new
- * generation and paint their final state at once.
+ * Report-wide memory of what is on screen. Before a player-count change, `capture`
+ * snapshots every mounted row (its painted fill, its displayed counter and its
+ * visual position, including running transforms) and starts an animated
+ * generation. Rows of the selected data then animate once from that snapshot;
+ * rows that were not visible fill from empty and show their exact rate at once.
+ * `settle` ends running transitions on their exact values (a sort change);
+ * `retire` also starts a generation that does not animate (a retry). Initial
+ * loads are generation 0 and never animate.
  */
 export type MotionStore = {
   generation: number
+  animated: Set<number>
   rows: Map<string, HTMLElement>
-  painted: Map<string, number>
-  positions: Map<string, number>
+  fills: Map<string, number>
+  counters: Map<string, number>
+  sources: Map<string, Source>
   settled: Map<string, number>
+  running: Set<() => void>
   capture: () => void
+  settle: () => void
+  retire: () => void
 }
 
 export function createMotionStore(): MotionStore {
   const store: MotionStore = {
-    generation: 0, rows: new Map(), painted: new Map(), positions: new Map(), settled: new Map(),
+    generation: 0, animated: new Set(), rows: new Map(), fills: new Map(), counters: new Map(), sources: new Map(), settled: new Map(), running: new Set(),
     capture() {
+      store.sources = new Map(Array.from(store.rows, ([key, element]) =>
+        [key, { fill: store.fills.get(key), counter: store.counters.get(key), top: element.getBoundingClientRect().top }]))
       store.generation += 1
-      store.positions = new Map(Array.from(store.rows, ([key, element]) => [key, element.getBoundingClientRect().top]))
+      store.animated.add(store.generation)
+    },
+    settle() {
+      Array.from(store.running).forEach(finish => finish())
+    },
+    retire() {
+      store.settle()
+      store.sources = new Map()
+      store.generation += 1
     },
   }
   return store
@@ -41,9 +62,10 @@ const prefersReduced = () => typeof window.matchMedia === 'function' && window.m
 
 /**
  * Drives one statistics row: `row` moves by FLIP, `fill` (a width in percent) and
- * `counter` (aria-hidden text) interpolate with a cubic ease-out over 605ms on the
- * bounded frame clock. Accessible text is rendered separately and is always exact.
- * A null rate has no fill and is forgotten, so it never animates as a measured 0 %.
+ * `counter` (aria-hidden text) interpolate independently from what was on screen,
+ * with a cubic ease-out over 605ms on the bounded frame clock. Accessible text is
+ * rendered separately and is always exact. A null rate has no fill and is
+ * forgotten, so it never animates as a measured 0 %.
  */
 export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string, value: number | null) {
   const store = useContext(MotionContext)
@@ -51,8 +73,8 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
   const fillRef = useRef<HTMLElement>(null)
   const counterRef = useRef<HTMLElement>(null)
   const claimed = useRef<number | null>(null)
-  // Read during render: `capture` bumps it right before the filter state changes, so
-  // rows that stay mounted re-run their transition even when their rate is unchanged.
+  // Read during render: `capture` and `retire` bump it right before the state changes,
+  // so rows that stay mounted re-run even when their rate is unchanged.
   const generation = store?.generation ?? 0
   useLayoutEffect(() => {
     const element = rowRef.current
@@ -62,53 +84,56 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
   }, [store, key])
   useLayoutEffect(() => {
     if (!store) return
-    const paint = (rate: number, text: string) => {
-      if (fillRef.current) fillRef.current.style.width = `${rate}%`
-      if (counterRef.current) counterRef.current.textContent = text
-      store.painted.set(key, rate)
+    const paint = (fill: number, counter: number, exact: boolean) => {
+      if (fillRef.current) fillRef.current.style.width = `${fill}%`
+      if (counterRef.current) counterRef.current.textContent = formatRate(exact ? counter : Math.round(counter))
+      store.fills.set(key, fill)
+      store.counters.set(key, exact ? counter : Math.round(counter))
     }
     const final = () => {
-      if (value === null) store.painted.delete(key)
-      else paint(value, formatRate(value))
+      if (value === null) { store.fills.delete(key); store.counters.delete(key) }
+      else paint(value, value, true)
     }
     // The instance remembers its claim, so React's StrictMode re-run of this effect
     // replays the same transition instead of treating it as already settled.
-    const fresh = store.generation > 0 && (claimed.current === store.generation || store.settled.get(key) !== store.generation)
+    const fresh = store.animated.has(store.generation) && (claimed.current === store.generation || store.settled.get(key) !== store.generation)
     claimed.current = store.generation
     store.settled.set(key, store.generation)
-    const from = store.painted.get(key)
-    const top = store.positions.get(key)
-    if (!fresh || prefersReduced() || document.hidden) return final()
+    const source = store.sources.get(key)
+    if (!fresh || value === null || prefersReduced() || document.hidden) return final()
+    const target = value
     const element = rowRef.current
-    const delta = element && top !== undefined ? top - element.getBoundingClientRect().top : 0
+    const delta = element && source ? source.top - element.getBoundingClientRect().top : 0
     let move: Animation | undefined
     if (element && delta && typeof element.animate === 'function') {
       move = element.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: motionDuration, easing: rowEasing, fill: 'both' })
       move.pause()
       move.currentTime = 0
     }
-    // A row without an earlier painted rate fills from empty, but its counter shows
-    // the exact target at once rather than counting up from an unmeasured 0 %.
-    const start = from ?? 0
+    // Fill and counter each continue from what was displayed. A row that was not
+    // visible fills from empty, but its counter shows the exact target at once
+    // rather than counting up from an unmeasured 0 %.
+    const fillFrom = source?.fill ?? 0
+    const counterFrom = source?.counter
     const step = (progress: number) => {
-      if (value === null) return store.painted.delete(key)
-      const rate = start + (value - start) * progress
-      const changing = progress < 1 && from !== undefined && from !== value
-      paint(rate, changing ? formatRate(Math.round(rate)) : formatRate(value))
+      const counterMoving = progress < 1 && counterFrom !== undefined && counterFrom !== target
+      paint(fillFrom + (target - fillFrom) * progress, counterMoving ? counterFrom + (target - counterFrom) * progress : target, !counterMoving)
     }
     let stop: (() => void) | undefined
     const finish = () => {
       stop?.()
       stop = undefined
       move?.cancel()
+      store.running.delete(finish)
       final()
     }
+    store.running.add(finish)
     step(0)
     stop = startBoundedFrameClock(elapsed => {
       const time = Math.min(motionDuration, elapsed)
       if (move) move.currentTime = time
       step(easeOut(time / motionDuration))
-      if (time === motionDuration) { move?.cancel(); stop = undefined }
+      if (time === motionDuration) { move?.cancel(); stop = undefined; store.running.delete(finish) }
       return time < motionDuration
     })
     // Reduced motion switched on, or the tab hidden, mid-transition: show the result.
@@ -119,6 +144,7 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
     return () => {
       media?.removeEventListener?.('change', changed)
       document.removeEventListener('visibilitychange', changed)
+      store.running.delete(finish)
       stop?.()
       move?.cancel()
     }

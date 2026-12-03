@@ -474,6 +474,68 @@ test('with reduced motion a player-count change shows the final values at once',
   expect(manaCounter('W').textContent).toBe('20 %')
 })
 
+const fillWidth = (row: Element) => (row.querySelector('[data-rate-fill]') as HTMLElement).style.width
+const counterText = (row: Element) => row.querySelector('[data-rate-counter]')!.textContent
+
+test('only rows visible in the previous result animate from it: a seat after an empty table size fills from empty with its exact rate', async () => {
+  setup()
+  show(reportUrl('starting-seats'))
+  const first = () => within(screen.getAllByRole('list', { name: /Startplätze bei/ })[0]).getAllByRole('listitem')[0]
+  await screen.findByRole('heading', { name: '3 Spieler · 12 Partien' })
+  expect(counterText(first())).toBe('41,67 %')
+  fireEvent.click(radio('5'))
+  expect(await screen.findByText('Keine Startplatzdaten für 5-Spieler-Partien vorhanden.')).toBeInTheDocument()
+  fireEvent.click(radio('4'))
+  await screen.findByRole('heading', { name: '4 Spieler · 12 Partien' })
+  // The seat in that place had no observation: no 41,67 % from two filters ago.
+  expect(counterText(first())).toBe('25 %')
+  expect(fillWidth(first())).toBe('0%')
+  await waitFor(() => expect(fillWidth(first())).toBe('25%'))
+})
+
+test('sorting during a player-count transition settles every row on its exact value', async () => {
+  const api = setup()
+  const data = richStatistics()
+  api.filtered.set(4, () => response({ ...data, startPositions: emptyStatistics(4).startPositions,
+    players: data.players.map(player => player.username === 'Mara' ? { ...player, wins: 2, winRatePercent: 11.11 } : player) }))
+  show(reportUrl('players'))
+  const table = await screen.findByRole('table', { name: 'Spielerstatistiken' })
+  const mara = () => within(screen.getByRole('table', { name: 'Spielerstatistiken' })).getByText('Mara').closest('tr')!
+  expect(counterText(mara())).toBe('50 %')
+  fireEvent.click(radio('4'))
+  expect(counterText(mara())).not.toBe('11,11 %')
+  fireEvent.click(within(table).getByRole('button', { name: 'Siegrate' }))
+  expect(counterText(mara())).toBe('11,11 %')
+  expect(fillWidth(mara())).toBe('11.11%')
+  expect(mara().getAnimations?.() ?? []).toEqual([])
+})
+
+test('a retry after a filter change paints the loaded values without a transition', async () => {
+  const api = setup()
+  api.filtered.set(5, () => response({}, 503))
+  show(reportUrl('mana-colors'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Die Statistiken konnten nicht geladen werden.')
+  fireEvent.click(radio('4'))
+  api.filtered.delete(5)
+  fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+  const list = await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
+  const white = list.querySelector('[data-color="W"]')!
+  expect(fillWidth(white)).toBe('58.33%')
+  expect(counterText(white)).toBe('58,33 %')
+})
+
+test('only report channels carry rising bubbles; teasers stay static', async () => {
+  setup()
+  show()
+  const teasers = await screen.findByRole('list', { name: 'Spieler mit den meisten Partien' })
+  await waitFor(() => expect(document.querySelectorAll('[data-rate-channel]').length).toBeGreaterThan(0))
+  expect(teasers.querySelector('[data-rate-channel]')).not.toBeNull()
+  expect(document.querySelectorAll('[data-rate-fill] i')).toHaveLength(0)
+  fireEvent.click(teaser('Gesamtsiegquote pro Spieler'))
+  const table = await screen.findByRole('table', { name: 'Spielerstatistiken' })
+  expect(table.querySelectorAll('[data-rate-fill] i')).toHaveLength(3 * 5)
+})
+
 test('Overview spotlight opens the player report with Alle and its Back returns to Overview', async () => {
   const api = setup()
   show(chooser)

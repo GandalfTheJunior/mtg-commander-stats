@@ -291,7 +291,8 @@ and their teasers,
 implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/411).
 
 - **Adopted:** a recessed liquid fill channel replaces the plain win-rate bar,
-  with three small rising bubbles inside the fill; round seals beside each row;
+  with three small rising bubbles inside the fill (report rows only); round
+  seals beside each row;
   and the animated player-count change from the Playground.
 - **Channel colour:** the Mana report uses the row's Mana colour; deck rows use
   one colour blended from the deck's colour identity (the union of its
@@ -306,14 +307,16 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
   (players). Seals and counters are decorative; names and exact values remain
   text.
 - **Motion:** only a change of the Spielerzahl filter animates: counters and
-  fills interpolate from the last painted values with a cubic ease-out over
-  605ms and rows move to their new rank; an interrupted change continues from
-  the current position. There is no loading state between the two results:
+  fills interpolate from the values on screen with a cubic ease-out over
+  605ms and rows move to their new rank; an interrupted change continues the
+  counter and the fill each from what is displayed. Only rows visible in the
+  previous result animate from it; a row that enters fills from empty and
+  shows its exact rate at once. There is no loading state between the two results:
   each report reads all six filters when it opens (the selected one first).
   Starting seats keep their fixed order; when another table size takes a
   section's place, its seats animate from the values shown there. Sorting reorders
-  immediately. Initial loads and retries
-  paint the final state. Reduced motion, hidden tabs and forced colours show
+  immediately and settles a running transition on the exact values. Initial
+  loads and retries paint the final state. Reduced motion, hidden tabs and forced colours show
   the final state without bubbles.
 - **Layout:** the desktop player and deck tables and their sorting stay; only
   the win-rate cell gets the channel. In the phone cards, the seat rows and the
@@ -322,7 +325,7 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
   full content width.
 - **Teasers (added 2026-12-03):** the three statistics landing teasers and the
   "Statistik im Fokus" card in the playgroup overview use the same seals and
-  channels, statically (they have no filter, so no motion).
+  channels, statically (they have no filter, so no motion and no bubbles).
 - **Not approved here:** materials (walnut, parchment) on the statistics pages,
   the report chooser, and the Playground's serif typography for seals. Each
   needs its own PO decision.

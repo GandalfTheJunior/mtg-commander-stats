@@ -71,6 +71,7 @@ for (const width of [320, 375, 390, 1280]) {
     await expect(page.getByRole('tab', { name: 'Statistics', selected: true })).toBeVisible()
     const teasers = page.getByRole('link', { name: /^(Gesamtsiegquote|Siegrate)/ })
     await expect(teasers).toHaveCount(3)
+    await expect(page.locator('[data-rate-fill] i')).toHaveCount(0) // Teaser channels stay static.
     await expect(page.getByText('4 Spieler · 28 Partien')).toBeVisible()
     // The chooser action shares the heading row.
     const heading = (await page.getByRole('heading', { name: 'Statistiken', level: 3 }).boundingBox())!
@@ -165,15 +166,18 @@ for (const width of [320, 390]) test(`statistics failure offers retry without pr
 
 // #411: Mana liquid channels, seals and the animated player-count change.
 const manaWith = (rates: Record<string, [number, number]>) => ({
-  ...stats, manaColors: stats.manaColors.map(row => row.color in rates
-    ? { ...row, games: rates[row.color][0], wins: rates[row.color][1], winRatePercent: rate(rates[row.color][1], rates[row.color][0]) } : row),
+  ...stats, manaColors: stats.manaColors.map(row => !(row.color in rates) ? row : rates[row.color][0] === 0
+    ? { ...row, games: 0, wins: 0, winRatePercent: null }
+    : { ...row, games: rates[row.color][0], wins: rates[row.color][1], winRatePercent: rate(rates[row.color][1], rates[row.color][0]) }),
 })
 async function serveMana(page: Page) {
   const errors = await serve(page)
-  // Later routes take precedence: table sizes 4 and 2 change White's rate (58,33 % → 20 % → 90 %).
+  // Later routes take precedence: table sizes 4 and 2 change White's rate (58,33 % → 20 % → 90 %);
+  // Red is unobserved at 5 players, 20 % at 3 and 90 % at 6.
+  const filtered: Record<string, Record<string, [number, number]>> = { 4: { W: [10, 2] }, 2: { W: [10, 9] }, 5: { R: [0, 0] }, 3: { R: [10, 2] }, 6: { R: [10, 9] } }
   await page.route('**/api/groups/*/statistics*', route => {
     const size = new URL(route.request().url()).searchParams.get('playerCount')
-    const json = size === '4' ? manaWith({ W: [10, 2] }) : size === '2' ? manaWith({ W: [10, 9] }) : stats
+    const json = size ? manaWith(filtered[size]) : stats
     return route.fulfill({ json: size ? { ...json, startPositions: json.startPositions.filter(section => String(section.playerCount) === size) } : json })
   })
   return errors
@@ -261,6 +265,40 @@ test('a player-count change interpolates counters, fills and row order and can b
   expect(Math.max(...turn)).toBeLessThan(89)
   expect(Math.min(...turn)).toBeGreaterThanOrEqual(19.99)
   expect(reads).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('a row entering mid-fill keeps counting from its displayed counter when interrupted', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = await serveMana(page)
+  await page.goto(`${base}/reports/mana-colors`)
+  const red = page.locator('[data-color="R"]')
+  await expect(red.locator('[data-rate-counter]')).toHaveText('30 %')
+  await page.getByRole('radio', { name: '5' }).check()
+  await expect(red).toHaveCount(0)
+  await page.evaluate(() => {
+    const counters: string[] = []
+    Object.assign(window, { redCounters: counters })
+    const sample = () => {
+      const counter = document.querySelector('[data-color="R"] [data-rate-counter]')
+      if (counter) counters.push(counter.textContent!)
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  // Red was not visible: it enters with its exact counter while the fill starts empty.
+  await page.getByRole('radio', { name: '3' }).check()
+  await expect(red.locator('[data-rate-counter]')).toHaveText('20 %')
+  const fill = red.locator('[data-rate-fill]')
+  await expect.poll(async () => parseFloat((await fill.getAttribute('style'))!.replace('width:', '')), { intervals: [10] }).toBeGreaterThan(2)
+  expect(parseFloat((await fill.getAttribute('style'))!.replace('width:', ''))).toBeLessThan(20)
+  await page.getByRole('radio', { name: '6' }).check()
+  await expect(red.locator('[data-rate-counter]')).toHaveText('90 %')
+  const counters = (await page.evaluate(() => (window as unknown as { redCounters: string[] }).redCounters)).map(text => parseFloat(text.replace(',', '.')))
+  // The counter continues from the 20 % on screen, never dropping back to the fill's 0 %.
+  expect(counters.length).toBeGreaterThan(2)
+  expect(Math.min(...counters)).toBeGreaterThanOrEqual(20)
+  expect(counters.every((value, index) => index === 0 || value >= counters[index - 1])).toBe(true)
   expect(errors).toEqual([])
 })
 

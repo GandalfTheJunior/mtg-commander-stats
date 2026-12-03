@@ -284,7 +284,8 @@ chroma restored to the inputs' average, at most 2.5×). `gloss`, `shade` and `bu
 highlights, `seal*` the neutral seal and the ink on seals. The components
 `RateChannel`, `RateFigure`, `StatisticsSeal` and `DeckSeals` live in
 `frontend/src/features/statistics/RateChannel.tsx` (Storybook:
-`Patterns/Rate channel`); the motion is `useRateMotion` in
+`Patterns/Rate channel`); bubbles are opt-in (`bubbles`, report rows only), so
+teaser channels stay static. The motion is `useRateMotion` in
 `statisticsMotion.ts`, driven by the shared bounded frame clock in
 `frontend/src/shared/motion/boundedFrameClock.ts`. Channels and seals are
 `aria-hidden`; the exact rate is a visually hidden text next to the animated

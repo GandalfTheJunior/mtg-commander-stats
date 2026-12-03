@@ -21,7 +21,7 @@ export const ManaColors: Story = {
       <StatisticsSeal label={color} tone={color} size={40} />
       <Stack sx={{ gap: 0.5 }}>
         <Stack direction="row" sx={{ justifyContent: 'space-between' }}><Typography sx={{ fontWeight: 600 }}>{color}</Typography><RateFigure value={rate} /></Stack>
-        <RateChannel value={rate} liquid={[color]} seed={color} />
+        <RateChannel value={rate} liquid={[color]} seed={color} bubbles />
       </Stack>
     </Card>)}
   </Stack>,

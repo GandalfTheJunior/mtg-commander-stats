@@ -28,10 +28,11 @@ const bubbleSeed = (seed: string) => Array.from(seed).reduce((sum, char) => sum 
 
 /**
  * Decorative liquid fill channel (#411); the exact rate is always present as text.
- * `fill` receives the animated width. Three small independently phased bubbles
- * rise inside the fill; reduced motion, hidden tabs and forced colours drop them.
+ * `fill` receives the animated width. With `bubbles` (the report rows only), three
+ * small independently phased bubbles rise inside the fill; reduced motion, hidden
+ * tabs and forced colours drop them. Teasers keep the channel static.
  */
-export function RateChannel({ value, liquid, seed, fill }: { value: number; liquid: Liquid; seed: string; fill?: Ref<HTMLElement> }) {
+export function RateChannel({ value, liquid, seed, fill, bubbles = false }: { value: number; liquid: Liquid; seed: string; fill?: Ref<HTMLElement>; bubbles?: boolean }) {
   const offset = bubbleSeed(seed)
   return <Box aria-hidden="true" data-rate-channel="" sx={theme => ({
     position: 'relative', height: 14, minWidth: 0, overflow: 'hidden', borderRadius: '7px', border: '1px solid', borderColor: 'statistics.channelEdge',
@@ -43,7 +44,7 @@ export function RateChannel({ value, liquid, seed, fill }: { value: number; liqu
       position: 'absolute', inset: '0 auto 0 0', overflow: 'hidden', borderRadius: '6px', background: liquidBackground(theme, liquid),
       '@media (forced-colors: active)': { forcedColorAdjust: 'none', background: 'Highlight' },
     })}>
-      {[0, 1, 2].map(bubble => <Box component="i" key={bubble} sx={{
+      {bubbles && [0, 1, 2].map(bubble => <Box component="i" key={bubble} sx={{
         position: 'absolute', bottom: -5, left: `${17 + bubble * 31}%`, width: bubble === 1 ? 3 : 4, height: bubble === 1 ? 3 : 4,
         border: '1px solid', borderColor: 'statistics.bubble', borderRadius: '50%',
         animation: `${rise} ${3.9 + bubble * 1.3 + (offset % 3) * 0.4}s linear ${-(bubble * 1.7 + offset % 7)}s infinite`,

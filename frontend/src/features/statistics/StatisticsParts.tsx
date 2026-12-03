@@ -106,8 +106,9 @@ export function CommanderTitle({ deck, component = 'span' }: { deck: DeckStatist
  * no channel, never shown as 0 %. Outside a report's motion scope it is static.
  * As in the other reports, the channel spans the full row below the text. The motion
  * follows the visual place (section slot and seat), not the table size: when another
- * table size takes a section's place, its seats animate from the values shown there. */
-export function SeatRow({ slot, tableSize, seat }: { slot: number; tableSize: PlayerCount; seat: SeatStatistics }) {
+ * table size takes a section's place, its seats animate from the values shown there.
+ * Bubbles are for the report only; the teaser channel stays static. */
+export function SeatRow({ slot, tableSize, seat, bubbles = false }: { slot: number; tableSize: PlayerCount; seat: SeatStatistics; bubbles?: boolean }) {
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`seat-${slot}-${seat.startPosition}`, seat.winRatePercent)
   return <Box component="li" ref={rowRef} sx={{ minWidth: 0 }}>
     <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
@@ -123,7 +124,7 @@ export function SeatRow({ slot, tableSize, seat }: { slot: number; tableSize: Pl
       </Box>
     </Stack>
     {seat.winRatePercent !== null && <Box sx={{ mt: 0.75 }}>
-      <RateChannel value={seat.winRatePercent} liquid="neutral" seed={`${tableSize}-${seat.startPosition}`} fill={fillRef} />
+      <RateChannel value={seat.winRatePercent} liquid="neutral" seed={`${tableSize}-${seat.startPosition}`} fill={fillRef} bubbles={bubbles} />
     </Box>}
   </Box>
 }

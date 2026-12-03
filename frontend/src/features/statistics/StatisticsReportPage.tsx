@@ -57,12 +57,12 @@ export default function StatisticsReportPage({ groupId, report, onAccessError }:
       <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>{subtitles[report]}</Typography>
     </Box>
     <PlayerCountControl value={playerCount} onChange={value => { motion.capture(); change({ playerCount: value }) }} />
-    <LoadFeedback load={load} onRetry={retry} />
+    <LoadFeedback load={load} onRetry={() => { motion.retire(); retry() }} />
     <StatisticsMotionScope store={motion}>
     {report === 'players' && <PlayerReport groupId={groupId} load={load.status === 'ready' ? load.data.players : null} loading={load.status === 'loading'}
-      playerCount={playerCount} sort={presentation.players} onSort={players => change({ players })} disclosed={disclosed} onToggle={toggle} />}
+      playerCount={playerCount} sort={presentation.players} onSort={players => { motion.settle(); change({ players }) }} disclosed={disclosed} onToggle={toggle} />}
     {report === 'decks' && <DeckReport groupId={groupId} load={load.status === 'ready' ? load.data.decks : null} loading={load.status === 'loading'}
-      playerCount={playerCount} sort={presentation.decks} onSort={decks => change({ decks })} disclosed={disclosed} onToggle={toggle} />}
+      playerCount={playerCount} sort={presentation.decks} onSort={decks => { motion.settle(); change({ decks }) }} disclosed={disclosed} onToggle={toggle} />}
     {report === 'starting-seats' && <SeatReport data={load.status === 'ready' ? load.data : null} loading={load.status === 'loading'} playerCount={playerCount} />}
     {report === 'mana-colors' && <ManaReport data={load.status === 'ready' ? load.data : null} loading={load.status === 'loading'} playerCount={playerCount} />}
     </StatisticsMotionScope>
@@ -118,7 +118,7 @@ const cardList = { listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 } as const
 function RateCell({ value, liquid, seed, fillRef, counterRef }: { value: number; liquid: Liquid; seed: string; fillRef: Ref<HTMLElement>; counterRef: Ref<HTMLElement> }) {
   return <TableCell>
     <Box sx={{ mb: 0.75 }}><RateFigure value={value} counter={counterRef} /></Box>
-    <RateChannel value={value} liquid={liquid} seed={seed} fill={fillRef} />
+    <RateChannel value={value} liquid={liquid} seed={seed} fill={fillRef} bubbles />
   </TableCell>
 }
 
@@ -181,7 +181,7 @@ function PlayerCard({ player, disclosure }: { player: PlayerStatistics; disclosu
       </Stack>
     </Stack>
     <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 1 }}>{countsText(player.games, player.wins)}</Typography>
-    <RateChannel value={player.winRatePercent} liquid="neutral" seed={player.userId} fill={fillRef} />
+    <RateChannel value={player.winRatePercent} liquid="neutral" seed={player.userId} fill={fillRef} bubbles />
     {disclosure}
   </Card>
 }
@@ -248,7 +248,7 @@ function DeckCard({ deck, disclosure }: { deck: DeckStatistics; disclosure: Reac
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(deck.games, deck.wins)}</Typography>
       <RateFigure value={deck.winRatePercent} counter={counterRef} size="1.125rem" />
     </Stack>
-    <RateChannel value={deck.winRatePercent} liquid={identity} seed={deck.deckId} fill={fillRef} />
+    <RateChannel value={deck.winRatePercent} liquid={identity} seed={deck.deckId} fill={fillRef} bubbles />
     {disclosure}
   </Card>
 }
@@ -272,7 +272,7 @@ function SeatReport({ data, loading, playerCount }: ChartReport) {
             {section.playerCount} Spieler · {sectionGames(section)} Partien
           </Typography>
           <Stack component="ul" aria-label={`Startplätze bei ${section.playerCount} Spielern`} sx={{ ...cardList, gap: 2 }}>
-            {section.seats.map(seat => <SeatRow key={seat.startPosition} slot={slot} tableSize={section.playerCount} seat={seat} />)}
+            {section.seats.map(seat => <SeatRow key={seat.startPosition} slot={slot} tableSize={section.playerCount} seat={seat} bubbles />)}
           </Stack>
         </Card>)}
       </Box>)}
@@ -309,6 +309,6 @@ function ManaRow({ row }: { row: ManaStatistics }) {
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(row.games, row.wins)}</Typography>
       </Box>
     </Stack>
-    <Box sx={{ mt: 0.75 }}><RateChannel value={rate} liquid={[row.color]} seed={row.color} fill={fillRef} /></Box>
+    <Box sx={{ mt: 0.75 }}><RateChannel value={rate} liquid={[row.color]} seed={row.color} fill={fillRef} bubbles /></Box>
   </Card>
 }
