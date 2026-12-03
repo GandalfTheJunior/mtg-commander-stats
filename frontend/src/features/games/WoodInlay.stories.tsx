@@ -2,14 +2,14 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactNode } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import { MarblePlaque } from '../shared/ui/MarblePlaque'
-import { engraved } from '../shared/ui/marblePlaqueSx'
-import walnut from '../features/games/wood/walnut-tile.webp'
-import { InlayLine, InlayText, type InlayFont, type InlayWood } from './WoodInlay'
+import { MarblePlaque } from '../../shared/ui/MarblePlaque'
+import { engraved } from '../../shared/ui/marblePlaqueSx'
+import walnut from './wood/walnut-tile.webp'
+import { inlaid, inlayLine, onWood, type InlayFont, type InlayWood } from './woodInlaySx'
 
 /**
- * Inlaid text on the game editor's wood table: a candidate, not approved for production.
- * The PO chose to test marquetry (light wood letters set into the walnut) for the text
+ * Inlaid text on the game editor's wood table: a candidate, not yet approved. The PO
+ * chose maple with the serif for a trial in the game editor. The PO chose to test marquetry (light wood letters set into the walnut) for the text
  * that lies directly on the table. Headings are inlaid; small hints stay plain cream
  * text with a soft shadow, because a material texture makes 14px text grainy. The top
  * of the editor is rebuilt here with sample text; behaviour is not part of the candidate.
@@ -20,7 +20,7 @@ const meta = {
   title: 'Experiments/Wood inlay',
   tags: ['experiment'],
   parameters: { surface: false },
-  args: { wood: 'maple', font: 'sans' },
+  args: { wood: 'maple', font: 'serif' },
   argTypes: {
     wood: { control: 'inline-radio', options: ['maple', 'holly'] },
     font: { control: 'inline-radio', options: ['sans', 'serif'] },
@@ -38,8 +38,7 @@ function Table({ children }: { children: ReactNode }) {
   })}><Box sx={{ maxWidth: 720, mx: 'auto', display: 'grid', gap: 2 }}>{children}</Box></Box>
 }
 
-/** Plain cream hint text with a soft shadow for legibility on the grain. */
-const hint = { color: 'text.primary', fontSize: '0.875rem', textShadow: '0 1px 2px #000c' }
+const hint = { ...onWood, fontSize: '0.875rem' }
 
 const back = <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
 
@@ -48,28 +47,28 @@ function Editor({ wood, font }: Args) {
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pb: 1.5 }}>
         <Box sx={{ width: 48, height: 48, display: 'grid', placeItems: 'center', color: 'text.primary' }}>{back}</Box>
-        <InlayText component="h2" size="1.6rem" wood={wood} font={font}>Spiel erfassen</InlayText>
+        <Typography component="h2" variant="h5" sx={inlaid(wood, font)}>Spiel erfassen</Typography>
       </Box>
-      <InlayLine wood={wood} />
+      <Box aria-hidden="true" sx={inlayLine(wood)} />
     </Box>
     <Box>
       <Typography sx={{ ...hint, textTransform: 'uppercase', letterSpacing: '0.08em', fontSize: '0.75rem' }}>Playgroup</Typography>
-      <InlayText component="p" size="1.25rem" wood={wood} font={font}>Die Gefährten</InlayText>
+      <Typography component="p" variant="h6" sx={inlaid(wood, font)}>Die Gefährten</Typography>
     </Box>
     <MarblePlaque><Typography sx={theme => ({ ...engraved(theme), fontSize: '1.2rem' })}>Spieldatum</Typography></MarblePlaque>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
-      <InlayText component="h3" size="1.25rem" wood={wood} font={font}>Spieler</InlayText>
+      <Typography component="h3" variant="h6" sx={inlaid(wood, font)}>Spieler</Typography>
       <Typography sx={hint}>2–6 Teilnehmer</Typography>
       <Typography sx={{ ...hint, width: '100%' }}>Reihenfolge: Griff links ziehen oder antippen (Pfeiltasten hoch/runter)</Typography>
     </Box>
   </Table>
 }
 
-export const Maple: Story = { name: 'Maple, sans-serif', render: args => <Editor {...args} /> }
+export const MapleSerif: Story = { name: 'Maple, serif (on trial)', render: args => <Editor {...args} /> }
 
-export const MapleSerif: Story = { name: 'Maple, serif', args: { font: 'serif' }, render: args => <Editor {...args} /> }
+export const Maple: Story = { name: 'Maple, sans-serif', args: { font: 'sans' }, render: args => <Editor {...args} /> }
 
-export const Holly: Story = { name: 'Holly, sans-serif', args: { wood: 'holly' }, render: args => <Editor {...args} /> }
+export const Holly: Story = { name: 'Holly, sans-serif', args: { wood: 'holly', font: 'sans' }, render: args => <Editor {...args} /> }
 
 /** The current production text on the table, for comparison. */
 export const Current: Story = {

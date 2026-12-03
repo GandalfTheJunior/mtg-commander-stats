@@ -1,14 +1,10 @@
-import type { ReactNode } from 'react'
-import Box from '@mui/material/Box'
-import Typography from '@mui/material/Typography'
-
 /**
- * Inlaid text for the game editor's wood table: a design candidate, not approved for
- * production. Light wood letters are set flush into the walnut (marquetry): a pale wood
+ * Inlaid text for the game editor's wood table (#392): a candidate on trial in the game
+ * editor, not yet approved. Light wood letters are set flush into the walnut (marquetry): a pale wood
  * with fine lengthwise grain, a thin dark joint around each letter and a faint varnish
  * sheen, no shadow, because the inlay is part of the table surface. Drawn with CSS
  * gradients and inline SVG noise clipped to the letters; no images. Colours are local
- * to this experiment until a palette entry is approved.
+ * to this trial until a palette entry is approved.
  */
 
 export type InlayWood = 'maple' | 'holly'
@@ -55,7 +51,7 @@ const fonts: Record<InlayFont, string> = {
   serif: 'Georgia, "Times New Roman", serif',
 }
 
-const inlaid = (wood: InlayWood, font: InlayFont) => ({
+export const inlaid = (wood: InlayWood = 'maple', font: InlayFont = 'serif') => ({
   fontFamily: fonts[font],
   fontWeight: 700,
   color: woods[wood].base,
@@ -69,18 +65,10 @@ const inlaid = (wood: InlayWood, font: InlayFont) => ({
   '@media (forced-colors: active)': { color: 'CanvasText', background: 'none', filter: 'none' },
 })
 
-/** Heading text inlaid into the table. */
-export function InlayText({ wood = 'maple', font = 'sans', component = 'span', size, children }: {
-  wood?: InlayWood
-  font?: InlayFont
-  component?: 'h2' | 'h3' | 'p' | 'span'
-  size: string
-  children: ReactNode
-}) {
-  return <Typography component={component} sx={{ ...inlaid(wood, font), fontSize: size, lineHeight: 1.25, m: 0 }}>{children}</Typography>
-}
+/** A thin inlaid line, e.g. under the page title instead of the grey divider. Decorative. */
+export const inlayLine = (wood: InlayWood = 'maple') => ({
+  height: '3px', background: inlayWood(wood), boxShadow: `0 0 0 0.75px ${joint}`,
+})
 
-/** A thin inlaid line, e.g. under the page title instead of the grey divider. */
-export function InlayLine({ wood = 'maple' }: { wood?: InlayWood }) {
-  return <Box aria-hidden="true" sx={{ height: '3px', background: inlayWood(wood), boxShadow: `0 0 0 0.75px ${joint}` }} />
-}
+/** Small plain text lying on the table: cream with a soft shadow for legibility on the grain. */
+export const onWood = { color: 'text.primary', textShadow: '0 1px 2px #000c' } as const
