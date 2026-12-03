@@ -118,7 +118,7 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
             // is a translucent ink wash on parchment (#415), so the grain stays visible.
             '&::after': { content: '""', position: 'absolute', inset: -4, borderRadius: 1, zIndex: -1,
               transition: 'background-color 150ms ease-out', '@media (prefers-reduced-motion: reduce)': { transition: 'none' } },
-            '&:hover::after': { bgcolor: 'parchment.wash' }, '&:active::after': { bgcolor: 'parchment.washPressed' },
+            '&:hover::after': { bgcolor: 'parchment.wash' }, '&:active::after': { bgcolor: 'parchment.washPressed', transition: 'none' },
             '& .MuiCardActionArea-focusHighlight': { display: 'none' },
             '&.Mui-focusVisible::after, &:focus-visible::after': { outline: '3px solid', outlineColor: 'interaction.focus' } }}>
           {deck.commanders.map(commander => <Typography key={commander.position} component="span" variant="h6"

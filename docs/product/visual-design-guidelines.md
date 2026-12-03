@@ -140,8 +140,8 @@ All of them use the shared `ParchmentCard` (`frontend/src/shared/ui/`), which
   compact game and deck cards do not.
 - **Feedback:** hover and press darken the paper with a translucent ink wash
   that keeps the grain visible, instead of the dark theme's overlays; focus
-  outlines use the dark ink focus color. The colour change is short and
-  immediate under reduced motion.
+  outlines use the dark ink focus color. Hover fades in briefly (immediate
+  under reduced motion); press responds immediately.
 - **Unchanged:** the page background (no wood on these pages), loading
   placeholders, empty-state cards, the "Statistik im Fokus" card, dialogs,
   alerts and every other card. A card's dialog, such as the full card view
