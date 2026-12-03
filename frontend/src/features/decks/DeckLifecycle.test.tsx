@@ -77,9 +77,12 @@ test.each([403, 404, 500])('archival failure %s never claims success', async sta
   const api = deckApi([{ ...deck, everUsed: true }]); showDeckApp(); await editDeck()
   api.next(`/api/decks/${deck.id}/archive`, () => response({ detail: 'Lifecycle operation rejected.' }, status), 'POST')
   await menuAction('Archivieren'); fireEvent.click(screen.getByRole('button', { name: 'Deck archivieren' }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // A 403/404 unmounts the dialog at once; MUI restores the app's aria-hidden in a later effect.
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+  })
   expect(screen.queryByText(`${deck.name} wurde archiviert.`)).not.toBeInTheDocument()
-  expect(screen.getByRole('banner')).toBeInTheDocument()
   if (status === 403 || status === 404) {
     // Protected fields stay hidden until the deck is opened afresh.
     await screen.findByText(/nicht mehr verfügbar/)
