@@ -9,7 +9,7 @@ import SvgIcon from '@mui/material/SvgIcon'
 import Typography from '@mui/material/Typography'
 import type { CurrentUser } from '../features/auth/api'
 import type { Notice } from './App'
-import { embroidered, feltSurface } from './feltHeaderSx'
+import { embroidered, feltDestination, feltHeader, feltNavigation } from './feltSx'
 
 const destinations = [
   { path: '/dashboard', label: 'Dashboard', icon: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z' },
@@ -61,13 +61,13 @@ export function AppShell({ user, notice, onLogout, children }: {
       '&:has([data-wood-backdrop])': { bgcolor: 'transparent' } }}>
       <Button component="a" href="#app-content" color="inherit" sx={{ position: 'absolute', top: -100, left: 16, zIndex: 3,
         '&:focus': { top: 8, bgcolor: 'background.raised' } }}>Skip to content</Button>
-      {/* Burgundy wool felt with an embroidered wordmark, on every page. */}
-      <Box component="header" data-felt-header="" sx={theme => ({ ...feltSurface(theme), m: 0, p: 2 })}>
+      {/* Burgundy wool felt for the header and the navigation, on every page (#406). */}
+      <Box component="header" data-felt-header="" sx={theme => ({ ...feltHeader(theme), m: 0, p: 2 })}>
         <Stack direction="row" useFlexGap sx={{ maxWidth: 1024, mx: 'auto', gap: 2, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
           <Typography component="h1" variant="wordmark" sx={theme => ({ ...embroidered(theme), fontSize: { xs: '1.25rem', sm: '2rem' }, letterSpacing: { xs: '0.01em', sm: '0.02em' }, overflowWrap: 'anywhere' })}>MTG Commander Stats</Typography>
           <Button color="inherit" aria-haspopup="menu" aria-expanded={Boolean(accountMenu)}
             aria-controls={accountMenu ? 'account-menu' : undefined} onClick={event => setAccountMenu(event.currentTarget)}
-            sx={{ ml: 'auto', maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right', minHeight: 48, textShadow: theme => `0 1px 2px ${theme.palette.felt.shadow}` }}>
+            sx={{ ml: 'auto', maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right', minHeight: 48, textShadow: theme => `0 1px 2px ${theme.palette.felt.shadow}`, '&:hover': { bgcolor: 'felt.hover' } }}>
             {user.username}
           </Button>
           <Menu id="account-menu" anchorEl={accountMenu} open={Boolean(accountMenu)} onClose={() => setAccountMenu(null)}>
@@ -75,22 +75,22 @@ export function AppShell({ user, notice, onLogout, children }: {
           </Menu>
         </Stack>
       </Box>
-      <Box component="nav" aria-label="Main navigation" sx={{
+      <Box component="nav" aria-label="Main navigation" data-felt-navigation="" sx={theme => ({
+        ...feltNavigation(theme),
         display: { xs: keyboardOpen || focusedEditor ? 'none' : 'flex', sm: 'flex' },
-        position: { xs: 'fixed', sm: 'static' }, bottom: 0, left: 0, right: 0, zIndex: 2,
-        justifyContent: 'center', bgcolor: 'background.paper', px: 1,
+        // Relative on wider screens so its shadow lies over the page below.
+        position: { xs: 'fixed', sm: 'relative' }, bottom: 0, left: 0, right: 0, zIndex: 2,
+        justifyContent: 'center', px: 1,
         pb: { xs: 'env(safe-area-inset-bottom, 0px)', sm: 0 },
-        border: 0, borderStyle: 'solid', borderTopWidth: { xs: 1, sm: 0 },
-        borderBottomWidth: { xs: 0, sm: 1 }, borderColor: 'divider',
-      }}>
+      })}>
         {destinations.map(({ path, label, icon }) => (
-          <Button key={path} component={NavLink} to={path} end={path === '/dashboard'} color="inherit" sx={{
+          <Button key={path} component={NavLink} to={path} end={path === '/dashboard'} color="inherit" sx={theme => ({
             display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 0.5,
             flex: { xs: 1, sm: '0 1 200px' }, minWidth: 48, minHeight: { xs: 72, sm: 56 },
-            px: 0.5, borderRadius: 0, fontSize: '0.875rem', color: 'text.secondary', transition: 'none',
-            '&[aria-current="page"]': { color: 'secondary.main', bgcolor: 'background.raised', textDecoration: 'underline', textUnderlineOffset: '0.3em' },
+            px: 0.5, borderRadius: 0, fontSize: '0.875rem', transition: 'none',
+            ...feltDestination(theme),
             '&:focus-visible': { outlineOffset: -4 },
-          }}>
+          })}>
             <SvgIcon aria-hidden="true" focusable="false"><path d={icon} /></SvgIcon>{label}
           </Button>
         ))}

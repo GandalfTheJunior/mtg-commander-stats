@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { AppShell } from './AppShell'
 import { AppThemeProvider } from '../theme/AppThemeProvider'
 
-test('the felt header keeps the wordmark heading and the account menu button accessible', () => {
+test('the felt header and navigation keep the wordmark, account menu and current page accessible (#406)', () => {
   render(<AppThemeProvider><MemoryRouter initialEntries={['/dashboard']}>
     <AppShell user={{ id: 'u1', username: 'gandalf' }} notice={null} onLogout={() => {}}>Inhalt</AppShell>
   </MemoryRouter></AppThemeProvider>)
@@ -12,7 +12,10 @@ test('the felt header keeps the wordmark heading and the account menu button acc
   expect(header).toHaveAttribute('data-felt-header')
   expect(within(header).getByRole('heading', { level: 1, name: 'MTG Commander Stats' })).toBeInTheDocument()
   expect(within(header).getByRole('button', { name: 'gandalf' })).toHaveAttribute('aria-haspopup', 'menu')
-  // The navigation stays outside the felt header.
+  // The navigation is its own felt landmark next to the header, with the current page marked.
   expect(within(header).queryByRole('navigation')).toBeNull()
-  expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
+  const navigation = screen.getByRole('navigation', { name: 'Main navigation' })
+  expect(navigation).toHaveAttribute('data-felt-navigation')
+  expect(within(navigation).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+  expect(within(navigation).getByRole('link', { name: 'Decks' })).not.toHaveAttribute('aria-current')
 })

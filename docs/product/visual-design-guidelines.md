@@ -77,7 +77,7 @@ is a Playground experiment. This high-level direction approves no material,
 texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
 buttons, the wood backdrop and the marble plaques, each for the game editor only,
-and the felt app header on every page.
+and the felt app header and navigation on every page.
 
 ## Approved: parchment player cards in the game editor
 
@@ -204,34 +204,45 @@ They replace the dark form cards and lie on the wood table.
 Colors come from the `marble` palette entry described in the
 [theme guidance](../development/frontend-theme.md#marble-plaques).
 
-## Approved: felt app header
+## Approved: felt app header and navigation
 
 The PO designed this element together with the agent (2026-12-03) and approved
-it for the **app header on every page**: the bar with the wordmark
-"MTG Commander Stats" and the account button, implemented in `AppShell`.
+it for the **app header and the main navigation on every page**: the bar with
+the wordmark "MTG Commander Stats" and the account button, and the navigation
+(bottom bar on phones, bar below the header on wider screens), implemented in
+`AppShell` ([#406](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/406)).
+The navigation was first excluded and added by the PO during review of #407.
 
 - **Adopted:** evenly coloured **burgundy wool felt**: one cloth colour with a
   fine light and dark fibre grain and a slightly coarser matted grain, so the
-  surface reads as fabric without visible colour patches; a faint fall-off
-  towards the lower edge and a soft shadow onto the page below. Drawn with CSS
-  and SVG noise; no images.
+  surface reads as fabric without visible colour patches. Drawn with CSS and
+  SVG noise; no images.
+- **Layout of the cloth:** on wider screens header and navigation read as one
+  piece of felt with a fine seam between them and a soft shadow onto the page
+  below the navigation. On phones the header casts a soft shadow downwards and
+  the bottom navigation bar casts one upwards; each fades faintly towards its
+  outer edge.
 - **Embroidered wordmark:** the wordmark keeps its serif and is shown as cream
   satin-stitch embroidery: fine diagonal threads, bold, slightly raised by a
   shadow. Without `background-clip: text` it falls back to plain cream text;
-  in forced-colours mode it uses the system text colour. The account button
-  keeps the system sans-serif in plain cream; only the wordmark is embroidered.
+  in forced-colours mode it uses the system text colour. Only the wordmark is
+  embroidered; account button and navigation keep the system sans-serif.
   This is a scoped exception to the restrained serif wordmark; it does not
   change the sign-in page's wordmark.
+- **Navigation on felt:** destinations use cream text and icons. The current
+  page is pressed into the cloth (darker felt with a soft inner shadow) and
+  underlined in gold; hovering lightens the cloth slightly. Focus keeps the
+  global gold outline. This replaces the gold text on a raised dark surface
+  for the current page.
 - **Rejected during design:** crushed and smooth velvet (too much colour
   variation), a stitched running-stitch hem along the lower edge, twill and
   plain-weave textures.
-- **Unchanged:** the main navigation (bottom bar on phones, bar below the
-  header on wider screens), menus and all page content.
+- **Unchanged:** menus, dialogs and all page content.
 - **Not approved:** felt, fabric or embroidery on any other element or screen,
-  including the navigation and the sign-in page. Each needs its own PO decision.
+  including the sign-in page. Each needs its own PO decision.
 
 Colors come from the `felt` palette entry described in the
-[theme guidance](../development/frontend-theme.md#felt-app-header).
+[theme guidance](../development/frontend-theme.md#felt-app-header-and-navigation).
 
 ## Exploration: not yet binding
 

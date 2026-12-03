@@ -186,9 +186,10 @@ const marble: Marble = {
 }
 
 /**
- * Burgundy wool felt with an embroidered wordmark, approved only for the app header.
- * `base` is the even cloth colour, `fibre`/`shadow` colour the light and dark fibre grain
- * (`shadow` also the header's shadow and the text shadows); `thread`, `threadLight`,
+ * Burgundy wool felt with an embroidered wordmark, approved only for the app header and the
+ * main navigation. `base` is the even cloth colour, `fibre`/`shadow` colour the light and dark
+ * fibre grain (`shadow` also the shadows and text shadows); `hover` lightens a hovered navigation
+ * destination, `pressed` darkens the current one; `thread`, `threadLight`,
  * `threadShade` and `threadGap` fill the cream satin-stitch threads of the wordmark (each at
  * least 3:1 on the cloth); `threadEdge` draws only the thin letter outline.
  */
@@ -196,6 +197,8 @@ export type Felt = {
   base: string
   fibre: string
   shadow: string
+  hover: string
+  pressed: string
   thread: string
   threadLight: string
   threadShade: string
@@ -207,6 +210,8 @@ const felt: Felt = {
   base: '#5A1422',
   fibre: '#FFFFFF',
   shadow: '#1C0306',
+  hover: '#FFFFFF0A',
+  pressed: '#1C030666',
   thread: '#F4EBDF',
   threadLight: '#FFF9F0',
   threadShade: '#D9C8AF',
