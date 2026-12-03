@@ -75,7 +75,8 @@ export default function Dashboard({ onUnauthorized, onOpen }: {
                     <Box component="span" aria-hidden="true" sx={{ flexShrink: 0, fontSize: 32, lineHeight: 1, color: 'text.secondary' }}>›</Box>
                   </Box>
                 </CardActionArea>
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, pl: BARREL_INSET, pb: 2 }}>
+                {/* The grain covers the sheet's 1px border, so 15px inside it keep the approved 16px to the visible edge. */}
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', pr: '15px', pl: BARREL_INSET, pb: 2 }}>
                   <Button component={Link} to={`/playgroups/${encodeURIComponent(group.id)}/games/new`} variant="contained"
                     aria-label={`Spiel erfassen: ${group.name}, ${group.id}`}>Spiel erfassen</Button>
                 </Box>

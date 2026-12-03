@@ -26,7 +26,7 @@ function PlaygroupSheet({ name, suffix, barrel, onOpen }: Props) {
           <Box component="span" aria-hidden="true" sx={{ flexShrink: 0, fontSize: 32, lineHeight: 1, color: 'text.secondary' }}>›</Box>
         </Box>
       </CardActionArea>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, pl: barrel ? BARREL_INSET : 2, pb: 2 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', pr: '15px', pl: barrel ? BARREL_INSET : 2, pb: 2 }}>
         <Button variant="contained">Spiel erfassen</Button>
       </Box>
     </ParchmentCard>
