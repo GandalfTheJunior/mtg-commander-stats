@@ -21,6 +21,7 @@ import {
 } from './gameOutcome'
 import { publicName, sameId } from './gamePresentation'
 import { browserTimeZone, futurePlayedOn, invalidPlayedOn, missingPlayedOnZone } from './playedOn'
+import { inlaid, inlaidSmall } from './woodInlaySx'
 
 type Assignment = { key: number; userId: string; deckId: string; expanded: boolean; added?: boolean; outcome: OutcomeDraft }
 type Choice = { status: 'loading' | 'ready' | 'error'; decks: DeckSelection[]; error?: string }
@@ -391,8 +392,8 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
     {[...new Set(rows.map(row => row.userId).filter(id => id && active(id)))].map(userId =>
       <DeckLoader key={`${userId}:${retries[userId] ?? 0}`} groupId={group.id} userId={userId} onLoaded={loaded} onAccessError={onAccessError} />)}
     <Box>
-      <Typography variant="overline" component="p" sx={{ color: 'text.secondary', lineHeight: 1.5 }}>Playgroup</Typography>
-      <Typography component="p" variant="h6">{group.name}</Typography>
+      <Typography variant="overline" component="p" sx={theme => ({ ...inlaidSmall(theme), lineHeight: 1.5 })}>Playgroup</Typography>
+      <Typography component="p" variant="h6" sx={inlaid}>{group.name}</Typography>
     </Box>
     {/* Date and outcome on marble plaques lying on the wood table (#395). */}
     <MarblePlaque>
@@ -428,9 +429,9 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
     </Box>
     </MarblePlaque>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
-      <Typography component="h3" variant="h6">Spieler</Typography>
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>2–6 Teilnehmer</Typography>
-      <Typography id="game-reorder-hint" variant="body2" sx={{ color: 'text.secondary', width: '100%' }}>
+      <Typography component="h3" variant="h6" sx={inlaid}>Spieler</Typography>
+      <Typography variant="body2" sx={inlaidSmall}>2–6 Teilnehmer</Typography>
+      <Typography id="game-reorder-hint" variant="body2" sx={theme => ({ ...inlaidSmall(theme), width: '100%' })}>
         Reihenfolge: Griff links ziehen oder antippen (Pfeiltasten hoch/runter)
       </Typography>
     </Box>
@@ -474,9 +475,9 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
       Bitte die markierten Angaben korrigieren. {countError} {outcome.error}
       {rows.filter(row => errors.has(row.key)).map(row => <Typography key={row.key}>Spieler {rows.indexOf(row) + 1}: {errors.get(row.key)}</Typography>)}
     </Alert>}
-    {atPlayerLimit && <Typography id="game-player-limit" variant="body2" sx={{ color: 'text.secondary', textAlign: 'center' }}>Maximal {MAX_PLAYERS} Spieler</Typography>}
+    {atPlayerLimit && <Typography id="game-player-limit" variant="body2" sx={theme => ({ ...inlaidSmall(theme), textAlign: 'center' })}>Maximal {MAX_PLAYERS} Spieler</Typography>}
     {/* Approved action bar (#388): add player left, save right, at the end of the form. */}
-    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, px: 1, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, px: 1, pt: 2 }}>
       <WaxSealButton id="game-add-player" symbol="addPlayer" label="Spieler hinzufügen" size={88} disabled={busy || atPlayerLimit}
         aria-describedby={atPlayerLimit ? 'game-player-limit' : undefined}
         onClick={() => {

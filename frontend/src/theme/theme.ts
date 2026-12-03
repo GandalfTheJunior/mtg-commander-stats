@@ -12,6 +12,7 @@ declare module '@mui/material/styles' {
     wood: Wood
     marble: Marble
     felt: Felt
+    inlay: Inlay
     interaction: {
       border: string
       focus: string
@@ -27,6 +28,7 @@ declare module '@mui/material/styles' {
     wood?: Wood
     marble?: Marble
     felt?: Felt
+    inlay?: Inlay
     interaction?: Palette['interaction']
   }
   interface TypographyVariants {
@@ -226,6 +228,26 @@ const felt: Felt = {
   threadEdge: '#BFAA8C',
 }
 
+/**
+ * Maple wood inlay (#409), approved only for the text lying on the game editor's wood table.
+ * `base` is the pale maple of the letters (also the fallback text colour), `light` its lighter
+ * streaks and varnish sheen, `grain` the darker late-wood lines; `joint` (with alpha) draws the
+ * thin dark joint between inlay and walnut.
+ */
+export type Inlay = {
+  light: string
+  base: string
+  grain: string
+  joint: string
+}
+
+const inlay: Inlay = {
+  light: '#F4E4C6',
+  base: '#E2C79B',
+  grain: '#A57A47',
+  joint: '#120805B3',
+}
+
 // Keep product colors here. Screens consume semantic theme tokens through sx.
 export const appTheme = createTheme({
   palette: {
@@ -236,6 +258,7 @@ export const appTheme = createTheme({
     wood,
     marble,
     felt,
+    inlay,
     contrastThreshold: 4.5,
     background: { default: '#19171B', paper: '#29242A', raised: '#342A31' },
     primary: { main: '#854358', light: '#C98C9F', dark: '#71364A', contrastText: '#F4EBDF' },

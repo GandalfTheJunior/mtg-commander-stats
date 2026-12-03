@@ -135,15 +135,52 @@ the app shell's root drop its own `background.default` through a
 `:has([data-wood-backdrop])` rule; the header and navigation keep their opaque
 `background.paper`. Do not reuse `wood` on other pages without a PO decision.
 
-Text and focus outlines that sit directly on the wood use the regular dark-theme
-tokens. Measured with the WCAG formula over every pixel of the decoded texture
-with the glaze applied (lightest grain relative luminance 0.0457, darkest 0.0059):
+The editor's own text on the wood is inlaid in maple (see
+[Maple inlay text](#maple-inlay-text)). Status text and focus outlines that sit
+directly on the wood use the regular dark-theme tokens. Measured with the WCAG
+formula over every pixel of the decoded texture with the glaze applied
+(lightest grain relative luminance 0.0457, darkest 0.0059):
 
 | Token on wood | Ratio (lightest / darkest grain) |
 | --- | ---: |
-| `text.primary` (title, group name, "Spieler", status text) | 9.29 / 15.93:1 |
-| `text.secondary` (overline, count, reorder hint, player-limit hint) | 6.11 / 10.47:1 |
+| `text.primary` (status text) | 9.29 / 15.93:1 |
 | Focus outline `interaction.focus` | 5.86 / 10.04:1 |
+
+## Maple inlay text
+
+`palette.inlay` holds the pale maple of the text inlaid into the game editor's
+wood table (#409, see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-maple-inlay-text-on-the-wood-table)).
+`base` is the maple colour and the fallback text colour, `light` its lighter
+streaks and the varnish sheen, `grain` the darker late-wood lines drawn with
+lengthwise SVG noise, and `joint` (with alpha) the 0.5px joint drawn around the
+letters with four unblurred `drop-shadow`s. The styles `inlaid` (bold serif,
+for headings and the group name) and `inlaidSmall` (the same in regular weight,
+for the overline, count and hints) live in
+`frontend/src/features/games/woodInlaySx.ts` and take the theme. The wood is
+clipped to the letters with `background-clip: text` inside an `@supports`
+block, so browsers without it show plain `base` text; forced-colours mode uses
+`CanvasText`. The title keeps the global gold focus outline. Do not reuse
+`inlay` on other elements without a PO decision.
+
+Measured per pixel with the WCAG formula against the same table pixel with the
+text hidden (Chromium, 3× device scale, joint disabled, interior fill pixels
+without anti-aliased edges), the darkest fill pixel of each text reaches:
+
+| Text (size, weight) | 320px | 390px | 1280px |
+| --- | ---: | ---: | ---: |
+| Title (h5, bold) | 7.05:1 | 6.42:1 | 7.18:1 |
+| Group name (h6, bold) | 7.47:1 | 7.41:1 | 7.87:1 |
+| "Spieler" (h6, bold) | 6.55:1 | 6.98:1 | 7.29:1 |
+| Playgroup overline (regular) | 8.43:1 | 8.06:1 | 9.17:1 |
+| Participant count (body2, regular) | 7.40:1 | 7.74:1 | 7.86:1 |
+| Reorder hint (body2, regular) | 6.45:1 | 6.60:1 | 7.02:1 |
+| Player-limit hint (body2, regular) | 7.85:1 | 7.00:1 | 7.68:1 |
+
+The player-limit hint was measured as a copy of the reorder hint's element
+placed above the action bar. The plain `grain` colour alone would reach only
+about 2.9:1 on the lightest walnut; the grain is blended into the maple, so no
+rendered fill pixel comes close to that.
 
 ## Marble plaques
 
