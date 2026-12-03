@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { Alert, Box, Button, IconButton, Stack, Typography } from '@mui/material'
+import { Alert, Button, IconButton, Stack, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { getGame, saveGame, type Game, type GameInput } from './api'
 import { getGroup, type GroupDetails } from '../groups/api'
@@ -12,7 +12,7 @@ import { gameUrl, mayManageGame } from './gamePresentation'
 import type { CurrentUser } from '../auth/api'
 import { playedOnProblem } from './playedOn'
 import { forgetHandoff, handoffToken, offerHandoff, readHandoff } from './gameHandoff'
-import { inlaid, inlayLine } from './woodInlaySx'
+import { inlaid } from './woodInlaySx'
 
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -127,8 +127,7 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
   }
   return <Stack component="section" aria-labelledby="game-editor-heading" sx={{ gap: 2, maxWidth: 720, width: '100%', mx: 'auto', minWidth: 0 }}>
     <WoodBackdrop />
-    {/* Title inlaid in maple into the wood table (trial), with an inlaid line instead of the divider. */}
-    <Box>
+    {/* Title inlaid in maple into the wood table (trial); no divider below it. */}
     <Stack direction="row" sx={{ alignItems: 'center', gap: 1, pb: 1 }}>
       <IconButton component={Link} to={gameId ? gameUrl(groupId, gameId) : groupUrl(groupId, 'games')} aria-label={gameId ? 'Zurück zum Spiel' : 'Zur Spielehistorie'}
         sx={{ width: 48, height: 48, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
@@ -137,8 +136,6 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
       <Typography component="h2" variant="h5" id="game-editor-heading" ref={heading} tabIndex={-1}
         sx={{ ...inlaid(), '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>{gameId ? 'Spiel bearbeiten' : 'Spiel erfassen'}</Typography>
     </Stack>
-    <Box aria-hidden="true" sx={inlayLine()} />
-    </Box>
     {status === 'denied' && <Alert severity="warning">Dieses Spiel kann nicht bearbeitet werden.</Alert>}
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
     {status === 'error' && <><Alert severity="error">Die Berechtigung oder das Spiel konnte nicht geprüft werden.</Alert>

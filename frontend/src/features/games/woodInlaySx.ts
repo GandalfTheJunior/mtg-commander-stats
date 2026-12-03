@@ -65,10 +65,5 @@ export const inlaid = (wood: InlayWood = 'maple', font: InlayFont = 'serif') => 
   '@media (forced-colors: active)': { color: 'CanvasText', background: 'none', filter: 'none' },
 })
 
-/** A thin inlaid line, e.g. under the page title instead of the grey divider. Decorative. */
-export const inlayLine = (wood: InlayWood = 'maple') => ({
-  height: '3px', background: inlayWood(wood), boxShadow: `0 0 0 0.75px ${joint}`,
-})
-
-/** Small plain text lying on the table: cream with a soft shadow for legibility on the grain. */
-export const onWood = { color: 'text.primary', textShadow: '0 1px 2px #000c' } as const
+/** Small inlaid text (hints, counts, overline): the same inlay in the regular weight. */
+export const inlaidSmall = (wood: InlayWood = 'maple', font: InlayFont = 'serif') => ({ ...inlaid(wood, font), fontWeight: 400 })

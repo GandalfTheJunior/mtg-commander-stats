@@ -5,7 +5,7 @@ import Typography from '@mui/material/Typography'
 import { MarblePlaque } from '../../shared/ui/MarblePlaque'
 import { engraved } from '../../shared/ui/marblePlaqueSx'
 import walnut from './wood/walnut-tile.webp'
-import { inlaid, inlayLine, onWood, type InlayFont, type InlayWood } from './woodInlaySx'
+import { inlaid, inlaidSmall, type InlayFont, type InlayWood } from './woodInlaySx'
 
 /**
  * Inlaid text on the game editor's wood table: a candidate, not yet approved. The PO
@@ -38,28 +38,27 @@ function Table({ children }: { children: ReactNode }) {
   })}><Box sx={{ maxWidth: 720, mx: 'auto', display: 'grid', gap: 2 }}>{children}</Box></Box>
 }
 
-const hint = { ...onWood, fontSize: '0.875rem' }
+const hint = (wood: InlayWood, font: InlayFont) => ({ ...inlaidSmall(wood, font), fontSize: '0.875rem' })
 
 const back = <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
 
 function Editor({ wood, font }: Args) {
   return <Table>
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pb: 1.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pb: 1 }}>
         <Box sx={{ width: 48, height: 48, display: 'grid', placeItems: 'center', color: 'text.primary' }}>{back}</Box>
         <Typography component="h2" variant="h5" sx={inlaid(wood, font)}>Spiel erfassen</Typography>
       </Box>
-      <Box aria-hidden="true" sx={inlayLine(wood)} />
     </Box>
     <Box>
-      <Typography sx={{ ...hint, textTransform: 'uppercase', letterSpacing: '0.08em', fontSize: '0.75rem' }}>Playgroup</Typography>
+      <Typography variant="overline" component="p" sx={{ ...inlaidSmall(wood, font), lineHeight: 1.5 }}>Playgroup</Typography>
       <Typography component="p" variant="h6" sx={inlaid(wood, font)}>Die Gefährten</Typography>
     </Box>
     <MarblePlaque><Typography sx={theme => ({ ...engraved(theme), fontSize: '1.2rem' })}>Spieldatum</Typography></MarblePlaque>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
       <Typography component="h3" variant="h6" sx={inlaid(wood, font)}>Spieler</Typography>
-      <Typography sx={hint}>2–6 Teilnehmer</Typography>
-      <Typography sx={{ ...hint, width: '100%' }}>Reihenfolge: Griff links ziehen oder antippen (Pfeiltasten hoch/runter)</Typography>
+      <Typography sx={hint(wood, font)}>2–6 Teilnehmer</Typography>
+      <Typography sx={{ ...hint(wood, font), width: '100%' }}>Reihenfolge: Griff links ziehen oder antippen (Pfeiltasten hoch/runter)</Typography>
     </Box>
   </Table>
 }
