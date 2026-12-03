@@ -57,8 +57,14 @@ export function createMotionStore(): MotionStore {
 
 export const MotionContext = createContext<MotionStore | null>(null)
 
-const reducedQuery = '(prefers-reduced-motion: reduce)'
-const prefersReduced = () => typeof window.matchMedia === 'function' && window.matchMedia(reducedQuery).matches
+// Reduced motion and forced colours both show the final state at once (no bubbles either).
+const staticQuery = '(prefers-reduced-motion: reduce), (forced-colors: active)'
+const prefersStatic = () => typeof window.matchMedia === 'function' && window.matchMedia(staticQuery).matches
+/** Decimal places of a rate (0–2), so an interim counter never shows more or less precision than its endpoints. */
+const decimals = (rate: number) => {
+  const hundredths = Math.round(rate * 100)
+  return hundredths % 100 === 0 ? 0 : hundredths % 10 === 0 ? 1 : 2
+}
 
 /**
  * Drives one statistics row: `row` moves by FLIP, `fill` (a width in percent) and
@@ -84,15 +90,15 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
   }, [store, key])
   useLayoutEffect(() => {
     if (!store) return
-    const paint = (fill: number, counter: number, exact: boolean) => {
+    const paint = (fill: number, counter: number) => {
       if (fillRef.current) fillRef.current.style.width = `${fill}%`
-      if (counterRef.current) counterRef.current.textContent = formatRate(exact ? counter : Math.round(counter))
+      if (counterRef.current) counterRef.current.textContent = formatRate(counter)
       store.fills.set(key, fill)
-      store.counters.set(key, exact ? counter : Math.round(counter))
+      store.counters.set(key, counter)
     }
     const final = () => {
       if (value === null) { store.fills.delete(key); store.counters.delete(key) }
-      else paint(value, value, true)
+      else paint(value, value)
     }
     // The instance remembers its claim, so React's StrictMode re-run of this effect
     // replays the same transition instead of treating it as already settled.
@@ -100,7 +106,7 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
     claimed.current = store.generation
     store.settled.set(key, store.generation)
     const source = store.sources.get(key)
-    if (!fresh || value === null || prefersReduced() || document.hidden) return final()
+    if (!fresh || value === null || prefersStatic() || document.hidden) return final()
     const target = value
     const element = rowRef.current
     const delta = element && source ? source.top - element.getBoundingClientRect().top : 0
@@ -113,11 +119,15 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
     // Fill and counter each continue from what was displayed. A row that was not
     // visible fills from empty, but its counter shows the exact target at once
     // rather than counting up from an unmeasured 0 %.
+    // Interim counters keep the endpoints' precision (58,33 % → 90 % counts in hundredths),
+    // so the first frame shows the displayed value and the counter never overshoots.
     const fillFrom = source?.fill ?? 0
     const counterFrom = source?.counter
+    const scale = 10 ** Math.max(decimals(target), counterFrom === undefined ? 0 : decimals(counterFrom))
     const step = (progress: number) => {
-      const counterMoving = progress < 1 && counterFrom !== undefined && counterFrom !== target
-      paint(fillFrom + (target - fillFrom) * progress, counterMoving ? counterFrom + (target - counterFrom) * progress : target, !counterMoving)
+      const counter = counterFrom === undefined || progress >= 1 ? target
+        : Math.round((counterFrom + (target - counterFrom) * progress) * scale) / scale
+      paint(fillFrom + (target - fillFrom) * progress, counter)
     }
     let stop: (() => void) | undefined
     const finish = () => {
@@ -136,8 +146,8 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
       if (time === motionDuration) { move?.cancel(); stop = undefined; store.running.delete(finish) }
       return time < motionDuration
     })
-    // Reduced motion switched on, or the tab hidden, mid-transition: show the result.
-    const media = typeof window.matchMedia === 'function' ? window.matchMedia(reducedQuery) : null
+    // Reduced motion or forced colours switched on, or the tab hidden, mid-transition: show the result.
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia(staticQuery) : null
     const changed = () => { if (media?.matches || document.hidden) finish() }
     media?.addEventListener?.('change', changed)
     document.addEventListener('visibilitychange', changed)

@@ -308,7 +308,8 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
   text.
 - **Motion:** only a change of the Spielerzahl filter animates: counters and
   fills interpolate from the values on screen with a cubic ease-out over
-  605ms and rows move to their new rank; an interrupted change continues the
+  605ms and rows move to their new rank; interim counters keep the endpoints'
+  precision (58,33 % → 90 % counts in hundredths); an interrupted change continues the
   counter and the fill each from what is displayed. Only rows visible in the
   previous result animate from it; a row that enters fills from empty and
   shows its exact rate at once. There is no loading state between the two results:
@@ -322,7 +323,9 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
   the win-rate cell gets the channel. In the phone cards, the seat rows and the
   Mana rows the channel spans the full row width below the name, counts and
   rate, for one consistent look across the reports; the Mana list uses the
-  full content width.
+  full content width. Phone deck cards put the identity seals on their own
+  line below the Commander name, so five seals and the archived chip never
+  squeeze the label at 320px.
 - **Teasers (added 2026-12-03):** the three statistics landing teasers and the
   "Statistik im Fokus" card in the playgroup overview use the same seals and
   channels, statically (they have no filter, so no motion and no bubbles).

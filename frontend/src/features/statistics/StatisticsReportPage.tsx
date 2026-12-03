@@ -234,14 +234,13 @@ function DeckCard({ deck, disclosure }: { deck: DeckStatistics; disclosure: Reac
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`deck-${deck.deckId}`, deck.winRatePercent)
   const identity = deckIdentity(deck)
   return <Card component="li" ref={rowRef} sx={{ p: 2, minWidth: 0 }}>
-    <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center' }}>
-      <Stack direction="row" sx={{ gap: 1, alignItems: 'center', minWidth: 0 }}>
-        <DeckSeals identity={identity} />
-        <Typography variant="overline" sx={{ color: 'text.secondary', lineHeight: 1.5 }}>Commander</Typography>
-      </Stack>
+    <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+      <Typography variant="overline" sx={{ color: 'text.secondary', lineHeight: 1.5 }}>Commander</Typography>
       {deck.archived && <ArchivedChip />}
     </Stack>
     <CommanderTitle deck={deck} component="h4" />
+    {/* Own line: up to five seals never squeeze the label or the title on narrow cards. */}
+    <Box sx={{ mt: 0.75 }}><DeckSeals identity={identity} /></Box>
     <Typography sx={{ color: 'text.secondary', mt: 1, overflowWrap: 'anywhere' }}>Deck: {deck.name}</Typography>
     <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>Besitzer: {ownerLabel(deck)}</Typography>
     <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline', mt: 1.5, mb: 0.75 }}>

@@ -22,7 +22,7 @@ const stats = {
     player(7, 'A remarkably long display name for a quick profile that has to wrap', 2, 1)],
   decks: [deck(1, 'Superfriends', 'Mara', [commander('Atraxa, Praetors\' Voice', 1, 1, ['W', 'U', 'B', 'G'])], 6, 4),
     deck(2, 'Partner Control', 'Alex', [commander('Tymna the Weaver', 2, 1, ['W', 'B']), commander('Kraum, Ludevic\'s Opus', 3, 2, ['U', 'R'])], 4, 2),
-    deck(3, 'Friedhof', 'Sam', [commander('Muldrotha, the Gravetide', 4, 1, ['U', 'B', 'G'])], 12, 3, true),
+    deck(3, 'Drachenhort', 'Sam', [commander('The Ur-Dragon', 4, 1, ['W', 'U', 'B', 'R', 'G'])], 12, 3, true),
     deck(4, 'One-game wonder with an unusually long saved deck name', 'Mara', [commander('Yuriko, the Tiger\'s Shadow', 5)], 1, 1)],
   startPositions: [seats(2, 0, []), seats(3, 12, [5, 4, 3]), seats(4, 28, [9, 7, 5, 4]), seats(5, 0, []), seats(6, 0, [])]
     .map((section, index) => ({ playerCount: index + 2, seats: section })),
@@ -115,6 +115,12 @@ for (const width of [320, 375, 390, 1280]) {
     await page.getByRole('link', { name: 'Gesamtsiegquote pro Deck' }).click()
     await expect(page.getByText('Kraum, Ludevic\'s Opus')).toBeVisible()
     await expect(page.getByText('Archiviert')).toBeVisible()
+    // An archived five-colour deck keeps the "Commander" label on one line (seals have their own line).
+    if (width < 1280) {
+      const labels = page.getByRole('list', { name: 'Deckstatistiken' }).getByText('Commander', { exact: true })
+      await expect(labels).toHaveCount(stats.decks.length)
+      for (const label of await labels.all()) expect((await label.boundingBox())!.height).toBeLessThan(30)
+    }
     await capture(page, 'decks', width)
     await page.goBack()
 
@@ -214,8 +220,8 @@ test('statistics rows show liquid channels and seals in all four reports', async
   expect(transforms.every(transform => transform === 'none')).toBe(true)
   await page.goto(`${base}/reports/decks`)
   await expect(page.getByRole('table', { name: 'Deckstatistiken' }).locator('[data-rate-channel]')).toHaveCount(stats.decks.length)
-  // Default order by win rate: Yuriko (colourless here), Atraxa, Partner Control, Muldrotha.
-  expect(await page.locator('[data-deck-seals]').evaluateAll(seals => seals.map(seal => seal.getAttribute('data-deck-seals')))).toEqual(['C', 'WUBG', 'WUBR', 'UBG'])
+  // Default order by win rate: Yuriko (colourless here), Atraxa, Partner Control, The Ur-Dragon.
+  expect(await page.locator('[data-deck-seals]').evaluateAll(seals => seals.map(seal => seal.getAttribute('data-deck-seals')))).toEqual(['C', 'WUBG', 'WUBR', 'WUBRG'])
   await page.goto(`${base}/reports/starting-seats`)
   // 3 + 4 observed seats; no channel for unobserved seats.
   await expect(page.locator('[data-rate-channel]')).toHaveCount(7)
@@ -245,7 +251,12 @@ test('a player-count change interpolates counters, fills and row order and can b
   // Intermediate painted values between the endpoints, never increasing on the way down.
   expect(downNumbers.some(value => value > 21 && value < 57)).toBe(true)
   expect(downNumbers.every((value, index) => index === 0 || value <= downNumbers[index - 1] + 0.001)).toBe(true)
-  expect(down.some(sample => /^\d+ %$/.test(sample.text) && sample.text !== '20 %')).toBe(true) // Rounded interim counter.
+  // Interim counters keep the endpoints' hundredths: they start at the displayed 58,33 %, never
+  // overshoot and never increase on the way down.
+  const counters = down.map(sample => parseFloat(sample.text.replace(',', '.'))).filter(Number.isFinite)
+  expect(counters.some(value => value > 20 && value < 58.33 && !Number.isInteger(value))).toBe(true)
+  expect(counters.every(value => value >= 20 && value <= 58.33)).toBe(true)
+  expect(counters.every((value, index) => index === 0 || value <= counters[index - 1])).toBe(true)
   expect(down.some(sample => sample.transform !== 'none')).toBe(true) // White moves down to its new rank.
   expect(down.at(-1)!.transform).toBe('none')
   // The exact value is always the accessible one, and the rank changed.
@@ -329,8 +340,9 @@ test('starting seats animate to the values of the table size that takes their pl
   expect(errors).toEqual([])
 })
 
-test('reduced motion shows the final values and order at once, without bubbles', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
+for (const [mode, media] of [['reduced motion', { reducedMotion: 'reduce' }], ['forced colours', { forcedColors: 'active' }]] as const)
+test(`${mode} shows the final values and order at once, without bubbles`, async ({ page }) => {
+  await page.emulateMedia(media)
   await page.setViewportSize({ width: 390, height: 844 })
   const errors = await serveMana(page)
   await page.goto(`${base}/reports/mana-colors`)
