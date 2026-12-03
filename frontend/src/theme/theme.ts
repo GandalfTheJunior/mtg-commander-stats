@@ -67,6 +67,7 @@ export type Parchment = {
   accentHover: string
   accentPressed: string
   burgundy: string
+  burgundyHover: string
   error: string
   border: string
   focus: string
@@ -89,6 +90,7 @@ const parchment: Parchment = {
   accentHover: '#6B4719',
   accentPressed: '#4A2E10',
   burgundy: '#6E2C40',
+  burgundyHover: '#561F31',
   error: '#7E1B17',
   border: '#6E4B2A',
   focus: '#582C1C',
@@ -491,7 +493,8 @@ export const parchmentTheme = createTheme(appTheme, {
       focus: parchment.focus,
       hover: parchment.hover,
       pressed: parchment.pressed,
-      primaryHover: parchment.burgundy,
+      // A darker burgundy, so a contained primary button visibly reacts to hover on the light sheet (#415).
+      primaryHover: parchment.burgundyHover,
     },
   },
 })

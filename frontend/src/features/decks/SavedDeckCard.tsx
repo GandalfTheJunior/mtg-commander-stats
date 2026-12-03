@@ -10,6 +10,9 @@ import { ManaBoxLink } from './ManaBoxLink'
 import { ManaSymbols } from './ManaSymbols'
 
 const focusRing = { '&:focus-visible, &.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2, zIndex: 3 } }
+// Artwork slots on parchment (#415): a control-strength border, a hover outline and a distinct, darker press.
+const artSlot = { border: '1px solid', borderColor: 'interaction.border', '&:hover': { outline: '2px solid', outlineColor: 'secondary.main' },
+  '&:active': { outline: '3px solid', outlineColor: 'secondary.dark', filter: 'brightness(0.82)' } }
 
 /** Discreet pencil marking an artwork image as the trigger for its artwork gallery. */
 export function PencilBadge({ size = 28 }: { size?: number }) {
@@ -26,8 +29,8 @@ function ArtButton({ card, label, onClick, sx }: {
 }) {
   return <ButtonBase aria-label={label} aria-haspopup="dialog" title={card.artist ? `Illustration: ${card.artist}` : undefined}
     onClick={event => onClick(event.currentTarget)}
-    sx={{ position: 'absolute', overflow: 'hidden', borderRadius: 1, border: '1px solid', borderColor: 'divider', boxSizing: 'border-box',
-      bgcolor: 'background.raised', boxShadow: 2, '&:hover': { outline: '2px solid', outlineColor: 'secondary.main' }, ...focusRing, ...sx }}>
+    sx={{ position: 'absolute', overflow: 'hidden', borderRadius: 1, boxSizing: 'border-box',
+      bgcolor: 'background.raised', boxShadow: 2, ...artSlot, ...focusRing, ...sx }}>
     <CommanderArtwork key={JSON.stringify([card.artCropUrl, card.illustrationId, card.artworkFaceIndex])} commander={card} compact />
     <PencilBadge size={24} />
   </ButtonBase>
@@ -38,8 +41,8 @@ function ViewerArt({ card, label, preloadTarget, sx }: {
   card: SavedCommander | SavedCompanion; label: string; preloadTarget: RefObject<HTMLDivElement | null>; sx: object
 }) {
   return <Box title={card.artist ? `Illustration: ${card.artist}` : undefined}
-    sx={{ position: 'absolute', overflow: 'hidden', borderRadius: 1, border: '1px solid', borderColor: 'divider', boxSizing: 'border-box',
-      bgcolor: 'background.raised', boxShadow: 2, '&:hover': { outline: '2px solid', outlineColor: 'secondary.main' },
+    sx={{ position: 'absolute', overflow: 'hidden', borderRadius: 1, boxSizing: 'border-box',
+      bgcolor: 'background.raised', boxShadow: 2, ...artSlot,
       '&:focus-within': { overflow: 'visible', zIndex: 3 }, ...sx }}>
     <FullCardView key={JSON.stringify([card.artCropUrl, card.illustrationId, card.artworkFaceIndex])} card={card} artwork compact
       preloadTarget={preloadTarget} label={label} />

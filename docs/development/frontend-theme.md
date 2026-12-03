@@ -85,7 +85,10 @@ edge, and provides `parchmentTheme` to its content. `parchmentSx.ts` holds
 feedback, so the grain stays visible; the opaque `hover`/`pressed` tones remain
 for small controls such as the grip. Dialogs and other page-level surfaces
 opened from a sheet must render with `appTheme` again (as `FullCardView` does),
-because React context reaches portaled content.
+because React context reaches portaled content. On the sheet, `interaction.primaryHover` maps to the
+darker `burgundyHover`, so a contained primary button visibly reacts to hover.
+Artwork slots use `interaction.border` (4.25:1 on the grain) rather than
+`divider` (`rim`, 2.40:1), which is too weak for a control boundary.
 Its `edge`/`rim` colors paint the torn border, `surface` sits behind the grain
 image. Content on the sheet is wrapped in a nested `ThemeProvider` with
 `parchmentTheme`, which maps the same semantic paths (`text.*`, `primary`,
@@ -114,6 +117,7 @@ Measured with the WCAG formula against the darkest grain tone behind text
 | Focus outline on a focused menu item (`action.focus`, `#D3AD66`) | 5.55:1 |
 | Control border `interaction.border` | 4.25 / 3.52:1 |
 | Cream on contained accent button | 8.60:1 |
+| Cream on hovered contained primary button (`burgundyHover`, #415) | 10.88:1 |
 
 Under the hover and press washes (#415) the darkest grain tone becomes
 `#D3B273` and `#CCAC6F`:
