@@ -8,7 +8,7 @@ const id = (n: number) => `eeeeeeee-eeee-4eee-8eee-${String(n).padStart(12, '0')
 const group = { id: id(10), name: 'Die Gefährten', role: 'OWNER', members: [{ userId: id(1), username: 'Demo', role: 'OWNER', quickProfile: false }] }
 const plain = 'main h2, main h3, main p { filter: none !important; background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: #E2C79B !important }'
 
-for (const variant of ['inlay', 'plain']) {
+for (const variant of ['plain', 'inlay']) {
   test(`diagnostic: editor first render with ${variant} text`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.addInitScript(css => {
