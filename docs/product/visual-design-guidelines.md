@@ -293,10 +293,13 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
   with three small rising bubbles inside the fill; round seals beside each row;
   and the animated player-count change from the Playground.
 - **Channel colour:** the Mana report uses the row's Mana colour; deck rows use
-  the deck's colour identity (the union of its commanders' effective
-  identities, WUBRG order) as equal horizontal bands, colourless decks the
+  one colour blended from the deck's colour identity (the union of its
+  commanders' effective identities): the OKLab average of the Mana colours
+  with its saturation kept at the colours' average, so mixes stay vivid (for
+  example red/green orange, blue/red violet). Colourless decks use the
   colourless swatch; player and seat rows use one neutral brass liquid. Mana
-  black uses a lighter violet stand-in, as its swatch equals the page.
+  black uses a lighter violet stand-in, as its swatch equals the page. The PO
+  rejected separate colour bands per identity colour after reviewing them.
 - **Seals:** the colour letter (Mana), one small seal per identity colour
   (decks), the seat number (seats) and the initial of the display name
   (players). Seals and counters are decorative; names and exact values remain
@@ -304,12 +307,16 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
 - **Motion:** only a change of the Spielerzahl filter animates: counters and
   fills interpolate from the last painted values with a cubic ease-out over
   605ms and rows move to their new rank; an interrupted change continues from
-  the current position. Sorting reorders immediately. Initial loads and retries
+  the current position. There is no loading state between the two results:
+  each report reads all six filters when it opens. Sorting reorders
+  immediately. Initial loads and retries
   paint the final state. Reduced motion, hidden tabs and forced colours show
   the final state without bubbles.
 - **Layout:** the desktop player and deck tables and their sorting stay; only
-  the win-rate cell gets the channel. Phone row cards, seat sections and the
-  Mana list keep their structure.
+  the win-rate cell gets the channel. In the phone cards, the seat rows and the
+  Mana rows the channel spans the full row width below the name, counts and
+  rate, for one consistent look across the reports; the Mana list uses the
+  full content width.
 - **Not approved here:** materials (walnut, parchment) on the statistics pages,
   the statistics landing and chooser, and the Playground's serif typography for
   seals. Each needs its own PO decision.

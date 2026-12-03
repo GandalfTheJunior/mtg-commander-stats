@@ -8,11 +8,10 @@ const rowEasing = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const easeOut = (progress: number) => 1 - (1 - progress) ** 3
 
 /**
- * Report-wide memory of what was last painted. A player-count change retires the
- * shown data (statisticsData.ts), so the rows unmount while the next read loads;
- * `capture` records their visual positions (including running transforms) and a new
- * generation first. Rows of the new data then animate once from the last painted
- * values and positions. Initial loads, retries and sort changes are not a new
+ * Report-wide memory of what was last painted. Before a player-count change,
+ * `capture` records the rows' visual positions (including running transforms) and
+ * starts a new generation. Every row of the selected data then animates once from
+ * its last painted value and position; rows new to the filter fill from empty. Initial loads, retries and sort changes are not a new
  * generation and paint their final state at once.
  */
 export type MotionStore = {
@@ -52,6 +51,9 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
   const fillRef = useRef<HTMLElement>(null)
   const counterRef = useRef<HTMLElement>(null)
   const claimed = useRef<number | null>(null)
+  // Read during render: `capture` bumps it right before the filter state changes, so
+  // rows that stay mounted re-run their transition even when their rate is unchanged.
+  const generation = store?.generation ?? 0
   useLayoutEffect(() => {
     const element = rowRef.current
     if (!store || !element) return
@@ -120,6 +122,6 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
       stop?.()
       move?.cancel()
     }
-  }, [store, key, value])
+  }, [store, key, value, generation])
   return { rowRef, fillRef, counterRef }
 }

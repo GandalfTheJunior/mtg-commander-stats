@@ -181,18 +181,19 @@ async function serveMana(page: Page) {
 /** Records White's counter text, fill width and row transform on every painted frame. */
 async function recordWhite(page: Page) {
   await page.evaluate(() => {
-    const samples: { text: string; width: string; transform: string }[] = []
+    const samples: { text: string; width: string; transform: string; skeleton: boolean }[] = []
     Object.assign(window, { whiteSamples: samples })
     const sample = () => {
       const row = document.querySelector<HTMLElement>('[data-color="W"]')
       if (row) samples.push({ text: row.querySelector('[data-rate-counter]')!.textContent!, width: row.querySelector<HTMLElement>('[data-rate-fill]')!.style.width,
-        transform: getComputedStyle(row).transform })
+        transform: getComputedStyle(row).transform, skeleton: document.querySelector('.MuiSkeleton-root') !== null })
+      else samples.push({ text: '', width: '', transform: '', skeleton: document.querySelector('.MuiSkeleton-root') !== null })
       requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)
   })
 }
-const whiteSamples = (page: Page) => page.evaluate(() => (window as unknown as { whiteSamples: { text: string; width: string; transform: string }[] }).whiteSamples)
+const whiteSamples = (page: Page) => page.evaluate(() => (window as unknown as { whiteSamples: { text: string; width: string; transform: string; skeleton: boolean }[] }).whiteSamples)
 const white = (page: Page) => page.locator('[data-color="W"]')
 
 test('statistics rows show liquid channels and seals in all four reports', async ({ page }) => {
@@ -226,11 +227,16 @@ test('a player-count change interpolates counters, fills and row order and can b
   const errors = await serveMana(page)
   await page.goto(`${base}/reports/mana-colors`)
   await expect(white(page).locator('[data-rate-counter]')).toHaveText('58,33 %')
+  // All six filters were read on entry; changing the filter sends no request.
+  const reads: string[] = []
+  page.on('request', request => { if (request.url().includes('/statistics')) reads.push(request.url()) })
   await recordWhite(page)
   await page.getByRole('radio', { name: '4' }).check()
   await expect(white(page).locator('[data-rate-counter]')).toHaveText('20 %')
   await expect(white(page).locator('[data-rate-fill]')).toHaveAttribute('style', /width: 20%/)
   const down = await whiteSamples(page)
+  // No loading state between the two results: the row and no skeleton on every frame.
+  expect(down.every(sample => sample.text !== '' && !sample.skeleton)).toBe(true)
   const downNumbers = down.map(sample => parseFloat(sample.width)).filter(Number.isFinite)
   // Intermediate painted values between the endpoints, never increasing on the way down.
   expect(downNumbers.some(value => value > 21 && value < 57)).toBe(true)
@@ -254,6 +260,7 @@ test('a player-count change interpolates counters, fills and row order and can b
   expect(Math.max(...turn)).toBeGreaterThan(30)
   expect(Math.max(...turn)).toBeLessThan(89)
   expect(Math.min(...turn)).toBeGreaterThanOrEqual(19.99)
+  expect(reads).toEqual([])
   expect(errors).toEqual([])
 })
 

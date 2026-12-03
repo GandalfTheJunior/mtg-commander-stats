@@ -278,7 +278,9 @@ reports (#411, see the
 `channel`, `channelDeep` and `channelEdge` draw the recessed track,
 `liquid`/`liquidDeep` the neutral brass of player and seat rows and
 `blackLiquid`/`blackLiquidDeep` the stand-in for Mana black; the other colours
-come from `palette.mana`. `gloss`, `shade` and `bubble` are the translucent
+come from `palette.mana`. A multicolour deck's liquid is computed at runtime
+from these tokens by `mixColors` in `statisticsColors.ts` (OKLab average,
+chroma restored to the inputs' average, at most 2.5×). `gloss`, `shade` and `bubble` are the translucent
 highlights, `seal*` the neutral seal and the ink on seals. The components
 `RateChannel`, `RateFigure`, `StatisticsSeal` and `DeckSeals` live in
 `frontend/src/features/statistics/RateChannel.tsx` (Storybook:
@@ -298,6 +300,7 @@ Computed with the WCAG formula on the flat token colours:
 | Light seal ink on the Mana-black seal | 6.38:1 |
 | Fill top colour vs. lighter track: W / U / R / G / C | 11.49 / 6.90 / 6.72 / 7.84 / 6.00:1 |
 | Fill top colour vs. lighter track: brass / Mana-black stand-in | 8.45 / 4.26:1 |
+| Blended deck colours (all 26 multicolour identities) vs. lighter track | 5.36:1 (BR) to 9.55:1 (WG) |
 
 The channel is decorative and always accompanied by the exact rate as text;
 the darker lower half of the Mana-black stand-in (`blackLiquidDeep`) is a

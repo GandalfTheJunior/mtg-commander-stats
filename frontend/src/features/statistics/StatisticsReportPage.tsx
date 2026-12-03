@@ -3,7 +3,7 @@ import { useLocation } from 'react-router'
 import { Box, Button, Card, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material'
 import type { DeckStatistics, GroupStatistics, ManaStatistics, PlayerCount, PlayerStatistics, SeatStatistics } from './api'
 import { groupUrl } from '../groups/groupNavigation'
-import { countsText, useGroupStatistics } from './statisticsData'
+import { countsText, filterKey, useAllGroupStatistics, type StatisticsLoad } from './statisticsData'
 import {
   ambiguousDecks, ambiguousPlayers, observedSections, ownerLabel, playerLabel, rankedColors, sectionGames, sortDecks, sortPlayers,
   type DeckColumn, type PlayerColumn, type ReportSort, type SortDirection,
@@ -24,7 +24,8 @@ const subtitles: Record<StatisticsReport, string> = {
 const subset = (playerCount?: PlayerCount) => playerCount ? `für ${playerCount}-Spieler-Partien ` : ''
 
 /** One focused, read-only report with the shared player-count filter. Filter and
- * sorts are in-memory group-session choices; a fresh page load starts at defaults. */
+ * sorts are in-memory group-session choices; a fresh page load starts at defaults.
+ * All six filters are read on entry, so a filter change animates without loading. */
 export default function StatisticsReportPage({ groupId, report, onAccessError }: {
   groupId: string; report: StatisticsReport; onAccessError: (error: unknown) => void
 }) {
@@ -33,7 +34,10 @@ export default function StatisticsReportPage({ groupId, report, onAccessError }:
   const [presentation, setPresentation] = useState<StatisticsPresentation>(memory.read)
   const [disclosed, setDisclosed] = useState<Set<string>>(() => new Set())
   const [motion] = useState(createMotionStore)
-  const { load, retry } = useGroupStatistics(groupId, presentation.playerCount, onAccessError)
+  const all = useAllGroupStatistics(groupId, onAccessError)
+  // Every filter is loaded together; switching shows the selected result at once.
+  const load: StatisticsLoad = all.load.status === 'ready' ? { status: 'ready', data: all.load.data[filterKey(presentation.playerCount)] } : all.load
+  const retry = all.retry
   function change(patch: Partial<StatisticsPresentation>) {
     memory.update(patch)
     setPresentation(current => ({ ...current, ...patch }))
@@ -279,23 +283,26 @@ function SeatReport({ data, loading, playerCount }: ChartReport) {
   </>
 }
 
-/** A seat row; a null rate means no observations: no channel, never shown as 0 %. */
+/** A seat row; a null rate means no observations: no channel, never shown as 0 %.
+ * As in the other reports, the channel spans the full row below the text. */
 function SeatRow({ tableSize, seat }: { tableSize: PlayerCount; seat: SeatStatistics }) {
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`seat-${tableSize}-${seat.startPosition}`, seat.winRatePercent)
-  return <Box component="li" ref={rowRef} sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', columnGap: 1.5, alignItems: 'center', minWidth: 0 }}>
-    <StatisticsSeal label={String(seat.startPosition)} size={32} />
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 0.9fr)', columnGap: 2, alignItems: 'center', minWidth: 0 }}>
-      <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontWeight: 600 }}>Startplatz {seat.startPosition}</Typography>
+  return <Box component="li" ref={rowRef} sx={{ minWidth: 0 }}>
+    <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
+      <StatisticsSeal label={String(seat.startPosition)} size={32} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <Typography sx={{ fontWeight: 600 }}>Startplatz {seat.startPosition}</Typography>
+          {seat.winRatePercent === null
+            ? <Typography variant="body2" sx={{ color: 'text.secondary', flexShrink: 0 }}>Keine Beobachtung</Typography>
+            : <RateFigure value={seat.winRatePercent} counter={counterRef} />}
+        </Stack>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(seat.games, seat.wins)}</Typography>
       </Box>
-      <Box sx={{ minWidth: 0, textAlign: 'right' }}>
-        {seat.winRatePercent === null
-          ? <Typography variant="body2" sx={{ color: 'text.secondary' }}>Keine Beobachtung</Typography>
-          : <><Box sx={{ mb: 0.5 }}><RateFigure value={seat.winRatePercent} counter={counterRef} /></Box>
-            <RateChannel value={seat.winRatePercent} liquid="neutral" seed={`${tableSize}-${seat.startPosition}`} fill={fillRef} /></>}
-      </Box>
-    </Box>
+    </Stack>
+    {seat.winRatePercent !== null && <Box sx={{ mt: 0.75 }}>
+      <RateChannel value={seat.winRatePercent} liquid="neutral" seed={`${tableSize}-${seat.startPosition}`} fill={fillRef} />
+    </Box>}
   </Box>
 }
 
@@ -308,9 +315,9 @@ function ManaReport({ data, loading, playerCount }: ChartReport) {
     <Note>Mehrfarbige Decks zählen je enthaltener Farbe. Spiele = Farbauftritte, nicht eindeutige Partien.</Note>
     {loading && <SkeletonCards count={6} rows={1} compact />}
     {data && (colors.length === 0 ? <EmptyState>{playerCount ? `Keine Manafarben ${subset(playerCount)}vorhanden.` : 'Noch keine Manafarben aufgezeichnet.'}</EmptyState>
-      : <Box sx={{ maxWidth: 720 }}><Stack component="ul" aria-label="Siegrate nach Manafarbe" sx={{ ...cardList, gap: 1 }}>
+      : <Stack component="ul" aria-label="Siegrate nach Manafarbe" sx={{ ...cardList, gap: 1 }}>
         {colors.map(row => <ManaRow key={row.color} row={row} />)}
-      </Stack></Box>)}
+      </Stack>)}
   </>
 }
 
@@ -318,17 +325,17 @@ function ManaRow({ row }: { row: ManaStatistics }) {
   // Only observed colors are listed, so the rate is present.
   const rate = row.winRatePercent!
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`mana-${row.color}`, rate)
-  return <Card component="li" ref={rowRef} data-color={row.color} sx={{ px: 1.5, py: 1, minWidth: 0, display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', columnGap: 1.5, alignItems: 'center' }}>
-    <StatisticsSeal label={row.color} tone={row.color} size={40} />
-    <Box sx={{ minWidth: 0 }}>
-      <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <Typography sx={{ fontWeight: 600 }}>{colorNames[row.color]}</Typography>
-        <RateFigure value={rate} counter={counterRef} />
-      </Stack>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(64px, 45%)', columnGap: 1.5, alignItems: 'center' }}>
+  return <Card component="li" ref={rowRef} data-color={row.color} sx={{ px: 1.5, py: 1.25, minWidth: 0 }}>
+    <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
+      <StatisticsSeal label={row.color} tone={row.color} size={40} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <Typography sx={{ fontWeight: 600 }}>{colorNames[row.color]}</Typography>
+          <RateFigure value={rate} counter={counterRef} />
+        </Stack>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(row.games, row.wins)}</Typography>
-        <RateChannel value={rate} liquid={[row.color]} seed={row.color} fill={fillRef} />
       </Box>
-    </Box>
+    </Stack>
+    <Box sx={{ mt: 0.75 }}><RateChannel value={rate} liquid={[row.color]} seed={row.color} fill={fillRef} /></Box>
   </Card>
 }

@@ -187,10 +187,12 @@ Report sorts and the shared table-size filter are temporary in-memory
 presentation choices. They survive navigating between views of the **same
 group**, but not leaving the group, switching sessions or reloading. Teaser
 and Overview navigation reset only the filter. Neither the filter nor sort
-choices are transmitted as persistent preferences; only the selected
-`playerCount` filter changes the statistics API query. Each route entry
-fetches fresh server aggregates where required, with local loading/error/retry
-feedback and private-data retirement on access denial. Full identifiers are
+choices are transmitted as persistent preferences. Each route entry fetches
+fresh server aggregates where required, with local loading/error/retry
+feedback and private-data retirement on access denial; a report reads all six
+filters (Alle and 2–6, one `playerCount` query each) on entry, so changing the
+filter shows the selected result at once without another request or loading
+state, and any failed read fails the report until retry. Full identifiers are
 disclosed only for visible ambiguous names. Exact ratio comparisons,
 deterministic ties and server-provided game/win/rate numbers are retained;
 unobserved rates remain distinct from measured 0%. No raw-game aggregation

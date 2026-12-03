@@ -1,21 +1,19 @@
 import type { Ref } from 'react'
 import { Box, Typography } from '@mui/material'
 import { keyframes, type Theme } from '@mui/material/styles'
-import type { Liquid, ManaColor } from './statisticsColors'
+import { mixColors, type Liquid, type ManaColor } from './statisticsColors'
 import { formatRate } from './statisticsData'
 
 // Mana black equals the page background, so channels and seals use a lighter stand-in.
 const liquidColor = (theme: Theme, color: ManaColor) => color === 'B' ? theme.palette.statistics.blackLiquid : theme.palette.mana[color]
 
-/** Equal horizontal bands per colour; the gloss and shade overlay reads as liquid. */
+/** One liquid colour: the Mana colour, its blend for multicolour decks, or brass; the gloss and shade overlay reads as liquid. */
 function liquidBackground(theme: Theme, liquid: Liquid) {
   const { gloss, shade, liquid: brass, liquidDeep, blackLiquid, blackLiquidDeep } = theme.palette.statistics
   const overlay = `linear-gradient(180deg, ${gloss}, transparent 30%, ${shade} 85%, ${gloss})`
   if (liquid === 'neutral') return `${overlay}, linear-gradient(180deg, ${brass}, ${liquidDeep})`
   if (liquid.length === 1 && liquid[0] === 'B') return `${overlay}, linear-gradient(180deg, ${blackLiquid}, ${blackLiquidDeep})`
-  const share = 100 / liquid.length
-  const bands = liquid.flatMap((color, index) => [`${liquidColor(theme, color)} ${index * share}%`, `${liquidColor(theme, color)} ${(index + 1) * share}%`])
-  return `${overlay}, linear-gradient(180deg, ${bands.join(', ')})`
+  return `${overlay}, ${mixColors(liquid.map(color => liquidColor(theme, color)))}`
 }
 
 const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', p: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 } as const
