@@ -7,13 +7,13 @@ import { recentGames, type GamePreview } from '../games/api'
 import { publicName } from '../games/gamePresentation'
 import CompactGameCard from '../games/CompactGameCard'
 import { groupUrl } from './groupNavigation'
-import { playerLabel, spotlightPlayers } from '../statistics/statisticsOrder'
+import { playerLabel, sealInitial, spotlightPlayers } from '../statistics/statisticsOrder'
+import { RateChannel, RateFigure, StatisticsSeal } from '../statistics/RateChannel'
 import { originState, statisticsUrl, useStatisticsMemory } from '../statistics/statisticsState'
 
 export const archiveEmpty = 'Die Archive erscheinen unvollständig… Absolviert mehr Spiele, um eure Statistiken zu sehen.'
 export const gamesEmpty = 'Tamiyo hat noch keine Aufzeichnungen angefertigt. Sobald ihr ein paar Runden gespielt habt, seht ihr hier eure Historie.'
 type State<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T }
-const percent = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 })
 
 // GroupPage is keyed by route and session. Both reads retire together on access
 // denial, and neither obsolete success nor error may affect the next lifetime.
@@ -59,10 +59,16 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
           {statistics.status === 'loading' && <Typography role="status">Statistiken werden geladen…</Typography>}
           {statistics.status === 'error' && <Typography role="alert">Die Spielerstatistik konnte nicht geladen werden.</Typography>}
           {statistics.status === 'ready' && (players.length ? <Stack component="ul" aria-label="Gesamtsiegquoten" sx={{ listStyle: 'none', p: 0, m: 0 }}>
-            {players.map(player => <Stack component="li" key={player.userId} direction="row" sx={{ gap: 2, py: 1, justifyContent: 'space-between', borderTop: '1px solid', borderColor: 'divider' }}>
-              <Typography sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{publicName(player, players)}</Typography>
-              <Typography variant="numeric" sx={{ flexShrink: 0 }}>{percent.format(player.winRatePercent)} %</Typography>
-            </Stack>)}
+            {players.map(player => <Box component="li" key={player.userId} sx={{ py: 1.25, borderTop: '1px solid', borderColor: 'divider', minWidth: 0 }}>
+              <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
+                <StatisticsSeal label={sealInitial(player.username)} size={32} />
+                <Stack direction="row" sx={{ flex: 1, minWidth: 0, gap: 2, justifyContent: 'space-between', alignItems: 'baseline' }}>
+                  <Typography sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{publicName(player, players)}</Typography>
+                  <RateFigure value={player.winRatePercent} />
+                </Stack>
+              </Stack>
+              <Box sx={{ mt: 0.75 }}><RateChannel value={player.winRatePercent} liquid="neutral" seed={player.userId} /></Box>
+            </Box>)}
           </Stack> : <Typography>{archiveEmpty}</Typography>)}
           <Typography sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider', color: 'secondary.main' }}>Alle Spielerstatistiken ansehen ›</Typography>
         </CardActionArea>

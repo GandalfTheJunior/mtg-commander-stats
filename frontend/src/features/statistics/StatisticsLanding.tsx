@@ -3,10 +3,12 @@ import { Link } from 'react-router'
 import { Box, Button, Card, CardActionArea, Chip, Divider, Stack, Typography } from '@mui/material'
 import type { GroupStatistics } from './api'
 import { publicName } from '../games/gamePresentation'
-import { countsText, formatRate, useGroupStatistics } from './statisticsData'
-import { deckIdentity, distinctSuffix, ownerLabel, playerLabel, sectionGames, spotlightPlayers, teaserDecks, teaserSection } from './statisticsOrder'
+import { countsText, useGroupStatistics } from './statisticsData'
+import { deckIdentity, distinctSuffix, ownerLabel, playerLabel, sealInitial, sectionGames, spotlightPlayers, teaserDecks, teaserSection } from './statisticsOrder'
 import { originState, statisticsUrl, useStatisticsMemory, type StatisticsReport } from './statisticsState'
-import { CommanderTitle, LoadFeedback, RateBar, SeatLine, SkeletonLines } from './StatisticsParts'
+import { CommanderTitle, LoadFeedback, SeatRow, SkeletonLines } from './StatisticsParts'
+import { DeckSeals, RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
+import { deckIdentity as colorIdentity } from './statisticsColors'
 
 type Teaser = { report: StatisticsReport; category: string; title: string; empty: string; content: (data: GroupStatistics) => ReactNode }
 const teasers: Teaser[] = [
@@ -70,12 +72,17 @@ function PlayerRows({ data }: { data: GroupStatistics }) {
   const people = players.map(player => ({ userId: player.userId, username: playerLabel(player) }))
   return <Stack component="ul" aria-label="Spieler mit den meisten Partien" sx={rowList}>
     {players.map((player, index) => <Box component="li" key={player.userId} sx={{ minWidth: 0 }}>
-      <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between' }}>
-        <Typography sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{publicName(people[index], people)}</Typography>
-        <Typography variant="numeric" sx={{ fontWeight: 600, flexShrink: 0 }}>{formatRate(player.winRatePercent)}</Typography>
+      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
+        <StatisticsSeal label={sealInitial(people[index].username)} size={32} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <Typography sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{publicName(people[index], people)}</Typography>
+            <RateFigure value={player.winRatePercent} />
+          </Stack>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(player.games, player.wins)}</Typography>
+        </Box>
       </Stack>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 0.5 }}>{countsText(player.games, player.wins)}</Typography>
-      <RateBar value={player.winRatePercent} />
+      <Box sx={{ mt: 0.75 }}><RateChannel value={player.winRatePercent} liquid="neutral" seed={player.userId} /></Box>
     </Box>)}
   </Stack>
 }
@@ -92,14 +99,15 @@ function DeckRows({ data }: { data: GroupStatistics }) {
           <CommanderTitle deck={deck} />
           {deck.archived && <Chip size="small" label="Archiviert" variant="outlined" sx={{ flexShrink: 0, color: 'text.secondary' }} />}
         </Stack>
+        <Box sx={{ my: 0.5 }}><DeckSeals identity={colorIdentity(deck)} size={22} /></Box>
         <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>
           Deck: {deck.name} · {ownerLabel(deck)}{peers.length > 1 && ` (…${distinctSuffix(deck.deckId, peers)})`}
         </Typography>
         <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline', mt: 0.5 }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(deck.games, deck.wins)}</Typography>
-          <Typography variant="numeric" sx={{ fontWeight: 600, flexShrink: 0 }}>{formatRate(deck.winRatePercent)}</Typography>
+          <RateFigure value={deck.winRatePercent} />
         </Stack>
-        <RateBar value={deck.winRatePercent} />
+        <Box sx={{ mt: 0.75 }}><RateChannel value={deck.winRatePercent} liquid={colorIdentity(deck)} seed={deck.deckId} /></Box>
       </Box>
     })}
   </Stack>
@@ -111,7 +119,7 @@ function SeatRows({ data }: { data: GroupStatistics }) {
   return <Box>
     <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>{section.playerCount} Spieler · {sectionGames(section)} Partien</Typography>
     <Stack component="ul" aria-label={`Startplätze bei ${section.playerCount} Spielern`} sx={{ ...rowList, gap: 1.5 }}>
-      {section.seats.map(seat => <SeatLine key={seat.startPosition} seat={seat} />)}
+      {section.seats.map(seat => <SeatRow key={seat.startPosition} slot={0} tableSize={section.playerCount} seat={seat} />)}
     </Stack>
   </Box>
 }

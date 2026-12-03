@@ -1,15 +1,15 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { useLocation } from 'react-router'
 import { Box, Button, Card, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material'
-import type { DeckStatistics, GroupStatistics, ManaStatistics, PlayerCount, PlayerStatistics, SeatStatistics } from './api'
+import type { DeckStatistics, GroupStatistics, ManaStatistics, PlayerCount, PlayerStatistics } from './api'
 import { groupUrl } from '../groups/groupNavigation'
 import { countsText, useAllGroupStatistics } from './statisticsData'
 import {
-  ambiguousDecks, ambiguousPlayers, observedSections, ownerLabel, playerLabel, rankedColors, sectionGames, sortDecks, sortPlayers,
+  ambiguousDecks, ambiguousPlayers, observedSections, ownerLabel, playerLabel, rankedColors, sealInitial, sectionGames, sortDecks, sortPlayers,
   type DeckColumn, type PlayerColumn, type ReportSort, type SortDirection,
 } from './statisticsOrder'
 import { chooserState, reportOrigin, reportTitles, statisticsUrl, useStatisticsMemory, type StatisticsPresentation, type StatisticsReport } from './statisticsState'
-import { BackLink, CommanderTitle, EmptyState, IdentityDisclosure, LoadFeedback, PlayerCountControl, SkeletonCards } from './StatisticsParts'
+import { BackLink, CommanderTitle, EmptyState, IdentityDisclosure, LoadFeedback, PlayerCountControl, SeatRow, SkeletonCards } from './StatisticsParts'
 import { DeckSeals, RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
 import { deckIdentity, type Liquid } from './statisticsColors'
 import { createMotionStore, useRateMotion } from './statisticsMotion'
@@ -132,8 +132,6 @@ function useDesktop() {
   return useMediaQuery(theme.breakpoints.up('md'))
 }
 
-const initial = (label: string) => (Array.from(label.trim())[0] ?? '?').toLocaleUpperCase('de-DE')
-
 function PlayerReport({ groupId, load, loading, playerCount, sort, onSort, disclosed, onToggle }: RowReport<PlayerStatistics, PlayerColumn>) {
   const desktop = useDesktop()
   const rows = load ? sortPlayers(load, sort) : []
@@ -163,7 +161,7 @@ function PlayerTableRow({ player, disclosure }: { player: PlayerStatistics; disc
   const label = playerLabel(player)
   return <TableRow ref={rowRef}>
     <TableCell component="th" scope="row" sx={{ fontWeight: 600 }}>
-      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}><StatisticsSeal label={initial(label)} size={32} /><Box sx={{ minWidth: 0 }}>{label}</Box></Stack>
+      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}><StatisticsSeal label={sealInitial(label)} size={32} /><Box sx={{ minWidth: 0 }}>{label}</Box></Stack>
       {disclosure}
     </TableCell>
     <TableCell>{player.games}</TableCell><TableCell>{player.wins}</TableCell>
@@ -176,7 +174,7 @@ function PlayerCard({ player, disclosure }: { player: PlayerStatistics; disclosu
   const label = playerLabel(player)
   return <Card component="li" ref={rowRef} sx={{ p: 2, minWidth: 0 }}>
     <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center' }}>
-      <StatisticsSeal label={initial(label)} />
+      <StatisticsSeal label={sealInitial(label)} />
       <Stack direction="row" sx={{ flex: 1, minWidth: 0, gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Typography component="h4" variant="h6" sx={{ fontSize: '1.125rem', minWidth: 0, overflowWrap: 'anywhere' }}>{label}</Typography>
         <RateFigure value={player.winRatePercent} counter={counterRef} size="1.125rem" />
@@ -279,31 +277,6 @@ function SeatReport({ data, loading, playerCount }: ChartReport) {
         </Card>)}
       </Box>)}
   </>
-}
-
-/** A seat row; a null rate means no observations: no channel, never shown as 0 %.
- * As in the other reports, the channel spans the full row below the text. The motion
- * follows the visual place (section slot and seat), not the table size: when another
- * table size takes a section's place, its seats animate from the values shown there. */
-function SeatRow({ slot, tableSize, seat }: { slot: number; tableSize: PlayerCount; seat: SeatStatistics }) {
-  const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`seat-${slot}-${seat.startPosition}`, seat.winRatePercent)
-  return <Box component="li" ref={rowRef} sx={{ minWidth: 0 }}>
-    <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
-      <StatisticsSeal label={String(seat.startPosition)} size={32} />
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Typography sx={{ fontWeight: 600 }}>Startplatz {seat.startPosition}</Typography>
-          {seat.winRatePercent === null
-            ? <Typography variant="body2" sx={{ color: 'text.secondary', flexShrink: 0 }}>Keine Beobachtung</Typography>
-            : <RateFigure value={seat.winRatePercent} counter={counterRef} />}
-        </Stack>
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(seat.games, seat.wins)}</Typography>
-      </Box>
-    </Stack>
-    {seat.winRatePercent !== null && <Box sx={{ mt: 0.75 }}>
-      <RateChannel value={seat.winRatePercent} liquid="neutral" seed={`${tableSize}-${seat.startPosition}`} fill={fillRef} />
-    </Box>}
-  </Box>
 }
 
 const colorNames: Record<ManaStatistics['color'], string> = { W: 'Weiß', U: 'Blau', B: 'Schwarz', R: 'Rot', G: 'Grün', C: 'Farblos' }

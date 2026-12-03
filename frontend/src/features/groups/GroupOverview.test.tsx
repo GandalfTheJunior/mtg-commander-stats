@@ -45,7 +45,9 @@ test('Overview shows one compact spotlight and three games with group-scoped des
   expect(screen.getByRole('link', { name: /Alle Spielerstatistiken ansehen/ })).toHaveAttribute('href', `/playgroups/${group.id}/statistics/reports/players`)
   expect(screen.getAllByRole('heading', { name: 'Gesamtsiegquote pro Spieler' })).toHaveLength(1)
   expect(within(screen.getByRole('list', { name: 'Gesamtsiegquoten' })).getAllByRole('listitem')).toHaveLength(3)
-  expect(screen.getByText('8,33 %')).toBeInTheDocument()
+  // The exact rate is the accessible text; the visible counter and seal are decorative (#411).
+  expect(screen.getByText('8,33 %', { ignore: '[aria-hidden="true"]' })).toBeInTheDocument()
+  expect(within(screen.getByRole('list', { name: 'Gesamtsiegquoten' })).getAllByRole('listitem').every(row => row.querySelector('[data-rate-channel]') && row.querySelector('[data-seal]'))).toBe(true)
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([base, `${base}/games/history`, `${base}/statistics`])
   await waitFor(() => expect(transferReads.mock.calls.map(([path]) => path).sort()).toEqual([`${base}/ownership-transfer`, `${base}/ownership-transfer/notices`]))
 })

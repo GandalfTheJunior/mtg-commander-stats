@@ -85,3 +85,6 @@ export function rankedColors(rows: ManaStatistics[]) {
     return compareRate(b, a) || b.games - a.games || colors.indexOf(a.color) - colors.indexOf(b.color)
   })
 }
+
+/** The seal letter of a player: the first character of the shown name, upper-case. */
+export const sealInitial = (label: string) => (Array.from(label.trim())[0] ?? '?').toLocaleUpperCase('de-DE')

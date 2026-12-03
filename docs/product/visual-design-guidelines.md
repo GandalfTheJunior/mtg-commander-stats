@@ -286,7 +286,8 @@ Colors come from the `inlay` palette entry described in the
 The PO approved the presentation of the Playground's "Die Farben des Manas"
 ([#138](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/138),
 [#173](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/173))
-for the **four statistics reports** (Spieler, Decks, Startplätze, Manafarben),
+for the **four statistics reports** (Spieler, Decks, Startplätze, Manafarben)
+and their teasers,
 implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/411).
 
 - **Adopted:** a recessed liquid fill channel replaces the plain win-rate bar,
@@ -319,9 +320,12 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
   Mana rows the channel spans the full row width below the name, counts and
   rate, for one consistent look across the reports; the Mana list uses the
   full content width.
+- **Teasers (added 2026-12-03):** the three statistics landing teasers and the
+  "Statistik im Fokus" card in the playgroup overview use the same seals and
+  channels, statically (they have no filter, so no motion).
 - **Not approved here:** materials (walnut, parchment) on the statistics pages,
-  the statistics landing and chooser, and the Playground's serif typography for
-  seals. Each needs its own PO decision.
+  the report chooser, and the Playground's serif typography for seals. Each
+  needs its own PO decision.
 
 Colors come from the `statistics` palette entry described in the
 [theme guidance](../development/frontend-theme.md#mana-liquid-channels).

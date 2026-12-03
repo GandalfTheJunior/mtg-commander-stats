@@ -131,19 +131,22 @@ test('landing shows three fixed unfiltered teasers with their exact selections a
   expect(screen.queryByRole('button', { name: /aktualisieren/ })).not.toBeInTheDocument()
   // Most games, then display name: the deleted profile sorts by its localized label after Mara.
   const players = within(screen.getByRole('list', { name: 'Spieler mit den meisten Partien' })).getAllByRole('listitem')
-  expect(players.map(row => row.textContent)).toEqual([
+  expect(players.map(spoken)).toEqual([
     'Alex41,67 %24 Spiele · 10 Siege', 'Gelöschtes Profil 211,11 %18 Spiele · 2 Siege', 'Mara50 %18 Spiele · 9 Siege'])
   // Highest rate with no sample threshold, partner Commanders on separate lines and archived marker.
   const decks = within(screen.getByRole('list', { name: 'Decks mit der höchsten Siegrate' })).getAllByRole('listitem')
-  expect(decks.map(row => row.textContent)).toEqual([
+  expect(decks.map(spoken)).toEqual([
     'YurikoDeck: One shot · Alex1 Spiel · 1 Sieg100 %',
     'Atraxa, Praetors\' VoiceDeck: Superfriends · Mara6 Spiele · 4 Siege66,67 %',
     'Tymna the WeaverKraum, Ludevic\'s OpusDeck: Partner Control · Gelöschtes Profil 24 Spiele · 2 Siege50 %'])
   // 3 and 4 players both have 12 observed games: prefer the larger table, never pooled.
   const seatsTeaser = teaser('Siegrate nach Startplatz')
   expect(within(seatsTeaser).getByText('4 Spieler · 12 Partien')).toBeInTheDocument()
-  expect(within(within(seatsTeaser).getByRole('list')).getAllByRole('listitem').map(row => row.textContent)).toEqual([
-    'Startplatz 112 Spiele · 3 Siege25 %', 'Startplatz 212 Spiele · 2 Siege16,67 %', 'Startplatz 312 Spiele · 1 Sieg8,33 %', 'Startplatz 40 Spiele · 0 SiegeKeine Beobachtung'])
+  expect(within(within(seatsTeaser).getByRole('list')).getAllByRole('listitem').map(spoken)).toEqual([
+    'Startplatz 125 %12 Spiele · 3 Siege', 'Startplatz 216,67 %12 Spiele · 2 Siege', 'Startplatz 38,33 %12 Spiele · 1 Sieg', 'Startplatz 4Keine Beobachtung0 Spiele · 0 Siege'])
+  // Teasers use the same channels and seals as the reports (#411).
+  expect(within(teaser('Gesamtsiegquote pro Spieler')).getAllByRole('listitem').every(row => row.querySelector('[data-rate-channel]') && row.querySelector('[data-seal]'))).toBe(true)
+  expect(decks.every(row => row.querySelector('[data-rate-channel]') && row.querySelector('[data-deck-seals]'))).toBe(true)
   expect(api.statsCalls()).toEqual([apiPath])
 })
 

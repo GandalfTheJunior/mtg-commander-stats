@@ -2,17 +2,12 @@ import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Alert, Box, Button, Card, Skeleton, Stack, Typography } from '@mui/material'
 import type { DeckStatistics, PlayerCount, SeatStatistics } from './api'
-import { countsText, formatRate, type StatisticsLoad } from './statisticsData'
+import { RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
+import { useRateMotion } from './statisticsMotion'
+import { countsText, type StatisticsLoad } from './statisticsData'
 
 const focusRing = { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 }
 const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', p: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 } as const
-
-/** Decorative horizontal win-rate bar; the percentage is always present as text. */
-export function RateBar({ value }: { value: number }) {
-  return <Box aria-hidden="true" sx={{ height: 8, borderRadius: 4, bgcolor: 'background.default', border: '1px solid', borderColor: 'interaction.border', overflow: 'hidden', minWidth: 0 }}>
-    <Box sx={{ width: `${Math.min(100, Math.max(0, value))}%`, height: '100%', bgcolor: 'secondary.main' }} />
-  </Box>
-}
 
 export function BackLink({ to, state, children }: { to: string; state?: unknown; children: ReactNode }) {
   return <Button component={Link} to={to} state={state} color="secondary" sx={{ alignSelf: 'flex-start', px: 0.5 }}>
@@ -107,17 +102,28 @@ export function CommanderTitle({ deck, component = 'span' }: { deck: DeckStatist
   </Typography>
 }
 
-/** A seat row; a null rate means no observations and is never shown as 0 %. */
-export function SeatLine({ seat }: { seat: SeatStatistics }) {
-  return <Box component="li" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 0.8fr)', columnGap: 2, alignItems: 'center', minWidth: 0 }}>
-    <Box sx={{ minWidth: 0 }}>
-      <Typography sx={{ fontWeight: 600 }}>Startplatz {seat.startPosition}</Typography>
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(seat.games, seat.wins)}</Typography>
-    </Box>
-    <Box sx={{ minWidth: 0, textAlign: 'right' }}>
-      {seat.winRatePercent === null
-        ? <Typography variant="body2" sx={{ color: 'text.secondary' }}>Keine Beobachtung</Typography>
-        : <><Typography variant="numeric" component="p" sx={{ fontWeight: 600, m: 0 }}>{formatRate(seat.winRatePercent)}</Typography><RateBar value={seat.winRatePercent} /></>}
-    </Box>
+/** A seat row (reports and the landing teaser, #411); a null rate means no observations:
+ * no channel, never shown as 0 %. Outside a report's motion scope it is static.
+ * As in the other reports, the channel spans the full row below the text. The motion
+ * follows the visual place (section slot and seat), not the table size: when another
+ * table size takes a section's place, its seats animate from the values shown there. */
+export function SeatRow({ slot, tableSize, seat }: { slot: number; tableSize: PlayerCount; seat: SeatStatistics }) {
+  const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`seat-${slot}-${seat.startPosition}`, seat.winRatePercent)
+  return <Box component="li" ref={rowRef} sx={{ minWidth: 0 }}>
+    <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
+      <StatisticsSeal label={String(seat.startPosition)} size={32} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <Typography sx={{ fontWeight: 600 }}>Startplatz {seat.startPosition}</Typography>
+          {seat.winRatePercent === null
+            ? <Typography variant="body2" sx={{ color: 'text.secondary', flexShrink: 0 }}>Keine Beobachtung</Typography>
+            : <RateFigure value={seat.winRatePercent} counter={counterRef} />}
+        </Stack>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(seat.games, seat.wins)}</Typography>
+      </Box>
+    </Stack>
+    {seat.winRatePercent !== null && <Box sx={{ mt: 0.75 }}>
+      <RateChannel value={seat.winRatePercent} liquid="neutral" seed={`${tableSize}-${seat.startPosition}`} fill={fillRef} />
+    </Box>}
   </Box>
 }
