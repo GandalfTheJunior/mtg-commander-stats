@@ -99,6 +99,12 @@ function richStatistics(): GroupStatistics {
   ]
   return data
 }
+/** Text as assistive technology reads it: decorative seals and animated counters are aria-hidden. */
+function spoken(element: Element) {
+  const copy = element.cloneNode(true) as Element
+  copy.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove())
+  return copy.textContent
+}
 const teaser = (title: string) => screen.getByRole('link', { name: title })
 const radio = (name: string) => within(screen.getByRole('group', { name: 'Spielerzahl' })).getByRole('radio', { name })
 const cardTitles = (list: string) => within(screen.getByRole('list', { name: list })).getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)
@@ -231,7 +237,7 @@ test('a fresh direct report URL starts with Alle and the default sort and return
   const table = await screen.findByRole('table', { name: 'Spielerstatistiken' })
   expect(radio('Alle')).toBeChecked()
   expect(within(table).getByRole('columnheader', { name: 'Spiele' })).toHaveAttribute('aria-sort', 'descending')
-  expect(within(table).getAllByRole('rowheader').map(cell => cell.firstChild!.textContent))
+  expect(within(table).getAllByRole('rowheader').map(cell => spoken(cell.firstChild as Element)))
     .toEqual(['Alex', 'Gelöschtes Profil 2', 'Mara', 'Alex', 'Sam'])
   expect(screen.getByRole('link', { name: 'Zurück zu Statistiken' })).toHaveAttribute('href', landing)
   expect(screen.getByRole('tab', { name: 'Statistics', selected: true })).toBeInTheDocument()
@@ -242,7 +248,7 @@ test('player report lists every played player, sorts by all columns and directio
   setup()
   show(reportUrl('players'))
   const table = await screen.findByRole('table', { name: 'Spielerstatistiken' })
-  const names = () => within(table).getAllByRole('rowheader').map(cell => cell.firstChild!.textContent)
+  const names = () => within(table).getAllByRole('rowheader').map(cell => spoken(cell.firstChild as Element))
   fireEvent.click(within(table).getByRole('button', { name: 'Siegrate' }))
   expect(names()).toEqual(['Sam', 'Mara', 'Alex', 'Alex', 'Gelöschtes Profil 2'])
   expect(within(table).getByRole('columnheader', { name: /Siegrate/ })).toHaveAttribute('aria-sort', 'descending')
@@ -351,14 +357,17 @@ test('starting seats show separate observed table sizes in seat order, with no-o
   show(reportUrl('starting-seats'))
   const sections = await screen.findAllByRole('region', { name: /Spieler ·/ })
   expect(sections.map(section => within(section).getByRole('heading').textContent)).toEqual(['3 Spieler · 12 Partien', '4 Spieler · 12 Partien'])
-  expect(within(sections[1]).getAllByRole('listitem').map(row => row.textContent)).toEqual([
+  expect(within(sections[1]).getAllByRole('listitem').map(spoken)).toEqual([
     'Startplatz 112 Spiele · 3 Siege25 %', 'Startplatz 212 Spiele · 2 Siege16,67 %', 'Startplatz 312 Spiele · 1 Sieg8,33 %', 'Startplatz 40 Spiele · 0 SiegeKeine Beobachtung'])
+  // Only observed seats get a liquid channel; the unobserved seat has none.
+  expect(within(sections[1]).getAllByRole('listitem').map(row => row.querySelector('[data-rate-channel]') !== null)).toEqual([true, true, true, false])
   expect(screen.queryByLabelText('Sortieren nach')).not.toBeInTheDocument()
   api.next(apiPath, () => response({ ...emptyStatistics(3), startPositions: [{ playerCount: 3, seats: seats(3, [5, 5, 5], [0, 5, 0]) }] }))
   fireEvent.click(radio('3'))
   await screen.findByRole('heading', { name: '3 Spieler · 5 Partien' })
   expect(screen.getAllByRole('region', { name: /Spieler ·/ })).toHaveLength(1)
-  expect(screen.getAllByText('0 %')).toHaveLength(2) // Measured zero stays a valid rate.
+  // Measured zero stays a valid rate (the exact accessible text, not the animated counter).
+  expect(screen.getAllByText('0 %', { ignore: '[aria-hidden="true"]' })).toHaveLength(2)
   api.next(apiPath, () => response(emptyStatistics(6)))
   fireEvent.click(radio('6'))
   expect(await screen.findByText('Keine Startplatzdaten für 6-Spieler-Partien vorhanden.')).toBeInTheDocument()
@@ -368,11 +377,62 @@ test('Mana colors list only observed colors in ranked order with names and lette
   setup()
   show(reportUrl('mana-colors'))
   const list = await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
-  expect(within(list).getAllByRole('listitem').map(row => row.textContent)).toEqual([
-    'WWeiß58,33 %12 Spiele · 7 Siege', 'UBlau52,38 %21 Spiele · 11 Siege', 'GGrün43,75 %16 Spiele · 7 Siege',
-    'BSchwarz33,33 %18 Spiele · 6 Siege', 'CFarblos0 %4 Spiele · 0 Siege'])
+  const rows = within(list).getAllByRole('listitem')
+  expect(rows.map(spoken)).toEqual([
+    'Weiß58,33 %12 Spiele · 7 Siege', 'Blau52,38 %21 Spiele · 11 Siege', 'Grün43,75 %16 Spiele · 7 Siege',
+    'Schwarz33,33 %18 Spiele · 6 Siege', 'Farblos0 %4 Spiele · 0 Siege'])
+  // Each row carries its decorative Mana seal with the letter.
+  expect(rows.map(row => row.querySelector('[data-seal]')!.textContent)).toEqual(['W', 'U', 'G', 'B', 'C'])
   expect(within(list).queryByRole('link')).not.toBeInTheDocument()
   expect(screen.getByText(/Mehrfarbige Decks zählen je enthaltener Farbe/)).toBeInTheDocument()
+})
+
+test('deck rows show their colour identity as seals and colour the liquid channel by it', async () => {
+  const data = richStatistics()
+  data.decks[0].commanders = [savedCommander('Muldrotha, the Gravetide', ['U', 'B', 'G'])]
+  data.decks[1].commanders = [savedCommander('Atraxa, Praetors\' Voice', ['W', 'U', 'B', 'G'])]
+  const [tymna, kraum] = data.decks[2].commanders
+  data.decks[2].commanders = [{ ...tymna, colorIdentity: ['W', 'B'], effectiveColorIdentity: ['W', 'B'] }, { ...kraum, colorIdentity: ['U', 'R'], effectiveColorIdentity: ['U', 'R'] }]
+  setup(data)
+  show(reportUrl('decks'))
+  const table = await screen.findByRole('table', { name: 'Deckstatistiken' })
+  const rows = within(table).getAllByRole('row').slice(1)
+  // Default sort: win rate descending (Yuriko, Atraxa, Partner Control, Muldrotha).
+  expect(rows.map(row => row.querySelector('[data-deck-seals]')!.getAttribute('data-deck-seals'))).toEqual(['C', 'WUBG', 'WUBR', 'UBG'])
+  expect(rows.every(row => row.querySelector('[data-rate-channel]'))).toBe(true)
+  expect(rows.map(row => (row.querySelector('[data-rate-fill]') as HTMLElement).style.width)).toEqual(['100%', '66.67%', '50%', '25%'])
+})
+
+function manaCounter(color: string) {
+  return screen.getByRole('list', { name: 'Siegrate nach Manafarbe' }).querySelector(`[data-color="${color}"] [data-rate-counter]`)!
+}
+
+test('a player-count change animates the counter and fill from the last painted value and settles on the exact rate', async () => {
+  const api = setup()
+  show(reportUrl('mana-colors'))
+  await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
+  expect(manaCounter('W').textContent).toBe('58,33 %') // The initial load paints final values at once.
+  api.next(apiPath, () => response({ ...richStatistics(), manaColors: richStatistics().manaColors.map(row => row.color === 'W' ? { ...row, games: 10, wins: 2, winRatePercent: 20 } : row) }))
+  fireEvent.click(radio('4'))
+  const list = await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
+  // The accessible text is exact at once; the decorative counter starts from the painted value.
+  expect(within(list).getByText('20 %', { ignore: '[aria-hidden="true"]' })).toBeInTheDocument()
+  expect(manaCounter('W').textContent).not.toBe('20 %')
+  await waitFor(() => expect((list.querySelector('[data-color="W"] [data-rate-fill]') as HTMLElement).style.width).toBe('20%'))
+  expect(manaCounter('W').textContent).toBe('20 %')
+  expect(manaCounter('U').textContent).toBe('52,38 %') // An unchanged rate stays exact throughout.
+})
+
+test('with reduced motion a player-count change shows the final values at once', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') || query.includes('min-width'), media: query, onchange: null,
+    addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true } }))
+  const api = setup()
+  show(reportUrl('mana-colors'))
+  await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
+  api.next(apiPath, () => response({ ...richStatistics(), manaColors: richStatistics().manaColors.map(row => row.color === 'W' ? { ...row, games: 10, wins: 2, winRatePercent: 20 } : row) }))
+  fireEvent.click(radio('4'))
+  await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
+  expect(manaCounter('W').textContent).toBe('20 %')
 })
 
 test('Overview spotlight opens the player report with Alle and its Back returns to Overview', async () => {

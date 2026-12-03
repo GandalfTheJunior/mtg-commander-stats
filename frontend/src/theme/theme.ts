@@ -13,6 +13,7 @@ declare module '@mui/material/styles' {
     marble: Marble
     felt: Felt
     inlay: Inlay
+    statistics: StatisticsMotion
     interaction: {
       border: string
       focus: string
@@ -29,6 +30,7 @@ declare module '@mui/material/styles' {
     marble?: Marble
     felt?: Felt
     inlay?: Inlay
+    statistics?: StatisticsMotion
     interaction?: Palette['interaction']
   }
   interface TypographyVariants {
@@ -248,6 +250,47 @@ const inlay: Inlay = {
   joint: '#120805B3',
 }
 
+/**
+ * Mana liquid channels and seals of the four statistics reports (#411), adopted from the
+ * Playground's "Die Farben des Manas". `channel*` draw the recessed track on the dark cards,
+ * `liquid*` the neutral brass fill of player and seat rows, `blackLiquid*` the readable
+ * stand-in for Mana black (whose swatch equals the page background). `gloss`, `shade` and
+ * `bubble` are the translucent highlights on every liquid; `seal*` the neutral seals and their ink.
+ */
+export type StatisticsMotion = {
+  channel: string
+  channelDeep: string
+  channelEdge: string
+  liquid: string
+  liquidDeep: string
+  blackLiquid: string
+  blackLiquidDeep: string
+  gloss: string
+  shade: string
+  bubble: string
+  seal: string
+  sealEdge: string
+  sealInk: string
+  sealInkOnDark: string
+}
+
+const statistics: StatisticsMotion = {
+  channel: '#3A2B22',
+  channelDeep: '#1C1411',
+  channelEdge: '#9C7A4E',
+  liquid: '#E5C990',
+  liquidDeep: '#B48B4C',
+  blackLiquid: '#9E89A8',
+  blackLiquidDeep: '#5B4766',
+  gloss: '#FFFFFF66',
+  shade: '#00000033',
+  bubble: '#FFFFFF99',
+  seal: '#DBB977',
+  sealEdge: '#927041',
+  sealInk: '#261C18',
+  sealInkOnDark: '#F3DFC7',
+}
+
 // Keep product colors here. Screens consume semantic theme tokens through sx.
 export const appTheme = createTheme({
   palette: {
@@ -259,6 +302,7 @@ export const appTheme = createTheme({
     marble,
     felt,
     inlay,
+    statistics,
     contrastThreshold: 4.5,
     background: { default: '#19171B', paper: '#29242A', raised: '#342A31' },
     primary: { main: '#854358', light: '#C98C9F', dark: '#71364A', contrastText: '#F4EBDF' },

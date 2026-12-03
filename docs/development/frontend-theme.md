@@ -270,6 +270,39 @@ Below the `sm` breakpoint the wordmark is 1.25rem with 0.01em letter spacing,
 narrower than the regular 1.5rem wordmark before the felt header, so account
 names that fit beside it before still fit (#406).
 
+## Mana liquid channels
+
+`palette.statistics` holds the liquid channels and seals of the four statistics
+reports (#411, see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-mana-liquid-channels-in-the-statistics-reports)).
+`channel`, `channelDeep` and `channelEdge` draw the recessed track,
+`liquid`/`liquidDeep` the neutral brass of player and seat rows and
+`blackLiquid`/`blackLiquidDeep` the stand-in for Mana black; the other colours
+come from `palette.mana`. `gloss`, `shade` and `bubble` are the translucent
+highlights, `seal*` the neutral seal and the ink on seals. The components
+`RateChannel`, `RateFigure`, `StatisticsSeal` and `DeckSeals` live in
+`frontend/src/features/statistics/RateChannel.tsx` (Storybook:
+`Patterns/Rate channel`); the motion is `useRateMotion` in
+`statisticsMotion.ts`, driven by the shared bounded frame clock in
+`frontend/src/shared/motion/boundedFrameClock.ts`. Channels and seals are
+`aria-hidden`; the exact rate is a visually hidden text next to the animated
+counter. In forced-colours mode the track uses `Canvas`/`CanvasText`, the fill
+`Highlight`, and bubbles are removed.
+
+Computed with the WCAG formula on the flat token colours:
+
+| Pair | Contrast ratio |
+| --- | ---: |
+| Seal ink on W / U / R / G / C seals | 14.10 / 8.47 / 8.25 / 9.62 / 7.36:1 |
+| Seal ink on the brass seal | 8.89:1 |
+| Light seal ink on the Mana-black seal | 6.38:1 |
+| Fill top colour vs. lighter track: W / U / R / G / C | 11.49 / 6.90 / 6.72 / 7.84 / 6.00:1 |
+| Fill top colour vs. lighter track: brass / Mana-black stand-in | 8.45 / 4.26:1 |
+
+The channel is decorative and always accompanied by the exact rate as text;
+the darker lower half of the Mana-black stand-in (`blackLiquidDeep`) is a
+shading only and is not relied on for the fill boundary.
+
 ## Coexistence and fixture
 
 There is deliberately **no CssBaseline or global theme reset**. Emotion retains
