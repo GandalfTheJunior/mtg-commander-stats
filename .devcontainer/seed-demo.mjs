@@ -103,6 +103,22 @@ function sql(id, db, query) {
   return textDocker(['exec', id, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
     '-U', db, '-d', db, '-Atc', query]);
 }
+// IDs of the fixture groups in the isolated source. The data-only restore keeps
+// primary keys, so these identify the imported groups in the target as well.
+// Recorded in the complete marker for the optional Codespaces tester.
+export function groupIdQuery(group) {
+  const owner = users.find(user => user.key === group.owner);
+  const literal = value => "'" + String(value).replaceAll("'", "''") + "'";
+  return 'SELECT g.id FROM public.play_groups g JOIN public.users u ON u.id = g.owner_id WHERE g.name = ' +
+    literal(group.name) + ' AND u.email = ' + literal(owner.email);
+}
+function sourceGroupIds(sourceId) {
+  return Object.fromEntries(groups.map(group => {
+    const id = sql(sourceId, demo, groupIdQuery(group));
+    requireSafe(/^[0-9a-f-]{36}$/.test(id), 'Demo source groups differ from verified fixture.');
+    return [group.key, id];
+  }));
+}
 function tables(id) {
   const tableList = sql(id, postgres,
     "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history' ORDER BY tablename");
@@ -144,10 +160,10 @@ function readMarker() {
   try { return JSON.parse(readFileSync(marker, 'utf8')); }
   catch { throw new SeedError('Unreadable demo import marker; refusing to retry.'); }
 }
-function record(status, owner, initial = false) {
+function record(status, owner, initial = false, extra = {}) {
   mkdirSync(dirname(marker), {recursive: true, mode: 0o700});
   const path = initial ? marker : marker + '.tmp';
-  writeFileSync(path, JSON.stringify({version: 2, status, owner}) + '\n', {
+  writeFileSync(path, JSON.stringify({version: 2, status, owner, ...extra}) + '\n', {
     mode: 0o600, flag: 'wx',
   });
   const fd = openSync(path, 'r');
@@ -296,11 +312,12 @@ export function main(args = []) {
       'Application data appeared during demo preparation; refusing import.');
     verifyTarget(config, inspect(targetId), resolve(root), targetId);
     verifySource(inspect(sourceId), sourceId);
+    const groupIds = sourceGroupIds(sourceId);
     // The durable write barrier belongs immediately before the actual import.
     // All ambiguous/failed imports keep started and require explicit recovery.
     record('started', owner);
     importData(sourceId, targetId, checkedTables.map(row => row.name));
-    record('complete', owner);
+    record('complete', owner, false, {groupIds});
     console.log('demo: imported ' + users.length + ' accounts, ' +
       (sourceCounts.users - users.length) + ' quick profile, ' +
       sourceCounts.decks + ' decks, ' + sourceCounts.play_groups + ' groups, ' +

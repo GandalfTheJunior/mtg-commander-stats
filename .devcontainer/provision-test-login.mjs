@@ -56,12 +56,14 @@ export async function provision({password, provenance, readMarker, writeMarker, 
 }
 
 // Each demo group owner invites the tester through the normal application API
-// whenever the tester is not yet a member. The imported groups are resolved by
-// fixture owner and name only once, in the fresh Codespace, and then recorded by
-// ID, so later renames, transfers or same-named groups cannot redirect the join.
-// Join codes are never printed or stored.
-export async function joinDemoGroups({testerPassword, ownerPassword, newSession, provenance, readGroups, writeGroups}) {
+// whenever the tester is not yet a member. The imported groups are identified
+// only by the IDs the verified Codespaces import recorded, so renames, ownership
+// transfers or same-named groups cannot redirect the join. Join codes are never
+// printed or stored.
+export async function joinDemoGroups({testerPassword, ownerPassword, newSession, groupIds}) {
   const failure = 'Demo group membership could not be ensured. Check backend readiness and the unchanged demo fixture.';
+  requireSafe(demoGroups.every(group => /^[0-9a-f-]{36}$/.test(groupIds?.[group.key] ?? '')),
+    'The demo import recorded no group identities (imported before this tooling); use a new Codespace.');
   const open = [];
   const signIn = async (address, value) => {
     const session = newSession();
@@ -74,32 +76,21 @@ export async function joinDemoGroups({testerPassword, ownerPassword, newSession,
     open.splice(open.indexOf(session), 1);
   };
   try {
-    const recorded = readGroups();
-    requireSafe(!recorded || (JSON.stringify(recorded.provenance) === JSON.stringify(provenance) &&
-      demoGroups.every(group => typeof recorded.ids?.[group.key] === 'string')),
-      'Recorded demo group identities are incomplete or belong to another target.');
     const tester = await signIn(email, testerPassword);
     const joined = new Set((await tester.call('GET', '/groups')).map(group => group.id));
-    const ids = {...recorded?.ids};
     for (const group of demoGroups) {
-      if (recorded && joined.has(ids[group.key])) continue;
+      const id = groupIds[group.key];
+      if (joined.has(id)) continue;
       const owner = await signIn(demoUsers.find(user => user.key === group.owner).email, ownerPassword);
-      const owned = (await owner.call('GET', '/groups')).filter(g => g.role === 'OWNER' &&
-        (recorded ? g.id === ids[group.key] : g.name === group.name));
-      requireSafe(owned.length === 1, recorded
-        ? 'The fixture owner no longer owns a recorded demo group the tester is missing.'
-        : 'Expected exactly one owned demo group per fixture definition.');
-      ids[group.key] = owned[0].id;
-      if (!joined.has(owned[0].id)) {
-        const {code} = await owner.call('POST', `/groups/${owned[0].id}/invitations`, {}, 201);
-        const membership = await tester.call('POST', '/groups/join', {code});
-        requireSafe(membership.id === owned[0].id && membership.role === 'MEMBER', 'Joined group identity verification failed.');
-      }
+      requireSafe((await owner.call('GET', '/groups')).some(g => g.id === id && g.role === 'OWNER'),
+        'The fixture owner no longer owns an imported demo group the tester is missing.');
+      const {code} = await owner.call('POST', `/groups/${id}/invitations`, {}, 201);
+      const membership = await tester.call('POST', '/groups/join', {code});
+      requireSafe(membership.id === id && membership.role === 'MEMBER', 'Joined group identity verification failed.');
       await signOut(owner);
     }
-    if (!recorded) writeGroups({provenance, ids});
     const memberships = await tester.call('GET', '/groups');
-    requireSafe(demoGroups.every(group => memberships.some(g => g.id === ids[group.key])),
+    requireSafe(demoGroups.every(group => memberships.some(g => g.id === groupIds[group.key])),
       'Test login is not a member of every demo group.');
     await signOut(tester);
   } catch (error) {
@@ -144,7 +135,8 @@ export async function main() {
   const ports = JSON.parse(run('gh', ['codespace', 'ports', '--codespace', name, '--json', 'sourcePort,visibility']));
   verifyContext(process.env, space, ports.map(p => ({port_number: p.sourcePort, visibility: p.visibility})));
   const state = join(process.env.HOME, '.local/state/mtg-commander-stats');
-  requireSafe(protectedJson(join(state, 'demo-seed-once.json')).status === 'complete', 'Demo import is not verified complete.');
+  const demoImport = protectedJson(join(state, 'demo-seed-once.json'));
+  requireSafe(demoImport.status === 'complete', 'Demo import is not verified complete.');
   const contexts = JSON.parse(run('docker', ['context', 'inspect']));
   requireSafe(contexts.length === 1 && contexts[0].Endpoints?.docker?.Host === 'unix:///var/run/docker.sock', 'Only the local Codespaces Docker socket is allowed.');
   const config = JSON.parse(run('docker', ['compose', 'config', '--format', 'json', '--no-interpolate']));
@@ -172,7 +164,6 @@ export async function main() {
   const provenance = {codespace: name, repository: repo, root, project: config.name, volume,
     volumeCreatedAt: volumeInfo[0].CreatedAt, adaId};
   const path = join(state, 'test-login.json');
-  const groupsPath = join(state, 'test-login-groups.json');
   const write = (file, value, first) => {
     mkdirSync(state, {recursive: true, mode: 0o700});
     if (first) writeFileSync(file, JSON.stringify(value) + '\n', {mode: 0o600, flag: 'wx', flush: true});
@@ -190,9 +181,8 @@ export async function main() {
     accountId: () => sql("SELECT id FROM public.users WHERE email = 'tester@commander.example'"),
     session: new Session(base)});
   console.log('test-login: ' + result + '.');
-  await joinDemoGroups({testerPassword: password, ownerPassword: demoPassword, newSession: () => new Session(base), provenance,
-    readGroups: () => existsSync(groupsPath) ? protectedJson(groupsPath) : null,
-    writeGroups: value => write(groupsPath, value, true)});
+  await joinDemoGroups({testerPassword: password, ownerPassword: demoPassword, newSession: () => new Session(base),
+    groupIds: demoImport.groupIds});
   console.log('test-login: verified demo group membership.');
 }
 
