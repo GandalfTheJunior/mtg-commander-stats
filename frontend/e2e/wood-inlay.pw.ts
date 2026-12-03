@@ -23,11 +23,13 @@ test('the text on the wood table is inlaid in maple without dividers (#409)', as
   await expect(hint).toBeVisible({ timeout: 15_000 })
   const style = (locator: typeof title) => locator.evaluate(element => {
     const s = getComputedStyle(element)
-    return { font: s.fontFamily, weight: s.fontWeight, clip: s.backgroundClip || s.webkitBackgroundClip, colour: s.color }
+    return { font: s.fontFamily, weight: s.fontWeight, clip: s.backgroundClip || s.webkitBackgroundClip, colour: s.color, fill: s.backgroundImage }
   })
-  // Maple letters: every wood layer is clipped to the serif glyphs and the text colour itself is transparent.
+  // Maple letters: every wood layer is clipped to the serif glyphs and the text colour itself is transparent;
+  // the wood must be there, ending in the solid maple base (`inlay.base`, #E2C79B), or the text would be invisible.
   for (const [locator, weight] of [[title, '700'], [page.getByRole('heading', { level: 3, name: 'Spieler' }), '700'], [hint, '400'], [page.getByText('2–6 Teilnehmer'), '400']] as const) {
-    expect(await style(locator)).toEqual({ font: expect.stringContaining('Georgia'), weight, clip: expect.stringMatching(/^(-webkit-)?text(, (-webkit-)?text)*$/), colour: 'rgba(0, 0, 0, 0)' })
+    expect(await style(locator)).toEqual({ font: expect.stringContaining('Georgia'), weight, clip: expect.stringMatching(/^(-webkit-)?text(, (-webkit-)?text)*$/), colour: 'rgba(0, 0, 0, 0)',
+      fill: expect.stringMatching(/linear-gradient\(rgb\(226, 199, 155\), rgb\(226, 199, 155\)\)$/) })
   }
   // No divider under the title or above the wax-seal action bar.
   expect(await title.evaluate(element => getComputedStyle(element.parentElement!).borderBottomStyle)).toBe('none')
