@@ -555,8 +555,9 @@ not evidence that this complete manual path passed.
 Private Codespaces optionally provision a separate `tester@commander.example`
 using a personal runtime Codespaces secret. See [one-time setup, trust and recovery](codespaces.md#optional-stable-test-login-personal-secret).
 This is not a new canonical fixture account: all seven demo passwords and the
-fixture manifest remain unchanged. The tester initially has no decks or groups;
-use Ada for the seeded history or legitimately join via an owner's join code.
+fixture manifest remain unchanged. On every Codespace start the tester joins both
+demo groups through owner invitations, so it sees the seeded history; it owns no
+decks. The local demo described here never creates the tester.
 
 Source-seed failures report fixed phase/category diagnostics (and safe HTTP
 status or Java exit metadata) without forwarding arbitrary child output.

@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 import {spawn} from 'node:child_process';
-import {provision, verifyContext, email} from './provision-test-login.mjs';
+import {provision, verifyContext, email, joinDemoGroups} from './provision-test-login.mjs';
 import {Session} from '../tools/demo/api.mjs';
 
 const password = '🔐'.repeat(12);
@@ -107,6 +107,100 @@ test('simulated HTTP registration, CSRF/session, /me and logout on first run/res
   await provision(f.options);
   assert.equal(registrations, 1); assert.equal(authenticated, false);
 });
+// In-memory model of the two imported demo groups behind the normal group API.
+const FRIDAY = '00000000-0000-4000-8000-00000000000f', SUNDAY = '00000000-0000-4000-8000-000000000005';
+const groupIds = {friday: FRIDAY, sunday: SUNDAY};
+function groupWorld({testerGroups = [], fail, failLogout = false} = {}) {
+  const w = {groups: {[FRIDAY]: {name: 'Demo Friday Table', owner: 'ada@commander.example'}, [SUNDAY]: {name: 'Demo Sunday Table', owner: 'faye@commander.example'}},
+    tester: new Set(testerGroups), invitations: [], joins: [], logins: [], active: new Set()};
+  w.newSession = () => {
+    let who;
+    const session = {
+      async login(address, value) {
+        assert.equal(value, address === email ? password : 'demo-password');
+        w.logins.push(address); who = address; w.active.add(session); return {id: address};
+      },
+      async call(method, path, body) {
+        if (fail === method + ' ' + path.replace(/\/groups\/[^/]+\//, '/groups/{id}/')) throw Error('secret-body');
+        if (method === 'DELETE' && path === '/session') {
+          if (failLogout) throw Error('logout-body');
+          w.active.delete(session); return undefined;
+        }
+        if (method === 'GET' && path === '/groups') {
+          if (who === email) return [...w.tester].map(id => ({id, name: w.groups[id].name, role: 'MEMBER'}));
+          return Object.entries(w.groups).filter(([, g]) => g.owner === who).map(([id, g]) => ({id, name: g.name, role: 'OWNER'}));
+        }
+        const invite = path.match(/^\/groups\/([^/]+)\/invitations$/);
+        if (method === 'POST' && invite) { assert.equal(w.groups[invite[1]].owner, who); w.invitations.push(invite[1]); return {code: 'code-' + invite[1]}; }
+        if (method === 'POST' && path === '/groups/join') {
+          assert.equal(who, email); const id = body.code.slice(5);
+          if (fail === 'join-wrong') return {id: 'other', role: 'MEMBER'};
+          w.joins.push(id); w.tester.add(id);
+          return {id, name: w.groups[id].name, role: 'MEMBER'};
+        }
+        throw Error('unexpected ' + method + ' ' + path);
+      },
+    };
+    return session;
+  };
+  w.options = {testerPassword: password, ownerPassword: 'demo-password', newSession: w.newSession, groupIds};
+  return w;
+}
+const diagnostic = pattern => error => {
+  assert.match(error.message, pattern);
+  assert.doesNotMatch(error.message, /secret-body|logout-body|code-|demo-password|🔐/);
+  return true;
+};
+test('fresh tester joins both imported demo groups through owner invitations', async () => {
+  const w = groupWorld();
+  await joinDemoGroups(w.options);
+  assert.deepEqual(w.invitations, [FRIDAY, SUNDAY]); assert.deepEqual(w.joins, [FRIDAY, SUNDAY]);
+  assert.deepEqual(w.logins.sort(), ['ada@commander.example', 'faye@commander.example', email].sort());
+  assert.equal(w.active.size, 0);
+});
+test('restart with existing membership signs in no owner; partial membership joins only the missing group', async () => {
+  const both = groupWorld({testerGroups: [FRIDAY, SUNDAY]});
+  await joinDemoGroups(both.options);
+  assert.deepEqual(both.invitations, []); assert.deepEqual(both.logins, [email]);
+  const partial = groupWorld({testerGroups: [FRIDAY]});
+  await joinDemoGroups(partial.options);
+  assert.deepEqual(partial.invitations, [SUNDAY]); assert.deepEqual(partial.joins, [SUNDAY]);
+});
+test('imported IDs are never redirected by rename, transfer or a same-named replacement group', async () => {
+  const w = groupWorld();
+  const replacement = '00000000-0000-4000-8000-000000000099';
+  w.groups[FRIDAY].name = 'Renamed';
+  w.groups[SUNDAY].owner = 'cleo@commander.example';
+  w.groups[replacement] = {name: 'Demo Sunday Table', owner: 'faye@commander.example'};
+  await assert.rejects(joinDemoGroups(w.options), diagnostic(/no longer owns an imported demo group/));
+  assert.deepEqual(w.joins, [FRIDAY]); assert.ok(!w.tester.has(replacement)); assert.equal(w.active.size, 0);
+  // Already a member of the transferred imported group: restarts keep working.
+  const member = groupWorld({testerGroups: [FRIDAY, SUNDAY]});
+  member.groups[SUNDAY].owner = 'cleo@commander.example';
+  await joinDemoGroups(member.options);
+  assert.deepEqual(member.invitations, []);
+});
+test('an existing import without recorded group identities fails closed before any sign-in', async () => {
+  for (const ids of [undefined, {}, {friday: FRIDAY}, {friday: FRIDAY, sunday: 'Demo Sunday Table'}]) {
+    const w = groupWorld();
+    await assert.rejects(joinDemoGroups({...w.options, groupIds: ids}), diagnostic(/recorded no group identities/));
+    assert.deepEqual(w.logins, []);
+  }
+});
+test('failing owner login, invitation, join or listing fails with a fixed diagnostic and signs every session out', async () => {
+  for (const fail of ['POST /groups/{id}/invitations', 'POST /groups/join', 'GET /groups', 'join-wrong']) {
+    const w = groupWorld({fail});
+    await assert.rejects(joinDemoGroups(w.options), diagnostic(fail === 'join-wrong' ? /identity verification/ : /^Demo group membership could not be ensured/));
+    assert.ok(w.logins.length > 0); assert.equal(w.active.size, 0, fail);
+  }
+  const badOwner = groupWorld(); badOwner.options.ownerPassword = 'wrong';
+  await assert.rejects(joinDemoGroups(badOwner.options), diagnostic(/^Demo group membership could not be ensured/));
+  assert.equal(badOwner.active.size, 0);
+});
+test('a failing cleanup logout keeps the original sanitized diagnostic', async () => {
+  const w = groupWorld({fail: 'POST /groups/join', failLogout: true});
+  await assert.rejects(joinDemoGroups(w.options), diagnostic(/^Demo group membership could not be ensured/));
+});
 const execute = (args, environment, cwd = repositoryRoot) => new Promise(resolve => {
   const child = spawn(process.execPath, args, {cwd, env: {...process.env, ...environment}});
   let output = ''; child.stdout.on('data', chunk => output += chunk); child.stderr.on('data', chunk => output += chunk);
@@ -162,7 +256,7 @@ test('full CLI simulated private Codespace: concurrent creation, restart, change
   const credentials = join(repoRoot, '.demo/credentials.json');
   writeFileSync(credentials, JSON.stringify({accountPassword: 'original-demo-password'}), {mode: 0o600});
   const original = readFileSync(credentials);
-  writeFileSync(join(state, 'demo-seed-once.json'), '{"status":"complete"}', {mode: 0o600});
+  writeFileSync(join(state, 'demo-seed-once.json'), JSON.stringify({status: 'complete', groupIds}), {mode: 0o600});
   const config = {name: 'preview', volumes: {'postgres-data': {name: 'preview-data'}}, services: {postgres: {image: 'postgres:18', volumes: [{type: 'volume', source: 'postgres-data', target: '/var/lib/postgresql'}]}}};
   const id = 'a'.repeat(64);
   const container = {Id: id, Image: 'postgres:18', State: {Running: true, Health: {Status: 'healthy'}},
@@ -179,12 +273,28 @@ test('full CLI simulated private Codespace: concurrent creation, restart, change
     else if(a[0]==='inspect') console.log(JSON.stringify(${JSON.stringify(container)}));
     else if(a[0]==='volume') console.log('[{"Name":"preview-data","CreatedAt":"fixed"}]');
     else {const q=a.at(-1); console.log(q.includes('count(*)') ? '7' : q.includes('ada@') ? 'ada-id' : existsSync('${directory}/created') ? 'test-id' : '');}`);
-  let registrations = 0;
+  let registrations = 0, invitations = 0;
+  const testerGroups = new Set();
+  const demoGroups = {[FRIDAY]: {name: 'Demo Friday Table', owner: 'ada'}, [SUNDAY]: {name: 'Demo Sunday Table', owner: 'faye'}};
   const server = createServer(async (req, res) => {
     const chunks = []; for await (const chunk of req) chunks.push(chunk);
     const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : {};
     res.setHeader('Content-Type', 'application/json'); res.setHeader('Set-Cookie', 'SESSION=valid; HttpOnly');
-    const user = req.headers.cookie?.includes('identity=test') ? {id: 'test-id', username: 'Codespace Tester'} : {id: 'ada-id', username: 'Ada'};
+    const who = req.headers.cookie?.match(/identity=(\w+)/)?.[1] ?? 'ada';
+    const user = who === 'test' ? {id: 'test-id', username: 'Codespace Tester'} : who === 'faye' ? {id: 'faye-id', username: 'Faye'} : {id: 'ada-id', username: 'Ada'};
+    if (req.method === 'GET' && req.url === '/api/groups') {
+      if (who === 'test') return res.end(JSON.stringify([...testerGroups].map(id => ({id, name: demoGroups[id].name, role: 'MEMBER'}))));
+      return res.end(JSON.stringify(Object.entries(demoGroups).filter(([, g]) => g.owner === who).map(([id, g]) => ({id, name: g.name, role: 'OWNER'}))));
+    }
+    const invite = req.url.match(/^\/api\/groups\/([^/]+)\/invitations$/);
+    if (req.method === 'POST' && invite) {
+      assert.equal(demoGroups[invite[1]].owner, who); assert.equal(req.headers['x-csrf'], 'token'); invitations++;
+      res.writeHead(201); return res.end(JSON.stringify({code: 'join-' + invite[1]}));
+    }
+    if (req.method === 'POST' && req.url === '/api/groups/join') {
+      assert.equal(who, 'test'); const id = body.code.slice(5); testerGroups.add(id);
+      return res.end(JSON.stringify({id, name: demoGroups[id].name, role: 'MEMBER'}));
+    }
     if (req.url === '/api/csrf') return res.end('{"headerName":"X-CSRF","token":"token"}');
     if (req.method === 'POST' && req.url === '/api/users') {
       assert.equal(body.password, password); assert.equal(body.email, email); registrations++;
@@ -193,9 +303,9 @@ test('full CLI simulated private Codespace: concurrent creation, restart, change
     if (req.url === '/api/session' && req.method === 'POST') {
       assert.equal(req.headers['x-csrf'], 'token');
       if (body.password !== (body.email === email ? password : 'original-demo-password')) return res.writeHead(401).end('{"secret":"must not leak"}');
-      const identity = body.email === email ? 'test' : 'ada';
+      const identity = body.email === email ? 'test' : body.email.split('@')[0];
       res.setHeader('Set-Cookie', `identity=${identity}; HttpOnly`);
-      return res.end(JSON.stringify(identity === 'test' ? {id: 'test-id', username: 'Codespace Tester'} : {id: 'ada-id', username: 'Ada'}));
+      return res.end(JSON.stringify(identity === 'test' ? {id: 'test-id', username: 'Codespace Tester'} : identity === 'faye' ? {id: 'faye-id', username: 'Faye'} : {id: 'ada-id', username: 'Ada'}));
     }
     if (req.url === '/api/me') return res.end(JSON.stringify(user));
     if (req.method === 'DELETE') return res.writeHead(204).end();
@@ -204,8 +314,9 @@ test('full CLI simulated private Codespace: concurrent creation, restart, change
   await new Promise(resolve => server.listen(8080, '127.0.0.1', resolve)); t.after(() => server.close());
   const environment = {...env, HOME: home, PATH: bin + ':' + process.env.PATH, MTG_CODESPACE_TEST_PASSWORD: password};
   const calls = await Promise.all([execute(['.devcontainer/provision-test-login.mjs'], environment, repoRoot), execute(['.devcontainer/provision-test-login.mjs'], environment, repoRoot)]);
-  for (const call of calls) assert.equal(call.code, 0, call.output);
+  for (const call of calls) { assert.equal(call.code, 0, call.output); assert.match(call.output, /verified demo group membership/); assert.doesNotMatch(call.output, /join-/); }
   assert.equal(registrations, 1);
+  assert.deepEqual([...testerGroups].sort(), [FRIDAY, SUNDAY].sort()); assert.equal(invitations, 2);
   const marker = readFileSync(join(state, 'test-login.json'));
   assert.equal(JSON.parse(marker).accountId, 'test-id');
   const changed = await execute(['.devcontainer/provision-test-login.mjs'], {...environment, MTG_CODESPACE_TEST_PASSWORD: 'a-changed-password'}, repoRoot);

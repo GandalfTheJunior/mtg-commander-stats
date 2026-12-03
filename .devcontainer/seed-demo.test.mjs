@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {decideSeed, verifyTarget, verifySource, decideRecovery, decidePreparation, restorationSql, SeedError} from './seed-demo.mjs';
+import {decideSeed, verifyTarget, verifySource, decideRecovery, decidePreparation, restorationSql, SeedError, groupIdQuery} from './seed-demo.mjs';
 
 const root = '/work/mtg';
 const id = 'a'.repeat(64);
@@ -121,4 +121,9 @@ test('real failed child retains only closed stage/HTTP/exit diagnostics', async 
     assert.doesNotMatch(error.message, /credentials-and-private-body/);
     return true;
   });
+});
+
+test('group ID lookup binds fixture name and owner email as quoted literals', () => {
+  assert.equal(groupIdQuery({name: "O'Brien Table", owner: 'ada'}),
+    "SELECT g.id FROM public.play_groups g JOIN public.users u ON u.id = g.owner_id WHERE g.name = 'O''Brien Table' AND u.email = 'ada@commander.example'");
 });

@@ -56,6 +56,7 @@ function fixture() {
     else if (a.includes('-Atc')) {
       const query = a.at(-1);
       if (query.includes('pg_tables')) output = 'decks\\ngames\\nplay_groups\\nusers';
+      else if (query.includes('owner_id') && a[1] === source) output = query.includes('Friday') ? '00000000-0000-4000-8000-00000000000f' : '00000000-0000-4000-8000-000000000005';
       else if (query.includes('string_agg')) output = '1:verified,8:verified';
       else if (a[1] === source) output = String(state.sourceCounts[query.match(/public\."([a-z_]+)"/)[1]]);
       else output = String(state.targetCount);
@@ -105,6 +106,7 @@ test('build and source-start failures remain preparing, safe retry completes onc
   assert.equal(success.status, 0, success.stderr);
   assert.match(success.stdout, /imported 7 accounts, 1 quick profile, 22 decks, 2 groups, 32 games once/);
   assert.equal(f.marker().status, 'complete');
+  assert.deepEqual(f.marker().groupIds, {friday: '00000000-0000-4000-8000-00000000000f', sunday: '00000000-0000-4000-8000-000000000005'});
   assert.equal(f.disk().imports, 1);
   assert.equal(f.run([]).status, 0);
   assert.equal(f.disk().imports, 1);
