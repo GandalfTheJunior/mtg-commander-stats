@@ -3,9 +3,9 @@ import { fulfillNoOwnershipTransfer } from './ownershipTransfer.ts'
 
 // Synthetic, non-sensitive fixtures for the #197 statistics landing, chooser and reports.
 const id = (n: number) => `bbbbbbbb-bbbb-4bbb-8bbb-${String(n).padStart(12, '0')}`
-function commander(name: string, n: number, position = 1) {
+function commander(name: string, n: number, position = 1, colors: string[] = []) {
   return { name, position, oracleId: id(400 + n), selectionRef: { scryfallCardId: id(300 + n) }, scryfallCardId: id(300 + n),
-    canBeSoleCommander: true, requiresChosenColor: false, colorIdentity: [], effectiveColorIdentity: [], chosenColor: null,
+    canBeSoleCommander: true, requiresChosenColor: false, colorIdentity: colors, effectiveColorIdentity: colors, chosenColor: null,
     artworkFaceIndex: null, artCropUrl: null, illustrationId: null, artist: null, scryfallUri: null,
     pairing: { roles: [], partnerWith: [], variants: [] } }
 }
@@ -20,9 +20,9 @@ const stats = {
   players: [player(2, 'Alex', 24, 10), player(3, 'Mara', 18, 9), player(4, 'Alex', 14, 5), player(5, 'Sam', 8, 2),
     { ...player(6, 'Deleted profile', 3, 0), deleted: true, deletedNumber: 1 },
     player(7, 'A remarkably long display name for a quick profile that has to wrap', 2, 1)],
-  decks: [deck(1, 'Superfriends', 'Mara', [commander('Atraxa, Praetors\' Voice', 1)], 6, 4),
-    deck(2, 'Partner Control', 'Alex', [commander('Tymna the Weaver', 2), commander('Kraum, Ludevic\'s Opus', 3, 2)], 4, 2),
-    deck(3, 'Friedhof', 'Sam', [commander('Muldrotha, the Gravetide', 4)], 12, 3, true),
+  decks: [deck(1, 'Superfriends', 'Mara', [commander('Atraxa, Praetors\' Voice', 1, 1, ['W', 'U', 'B', 'G'])], 6, 4),
+    deck(2, 'Partner Control', 'Alex', [commander('Tymna the Weaver', 2, 1, ['W', 'B']), commander('Kraum, Ludevic\'s Opus', 3, 2, ['U', 'R'])], 4, 2),
+    deck(3, 'Drachenhort', 'Sam', [commander('The Ur-Dragon', 4, 1, ['W', 'U', 'B', 'R', 'G'])], 12, 3, true),
     deck(4, 'One-game wonder with an unusually long saved deck name', 'Mara', [commander('Yuriko, the Tiger\'s Shadow', 5)], 1, 1)],
   startPositions: [seats(2, 0, []), seats(3, 12, [5, 4, 3]), seats(4, 28, [9, 7, 5, 4]), seats(5, 0, []), seats(6, 0, [])]
     .map((section, index) => ({ playerCount: index + 2, seats: section })),
@@ -71,6 +71,7 @@ for (const width of [320, 375, 390, 1280]) {
     await expect(page.getByRole('tab', { name: 'Statistics', selected: true })).toBeVisible()
     const teasers = page.getByRole('link', { name: /^(Gesamtsiegquote|Siegrate)/ })
     await expect(teasers).toHaveCount(3)
+    await expect(page.locator('[data-rate-fill] i')).toHaveCount(0) // Teaser channels stay static.
     await expect(page.getByText('4 Spieler · 28 Partien')).toBeVisible()
     // The chooser action shares the heading row.
     const heading = (await page.getByRole('heading', { name: 'Statistiken', level: 3 }).boundingBox())!
@@ -114,6 +115,12 @@ for (const width of [320, 375, 390, 1280]) {
     await page.getByRole('link', { name: 'Gesamtsiegquote pro Deck' }).click()
     await expect(page.getByText('Kraum, Ludevic\'s Opus')).toBeVisible()
     await expect(page.getByText('Archiviert')).toBeVisible()
+    // An archived five-colour deck keeps the "Commander" label on one line (seals have their own line).
+    if (width < 1280) {
+      const labels = page.getByRole('list', { name: 'Deckstatistiken' }).getByText('Commander', { exact: true })
+      await expect(labels).toHaveCount(stats.decks.length)
+      for (const label of await labels.all()) expect((await label.boundingBox())!.height).toBeLessThan(30)
+    }
     await capture(page, 'decks', width)
     await page.goBack()
 
@@ -160,5 +167,194 @@ for (const width of [320, 390]) test(`statistics failure offers retry without pr
   await retry.click()
   await expect(panel.getByRole('list', { name: 'Spielerstatistiken' })).toBeVisible()
   await expect(alert).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+// #411: Mana liquid channels, seals and the animated player-count change.
+const manaWith = (rates: Record<string, [number, number]>) => ({
+  ...stats, manaColors: stats.manaColors.map(row => !(row.color in rates) ? row : rates[row.color][0] === 0
+    ? { ...row, games: 0, wins: 0, winRatePercent: null }
+    : { ...row, games: rates[row.color][0], wins: rates[row.color][1], winRatePercent: rate(rates[row.color][1], rates[row.color][0]) }),
+})
+async function serveMana(page: Page) {
+  const errors = await serve(page)
+  // Later routes take precedence: table sizes 4 and 2 change White's rate (58,33 % → 20 % → 90 %);
+  // Red is unobserved at 5 players, 20 % at 3 and 90 % at 6.
+  const filtered: Record<string, Record<string, [number, number]>> = { 4: { W: [10, 2] }, 2: { W: [10, 9] }, 5: { R: [0, 0] }, 3: { R: [10, 2] }, 6: { R: [10, 9] } }
+  await page.route('**/api/groups/*/statistics*', route => {
+    const size = new URL(route.request().url()).searchParams.get('playerCount')
+    const json = size ? manaWith(filtered[size]) : stats
+    return route.fulfill({ json: size ? { ...json, startPositions: json.startPositions.filter(section => String(section.playerCount) === size) } : json })
+  })
+  return errors
+}
+/** Records White's counter text, fill width and row transform on every painted frame. */
+async function recordWhite(page: Page) {
+  await page.evaluate(() => {
+    const samples: { text: string; width: string; transform: string; skeleton: boolean }[] = []
+    Object.assign(window, { whiteSamples: samples })
+    const sample = () => {
+      const row = document.querySelector<HTMLElement>('[data-color="W"]')
+      if (row) samples.push({ text: row.querySelector('[data-rate-counter]')!.textContent!, width: row.querySelector<HTMLElement>('[data-rate-fill]')!.style.width,
+        transform: getComputedStyle(row).transform, skeleton: document.querySelector('.MuiSkeleton-root') !== null })
+      else samples.push({ text: '', width: '', transform: '', skeleton: document.querySelector('.MuiSkeleton-root') !== null })
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+}
+const whiteSamples = (page: Page) => page.evaluate(() => (window as unknown as { whiteSamples: { text: string; width: string; transform: string; skeleton: boolean }[] }).whiteSamples)
+const white = (page: Page) => page.locator('[data-color="W"]')
+
+test('statistics rows show liquid channels and seals in all four reports', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const errors = await serve(page)
+  await page.goto(`${base}/reports/players`)
+  const players = page.getByRole('table', { name: 'Spielerstatistiken' })
+  await expect(players.locator('[data-rate-channel]')).toHaveCount(stats.players.length)
+  await expect(players.locator('[data-seal]')).toHaveCount(stats.players.length)
+  // Sorting keeps aria-sort and reorders immediately: only a player-count change animates.
+  await players.getByRole('button', { name: 'Siegrate' }).click()
+  await expect(players.getByRole('columnheader', { name: /Siegrate/ })).toHaveAttribute('aria-sort', 'descending')
+  const transforms = await players.locator('tbody tr').evaluateAll(rows => rows.map(row => getComputedStyle(row).transform))
+  expect(transforms.every(transform => transform === 'none')).toBe(true)
+  await page.goto(`${base}/reports/decks`)
+  await expect(page.getByRole('table', { name: 'Deckstatistiken' }).locator('[data-rate-channel]')).toHaveCount(stats.decks.length)
+  // Default order by win rate: Yuriko (colourless here), Atraxa, Partner Control, The Ur-Dragon.
+  expect(await page.locator('[data-deck-seals]').evaluateAll(seals => seals.map(seal => seal.getAttribute('data-deck-seals')))).toEqual(['C', 'WUBG', 'WUBR', 'WUBRG'])
+  await page.goto(`${base}/reports/starting-seats`)
+  // 3 + 4 observed seats; no channel for unobserved seats.
+  await expect(page.locator('[data-rate-channel]')).toHaveCount(7)
+  await page.goto(`${base}/reports/mana-colors`)
+  await expect(page.locator('[data-seal]')).toHaveText(['W', 'U', 'G', 'B', 'R', 'C'])
+  await expect(white(page).locator('[data-rate-fill]')).toHaveAttribute('style', /width: 58\.33%/)
+  await expect(white(page).locator('[data-rate-fill] i').first()).toBeVisible() // Bubbles rise inside the fill.
+  expect(errors).toEqual([])
+})
+
+test('a player-count change interpolates counters, fills and row order and can be interrupted', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = await serveMana(page)
+  await page.goto(`${base}/reports/mana-colors`)
+  await expect(white(page).locator('[data-rate-counter]')).toHaveText('58,33 %')
+  // All six filters were read on entry; changing the filter sends no request.
+  const reads: string[] = []
+  page.on('request', request => { if (request.url().includes('/statistics')) reads.push(request.url()) })
+  await recordWhite(page)
+  await page.getByRole('radio', { name: '4' }).check()
+  await expect(white(page).locator('[data-rate-counter]')).toHaveText('20 %')
+  await expect(white(page).locator('[data-rate-fill]')).toHaveAttribute('style', /width: 20%/)
+  const down = await whiteSamples(page)
+  // No loading state between the two results: the row and no skeleton on every frame.
+  expect(down.every(sample => sample.text !== '' && !sample.skeleton)).toBe(true)
+  const downNumbers = down.map(sample => parseFloat(sample.width)).filter(Number.isFinite)
+  // Intermediate painted values between the endpoints, never increasing on the way down.
+  expect(downNumbers.some(value => value > 21 && value < 57)).toBe(true)
+  expect(downNumbers.every((value, index) => index === 0 || value <= downNumbers[index - 1] + 0.001)).toBe(true)
+  // Interim counters keep the endpoints' hundredths: they start at the displayed 58,33 %, never
+  // overshoot and never increase on the way down.
+  const counters = down.map(sample => parseFloat(sample.text.replace(',', '.'))).filter(Number.isFinite)
+  expect(counters.some(value => value > 20 && value < 58.33 && !Number.isInteger(value))).toBe(true)
+  expect(counters.every(value => value >= 20 && value <= 58.33)).toBe(true)
+  expect(counters.every((value, index) => index === 0 || value <= counters[index - 1])).toBe(true)
+  expect(down.some(sample => sample.transform !== 'none')).toBe(true) // White moves down to its new rank.
+  expect(down.at(-1)!.transform).toBe('none')
+  // The exact value is always the accessible one, and the rank changed.
+  await expect(page.getByRole('list', { name: 'Siegrate nach Manafarbe' }).getByRole('listitem').last()).toHaveAttribute('data-color', 'W')
+
+  // Interrupt: rise towards 90 %, then return to 4 while the fill is still moving.
+  await page.evaluate(() => { (window as unknown as { whiteSamples: unknown[] }).whiteSamples.length = 0 })
+  const fill = white(page).locator('[data-rate-fill]')
+  await page.getByRole('radio', { name: '2' }).check()
+  await expect.poll(async () => parseFloat((await fill.getAttribute('style'))!.replace('width:', '')), { intervals: [10] }).toBeGreaterThan(30)
+  await page.getByRole('radio', { name: '4' }).check()
+  await expect(white(page).locator('[data-rate-counter]')).toHaveText('20 %')
+  await expect(fill).toHaveAttribute('style', /width: 20%/)
+  const turn = (await whiteSamples(page)).map(sample => parseFloat(sample.width)).filter(Number.isFinite)
+  // Continued from the painted value: it never reached 90 % and never restarted from an empty fill.
+  expect(Math.max(...turn)).toBeGreaterThan(30)
+  expect(Math.max(...turn)).toBeLessThan(89)
+  expect(Math.min(...turn)).toBeGreaterThanOrEqual(19.99)
+  expect(reads).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('a row entering mid-fill keeps counting from its displayed counter when interrupted', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = await serveMana(page)
+  await page.goto(`${base}/reports/mana-colors`)
+  const red = page.locator('[data-color="R"]')
+  await expect(red.locator('[data-rate-counter]')).toHaveText('30 %')
+  await page.getByRole('radio', { name: '5' }).check()
+  await expect(red).toHaveCount(0)
+  await page.evaluate(() => {
+    const counters: string[] = []
+    Object.assign(window, { redCounters: counters })
+    const sample = () => {
+      const counter = document.querySelector('[data-color="R"] [data-rate-counter]')
+      if (counter) counters.push(counter.textContent!)
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  // Red was not visible: it enters with its exact counter while the fill starts empty.
+  await page.getByRole('radio', { name: '3' }).check()
+  await expect(red.locator('[data-rate-counter]')).toHaveText('20 %')
+  const fill = red.locator('[data-rate-fill]')
+  await expect.poll(async () => parseFloat((await fill.getAttribute('style'))!.replace('width:', '')), { intervals: [10] }).toBeGreaterThan(2)
+  expect(parseFloat((await fill.getAttribute('style'))!.replace('width:', ''))).toBeLessThan(20)
+  await page.getByRole('radio', { name: '6' }).check()
+  await expect(red.locator('[data-rate-counter]')).toHaveText('90 %')
+  const counters = (await page.evaluate(() => (window as unknown as { redCounters: string[] }).redCounters)).map(text => parseFloat(text.replace(',', '.')))
+  // The counter continues from the 20 % on screen, never dropping back to the fill's 0 %.
+  expect(counters.length).toBeGreaterThan(2)
+  expect(Math.min(...counters)).toBeGreaterThanOrEqual(20)
+  expect(counters.every((value, index) => index === 0 || value >= counters[index - 1])).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('starting seats animate to the values of the table size that takes their place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = await serve(page)
+  await page.goto(`${base}/reports/starting-seats`)
+  // Alle shows 3 and 4 players; the first seat of the first section shows 41,67 % (5 of 12).
+  const firstSeat = page.getByRole('list', { name: /Startplätze bei/ }).first().getByRole('listitem').first()
+  await expect(firstSeat.locator('[data-rate-counter]')).toHaveText('41,67 %')
+  await page.evaluate(() => {
+    const widths: number[] = []
+    Object.assign(window, { seatWidths: widths })
+    const sample = () => {
+      const fill = document.querySelector<HTMLElement>('ul[aria-label^="Startplätze bei"] li [data-rate-fill]')
+      if (fill) widths.push(parseFloat(fill.style.width))
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  await page.getByRole('radio', { name: '4' }).check()
+  await expect(page.getByRole('heading', { name: '4 Spieler · 28 Partien' })).toBeVisible()
+  await expect(firstSeat.locator('[data-rate-counter]')).toHaveText('32,14 %')
+  const widths = await page.evaluate(() => (window as unknown as { seatWidths: number[] }).seatWidths)
+  // The first seat moves from 41,67 % to 32,14 % through intermediate values, never from empty.
+  expect(widths.some(value => value > 33 && value < 41)).toBe(true)
+  expect(Math.min(...widths)).toBeGreaterThan(32)
+  expect(errors).toEqual([])
+})
+
+for (const [mode, media] of [['reduced motion', { reducedMotion: 'reduce' }], ['forced colours', { forcedColors: 'active' }]] as const)
+test(`${mode} shows the final values and order at once, without bubbles`, async ({ page }) => {
+  await page.emulateMedia(media)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = await serveMana(page)
+  await page.goto(`${base}/reports/mana-colors`)
+  await expect(white(page).locator('[data-rate-counter]')).toHaveText('58,33 %')
+  await expect(white(page).locator('[data-rate-fill] i').first()).toBeHidden()
+  await recordWhite(page)
+  await page.getByRole('radio', { name: '4' }).check()
+  await expect(white(page).locator('[data-rate-counter]')).toHaveText('20 %')
+  await page.waitForTimeout(200)
+  const samples = await whiteSamples(page)
+  expect(samples.every(sample => sample.transform === 'none')).toBe(true)
+  // Only the old and the new final values were ever painted.
+  expect(new Set(samples.map(sample => sample.width))).toEqual(new Set(['58.33%', '20%']))
   expect(errors).toEqual([])
 })

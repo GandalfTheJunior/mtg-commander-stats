@@ -12,6 +12,7 @@ import { groupUrl } from '../groups/groupNavigation'
 
 const apiPath = `/api/groups/${group.id}/statistics`
 const landing = groupUrl(group.id, 'statistics')
+const allFilters = [apiPath, ...[2, 3, 4, 5, 6].map(size => `${apiPath}?playerCount=${size}`)]
 const chooser = `${landing}/reports`
 const reportUrl = (report: string) => `${chooser}/${report}`
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
@@ -35,17 +36,24 @@ function setup(data: GroupStatistics = richStatistics()) {
   const other = { ...group, id: uid(11), name: 'Sunday games' }
   const session = { user: { id: uid(1), username: 'Owner' } as { id: string; username: string } | null,
     logout: async () => { session.user = null; return new Response(null, { status: 204 }) } }
+  // Replies for one filtered read; reports read all six filters when they open.
+  const filtered = new Map<number, () => Promise<Response> | Response>()
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/me') return response(session.user ?? {}, session.user ? 200 : 401)
     if (url === '/api/decks') return response([])
     if (url === '/api/groups') return response([group, other])
     if (url === `/api/groups/${other.id}`) return response(other)
-    if (url.startsWith(`/api/groups/${other.id}/statistics`)) return response(emptyStatistics())
+    if (url.startsWith(`/api/groups/${other.id}/statistics`)) {
+      const size = url.split('playerCount=')[1]
+      return response(emptyStatistics(size ? Number(size) : undefined))
+    }
     if (url === '/api/session' && init?.method === 'DELETE') return session.logout()
     if (url === '/api/session' && init?.method === 'POST') {
       session.user = { id: uid(1), username: 'Owner' }
       return response(session.user)
     }
+    const filter = url.startsWith(`${apiPath}?playerCount=`) ? Number(url.split('=')[1]) : null
+    if (filter !== null && filtered.has(filter)) return filtered.get(filter)!()
     if (url.startsWith(`${apiPath}?playerCount=`)) {
       // The fixture answers a filtered read with only the selected table-size section.
       const size = Number(url.split('=')[1]), reply = await base(apiPath, init)
@@ -57,7 +65,7 @@ function setup(data: GroupStatistics = richStatistics()) {
   })
   vi.stubGlobal('fetch', fetchMock)
   const statsCalls = () => fetchMock.mock.calls.map(([url]) => url).filter(url => url.startsWith(apiPath))
-  return { ...api, fetchMock, statsCalls, session, other }
+  return { ...api, fetchMock, statsCalls, session, other, filtered }
 }
 function show(path = landing) {
   return renderApp(<><App /><HistoryProbe /></>, path)
@@ -99,6 +107,12 @@ function richStatistics(): GroupStatistics {
   ]
   return data
 }
+/** Text as assistive technology reads it: decorative seals and animated counters are aria-hidden. */
+function spoken(element: Element) {
+  const copy = element.cloneNode(true) as Element
+  copy.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove())
+  return copy.textContent
+}
 const teaser = (title: string) => screen.getByRole('link', { name: title })
 const radio = (name: string) => within(screen.getByRole('group', { name: 'Spielerzahl' })).getByRole('radio', { name })
 const cardTitles = (list: string) => within(screen.getByRole('list', { name: list })).getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)
@@ -117,19 +131,22 @@ test('landing shows three fixed unfiltered teasers with their exact selections a
   expect(screen.queryByRole('button', { name: /aktualisieren/ })).not.toBeInTheDocument()
   // Most games, then display name: the deleted profile sorts by its localized label after Mara.
   const players = within(screen.getByRole('list', { name: 'Spieler mit den meisten Partien' })).getAllByRole('listitem')
-  expect(players.map(row => row.textContent)).toEqual([
+  expect(players.map(spoken)).toEqual([
     'Alex41,67 %24 Spiele · 10 Siege', 'Gelöschtes Profil 211,11 %18 Spiele · 2 Siege', 'Mara50 %18 Spiele · 9 Siege'])
   // Highest rate with no sample threshold, partner Commanders on separate lines and archived marker.
   const decks = within(screen.getByRole('list', { name: 'Decks mit der höchsten Siegrate' })).getAllByRole('listitem')
-  expect(decks.map(row => row.textContent)).toEqual([
+  expect(decks.map(spoken)).toEqual([
     'YurikoDeck: One shot · Alex1 Spiel · 1 Sieg100 %',
     'Atraxa, Praetors\' VoiceDeck: Superfriends · Mara6 Spiele · 4 Siege66,67 %',
     'Tymna the WeaverKraum, Ludevic\'s OpusDeck: Partner Control · Gelöschtes Profil 24 Spiele · 2 Siege50 %'])
   // 3 and 4 players both have 12 observed games: prefer the larger table, never pooled.
   const seatsTeaser = teaser('Siegrate nach Startplatz')
   expect(within(seatsTeaser).getByText('4 Spieler · 12 Partien')).toBeInTheDocument()
-  expect(within(within(seatsTeaser).getByRole('list')).getAllByRole('listitem').map(row => row.textContent)).toEqual([
-    'Startplatz 112 Spiele · 3 Siege25 %', 'Startplatz 212 Spiele · 2 Siege16,67 %', 'Startplatz 312 Spiele · 1 Sieg8,33 %', 'Startplatz 40 Spiele · 0 SiegeKeine Beobachtung'])
+  expect(within(within(seatsTeaser).getByRole('list')).getAllByRole('listitem').map(spoken)).toEqual([
+    'Startplatz 125 %12 Spiele · 3 Siege', 'Startplatz 216,67 %12 Spiele · 2 Siege', 'Startplatz 38,33 %12 Spiele · 1 Sieg', 'Startplatz 4Keine Beobachtung0 Spiele · 0 Siege'])
+  // Teasers use the same channels and seals as the reports (#411).
+  expect(within(teaser('Gesamtsiegquote pro Spieler')).getAllByRole('listitem').every(row => row.querySelector('[data-rate-channel]') && row.querySelector('[data-seal]'))).toBe(true)
+  expect(decks.every(row => row.querySelector('[data-rate-channel]') && row.querySelector('[data-deck-seals]'))).toBe(true)
   expect(api.statsCalls()).toEqual([apiPath])
 })
 
@@ -204,14 +221,16 @@ test('filter is shared between chooser reports, reset by teaser entry, and never
   expect(radio('Alle')).toBeChecked()
   fireEvent.click(radio('4'))
   expect(radio('4')).toBeChecked()
-  await waitFor(() => expect(api.statsCalls().at(-1)).toBe(`${apiPath}?playerCount=4`))
+  // The report read all six filters on entry; the change itself sends nothing.
+  expect(api.statsCalls()).toEqual(allFilters)
   expect(history.path).toBe(reportUrl('players'))
   fireEvent.click(screen.getByRole('link', { name: 'Zurück zu Statistiken' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Decks' }))
   fireEvent.click(screen.getByRole('link', { name: 'Gesamtsiegquote pro Deck' }))
   await screen.findByRole('table', { name: 'Deckstatistiken' })
   expect(radio('4')).toBeChecked()
-  expect(api.statsCalls().at(-1)).toBe(`${apiPath}?playerCount=4`)
+  // The remembered filter is read first, then the other five.
+  await waitFor(() => expect(api.statsCalls().slice(-6)).toEqual([`${apiPath}?playerCount=4`, ...allFilters.filter(url => !url.endsWith('=4'))]))
   // Deliberate Statistics tab selection lands on the unfiltered teaser page.
   fireEvent.click(screen.getByRole('tab', { name: 'Statistics' }))
   await screen.findByRole('link', { name: 'Alle Statistiken anzeigen' })
@@ -221,7 +240,7 @@ test('filter is shared between chooser reports, reset by teaser entry, and never
   fireEvent.click(teaser('Gesamtsiegquote pro Deck'))
   await screen.findByRole('table', { name: 'Deckstatistiken' })
   expect(radio('Alle')).toBeChecked()
-  expect(api.statsCalls().at(-1)).toBe(apiPath)
+  expect(api.statsCalls().slice(-6)).toEqual(allFilters)
   expect(screen.getByRole('link', { name: 'Zurück zu Statistiken' })).toHaveAttribute('href', landing)
 })
 
@@ -231,18 +250,18 @@ test('a fresh direct report URL starts with Alle and the default sort and return
   const table = await screen.findByRole('table', { name: 'Spielerstatistiken' })
   expect(radio('Alle')).toBeChecked()
   expect(within(table).getByRole('columnheader', { name: 'Spiele' })).toHaveAttribute('aria-sort', 'descending')
-  expect(within(table).getAllByRole('rowheader').map(cell => cell.firstChild!.textContent))
+  expect(within(table).getAllByRole('rowheader').map(cell => spoken(cell.firstChild as Element)))
     .toEqual(['Alex', 'Gelöschtes Profil 2', 'Mara', 'Alex', 'Sam'])
   expect(screen.getByRole('link', { name: 'Zurück zu Statistiken' })).toHaveAttribute('href', landing)
   expect(screen.getByRole('tab', { name: 'Statistics', selected: true })).toBeInTheDocument()
-  expect(api.statsCalls()).toEqual([apiPath])
+  expect(api.statsCalls()).toEqual(allFilters)
 })
 
 test('player report lists every played player, sorts by all columns and directions, and discloses IDs only for visible namesakes', async () => {
   setup()
   show(reportUrl('players'))
   const table = await screen.findByRole('table', { name: 'Spielerstatistiken' })
-  const names = () => within(table).getAllByRole('rowheader').map(cell => cell.firstChild!.textContent)
+  const names = () => within(table).getAllByRole('rowheader').map(cell => spoken(cell.firstChild as Element))
   fireEvent.click(within(table).getByRole('button', { name: 'Siegrate' }))
   expect(names()).toEqual(['Sam', 'Mara', 'Alex', 'Alex', 'Gelöschtes Profil 2'])
   expect(within(table).getByRole('columnheader', { name: /Siegrate/ })).toHaveAttribute('aria-sort', 'descending')
@@ -264,36 +283,60 @@ test('player report lists every played player, sorts by all columns and directio
 
 test('a filter that leaves one namesake visible removes its disclosure; empty filtered subsets name the table size', async () => {
   const api = setup()
-  show(reportUrl('players'))
-  await screen.findByRole('table', { name: 'Spielerstatistiken' })
   const filtered = richStatistics()
   filtered.players = filtered.players.slice(1, 2)
-  api.next(apiPath, () => response({ ...filtered, startPositions: emptyStatistics(3).startPositions }))
+  api.filtered.set(3, () => response({ ...filtered, startPositions: emptyStatistics(3).startPositions }))
+  api.filtered.set(5, () => response(emptyStatistics(5)))
+  show(reportUrl('players'))
+  await screen.findByRole('table', { name: 'Spielerstatistiken' })
   fireEvent.click(radio('3'))
   const table = await screen.findByRole('table', { name: 'Spielerstatistiken' })
   expect(within(table).getAllByRole('row')).toHaveLength(2)
   expect(within(table).queryByRole('button', { name: /Kennung/ })).not.toBeInTheDocument()
-  api.next(apiPath, () => response(emptyStatistics(5)))
   fireEvent.click(radio('5'))
   expect(await screen.findByText('Keine Spielerstatistiken für 5-Spieler-Partien vorhanden.')).toBeInTheDocument()
 })
 
-test('a retired filter response cannot replace the newer selection', async () => {
+test('a report reads all six filters on entry, so switching the filter shows the result at once without loading', async () => {
   const api = setup()
+  api.filtered.set(4, () => response(emptyStatistics(4)))
   show(reportUrl('players'))
   await screen.findByRole('table', { name: 'Spielerstatistiken' })
-  const late = deferred()
-  api.next(apiPath, () => late.promise)
-  fireEvent.click(radio('3'))
-  await screen.findByText('Statistiken werden geladen…')
-  const signal = api.fetchMock.mock.calls.at(-1)![1]!.signal!
-  api.next(apiPath, () => response(emptyStatistics(4)))
+  expect(api.statsCalls()).toEqual(allFilters)
   fireEvent.click(radio('4'))
-  await screen.findByText('Keine Spielerstatistiken für 4-Spieler-Partien vorhanden.')
-  expect(signal.aborted).toBe(true)
-  await act(async () => late.resolve(response({ ...richStatistics(), startPositions: emptyStatistics(3).startPositions })))
+  // Synchronously, with no loading announcement or skeleton in between.
+  expect(screen.getByText('Keine Spielerstatistiken für 4-Spieler-Partien vorhanden.')).toBeInTheDocument()
+  expect(screen.queryByText('Statistiken werden geladen…')).not.toBeInTheDocument()
+  fireEvent.click(radio('Alle'))
+  expect(screen.getByRole('table', { name: 'Spielerstatistiken' })).toBeInTheDocument()
+  expect(api.statsCalls()).toEqual(allFilters)
+})
+
+test('the selected filter is shown before the other five have loaded', async () => {
+  const api = setup()
+  const others = deferred()
+  for (const size of [2, 3, 4, 5, 6]) api.filtered.set(size, () => others.promise.then(() => response(emptyStatistics(size))))
+  const release = () => others.resolve(response(emptyStatistics()))
+  show(reportUrl('players'))
+  await screen.findByRole('table', { name: 'Spielerstatistiken' })
+  // The other reads start only after the selected one, and are still pending.
+  expect(api.statsCalls()).toEqual(allFilters)
+  fireEvent.click(radio('3'))
+  expect(screen.getByText('Statistiken werden geladen…')).toBeInTheDocument()
+  await act(async () => release())
+  expect(await screen.findByText('Keine Spielerstatistiken für 3-Spieler-Partien vorhanden.')).toBeInTheDocument()
+})
+
+test('one failed filter read fails the report; retry reads all six again', async () => {
+  const api = setup()
+  api.filtered.set(5, () => response({}, 503))
+  show(reportUrl('players'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Die Statistiken konnten nicht geladen werden.')
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
-  expect(radio('4')).toBeChecked()
+  api.filtered.delete(5)
+  fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+  await screen.findByRole('table', { name: 'Spielerstatistiken' })
+  expect(api.statsCalls()).toEqual([...allFilters, ...allFilters])
 })
 
 test('mobile reports use cards, explicit sort controls and independent per-report sorts across report and tab switches', async () => {
@@ -330,7 +373,7 @@ test('mobile reports use cards, explicit sort controls and independent per-repor
   await screen.findByRole('list', { name: 'Spielerstatistiken' })
   expect(screen.getByLabelText('Sortieren nach')).toHaveValue('name')
   expect(screen.getByLabelText('Reihenfolge')).toHaveValue('ascending')
-  expect(api.statsCalls().every(url => url === apiPath)).toBe(true)
+  expect(api.statsCalls().every(url => allFilters.includes(url))).toBe(true)
 })
 
 test('duplicate deck identities get disclosures only when Commanders, name and owner all collide', async () => {
@@ -348,18 +391,21 @@ test('duplicate deck identities get disclosures only when Commanders, name and o
 
 test('starting seats show separate observed table sizes in seat order, with no-observation seats never shown as 0 %', async () => {
   const api = setup()
+  api.filtered.set(3, () => response({ ...emptyStatistics(3), startPositions: [{ playerCount: 3, seats: seats(3, [5, 5, 5], [0, 5, 0]) }] }))
+  api.filtered.set(6, () => response(emptyStatistics(6)))
   show(reportUrl('starting-seats'))
   const sections = await screen.findAllByRole('region', { name: /Spieler ·/ })
   expect(sections.map(section => within(section).getByRole('heading').textContent)).toEqual(['3 Spieler · 12 Partien', '4 Spieler · 12 Partien'])
-  expect(within(sections[1]).getAllByRole('listitem').map(row => row.textContent)).toEqual([
-    'Startplatz 112 Spiele · 3 Siege25 %', 'Startplatz 212 Spiele · 2 Siege16,67 %', 'Startplatz 312 Spiele · 1 Sieg8,33 %', 'Startplatz 40 Spiele · 0 SiegeKeine Beobachtung'])
+  expect(within(sections[1]).getAllByRole('listitem').map(spoken)).toEqual([
+    'Startplatz 125 %12 Spiele · 3 Siege', 'Startplatz 216,67 %12 Spiele · 2 Siege', 'Startplatz 38,33 %12 Spiele · 1 Sieg', 'Startplatz 4Keine Beobachtung0 Spiele · 0 Siege'])
+  // Only observed seats get a liquid channel; the unobserved seat has none.
+  expect(within(sections[1]).getAllByRole('listitem').map(row => row.querySelector('[data-rate-channel]') !== null)).toEqual([true, true, true, false])
   expect(screen.queryByLabelText('Sortieren nach')).not.toBeInTheDocument()
-  api.next(apiPath, () => response({ ...emptyStatistics(3), startPositions: [{ playerCount: 3, seats: seats(3, [5, 5, 5], [0, 5, 0]) }] }))
   fireEvent.click(radio('3'))
   await screen.findByRole('heading', { name: '3 Spieler · 5 Partien' })
   expect(screen.getAllByRole('region', { name: /Spieler ·/ })).toHaveLength(1)
-  expect(screen.getAllByText('0 %')).toHaveLength(2) // Measured zero stays a valid rate.
-  api.next(apiPath, () => response(emptyStatistics(6)))
+  // Measured zero stays a valid rate (the exact accessible text, not the animated counter).
+  expect(screen.getAllByText('0 %', { ignore: '[aria-hidden="true"]' })).toHaveLength(2)
   fireEvent.click(radio('6'))
   expect(await screen.findByText('Keine Startplatzdaten für 6-Spieler-Partien vorhanden.')).toBeInTheDocument()
 })
@@ -368,11 +414,126 @@ test('Mana colors list only observed colors in ranked order with names and lette
   setup()
   show(reportUrl('mana-colors'))
   const list = await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
-  expect(within(list).getAllByRole('listitem').map(row => row.textContent)).toEqual([
-    'WWeiß58,33 %12 Spiele · 7 Siege', 'UBlau52,38 %21 Spiele · 11 Siege', 'GGrün43,75 %16 Spiele · 7 Siege',
-    'BSchwarz33,33 %18 Spiele · 6 Siege', 'CFarblos0 %4 Spiele · 0 Siege'])
+  const rows = within(list).getAllByRole('listitem')
+  expect(rows.map(spoken)).toEqual([
+    'Weiß58,33 %12 Spiele · 7 Siege', 'Blau52,38 %21 Spiele · 11 Siege', 'Grün43,75 %16 Spiele · 7 Siege',
+    'Schwarz33,33 %18 Spiele · 6 Siege', 'Farblos0 %4 Spiele · 0 Siege'])
+  // Each row carries its decorative Mana seal with the letter.
+  expect(rows.map(row => row.querySelector('[data-seal]')!.textContent)).toEqual(['W', 'U', 'G', 'B', 'C'])
   expect(within(list).queryByRole('link')).not.toBeInTheDocument()
   expect(screen.getByText(/Mehrfarbige Decks zählen je enthaltener Farbe/)).toBeInTheDocument()
+})
+
+test('deck rows show their colour identity as seals and a liquid channel', async () => {
+  const data = richStatistics()
+  data.decks[0].commanders = [savedCommander('Muldrotha, the Gravetide', ['U', 'B', 'G'])]
+  data.decks[1].commanders = [savedCommander('Atraxa, Praetors\' Voice', ['W', 'U', 'B', 'G'])]
+  const [tymna, kraum] = data.decks[2].commanders
+  data.decks[2].commanders = [{ ...tymna, colorIdentity: ['W', 'B'], effectiveColorIdentity: ['W', 'B'] }, { ...kraum, colorIdentity: ['U', 'R'], effectiveColorIdentity: ['U', 'R'] }]
+  setup(data)
+  show(reportUrl('decks'))
+  const table = await screen.findByRole('table', { name: 'Deckstatistiken' })
+  const rows = within(table).getAllByRole('row').slice(1)
+  // Default sort: win rate descending (Yuriko, Atraxa, Partner Control, Muldrotha).
+  expect(rows.map(row => row.querySelector('[data-deck-seals]')!.getAttribute('data-deck-seals'))).toEqual(['C', 'WUBG', 'WUBR', 'UBG'])
+  expect(rows.every(row => row.querySelector('[data-rate-channel]'))).toBe(true)
+  expect(rows.map(row => (row.querySelector('[data-rate-fill]') as HTMLElement).style.width)).toEqual(['100%', '66.67%', '50%', '25%'])
+})
+
+const whiteAt20 = () => ({ ...richStatistics(), startPositions: emptyStatistics(4).startPositions,
+  manaColors: richStatistics().manaColors.map(row => row.color === 'W' ? { ...row, games: 10, wins: 2, winRatePercent: 20 } : row) })
+function manaCounter(color: string) {
+  return screen.getByRole('list', { name: 'Siegrate nach Manafarbe' }).querySelector(`[data-color="${color}"] [data-rate-counter]`)!
+}
+
+test('a player-count change animates the counter and fill from the last painted value and settles on the exact rate', async () => {
+  const api = setup()
+  api.filtered.set(4, () => response(whiteAt20()))
+  show(reportUrl('mana-colors'))
+  await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
+  expect(manaCounter('W').textContent).toBe('58,33 %') // The initial load paints final values at once.
+  fireEvent.click(radio('4'))
+  const list = await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
+  // The accessible text is exact at once; the decorative counter starts from the painted value.
+  expect(within(list).getByText('20 %', { ignore: '[aria-hidden="true"]' })).toBeInTheDocument()
+  expect(manaCounter('W').textContent).not.toBe('20 %')
+  await waitFor(() => expect((list.querySelector('[data-color="W"] [data-rate-fill]') as HTMLElement).style.width).toBe('20%'))
+  expect(manaCounter('W').textContent).toBe('20 %')
+  expect(manaCounter('U').textContent).toBe('52,38 %') // An unchanged rate stays exact throughout.
+})
+
+test('with reduced motion a player-count change shows the final values at once', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') || query.includes('min-width'), media: query, onchange: null,
+    addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true } }))
+  const api = setup()
+  api.filtered.set(4, () => response(whiteAt20()))
+  show(reportUrl('mana-colors'))
+  await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
+  fireEvent.click(radio('4'))
+  await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
+  expect(manaCounter('W').textContent).toBe('20 %')
+})
+
+const fillWidth = (row: Element) => (row.querySelector('[data-rate-fill]') as HTMLElement).style.width
+const counterText = (row: Element) => row.querySelector('[data-rate-counter]')!.textContent
+
+test('only rows visible in the previous result animate from it: a seat after an empty table size fills from empty with its exact rate', async () => {
+  setup()
+  show(reportUrl('starting-seats'))
+  const first = () => within(screen.getAllByRole('list', { name: /Startplätze bei/ })[0]).getAllByRole('listitem')[0]
+  await screen.findByRole('heading', { name: '3 Spieler · 12 Partien' })
+  expect(counterText(first())).toBe('41,67 %')
+  fireEvent.click(radio('5'))
+  expect(await screen.findByText('Keine Startplatzdaten für 5-Spieler-Partien vorhanden.')).toBeInTheDocument()
+  fireEvent.click(radio('4'))
+  await screen.findByRole('heading', { name: '4 Spieler · 12 Partien' })
+  // The seat in that place had no observation: no 41,67 % from two filters ago.
+  expect(counterText(first())).toBe('25 %')
+  expect(fillWidth(first())).toBe('0%')
+  await waitFor(() => expect(fillWidth(first())).toBe('25%'))
+})
+
+test('sorting during a player-count transition settles every row on its exact value', async () => {
+  const api = setup()
+  const data = richStatistics()
+  api.filtered.set(4, () => response({ ...data, startPositions: emptyStatistics(4).startPositions,
+    players: data.players.map(player => player.username === 'Mara' ? { ...player, wins: 2, winRatePercent: 11.11 } : player) }))
+  show(reportUrl('players'))
+  const table = await screen.findByRole('table', { name: 'Spielerstatistiken' })
+  const mara = () => within(screen.getByRole('table', { name: 'Spielerstatistiken' })).getByText('Mara').closest('tr')!
+  expect(counterText(mara())).toBe('50 %')
+  fireEvent.click(radio('4'))
+  expect(counterText(mara())).not.toBe('11,11 %')
+  fireEvent.click(within(table).getByRole('button', { name: 'Siegrate' }))
+  expect(counterText(mara())).toBe('11,11 %')
+  expect(fillWidth(mara())).toBe('11.11%')
+  expect(mara().getAnimations?.() ?? []).toEqual([])
+})
+
+test('a retry after a filter change paints the loaded values without a transition', async () => {
+  const api = setup()
+  api.filtered.set(5, () => response({}, 503))
+  show(reportUrl('mana-colors'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Die Statistiken konnten nicht geladen werden.')
+  fireEvent.click(radio('4'))
+  api.filtered.delete(5)
+  fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+  const list = await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
+  const white = list.querySelector('[data-color="W"]')!
+  expect(fillWidth(white)).toBe('58.33%')
+  expect(counterText(white)).toBe('58,33 %')
+})
+
+test('only report channels carry rising bubbles; teasers stay static', async () => {
+  setup()
+  show()
+  const teasers = await screen.findByRole('list', { name: 'Spieler mit den meisten Partien' })
+  await waitFor(() => expect(document.querySelectorAll('[data-rate-channel]').length).toBeGreaterThan(0))
+  expect(teasers.querySelector('[data-rate-channel]')).not.toBeNull()
+  expect(document.querySelectorAll('[data-rate-fill] i')).toHaveLength(0)
+  fireEvent.click(teaser('Gesamtsiegquote pro Spieler'))
+  const table = await screen.findByRole('table', { name: 'Spielerstatistiken' })
+  expect(table.querySelectorAll('[data-rate-fill] i')).toHaveLength(3 * 5)
 })
 
 test('Overview spotlight opens the player report with Alle and its Back returns to Overview', async () => {
@@ -382,12 +543,12 @@ test('Overview spotlight opens the player report with Alle and its Back returns 
   fireEvent.click(screen.getByRole('link', { name: 'Gesamtsiegquote pro Spieler' }))
   await screen.findByRole('table', { name: 'Spielerstatistiken' })
   fireEvent.click(radio('2'))
-  await waitFor(() => expect(api.statsCalls().at(-1)).toBe(`${apiPath}?playerCount=2`))
+  expect(radio('2')).toBeChecked()
   fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
   fireEvent.click(await screen.findByRole('link', { name: /Alle Spielerstatistiken ansehen/ }))
   await screen.findByRole('table', { name: 'Spielerstatistiken' })
   expect(radio('Alle')).toBeChecked()
-  expect(api.statsCalls().at(-1)).toBe(apiPath)
+  expect(api.statsCalls().slice(-6)).toEqual(allFilters)
   const backLink = screen.getByRole('link', { name: 'Zurück zur Übersicht' })
   expect(backLink).toHaveAttribute('href', groupUrl(group.id))
   fireEvent.click(backLink)
@@ -399,14 +560,14 @@ test('presentation memory resets for another group and a new session', async () 
   show(reportUrl('players'))
   await screen.findByRole('table', { name: 'Spielerstatistiken' })
   fireEvent.click(radio('3'))
-  await waitFor(() => expect(api.statsCalls().at(-1)).toBe(`${apiPath}?playerCount=3`))
+  expect(radio('3')).toBeChecked()
   await act(async () => { await history.navigate(reportUrl('decks').replace(group.id, api.other.id)) })
   await screen.findByText('Noch keine Deckstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.')
   expect(radio('Alle')).toBeChecked()
   await act(async () => { await history.navigate(reportUrl('players')) })
   await screen.findByRole('table', { name: 'Spielerstatistiken' })
   fireEvent.click(radio('4'))
-  await waitFor(() => expect(api.statsCalls().at(-1)).toBe(`${apiPath}?playerCount=4`))
+  expect(radio('4')).toBeChecked()
   fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Owner' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Abmelden' }))
   await screen.findByText('Du wurdest abgemeldet.')
@@ -414,7 +575,10 @@ test('presentation memory resets for another group and a new session', async () 
   fireEvent.change(form.getByLabelText('E-Mail'), { target: { value: 'owner@example.test' } })
   fireEvent.change(form.getByLabelText('Passwort'), { target: { value: 'correct horse battery' } })
   fireEvent.click(form.getByRole('button', { name: 'Anmelden' }))
+  // The signed-in shell commits before the router's transition to the dashboard; navigating
+  // earlier would be replaced by the redirect from the sign-in path, so wait until it settles.
   await screen.findByRole('navigation', { name: 'Main navigation' })
+  await waitFor(() => expect(history.path).toBe('/dashboard'))
   await act(async () => { await history.navigate(reportUrl('players')) })
   await screen.findByRole('table', { name: 'Spielerstatistiken' })
   expect(radio('Alle')).toBeChecked()
@@ -465,24 +629,6 @@ test('rapid chooser toggles compose, so every opened category stays open and sur
   await screen.findByRole('table', { name: 'Spielerstatistiken' })
   await back()
   for (const name of ['Spieler', 'Decks', 'Gruppe']) expect(await screen.findByRole('button', { name })).toHaveAttribute('aria-expanded', 'true')
-})
-
-test('returning to an earlier filter before the intervening read resolves shows loading, not the retired result', async () => {
-  const api = setup()
-  show(reportUrl('players'))
-  await screen.findByRole('table', { name: 'Spielerstatistiken' })
-  const three = deferred(), alle = deferred()
-  api.next(apiPath, () => three.promise)
-  api.next(apiPath, () => alle.promise)
-  fireEvent.click(radio('3'))
-  await screen.findByText('Statistiken werden geladen…')
-  fireEvent.click(radio('Alle'))
-  expect(screen.getByText('Statistiken werden geladen…')).toBeInTheDocument()
-  expect(screen.queryByRole('table')).not.toBeInTheDocument()
-  await act(async () => alle.resolve(response(emptyStatistics())))
-  expect(await screen.findByText(/Noch keine Spielerstatistiken/)).toBeInTheDocument()
-  await act(async () => three.resolve(response(emptyStatistics(3))))
-  expect(screen.queryByRole('table')).not.toBeInTheDocument()
 })
 
 test('colliding deck teaser identities get suffixes long enough to differ', async () => {

@@ -77,7 +77,8 @@ is a Playground experiment. This high-level direction approves no material,
 texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
 buttons, the wood backdrop and the marble plaques, each for the game editor only,
-and the felt app header and navigation on every page.
+the felt app header and navigation on every page, and the Mana liquid channels
+of the statistics reports, which adopt presentation only and no material.
 
 ## Approved: parchment player cards in the game editor
 
@@ -279,6 +280,61 @@ erfassen" / "Spiel bearbeiten"), implemented in
 
 Colors come from the `inlay` palette entry described in the
 [theme guidance](../development/frontend-theme.md#maple-inlay-text).
+
+## Approved: Mana liquid channels in the statistics reports
+
+The PO approved the presentation of the Playground's "Die Farben des Manas"
+([#138](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/138),
+[#173](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/173))
+for the **four statistics reports** (Spieler, Decks, Startplätze, Manafarben)
+and their teasers,
+implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/411).
+
+- **Adopted:** a recessed liquid fill channel replaces the plain win-rate bar,
+  with three small rising bubbles inside the fill (report rows only); round
+  seals beside each row;
+  and the animated player-count change from the Playground.
+- **Channel colour:** the Mana report uses the row's Mana colour; deck rows use
+  one colour blended from the deck's colour identity (the union of its
+  commanders' effective identities): the OKLab average of the Mana colours
+  with its saturation kept at the colours' average, so mixes stay vivid (for
+  example red/green orange, blue/red violet). Colourless decks use the
+  colourless swatch; player and seat rows use one neutral brass liquid. Mana
+  black uses a lighter violet stand-in, as its swatch equals the page. The PO
+  rejected separate colour bands per identity colour after reviewing them.
+- **Seals:** the colour letter (Mana), one small seal per identity colour
+  (decks), the seat number (seats) and the initial of the display name
+  (players). Seals and counters are decorative; names and exact values remain
+  text.
+- **Motion:** only a change of the Spielerzahl filter animates: counters and
+  fills interpolate from the values on screen with a cubic ease-out over
+  605ms and rows move to their new rank; interim counters keep the endpoints'
+  precision (58,33 % → 90 % counts in hundredths); an interrupted change continues the
+  counter and the fill each from what is displayed. Only rows visible in the
+  previous result animate from it; a row that enters fills from empty and
+  shows its exact rate at once. There is no loading state between the two results:
+  each report reads all six filters when it opens (the selected one first).
+  Starting seats keep their fixed order; when another table size takes a
+  section's place, its seats animate from the values shown there. Sorting reorders
+  immediately and settles a running transition on the exact values. Initial
+  loads and retries paint the final state. Reduced motion, hidden tabs and forced colours show
+  the final state without bubbles.
+- **Layout:** the desktop player and deck tables and their sorting stay; only
+  the win-rate cell gets the channel. In the phone cards, the seat rows and the
+  Mana rows the channel spans the full row width below the name, counts and
+  rate, for one consistent look across the reports; the Mana list uses the
+  full content width. Phone deck cards put the identity seals on their own
+  line below the Commander name, so five seals and the archived chip never
+  squeeze the label at 320px.
+- **Teasers (added 2026-12-03):** the three statistics landing teasers and the
+  "Statistik im Fokus" card in the playgroup overview use the same seals and
+  channels, statically (they have no filter, so no motion and no bubbles).
+- **Not approved here:** materials (walnut, parchment) on the statistics pages,
+  the report chooser, and the Playground's serif typography for seals. Each
+  needs its own PO decision.
+
+Colors come from the `statistics` palette entry described in the
+[theme guidance](../development/frontend-theme.md#mana-liquid-channels).
 
 ## Exploration: not yet binding
 
