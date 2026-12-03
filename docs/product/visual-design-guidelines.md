@@ -43,8 +43,9 @@ Preserve the already agreed and implemented [shared visual system](frontend-rede
 the warm dark palette with burgundy and muted gold; readable cream text;
 modern system sans-serif for controls with restrained serif wordmark;
 8px spacing, modest rounding, touch-friendly controls, visible focus and
-semantically distinguishable states. (Scoped exception: engraved serif headings
-on the game editor's marble plaques, see below.) Use semantic tokens from
+semantically distinguishable states. (Scoped exceptions: engraved serif headings
+on the game editor's marble plaques and the embroidered wordmark on the felt app
+header, see below.) Use semantic tokens from
 `frontend/src/theme/theme.ts` instead of hard-coded new colors. Follow the
 [theme guidance](../development/frontend-theme.md) for component states and
 contrast checks.
@@ -75,7 +76,8 @@ The specific **wood backdrop / parchment foreground** interpretation in the
 is a Playground experiment. This high-level direction approves no material,
 texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
-buttons, the wood backdrop and the marble plaques, each for the game editor only.
+buttons, the wood backdrop and the marble plaques, each for the game editor only,
+and the felt app header and navigation on every page.
 
 ## Approved: parchment player cards in the game editor
 
@@ -201,6 +203,50 @@ They replace the dark form cards and lie on the wood table.
 
 Colors come from the `marble` palette entry described in the
 [theme guidance](../development/frontend-theme.md#marble-plaques).
+
+## Approved: felt app header and navigation
+
+The PO designed this element together with the agent (2026-12-03) and approved
+it for the **app header and the main navigation on every page**: the bar with
+the wordmark "MTG Commander Stats" and the account button, and the navigation
+(bottom bar on phones, bar below the header on wider screens), implemented in
+`AppShell` ([#406](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/406)).
+The navigation was first excluded and added by the PO during review of #407.
+
+- **Adopted:** evenly coloured **burgundy wool felt**: one cloth colour with a
+  fine light and dark fibre grain and a slightly coarser matted grain, so the
+  surface reads as fabric without visible colour patches. Drawn with CSS and
+  SVG noise; no images.
+- **Layout of the cloth:** on wider screens header and navigation read as one
+  piece of felt, separated by a **narrow, muted woven gold band** (6px: fine
+  threads, faint glitter, a sheen that comes and goes along its length, darker
+  selvedges), with a soft shadow onto the page below the navigation. The band
+  is decorative only. On phones the header casts a soft shadow downwards and
+  the bottom navigation bar casts one upwards; each fades faintly towards its
+  outer edge.
+- **Embroidered wordmark:** the wordmark keeps its serif and is shown as cream
+  satin-stitch embroidery: fine diagonal threads, bold, slightly raised by a
+  shadow. Without `background-clip: text` it falls back to plain cream text;
+  in forced-colours mode it uses the system text colour. Only the wordmark is
+  embroidered; account button and navigation keep the system sans-serif.
+  This is a scoped exception to the restrained serif wordmark; it does not
+  change the sign-in page's wordmark.
+- **Navigation on felt:** destinations use cream text and icons. The current
+  page is pressed into the cloth (darker felt with a soft inner shadow) and
+  underlined in gold; hovering lightens the cloth slightly. Focus keeps the
+  global gold outline. This replaces the gold text on a raised dark surface
+  for the current page.
+- **Rejected during design:** crushed and smooth velvet (too much colour
+  variation), a stitched running-stitch hem along the lower edge, twill and
+  plain-weave textures.
+- **Phones:** the navigation sits at the bottom, away from the header, so there
+  is no gold band between them.
+- **Unchanged:** menus, dialogs and all page content.
+- **Not approved:** felt, fabric or embroidery on any other element or screen,
+  including the sign-in page. Each needs its own PO decision.
+
+Colors come from the `felt` palette entry described in the
+[theme guidance](../development/frontend-theme.md#felt-app-header-and-navigation).
 
 ## Exploration: not yet binding
 

@@ -174,6 +174,65 @@ both plaques at 320, 375 and 1280px, veins included (relative luminance
 | Selected key (`light` / `base` / `shade`) against `well` | 13.00 / 10.80 / 7.96:1 |
 | `engraving` on the selected key (`shade`, darkest end) | 7.86:1 |
 
+## Felt app header and navigation
+
+`palette.felt` holds the burgundy wool felt of the app header and the main
+navigation and the header's embroidered wordmark, approved for both on every
+page (see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-felt-app-header-and-navigation)).
+`base` is the even cloth colour; `fibre` and `shadow` colour the light and dark
+fibre grain drawn with SVG noise (`shadow` also the drop shadows, the pressed
+destination's inner shadow and the text shadows). `hover` (white at 4%) lightens
+a hovered navigation destination or account button; `pressed` (`shadow` at 40%)
+darkens the current page's destination, which is also underlined in
+`secondary.main`. `braid`, `braidLight` and `braidShade` colour the 6px woven
+gold band that separates header and navigation on wider screens (a decorative
+`::before` of the navigation, which gets the same top padding). `threadLight`,
+`thread`, `threadShade` and `threadGap` fill
+the cream satin-stitch threads that `embroidered` clips to the wordmark;
+`threadEdge` is used only for the thin letter outline. The styles
+(`feltHeader`, `feltNavigation`, `feltDestination`, `embroidered`) live in
+`frontend/src/app/feltSx.ts`; the cloth colour is the last layer of each
+`background` shorthand so the breakpoint-specific backgrounds keep it. Header
+and navigation keep the global gold focus outline. Do not reuse `felt` on other
+elements without a PO decision.
+
+Measured with the WCAG formula over every pixel of the rendered cloth (header
+text hidden) at 320, 390 and 1280px, single bright fibre specks included
+(relative luminance 0.0165 to 0.1205):
+
+| Token pair | Ratio (lightest / darkest cloth) |
+| --- | ---: |
+| `thread` (account button, wordmark thread body) on cloth | 5.22 / 13.39:1 |
+| `threadShade` (wordmark thread flank) on cloth | 3.76 / 9.65:1 |
+| `threadGap` (darkest wordmark fill stripe) on cloth | 3.44 / 8.81:1 |
+| `threadEdge` (0.6px letter outline only) on cloth | 2.74 / 7.03:1 |
+| Focus outline `interaction.focus` on cloth | 3.29 / 8.44:1 |
+
+Navigation destinations, measured the same way over each destination's own
+area (text hidden) at 320, 390 and 1280px:
+
+| State (relative luminance) | `thread` text and icon | Gold underline / focus outline |
+| --- | ---: | ---: |
+| Resting (0.0175 to 0.1164) | 5.35 / 13.18:1 | 3.37 / 8.31:1 |
+| Hovered, `hover` (0.0239 to 0.1302) | 4.94 / 12.04:1 | 3.11 / 7.59:1 |
+| Current page, `pressed` (0.0074 to 0.0472) | 9.16 / 15.50:1 | 5.77 / 9.77:1 |
+
+A first `hover` of white at 8% (also MUI's default `action.hover`, which the
+account button used) measured 4.50:1 for the text and 2.84:1 for the outline
+and was lowered to 4%.
+
+The wordmark is large text (at least 20px, bold), so its fill needs 3:1. Measured
+per pixel against the same cloth pixel with the text hidden (Chromium, 3×
+device scale, outline and shadows disabled, interior fill pixels without
+anti-aliased edges), the darkest fill pixel reaches 3.99:1 at 320px, 3.85:1 at
+390px and 3.89:1 at 1280px. Only the thin `threadEdge` outline falls below 3:1,
+against the brightest single specks.
+
+Below the `sm` breakpoint the wordmark is 1.25rem with 0.01em letter spacing,
+narrower than the regular 1.5rem wordmark before the felt header, so account
+names that fit beside it before still fit (#406).
+
 ## Coexistence and fixture
 
 There is deliberately **no CssBaseline or global theme reset**. Emotion retains
