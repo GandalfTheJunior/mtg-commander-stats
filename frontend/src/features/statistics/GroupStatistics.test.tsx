@@ -226,7 +226,8 @@ test('filter is shared between chooser reports, reset by teaser entry, and never
   fireEvent.click(screen.getByRole('link', { name: 'Gesamtsiegquote pro Deck' }))
   await screen.findByRole('table', { name: 'Deckstatistiken' })
   expect(radio('4')).toBeChecked()
-  expect(api.statsCalls().slice(-6)).toEqual(allFilters)
+  // The remembered filter is read first, then the other five.
+  await waitFor(() => expect(api.statsCalls().slice(-6)).toEqual([`${apiPath}?playerCount=4`, ...allFilters.filter(url => !url.endsWith('=4'))]))
   // Deliberate Statistics tab selection lands on the unfiltered teaser page.
   fireEvent.click(screen.getByRole('tab', { name: 'Statistics' }))
   await screen.findByRole('link', { name: 'Alle Statistiken anzeigen' })
@@ -306,6 +307,21 @@ test('a report reads all six filters on entry, so switching the filter shows the
   fireEvent.click(radio('Alle'))
   expect(screen.getByRole('table', { name: 'Spielerstatistiken' })).toBeInTheDocument()
   expect(api.statsCalls()).toEqual(allFilters)
+})
+
+test('the selected filter is shown before the other five have loaded', async () => {
+  const api = setup()
+  const others = deferred()
+  for (const size of [2, 3, 4, 5, 6]) api.filtered.set(size, () => others.promise.then(() => response(emptyStatistics(size))))
+  const release = () => others.resolve(response(emptyStatistics()))
+  show(reportUrl('players'))
+  await screen.findByRole('table', { name: 'Spielerstatistiken' })
+  // The other reads start only after the selected one, and are still pending.
+  expect(api.statsCalls()).toEqual(allFilters)
+  fireEvent.click(radio('3'))
+  expect(screen.getByText('Statistiken werden geladen…')).toBeInTheDocument()
+  await act(async () => release())
+  expect(await screen.findByText('Keine Spielerstatistiken für 3-Spieler-Partien vorhanden.')).toBeInTheDocument()
 })
 
 test('one failed filter read fails the report; retry reads all six again', async () => {

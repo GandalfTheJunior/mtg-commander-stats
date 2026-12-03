@@ -264,6 +264,33 @@ test('a player-count change interpolates counters, fills and row order and can b
   expect(errors).toEqual([])
 })
 
+test('starting seats animate to the values of the table size that takes their place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = await serve(page)
+  await page.goto(`${base}/reports/starting-seats`)
+  // Alle shows 3 and 4 players; the first seat of the first section shows 41,67 % (5 of 12).
+  const firstSeat = page.getByRole('list', { name: /Startplätze bei/ }).first().getByRole('listitem').first()
+  await expect(firstSeat.locator('[data-rate-counter]')).toHaveText('41,67 %')
+  await page.evaluate(() => {
+    const widths: number[] = []
+    Object.assign(window, { seatWidths: widths })
+    const sample = () => {
+      const fill = document.querySelector<HTMLElement>('ul[aria-label^="Startplätze bei"] li [data-rate-fill]')
+      if (fill) widths.push(parseFloat(fill.style.width))
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  await page.getByRole('radio', { name: '4' }).check()
+  await expect(page.getByRole('heading', { name: '4 Spieler · 28 Partien' })).toBeVisible()
+  await expect(firstSeat.locator('[data-rate-counter]')).toHaveText('32,14 %')
+  const widths = await page.evaluate(() => (window as unknown as { seatWidths: number[] }).seatWidths)
+  // The first seat moves from 41,67 % to 32,14 % through intermediate values, never from empty.
+  expect(widths.some(value => value > 33 && value < 41)).toBe(true)
+  expect(Math.min(...widths)).toBeGreaterThan(32)
+  expect(errors).toEqual([])
+})
+
 test('reduced motion shows the final values and order at once, without bubbles', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 390, height: 844 })

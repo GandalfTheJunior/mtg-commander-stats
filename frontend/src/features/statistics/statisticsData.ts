@@ -47,37 +47,39 @@ export function useGroupStatistics(groupId: string, playerCount: PlayerCount | u
 export const playerCountFilters = [undefined, 2, 3, 4, 5, 6] as const
 export type FilterKey = 'all' | PlayerCount
 export const filterKey = (playerCount: PlayerCount | undefined): FilterKey => playerCount ?? 'all'
-export type AllStatisticsLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: Record<FilterKey, GroupStatistics> }
+type FilterReads = { key: string; reads: Partial<Record<FilterKey, GroupStatistics>>; error: boolean }
+/** Results of a retired group or retry never mix into the current set. */
+const freshReads = (current: FilterReads, key: string): FilterReads => current.key === key ? current : { key, reads: {}, error: false }
 
-/** All six player-count filters of a report, read in parallel on each route entry
- * or retry (#411), so switching the filter needs no further request and shows no
- * loading state. Any failure fails the whole set; 401/403/404 abort the remaining
- * reads and are handed to the group page, as for a single read. */
-export function useAllGroupStatistics(groupId: string, onAccessError: (error: unknown) => void) {
+/** All six player-count filters of a report (#411), so switching the filter needs no
+ * further request and shows no loading state. The selected filter is read first and
+ * shown as soon as it arrives; the other five follow in the background. (The server
+ * serializes reads of one group, so reading all six at once would delay the first
+ * result.) Any failure fails the whole set until retry; 401/403/404 abort the
+ * remaining reads and are handed to the group page, as for a single read. */
+export function useAllGroupStatistics(groupId: string, playerCount: PlayerCount | undefined, onAccessError: (error: unknown) => void) {
   const [revision, setRevision] = useState(0)
   const key = `${groupId}|${revision}`
-  const [result, setResult] = useState<{ key: string; load: AllStatisticsLoad } | null>(null)
-  const [currentKey, setCurrentKey] = useState(key)
-  if (currentKey !== key) {
-    setCurrentKey(key)
-    setResult(null)
-  }
+  const [result, setResult] = useState<FilterReads>({ key, reads: {}, error: false })
   const accessError = useRef(onAccessError)
-  useEffect(() => { accessError.current = onAccessError })
+  const selected = useRef(playerCount)
+  useEffect(() => { accessError.current = onAccessError; selected.current = playerCount })
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all(playerCountFilters.map(playerCount => getGroupStatistics(groupId, controller.signal, playerCount))).then(reads => {
-      if (controller.signal.aborted) return
-      const data = Object.fromEntries(reads.map((read, index) => [filterKey(playerCountFilters[index]), read])) as Record<FilterKey, GroupStatistics>
-      setResult({ key, load: { status: 'ready', data } })
-    }).catch((error: unknown) => {
+    const read = (count: PlayerCount | undefined) => getGroupStatistics(groupId, controller.signal, count).then(data => {
+      if (!controller.signal.aborted) setResult(current => { const set = freshReads(current, key); return { ...set, reads: { ...set.reads, [filterKey(count)]: data } } })
+    })
+    const first = selected.current
+    read(first).then(() => Promise.all(playerCountFilters.filter(count => count !== first).map(read))).catch((error: unknown) => {
       if (controller.signal.aborted) return
       controller.abort()
       if (error instanceof ApiError && [401, 403, 404].includes(error.status)) accessError.current(error)
-      else setResult({ key, load: { status: 'error' } })
+      else setResult(current => ({ ...freshReads(current, key), error: true }))
     })
     return () => controller.abort()
   }, [groupId, key])
-  const load: AllStatisticsLoad = result?.key === key ? result.load : { status: 'loading' }
+  const current = freshReads(result, key)
+  const data = current.reads[filterKey(playerCount)]
+  const load: StatisticsLoad = current.error ? { status: 'error' } : data ? { status: 'ready', data } : { status: 'loading' }
   return { load, retry: () => setRevision(value => value + 1) }
 }

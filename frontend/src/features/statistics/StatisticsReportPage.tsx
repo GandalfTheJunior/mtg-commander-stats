@@ -3,7 +3,7 @@ import { useLocation } from 'react-router'
 import { Box, Button, Card, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material'
 import type { DeckStatistics, GroupStatistics, ManaStatistics, PlayerCount, PlayerStatistics, SeatStatistics } from './api'
 import { groupUrl } from '../groups/groupNavigation'
-import { countsText, filterKey, useAllGroupStatistics, type StatisticsLoad } from './statisticsData'
+import { countsText, useAllGroupStatistics } from './statisticsData'
 import {
   ambiguousDecks, ambiguousPlayers, observedSections, ownerLabel, playerLabel, rankedColors, sectionGames, sortDecks, sortPlayers,
   type DeckColumn, type PlayerColumn, type ReportSort, type SortDirection,
@@ -34,10 +34,8 @@ export default function StatisticsReportPage({ groupId, report, onAccessError }:
   const [presentation, setPresentation] = useState<StatisticsPresentation>(memory.read)
   const [disclosed, setDisclosed] = useState<Set<string>>(() => new Set())
   const [motion] = useState(createMotionStore)
-  const all = useAllGroupStatistics(groupId, onAccessError)
-  // Every filter is loaded together; switching shows the selected result at once.
-  const load: StatisticsLoad = all.load.status === 'ready' ? { status: 'ready', data: all.load.data[filterKey(presentation.playerCount)] } : all.load
-  const retry = all.retry
+  // All filters are read on entry (the selected one first); switching shows the result at once.
+  const { load, retry } = useAllGroupStatistics(groupId, presentation.playerCount, onAccessError)
   function change(patch: Partial<StatisticsPresentation>) {
     memory.update(patch)
     setPresentation(current => ({ ...current, ...patch }))
@@ -271,12 +269,12 @@ function SeatReport({ data, loading, playerCount }: ChartReport) {
     {loading && <SkeletonCards count={1} rows={4} />}
     {data && (sections.length === 0 ? <EmptyState>{playerCount ? `Keine Startplatzdaten ${subset(playerCount)}vorhanden.` : 'Noch keine Startplätze aufgezeichnet.'}</EmptyState>
       : <Box sx={{ display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
-        {sections.map(section => <Card key={section.playerCount} component="section" aria-labelledby={`seat-section-${section.playerCount}`} sx={{ p: 2, minWidth: 0 }}>
+        {sections.map((section, slot) => <Card key={section.playerCount} component="section" aria-labelledby={`seat-section-${section.playerCount}`} sx={{ p: 2, minWidth: 0 }}>
           <Typography component="h4" variant="h6" id={`seat-section-${section.playerCount}`} sx={{ pb: 1, mb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
             {section.playerCount} Spieler · {sectionGames(section)} Partien
           </Typography>
           <Stack component="ul" aria-label={`Startplätze bei ${section.playerCount} Spielern`} sx={{ ...cardList, gap: 2 }}>
-            {section.seats.map(seat => <SeatRow key={seat.startPosition} tableSize={section.playerCount} seat={seat} />)}
+            {section.seats.map(seat => <SeatRow key={seat.startPosition} slot={slot} tableSize={section.playerCount} seat={seat} />)}
           </Stack>
         </Card>)}
       </Box>)}
@@ -284,9 +282,11 @@ function SeatReport({ data, loading, playerCount }: ChartReport) {
 }
 
 /** A seat row; a null rate means no observations: no channel, never shown as 0 %.
- * As in the other reports, the channel spans the full row below the text. */
-function SeatRow({ tableSize, seat }: { tableSize: PlayerCount; seat: SeatStatistics }) {
-  const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`seat-${tableSize}-${seat.startPosition}`, seat.winRatePercent)
+ * As in the other reports, the channel spans the full row below the text. The motion
+ * follows the visual place (section slot and seat), not the table size: when another
+ * table size takes a section's place, its seats animate from the values shown there. */
+function SeatRow({ slot, tableSize, seat }: { slot: number; tableSize: PlayerCount; seat: SeatStatistics }) {
+  const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`seat-${slot}-${seat.startPosition}`, seat.winRatePercent)
   return <Box component="li" ref={rowRef} sx={{ minWidth: 0 }}>
     <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
       <StatisticsSeal label={String(seat.startPosition)} size={32} />

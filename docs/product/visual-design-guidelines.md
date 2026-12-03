@@ -308,7 +308,9 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
   fills interpolate from the last painted values with a cubic ease-out over
   605ms and rows move to their new rank; an interrupted change continues from
   the current position. There is no loading state between the two results:
-  each report reads all six filters when it opens. Sorting reorders
+  each report reads all six filters when it opens (the selected one first).
+  Starting seats keep their fixed order; when another table size takes a
+  section's place, its seats animate from the values shown there. Sorting reorders
   immediately. Initial loads and retries
   paint the final state. Reduced motion, hidden tabs and forced colours show
   the final state without bubbles.

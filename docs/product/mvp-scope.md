@@ -192,7 +192,10 @@ fresh server aggregates where required, with local loading/error/retry
 feedback and private-data retirement on access denial; a report reads all six
 filters (Alle and 2–6, one `playerCount` query each) on entry, so changing the
 filter shows the selected result at once without another request or loading
-state, and any failed read fails the report until retry. Full identifiers are
+state. The selected filter is read and shown first; the other five follow in
+the background (the server serializes reads of one group), and a filter
+chosen before its read arrives shows loading until it does. Any failed read
+fails the report until retry. Full identifiers are
 disclosed only for visible ambiguous names. Exact ratio comparisons,
 deterministic ties and server-provided game/win/rate numbers are retained;
 unobserved rates remain distinct from measured 0%. No raw-game aggregation
