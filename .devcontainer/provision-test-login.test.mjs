@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 import {spawn} from 'node:child_process';
-import {provision, verifyContext, email} from './provision-test-login.mjs';
+import {provision, verifyContext, email, joinDemoGroups} from './provision-test-login.mjs';
 import {Session} from '../tools/demo/api.mjs';
 
 const password = '🔐'.repeat(12);
@@ -107,6 +107,67 @@ test('simulated HTTP registration, CSRF/session, /me and logout on first run/res
   await provision(f.options);
   assert.equal(registrations, 1); assert.equal(authenticated, false);
 });
+// In-memory model of the two demo groups behind the normal group API.
+function groupWorld({testerGroups = [], fail} = {}) {
+  const w = {groups: {friday: {name: 'Demo Friday Table', owner: 'ada@commander.example'}, sunday: {name: 'Demo Sunday Table', owner: 'faye@commander.example'}},
+    tester: new Set(testerGroups), invitations: [], joins: [], logins: [], logouts: 0};
+  w.newSession = () => {
+    let who;
+    return {
+      async login(address, value) {
+        assert.equal(value, address === email ? password : 'demo-password');
+        w.logins.push(address); who = address; return {id: address};
+      },
+      async call(method, path, body) {
+        if (fail === method + ' ' + path.replace(/\/groups\/[a-z]+\//, '/groups/{id}/')) throw Error('secret-body');
+        if (method === 'DELETE' && path === '/session') { w.logouts++; return undefined; }
+        if (method === 'GET' && path === '/groups') {
+          if (who === email) return [...w.tester].map(id => ({id, name: w.groups[id].name, role: 'MEMBER'}));
+          return Object.entries(w.groups).filter(([, g]) => g.owner === who).map(([id, g]) => ({id, name: g.name, role: 'OWNER'}));
+        }
+        const invite = path.match(/^\/groups\/([a-z]+)\/invitations$/);
+        if (method === 'POST' && invite) { assert.equal(w.groups[invite[1]].owner, who); w.invitations.push(invite[1]); return {code: 'code-' + invite[1]}; }
+        if (method === 'POST' && path === '/groups/join') {
+          assert.equal(who, email); const id = body.code.slice(5); w.joins.push(id); w.tester.add(id);
+          return {id, name: w.groups[id].name, role: 'MEMBER'};
+        }
+        throw Error('unexpected ' + method + ' ' + path);
+      },
+    };
+  };
+  w.options = {testerPassword: password, ownerPassword: 'demo-password', newSession: w.newSession};
+  return w;
+}
+test('fresh tester joins both demo groups through owner invitations', async () => {
+  const w = groupWorld();
+  await joinDemoGroups(w.options);
+  assert.deepEqual(w.invitations, ['friday', 'sunday']); assert.deepEqual(w.joins, ['friday', 'sunday']);
+  assert.deepEqual([...w.tester].sort(), ['friday', 'sunday']);
+  assert.deepEqual(w.logins.sort(), ['ada@commander.example', 'faye@commander.example', email].sort());
+  assert.equal(w.logouts, 3);
+});
+test('restart with existing membership creates no invitation; partial membership joins only the missing group', async () => {
+  const both = groupWorld({testerGroups: ['friday', 'sunday']});
+  await joinDemoGroups(both.options);
+  assert.deepEqual(both.invitations, []); assert.deepEqual(both.joins, []);
+  const partial = groupWorld({testerGroups: ['friday']});
+  await joinDemoGroups(partial.options);
+  assert.deepEqual(partial.invitations, ['sunday']); assert.deepEqual(partial.joins, ['sunday']);
+});
+test('missing demo group or failing owner login, invitation or join fails with a fixed secret-free diagnostic', async () => {
+  const missing = groupWorld(); delete missing.groups.sunday;
+  await assert.rejects(joinDemoGroups(missing.options), error => /exactly one owned demo group/.test(error.message));
+  for (const fail of ['POST /groups/{id}/invitations', 'POST /groups/join', 'GET /groups']) {
+    const w = groupWorld({fail});
+    await assert.rejects(joinDemoGroups(w.options), error => {
+      assert.match(error.message, /^Demo group membership could not be ensured/);
+      assert.doesNotMatch(error.message, /secret-body|code-|demo-password|🔐/);
+      return true;
+    });
+  }
+  const badOwner = groupWorld({}); badOwner.options.ownerPassword = 'wrong';
+  await assert.rejects(joinDemoGroups(badOwner.options), error => /^Demo group membership could not be ensured/.test(error.message));
+});
 const execute = (args, environment, cwd = repositoryRoot) => new Promise(resolve => {
   const child = spawn(process.execPath, args, {cwd, env: {...process.env, ...environment}});
   let output = ''; child.stdout.on('data', chunk => output += chunk); child.stderr.on('data', chunk => output += chunk);
@@ -179,12 +240,28 @@ test('full CLI simulated private Codespace: concurrent creation, restart, change
     else if(a[0]==='inspect') console.log(JSON.stringify(${JSON.stringify(container)}));
     else if(a[0]==='volume') console.log('[{"Name":"preview-data","CreatedAt":"fixed"}]');
     else {const q=a.at(-1); console.log(q.includes('count(*)') ? '7' : q.includes('ada@') ? 'ada-id' : existsSync('${directory}/created') ? 'test-id' : '');}`);
-  let registrations = 0;
+  let registrations = 0, invitations = 0;
+  const testerGroups = new Set();
+  const demoGroups = {friday: {name: 'Demo Friday Table', owner: 'ada'}, sunday: {name: 'Demo Sunday Table', owner: 'faye'}};
   const server = createServer(async (req, res) => {
     const chunks = []; for await (const chunk of req) chunks.push(chunk);
     const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : {};
     res.setHeader('Content-Type', 'application/json'); res.setHeader('Set-Cookie', 'SESSION=valid; HttpOnly');
-    const user = req.headers.cookie?.includes('identity=test') ? {id: 'test-id', username: 'Codespace Tester'} : {id: 'ada-id', username: 'Ada'};
+    const who = req.headers.cookie?.match(/identity=(\w+)/)?.[1] ?? 'ada';
+    const user = who === 'test' ? {id: 'test-id', username: 'Codespace Tester'} : who === 'faye' ? {id: 'faye-id', username: 'Faye'} : {id: 'ada-id', username: 'Ada'};
+    if (req.method === 'GET' && req.url === '/api/groups') {
+      if (who === 'test') return res.end(JSON.stringify([...testerGroups].map(id => ({id, name: demoGroups[id].name, role: 'MEMBER'}))));
+      return res.end(JSON.stringify(Object.entries(demoGroups).filter(([, g]) => g.owner === who).map(([id, g]) => ({id, name: g.name, role: 'OWNER'}))));
+    }
+    const invite = req.url.match(/^\/api\/groups\/(\w+)\/invitations$/);
+    if (req.method === 'POST' && invite) {
+      assert.equal(demoGroups[invite[1]].owner, who); assert.equal(req.headers['x-csrf'], 'token'); invitations++;
+      res.writeHead(201); return res.end(JSON.stringify({code: 'join-' + invite[1]}));
+    }
+    if (req.method === 'POST' && req.url === '/api/groups/join') {
+      assert.equal(who, 'test'); const id = body.code.slice(5); testerGroups.add(id);
+      return res.end(JSON.stringify({id, name: demoGroups[id].name, role: 'MEMBER'}));
+    }
     if (req.url === '/api/csrf') return res.end('{"headerName":"X-CSRF","token":"token"}');
     if (req.method === 'POST' && req.url === '/api/users') {
       assert.equal(body.password, password); assert.equal(body.email, email); registrations++;
@@ -193,9 +270,9 @@ test('full CLI simulated private Codespace: concurrent creation, restart, change
     if (req.url === '/api/session' && req.method === 'POST') {
       assert.equal(req.headers['x-csrf'], 'token');
       if (body.password !== (body.email === email ? password : 'original-demo-password')) return res.writeHead(401).end('{"secret":"must not leak"}');
-      const identity = body.email === email ? 'test' : 'ada';
+      const identity = body.email === email ? 'test' : body.email.split('@')[0];
       res.setHeader('Set-Cookie', `identity=${identity}; HttpOnly`);
-      return res.end(JSON.stringify(identity === 'test' ? {id: 'test-id', username: 'Codespace Tester'} : {id: 'ada-id', username: 'Ada'}));
+      return res.end(JSON.stringify(identity === 'test' ? {id: 'test-id', username: 'Codespace Tester'} : identity === 'faye' ? {id: 'faye-id', username: 'Faye'} : {id: 'ada-id', username: 'Ada'}));
     }
     if (req.url === '/api/me') return res.end(JSON.stringify(user));
     if (req.method === 'DELETE') return res.writeHead(204).end();
@@ -204,8 +281,9 @@ test('full CLI simulated private Codespace: concurrent creation, restart, change
   await new Promise(resolve => server.listen(8080, '127.0.0.1', resolve)); t.after(() => server.close());
   const environment = {...env, HOME: home, PATH: bin + ':' + process.env.PATH, MTG_CODESPACE_TEST_PASSWORD: password};
   const calls = await Promise.all([execute(['.devcontainer/provision-test-login.mjs'], environment, repoRoot), execute(['.devcontainer/provision-test-login.mjs'], environment, repoRoot)]);
-  for (const call of calls) assert.equal(call.code, 0, call.output);
+  for (const call of calls) { assert.equal(call.code, 0, call.output); assert.match(call.output, /verified demo group membership/); assert.doesNotMatch(call.output, /join-/); }
   assert.equal(registrations, 1);
+  assert.deepEqual([...testerGroups].sort(), ['friday', 'sunday']); assert.equal(invitations, 2);
   const marker = readFileSync(join(state, 'test-login.json'));
   assert.equal(JSON.parse(marker).accountId, 'test-id');
   const changed = await execute(['.devcontainer/provision-test-login.mjs'], {...environment, MTG_CODESPACE_TEST_PASSWORD: 'a-changed-password'}, repoRoot);

@@ -290,11 +290,21 @@ Apple Passwords may offer saved credentials; explicitly selecting the saved
 password is acceptable. Automatic autofill across different
 `<codespace>-5173.app.github.dev` hostnames is **not guaranteed**.
 
-The extra account starts without decks or group membership. Group history and
-statistics require legitimately joining with an owner's join code. Ada still
-provides the complete seeded history. The seven original accounts, their generated
-passwords, 21 account-owned decks, one quick profile with one unused deck, two groups,
-32 games and canonical fixture remain unchanged.
+After the account is created or verified, every start also makes the tester a
+regular member of both demo groups, so a fresh Codespace on any branch shows the
+seeded group history and statistics without signing in as Ada. The owners (Ada for
+Demo Friday Table, Faye for Demo Sunday Table) sign in with the unchanged
+per-Codespace demo password and create an invitation through the normal API; the
+tester joins with it. Groups the tester already belongs to are skipped. Join codes
+are never printed or stored. A non-secret `test-login: verified demo group membership.`
+line confirms the step; a missing demo group or a failed owner sign-in, invitation or
+join fails startup with a fixed diagnostic. In such a Codespace each demo group lists
+one more member than the canonical fixture (PO decision of 2026-12-03, issue #413).
+
+The tester still owns no decks, games or quick profiles and has no elevated group
+role. The seven original accounts, their generated passwords, 21 account-owned
+decks, one quick profile with one unused deck, two groups, 32 games and canonical
+fixture remain unchanged.
 
 ### Trust and secret lifecycle
 
@@ -374,9 +384,10 @@ After this correction, test a **new private Codespace** on the updated PR branch
 1. Keep ports 5173/5174 Private and 8080/5432 unforwarded. Use only the existing
    personal test secret, granted to this repository; no broad extra token.
 2. Look for the completed 7-account/1-quick-profile/22-deck/2-group/32-game import message, then
-   `test-login: created and verified test login` and final preview readiness.
-3. Sign in as the separate tester on iPhone. It starts without decks or groups;
-   Ada's existing generated credentials still provide the seeded history.
+   `test-login: created and verified test login`, `test-login: verified demo group
+   membership.` and final preview readiness.
+3. Sign in as the separate tester on iPhone. It owns no decks but sees both demo
+   groups with their seeded history; Ada's generated credentials still work.
 4. Stop/restart and confirm `verified existing test login`, unchanged data and
    the same tester password. Repeat in a second trusted-branch Codespace.
 5. If initialization fails again, preserve both markers and volumes. Record only

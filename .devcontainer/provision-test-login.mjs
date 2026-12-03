@@ -4,6 +4,7 @@ import {closeSync, existsSync, fsyncSync, lstatSync, openSync, mkdirSync, readFi
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {Session} from '../tools/demo/api.mjs';
+import {groups as demoGroups, users as demoUsers} from '../tools/demo/fixture.mjs';
 import {verifyTarget} from './seed-demo.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -52,6 +53,38 @@ export async function provision({password, provenance, readMarker, writeMarker, 
   await session.call('DELETE', '/session', undefined, 204);
   writeMarker({status: 'complete', provenance, accountId: user.id}, false);
   return 'created and verified test login';
+}
+
+// Each demo group owner invites the tester through the normal application API
+// whenever the tester is not yet a member. Join codes are never printed or stored.
+export async function joinDemoGroups({testerPassword, ownerPassword, newSession}) {
+  const failure = 'Demo group membership could not be ensured. Check backend readiness and the unchanged demo fixture.';
+  try {
+    const tester = newSession();
+    await tester.login(email, testerPassword);
+    const joined = new Set((await tester.call('GET', '/groups')).map(group => group.id));
+    const expected = [];
+    for (const group of demoGroups) {
+      const owner = newSession();
+      await owner.login(demoUsers.find(user => user.key === group.owner).email, ownerPassword);
+      const owned = (await owner.call('GET', '/groups')).filter(g => g.name === group.name && g.role === 'OWNER');
+      requireSafe(owned.length === 1, 'Expected exactly one owned demo group per fixture definition.');
+      expected.push(owned[0].id);
+      if (!joined.has(owned[0].id)) {
+        const {code} = await owner.call('POST', `/groups/${owned[0].id}/invitations`, {}, 201);
+        const membership = await tester.call('POST', '/groups/join', {code});
+        requireSafe(membership.id === owned[0].id && membership.role === 'MEMBER', 'Joined group identity verification failed.');
+      }
+      await owner.call('DELETE', '/session', undefined, 204);
+    }
+    const memberships = await tester.call('GET', '/groups');
+    requireSafe(expected.every(id => memberships.some(group => group.id === id)),
+      'Test login is not a member of every demo group.');
+    await tester.call('DELETE', '/session', undefined, 204);
+  } catch (error) {
+    if (error instanceof ProvisionError) throw error;
+    throw new ProvisionError(failure + guidance);
+  }
 }
 
 function run(command, args) {
@@ -130,6 +163,8 @@ export async function main() {
     accountId: () => sql("SELECT id FROM public.users WHERE email = 'tester@commander.example'"),
     session: new Session(base)});
   console.log('test-login: ' + result + '.');
+  await joinDemoGroups({testerPassword: password, ownerPassword: demoPassword, newSession: () => new Session(base)});
+  console.log('test-login: verified demo group membership.');
 }
 
 export async function runSafe() {
