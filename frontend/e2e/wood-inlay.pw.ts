@@ -17,7 +17,10 @@ test('the text on the wood table is inlaid in maple without dividers (#409)', as
   await page.goto(`/playgroups/${group.id}/games/new`)
   const title = page.getByRole('heading', { level: 2, name: 'Spiel erfassen' })
   const hint = page.locator('#game-reorder-hint')
-  await expect(hint).toBeVisible()
+  // The first render of the editor in a freshly started WebKit took up to about five seconds
+  // in CI with or without the inlay (#410 burn-in: 3.2s cold vs 0.3s warm after the group
+  // response); this test can be the first in that browser, so allow for the cold start.
+  await expect(hint).toBeVisible({ timeout: 15_000 })
   const style = (locator: typeof title) => locator.evaluate(element => {
     const s = getComputedStyle(element)
     return { font: s.fontFamily, weight: s.fontWeight, clip: s.backgroundClip || s.webkitBackgroundClip, colour: s.color }
