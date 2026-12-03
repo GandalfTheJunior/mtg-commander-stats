@@ -1,10 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
+import { ThemeProvider } from '@mui/material/styles'
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, ButtonBase, Dialog, DialogContent, DialogTitle, Divider, IconButton, Stack, Typography } from '@mui/material'
 import type { CardFace, CommanderSelectionRef, RelatedToken } from './api'
 import { safeArtworkUrl } from '../../shared/ui/artworkUrl'
 import { CommanderArtwork } from '../../shared/ui/CommanderArtwork'
 import { CloseIcon } from '../groups/MembersDirectory'
+import { appTheme } from '../../theme/theme'
 
 export type SavedCard = {
   name: string
@@ -70,6 +72,7 @@ export function FullCardView({ card, artwork = false, compact = false, preloadTa
   return <Box ref={target} sx={{ minWidth: 0, ...(artwork ? { width: '100%', height: '100%' } : {}) }}>
     {eye ? <Button variant="outlined" color="inherit" aria-label={name} aria-haspopup="dialog" onClick={() => setOpen(true)}
       sx={{ width: '100%', minWidth: 0, minHeight: 44, px: 0.5, gap: 0.5, borderColor: 'interaction.border', fontSize: '0.75rem', lineHeight: 1.1,
+        '&:hover': { bgcolor: 'interaction.hover' }, '&:active': { bgcolor: 'interaction.pressed', transition: 'none' },
         '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" focusable="false">
         <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
@@ -80,7 +83,8 @@ export function FullCardView({ card, artwork = false, compact = false, preloadTa
     </ButtonBase> : <Button aria-label={name} aria-haspopup="dialog" onClick={() => setOpen(true)}>
       Karte anzeigen: {card.name}
     </Button>}
-    {open && <CardDialog key={JSON.stringify(card)} card={card} onClose={() => setOpen(false)} />}
+    {/* The dialog is a page-level surface: it keeps the dark app theme even when the trigger sits on parchment (#415). */}
+    {open && <ThemeProvider theme={appTheme}><CardDialog key={JSON.stringify(card)} card={card} onClose={() => setOpen(false)} /></ThemeProvider>}
   </Box>
 }
 

@@ -1,16 +1,11 @@
 import { useRef, useState, type ComponentProps } from 'react'
-import { Box, Button, Card, CardActionArea, Collapse, IconButton, Menu, MenuItem, Stack, TextField, Typography, useMediaQuery } from '@mui/material'
-import { ThemeProvider } from '@mui/material/styles'
+import { Box, Button, CardActionArea, Collapse, IconButton, Menu, MenuItem, Stack, TextField, Typography, useMediaQuery } from '@mui/material'
 import { commanderNames } from '../decks/api'
 import type { DeckSelection } from './api'
 import { DeckArtwork } from '../../shared/ui/DeckArtwork'
 import { outcomeValue, type OutcomeDraft, type OutcomeMode, type OutcomeValue } from './gameOutcome'
-import { parchmentTheme } from '../../theme/theme'
+import { ParchmentCard } from '../../shared/ui/ParchmentCard'
 import { DRAG_ACTIVATION_PX } from './seatDragGeometry'
-import paperGrain from './parchment/paper-grain.webp'
-import rollTop from './parchment/paper-roll-top.svg'
-import rollShaft from './parchment/paper-roll-shaft.svg'
-import rollBottom from './parchment/paper-roll-bottom.svg'
 
 export type GripHandlers = Pick<ComponentProps<'button'>, 'onKeyDown' | 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'>
 
@@ -53,51 +48,26 @@ const focusOutline = { outline: '3px solid', outlineColor: 'interaction.focus', 
 const menuItem = { minHeight: 48, '&.Mui-focusVisible': { ...focusOutline, outlineOffset: -3 } }
 const EXPAND_MS = 200
 
-// The original roll is 24×200 units, drawn 18px wide (0.75px per unit): the top cap covers
-// units 0–12 (9px), the bottom cap 186–200 (10.5px), and only the shaft (11–187) stretches.
-// The shaft overlaps each cap by one unit, so no seam opens at fractional heights.
-const barrel = [
-  `url("${rollTop}") left top / 100% 9px no-repeat`,
-  `url("${rollBottom}") left bottom / 100% 10.5px no-repeat`,
-  `url("${rollShaft}") left 8.25px / 100% calc(100% - 18px) no-repeat`,
-].join(', ')
-
-// Irregular paper edge from the playground parchment study (#165); the rim colour shows through the gaps.
-const tornEdge = 'polygon(0 .8%, 4% 1.4%, 8% 0, 13% 1%, 19% .3%, 24% 1.2%, 31% .2%, 39% 1%, 48% 0, 57% 1.1%, 63% .4%, 72% 1%, 80% .2%, 89% 1.2%, 96% 0, 100% 1%, 99.7% 19%, 100% 35%, 99.6% 51%, 100% 68%, 99.6% 86%, 100% 99%, 95% 98.7%, 89% 100%, 82% 99%, 73% 99.6%, 66% 98.7%, 57% 100%, 49% 99%, 41% 99.7%, 33% 98.7%, 24% 100%, 16% 99%, 9% 99.8%, 3% 98.8%, 0 100%, .4% 82%, 0 68%, .4% 50%, 0 36%, .3% 17%)'
-
 /** One player seat of the game editor, painted as a parchment sheet (#382). */
 export function PlayerSeatCard(props: PlayerSeatCardProps) {
   const { seatKey, position, name, busy } = props
-  return <ThemeProvider theme={parchmentTheme}>
-    <Card component="section" data-seat-key={seatKey} aria-label={`Spieler ${position}`} sx={theme => ({
-      position: 'relative', minWidth: 0, overflow: 'visible', overflowWrap: 'anywhere', color: 'text.primary',
-      bgcolor: 'parchment.edge', border: '1px solid', borderColor: 'parchment.rim', borderRadius: '5px 8px 5px 7px',
-      boxShadow: '-2px -2px 8px #130b0b33, 0 4px 9px rgb(0 0 0 / .28)',
-      // Grain sheet below the content; a single stretched image avoids tile seams and runtime filters.
-      '&::before': {
-        content: '""', position: 'absolute', inset: '-1px', borderRadius: 'inherit', pointerEvents: 'none',
-        clipPath: tornEdge, background: `url("${paperGrain}") center / 100% 100% no-repeat ${theme.palette.parchment.surface}`,
-        boxShadow: `inset 0 0 2px ${theme.palette.parchment.rim}, inset 0 1px 1px #fff1d380`,
-      },
-      // Rolled edge overhanging into the left gutter; it follows the card height without squashing its caps.
-      '&::after': { content: '""', position: 'absolute', left: -7, top: -3, bottom: -3, width: 18, pointerEvents: 'none', background: barrel },
-      '& > *': { position: 'relative', zIndex: 1 },
-      // Outrank the editor's descendant rules, which resolve against the dark theme.
-      '&& :focus-visible, && .Mui-focusVisible': { outlineColor: theme.palette.interaction.focus },
-      '&& .MuiNativeSelect-select:disabled': { bgcolor: 'action.disabledBackground' },
-    })}>
-      {name === undefined ? <CardActionArea id={`game-${seatKey}-select`} disabled={busy} onClick={props.onSelect}
-        aria-label={`Spieler ${position} auswählen`} sx={{ p: 1.5, pl: 2.5, display: 'flex', gap: 1.5, justifyContent: 'flex-start', minHeight: 88,
-          borderRadius: 'inherit', '&.Mui-focusVisible': { ...focusOutline, outlineOffset: -3 } }}>
-        <DeckArtwork />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700 }}>Spieler auswählen</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>Gruppenmitglied und Deck wählen</Typography>
-        </Box>
-        <Box component="span" aria-hidden="true" sx={{ color: 'text.secondary', fontSize: 24, px: 1 }}>+</Box>
-      </CardActionArea> : <SeatContent {...props} name={name} />}
-    </Card>
-  </ThemeProvider>
+  return <ParchmentCard component="section" barrel data-seat-key={seatKey} aria-label={`Spieler ${position}`} sx={theme => ({
+    overflowWrap: 'anywhere',
+    // Outrank the editor's descendant rules, which resolve against the dark theme.
+    '&& :focus-visible, && .Mui-focusVisible': { outlineColor: theme.palette.interaction.focus },
+    '&& .MuiNativeSelect-select:disabled': { bgcolor: 'action.disabledBackground' },
+  })}>
+    {name === undefined ? <CardActionArea id={`game-${seatKey}-select`} disabled={busy} onClick={props.onSelect}
+      aria-label={`Spieler ${position} auswählen`} sx={{ p: 1.5, pl: 2.5, display: 'flex', gap: 1.5, justifyContent: 'flex-start', minHeight: 88,
+        borderRadius: 'inherit', '&.Mui-focusVisible': { ...focusOutline, outlineOffset: -3 } }}>
+      <DeckArtwork />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography sx={{ fontWeight: 700 }}>Spieler auswählen</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>Gruppenmitglied und Deck wählen</Typography>
+      </Box>
+      <Box component="span" aria-hidden="true" sx={{ color: 'text.secondary', fontSize: 24, px: 1 }}>+</Box>
+    </CardActionArea> : <SeatContent {...props} name={name} />}
+  </ParchmentCard>
 }
 
 function SeatContent({ seatKey, position, count, name, deck, done, expanded, former = false, archived = false, startSeat, error, busy, result, grip,

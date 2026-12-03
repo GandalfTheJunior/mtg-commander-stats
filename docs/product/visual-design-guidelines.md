@@ -77,8 +77,9 @@ is a Playground experiment. This high-level direction approves no material,
 texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
 buttons, the wood backdrop and the marble plaques, each for the game editor only,
-the felt app header and navigation on every page, and the Mana liquid channels
-of the statistics reports, which adopt presentation only and no material.
+parchment playgroup, game and deck list cards, the felt app header and
+navigation on every page, and the Mana liquid channels of the statistics
+reports, which adopt presentation only and no material.
 
 ## Approved: parchment player cards in the game editor
 
@@ -115,10 +116,39 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
 - **Not approved:** the mini wax-seal toggle, playground deck-mark tiles,
   serif player names, stone, firelight or any other Lounge material, and
   parchment on any other surface or screen. Each needs its own PO decision.
-  (The wood backdrop behind this page was approved later, see below.)
+  (The wood backdrop behind this page and parchment on the list cards were
+  approved later, see below.)
 
 Colors come from the `parchment` palette entry and the nested `parchmentTheme`
 described in the [theme guidance](../development/frontend-theme.md#parchment-surface).
+
+## Approved: parchment playgroup, game and deck cards
+
+The PO extended the parchment sheet of the player cards to the main list cards
+in [issue #415](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/415).
+All of them use the shared `ParchmentCard` (`frontend/src/shared/ui/`), which
+`PlayerSeatCard` uses as well.
+
+- **Cards:** the playgroup cards on the dashboard and the "Playgroups" page,
+  the game cards (`CompactGameCard`) in the playgroup overview and the
+  playgroup's game list, and the deck cards (`SavedDeckCard`) on "Decks" and,
+  read-only, on a member's deck page.
+- **Adopted:** paper grain, irregular torn edge and dark ink text and controls,
+  as on the player cards, with the existing sans-serif typography, layout and
+  content.
+- **Rolled edge:** only the larger playgroup cards carry the barrel; the
+  compact game and deck cards do not.
+- **Feedback:** hover and press darken the paper with a translucent ink wash
+  that keeps the grain visible, instead of the dark theme's overlays; focus
+  outlines use the dark ink focus color. Hover fades in briefly (immediate
+  under reduced motion); press responds immediately.
+- **Unchanged:** the page background (no wood on these pages), loading
+  placeholders, empty-state cards, the "Statistik im Fokus" card, dialogs,
+  alerts and every other card. A card's dialog, such as the full card view
+  opened from a deck card, stays dark.
+- **Not approved:** drag and drop for these cards, the wood backdrop, wax
+  seals, marble or other materials on these pages, and parchment on any other
+  surface. Each needs its own PO decision.
 
 ## Approved: wax-seal action buttons in the game editor
 

@@ -142,6 +142,49 @@ test.describe('desktop personal deck interaction painting', () => {
   })
 })
 
+test.describe('desktop secondary deck controls (#415)', () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 900 } })
+
+  test('eye, artwork and ManaBox controls show distinct hover and pressed feedback on parchment', async ({ page }) => {
+    await fixture(page)
+    const deck = decks[0]
+    await reveal(page, deck)
+    const card = editor(page, deck).locator('xpath=ancestor::li[1]')
+    const controls = [
+      card.getByRole('button', { name: 'Karte anzeigen: First Commander', exact: true }),
+      card.getByRole('button', { name: 'Artwork für First Commander ändern', exact: true }),
+      card.getByRole('link', { name: /ManaBox/ }),
+    ]
+    // Pixels also change through focus and ripples, so compare the control's own painted styles.
+    const look = (control: typeof controls[number]) => control.evaluate(element => {
+      const style = getComputedStyle(element)
+      return [style.backgroundColor, style.outlineStyle, style.outlineWidth, style.outlineColor, style.filter].join(' ')
+    })
+    for (const control of controls) {
+      await page.mouse.move(2, 150)
+      const idle = await look(control)
+      const box = (await control.boundingBox())!
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      // Wait until the hover tone has finished fading in (two equal reads that differ from idle).
+      let hovered = idle
+      await expect.poll(async () => {
+        const previous = hovered
+        hovered = await look(control)
+        return hovered !== idle && hovered === previous
+      }, { message: 'Hover feedback must be visible' }).toBe(true)
+      await page.mouse.down()
+      expect(await control.evaluate(element => element.matches(':active'))).toBe(true)
+      // Press responds immediately (no transition), so a single read must already differ.
+      expect(await look(control), `Pressed feedback must differ from hover: ${await control.getAttribute('aria-label')}`).not.toBe(hovered)
+      // Release outside the control, so the check opens neither a dialog nor a tab.
+      await page.mouse.move(2, 150)
+      await page.mouse.up()
+    }
+    await expect(page).toHaveURL(/\/decks$/)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+})
+
 for (const width of [320, 375, 390]) {
   test(`mobile touch lifecycle, independent controls and tap at ${width}px`, async ({ page, browserName }, info) => {
     test.setTimeout(120_000)
