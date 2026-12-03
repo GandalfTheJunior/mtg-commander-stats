@@ -74,8 +74,18 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 ## Parchment surface
 
 `palette.parchment` holds the light parchment sheet approved for the game
-editor's player cards only (#382, see the
-[visual design guidelines](../product/visual-design-guidelines.md#approved-parchment-player-cards-in-the-game-editor)).
+editor's player cards (#382) and the playgroup, game and deck list cards (#415),
+see the [visual design guidelines](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards).
+Use the shared `ParchmentCard` (`frontend/src/shared/ui/`) rather than
+rebuilding the sheet: it paints grain, torn edge and, with `barrel`, the rolled
+edge, and provides `parchmentTheme` to its content. `parchmentSx.ts` holds
+`BARREL_INSET`, the left padding that keeps content clear of the roll, and
+`parchmentPress`, the hover/press feedback of a clickable area on the sheet.
+`wash` and `washPressed` are translucent ink overlays (6% and 10%) for that
+feedback, so the grain stays visible; the opaque `hover`/`pressed` tones remain
+for small controls such as the grip. Dialogs and other page-level surfaces
+opened from a sheet must render with `appTheme` again (as `FullCardView` does),
+because React context reaches portaled content.
 Its `edge`/`rim` colors paint the torn border, `surface` sits behind the grain
 image. Content on the sheet is wrapped in a nested `ThemeProvider` with
 `parchmentTheme`, which maps the same semantic paths (`text.*`, `primary`,
@@ -104,6 +114,18 @@ Measured with the WCAG formula against the darkest grain tone behind text
 | Focus outline on a focused menu item (`action.focus`, `#D3AD66`) | 5.55:1 |
 | Control border `interaction.border` | 4.25 / 3.52:1 |
 | Cream on contained accent button | 8.60:1 |
+
+Under the hover and press washes (#415) the darkest grain tone becomes
+`#D3B273` and `#CCAC6F`:
+
+| Token on the washed grain | Hover / pressed |
+| --- | ---: |
+| Ink `text.primary` | 7.79 / 7.28:1 |
+| Secondary ink `text.secondary` | 5.43 / 5.07:1 |
+| Accent `secondary.main` | 5.02 / 4.68:1 |
+| Burgundy `primary.main` | 4.95 / 4.62:1 |
+| Focus outline | 5.80 / 5.41:1 |
+| Control border `interaction.border` | 3.84 / 3.59:1 |
 
 ## Wax seal
 

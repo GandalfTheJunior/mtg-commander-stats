@@ -1,10 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
+import { ThemeProvider } from '@mui/material/styles'
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, ButtonBase, Dialog, DialogContent, DialogTitle, Divider, IconButton, Stack, Typography } from '@mui/material'
 import type { CardFace, CommanderSelectionRef, RelatedToken } from './api'
 import { safeArtworkUrl } from '../../shared/ui/artworkUrl'
 import { CommanderArtwork } from '../../shared/ui/CommanderArtwork'
 import { CloseIcon } from '../groups/MembersDirectory'
+import { appTheme } from '../../theme/theme'
 
 export type SavedCard = {
   name: string
@@ -80,7 +82,8 @@ export function FullCardView({ card, artwork = false, compact = false, preloadTa
     </ButtonBase> : <Button aria-label={name} aria-haspopup="dialog" onClick={() => setOpen(true)}>
       Karte anzeigen: {card.name}
     </Button>}
-    {open && <CardDialog key={JSON.stringify(card)} card={card} onClose={() => setOpen(false)} />}
+    {/* The dialog is a page-level surface: it keeps the dark app theme even when the trigger sits on parchment (#415). */}
+    {open && <ThemeProvider theme={appTheme}><CardDialog key={JSON.stringify(card)} card={card} onClose={() => setOpen(false)} /></ThemeProvider>}
   </Box>
 }
 

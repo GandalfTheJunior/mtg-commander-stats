@@ -51,8 +51,10 @@ declare module '@mui/material/Typography' {
 }
 
 /**
- * Light parchment foreground surface (#382), approved only for the game editor's player cards.
- * `edge`/`rim` paint the torn border behind the grain; the remaining entries feed `parchmentTheme`.
+ * Light parchment foreground surface (#382), approved for the game editor's player cards and the
+ * playgroup, game and deck list cards (#415). `edge`/`rim` paint the torn border behind the grain;
+ * `wash`/`washPressed` are translucent ink overlays for hover and press that keep the grain visible;
+ * the remaining entries feed `parchmentTheme`.
  */
 export type Parchment = {
   surface: string
@@ -70,6 +72,8 @@ export type Parchment = {
   focus: string
   hover: string
   pressed: string
+  wash: string
+  washPressed: string
   disabled: string
   disabledBackground: string
 }
@@ -90,6 +94,8 @@ const parchment: Parchment = {
   focus: '#582C1C',
   hover: '#E0BD78',
   pressed: '#D3AD66',
+  wash: 'rgb(46 32 20 / 0.06)',
+  washPressed: 'rgb(46 32 20 / 0.1)',
   disabled: '#5F4E3A',
   disabledBackground: '#E6C98A',
 }

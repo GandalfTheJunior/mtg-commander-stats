@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import Card from '@mui/material/Card'
 import CardActionArea from '@mui/material/CardActionArea'
 import IconButton from '@mui/material/IconButton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { Link } from 'react-router'
+import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { BARREL_INSET, parchmentPress } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
 import { listGroups } from './api'
 import type { DashboardIntent } from './dashboardNavigation'
 import { groupSuffixes } from './groupSuffixes'
 
+// The playgroup card is a parchment sheet with a rolled edge (#415); the content keeps clear of the roll.
 const cardAction = {
-  display: 'block', textAlign: 'left', p: 2, minHeight: 72, color: 'text.primary',
+  ...parchmentPress,
+  display: 'block', textAlign: 'left', p: 2, pl: BARREL_INSET, minHeight: 72, color: 'text.primary',
   overflowWrap: 'anywhere',
-  '&:hover': { bgcolor: 'interaction.hover' },
-  '&:active': { bgcolor: 'interaction.pressed' },
   '&.Mui-focusVisible, &:focus-visible': {
     outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -4,
   },
@@ -63,7 +64,7 @@ export default function Dashboard({ onUnauthorized, onOpen }: {
         {groups.status === 'loaded' && <>
           {groups.items.length === 0 ? <Typography>Du bist noch keiner Playgroup beigetreten. Erstelle eine eigene Playgroup oder öffne einen Einladungslink.</Typography> :
             <Stack component="ul" aria-label="Deine Playgroups" sx={{ listStyle: 'none', p: 0, m: 0, gap: 2 }}>
-              {groups.items.slice(0, 3).map(group => <Card component="li" key={group.id} sx={{ minWidth: 0 }}>
+              {groups.items.slice(0, 3).map(group => <ParchmentCard component="li" key={group.id} barrel>
                 <CardActionArea disableRipple sx={cardAction} onClick={() => onOpen({ kind: 'group', id: group.id })}
                   aria-labelledby={`group-name-${group.id}`} aria-description={`Übersicht, ${group.id}`}>
                   <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -74,11 +75,11 @@ export default function Dashboard({ onUnauthorized, onOpen }: {
                     <Box component="span" aria-hidden="true" sx={{ flexShrink: 0, fontSize: 32, lineHeight: 1, color: 'text.secondary' }}>›</Box>
                   </Box>
                 </CardActionArea>
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, pb: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, pl: BARREL_INSET, pb: 2 }}>
                   <Button component={Link} to={`/playgroups/${encodeURIComponent(group.id)}/games/new`} variant="contained"
                     aria-label={`Spiel erfassen: ${group.name}, ${group.id}`}>Spiel erfassen</Button>
                 </Box>
-              </Card>)}
+              </ParchmentCard>)}
             </Stack>}
           <IconButton component={Link} to="/playgroups?create=1" aria-label="Playgroup erstellen" color="secondary"
             sx={{ mt: 2, minWidth: 44, minHeight: 44, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,

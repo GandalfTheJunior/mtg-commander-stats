@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { BARREL_INSET, parchmentPress } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
 import { createGroup, listGroups, type GroupSummary } from './api'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { groupSuffixes } from './groupSuffixes'
-import { Alert, Box, Button, Card, CardActionArea, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, CardActionArea, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, TextField, Typography } from '@mui/material'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
 
@@ -16,11 +18,11 @@ function Feedback({ notice }: { notice: Notice }) {
     sx={{ minWidth: 0, '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}>{notice.message}</Alert>
 }
 
+// The playgroup card is a parchment sheet with a rolled edge (#415); the content keeps clear of the roll.
 const cardAction = {
-  display: 'block', textAlign: 'left', p: 2, minHeight: 72, color: 'text.primary',
+  ...parchmentPress,
+  display: 'block', textAlign: 'left', p: 2, pl: BARREL_INSET, minHeight: 72, color: 'text.primary',
   overflowWrap: 'anywhere',
-  '&:hover': { bgcolor: 'interaction.hover' },
-  '&:active': { bgcolor: 'interaction.pressed' },
   '&.Mui-focusVisible, &:focus-visible': {
     outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -4,
   },
@@ -152,7 +154,7 @@ export default function GroupManager({ onUnauthorized }: { onUnauthorized: () =>
       ) : groups.length === 0 ? <Typography>Du bist noch keiner Playgroup beigetreten. Erstelle eine eigene Playgroup oder öffne einen Einladungslink.</Typography> : (
         <Stack component="ul" aria-label="Deine Playgroups" sx={{ listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 }}>
           {groups.map((group) => (
-            <Card component="li" key={group.id} sx={{ minWidth: 0 }}>
+            <ParchmentCard component="li" key={group.id} barrel>
               <CardActionArea disableRipple sx={cardAction} onClick={() => { void navigate(`/playgroups/${encodeURIComponent(group.id)}`) }}
                 aria-labelledby={`playgroup-name-${group.id}`} aria-description={`Übersicht, ${group.id}`}>
                 <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -163,11 +165,11 @@ export default function GroupManager({ onUnauthorized }: { onUnauthorized: () =>
                   <Box component="span" aria-hidden="true" sx={{ flexShrink: 0, fontSize: 32, lineHeight: 1, color: 'text.secondary' }}>›</Box>
                 </Box>
               </CardActionArea>
-              <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, pb: 2 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 2, pl: BARREL_INSET, pb: 2 }}>
                 <Button component={Link} to={`/playgroups/${encodeURIComponent(group.id)}/games/new`} variant="outlined"
                   aria-label={`Spiel erfassen: ${group.name}, ${group.id}`}>Spiel erfassen</Button>
               </Box>
-            </Card>
+            </ParchmentCard>
           ))}
         </Stack>
       )}
