@@ -59,6 +59,13 @@ for (const width of [320, 375, 390, 1280]) {
     expect(box.width).toBeGreaterThanOrEqual(44)
     expect(box.height).toBeGreaterThanOrEqual(44)
     expect(await noHorizontalOverflow(page)).toBe(true)
+    // #429: separate parchment cards, inset in the scroll area so edges, shadows and focus outlines are not clipped.
+    const listBox = (await list.boundingBox())!
+    const [first, second] = [(await list.getByRole('listitem').nth(0).boundingBox())!, (await list.getByRole('listitem').nth(1).boundingBox())!]
+    expect(second.y - (first.y + first.height)).toBeGreaterThanOrEqual(8)
+    expect(first.x - listBox.x).toBeGreaterThanOrEqual(8)
+    expect(listBox.x + listBox.width - (first.x + first.width)).toBeGreaterThanOrEqual(8)
+    expect(first.y - listBox.y).toBeGreaterThanOrEqual(8)
     await shot(page, info, `members-01-directory-${width}`)
 
     await trigger.click()
@@ -132,6 +139,40 @@ test('long rosters reveal a sticky search and Back restores filter, search and s
   await search.fill('Darth Vader')
   await expect(page.getByText('Keine Mitglieder gefunden')).toBeVisible()
   await shot(page, info, 'members-07a-no-results-390')
+})
+
+// #429: the search appears exactly when the unfiltered cards (with their gaps and the list's padding) overflow.
+for (const count of [6, 7]) test(`search visibility matches list overflow with ${count} short-name members at 390×950`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 950 })
+  await mockApi(page, owner, [...roster, { userId: id(7), username: 'Gimli', role: 'MEMBER' } as Member].slice(0, count))
+  await page.goto(`/playgroups/${groupId}/members`)
+  const list = page.getByRole('list', { name: 'Aktive Mitglieder' })
+  await expect(list.getByRole('listitem')).toHaveCount(count)
+  const overflowing = await list.evaluate(element => element.scrollHeight > element.clientHeight)
+  await expect(page.getByRole('searchbox', { name: 'Mitglieder suchen' })).toHaveCount(overflowing ? 1 : 0)
+  if (count === 7) expect(overflowing).toBe(true)
+})
+
+test('the whole member card opens the decks, including its padding and chevron', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await mockApi(page, owner, roster)
+  await page.goto(`/playgroups/${groupId}/members`)
+  const card = page.getByRole('list', { name: 'Aktive Mitglieder' }).getByRole('listitem').nth(1)
+  const box = (await card.boundingBox())!
+  const decks = new RegExp(`/members/${admin.userId}/decks$`)
+  // Just inside the top edge, outside the row button's own text box.
+  await page.mouse.click(box.x + box.width / 2, box.y + 4)
+  await expect(page).toHaveURL(decks)
+  await page.goBack()
+  await expect(card).toBeVisible()
+  // The chevron at the right end.
+  await page.mouse.click(box.x + box.width - 16, box.y + box.height / 2)
+  await expect(page).toHaveURL(decks)
+  await page.goBack()
+  // The actions button still opens its menu instead of the decks.
+  await card.getByRole('button', { name: 'Aktionen für Saruman' }).click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/playgroups/${groupId}/members$`))
 })
 
 for (const width of [320, 390]) test(`ownership transfer: OWNER pending status and recipient banner above the tabs at ${width}px`, async ({ page }, info) => {

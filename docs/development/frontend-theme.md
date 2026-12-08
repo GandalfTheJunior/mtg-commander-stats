@@ -74,7 +74,8 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 ## Parchment surface
 
 `palette.parchment` holds the light parchment sheet approved for the game
-editor's player cards (#382), playgroup, game and deck list cards (#415), flat
+editor's player cards (#382), playgroup, game and deck list cards (#415), the
+member cards on the members page (#429), flat
 date/outcome sheets (#418), and the 2026-12-08 extension to the editor header
 and hints. See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
 and [sheet rules](../product/visual-design-guidelines.md#approved-parchment-sheets-in-the-game-editor).
@@ -85,7 +86,8 @@ edge, and provides `parchmentTheme` to its content. `parchmentSx.ts` holds
 `parchmentPress`, the hover/press feedback of a clickable area on the sheet.
 `wash` and `washPressed` are translucent ink overlays (6% and 10%) for that
 feedback, so the grain stays visible; the opaque `hover`/`pressed` tones remain
-for small controls such as the grip. Dialogs and other page-level surfaces
+for small controls such as the grip and the member cards' actions button (#429:
+ink 8.79 / 7.46:1 and `interaction.border` 4.34 / 3.68:1 on `hover` / `pressed`). Dialogs and other page-level surfaces
 opened from a sheet must render with `appTheme` again (as `FullCardView` does),
 because React context reaches portaled content. On the sheet, `interaction.primaryHover` maps to the
 darker `burgundyHover`, so a contained primary button visibly reacts to hover.
