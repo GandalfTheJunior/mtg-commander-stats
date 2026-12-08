@@ -40,6 +40,13 @@ export const Partners: Story = {
     commanders: [savedCommander('Kraum, Ludevic’s Opus', ['U', 'R']), { ...savedCommander('Tymna the Weaver', ['W', 'B']), position: 2 }] }) },
 }
 
+export const PartnersWithCompanion: Story = {
+  name: 'Partners with Companion',
+  args: { deck: deck({ name: 'Partner Pile', colorIdentity: ['W', 'U', 'B', 'R'],
+    commanders: [savedCommander('Kraum, Ludevic’s Opus', ['U', 'R']), { ...savedCommander('Tymna the Weaver', ['W', 'B']), position: 2 }],
+    companion: { ...savedCommander('Obosh, the Preypiercer', ['B', 'R']), oracleId: uid(410) } }) },
+}
+
 export const ReadOnly: Story = { name: 'Read-only (member decks)', args: { readOnly: true } }
 
 export const LongNamesWithoutManaBox: Story = {

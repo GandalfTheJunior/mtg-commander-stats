@@ -112,7 +112,12 @@ manual-text, WUBRG-selector draft of this section. In summary:
   top-right **+** creates a deck; there is no manual refresh. Search by deck or Commander name
   appears only when the complete collection overflows the viewport. Compact cards show
   Commander names prominently, the deck name quieter, an adjacent ManaBox link when valid,
-  WUBRG symbols and independent artwork (gallery), **Karte anzeigen** and editor targets.
+  WUBRG symbols and independent targets: each artwork opens its full card, one pencil at the top
+  right of the artwork opens the artwork gallery, and the text region opens the editor (#431). A
+  deck with a single artwork keeps the gallery that saves each choice immediately; with Partners
+  and/or a Companion the gallery shows one collapsed section per card (one expanded at a time),
+  keeps the choices as a draft and saves only the changed cards with **Fertig**
+  (**Abbrechen** discards them).
 - One scrolling create/edit form: Deckname → Deckformat (Commander / Pauper Commander) →
   artwork preview (after the first Commander) → Commander(s) with per-Commander chosen color →
   optional genuine Companion → optional ManaBox link → Abbrechen / Save. Inline autocomplete
