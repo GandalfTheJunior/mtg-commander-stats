@@ -83,7 +83,9 @@ async function openEditor(page: Page) {
     return route.fulfill({ json: [] })
   })
   await page.goto(`/playgroups/${groupId}/games/new`)
-  await expect(page.getByLabel('Spieldatum')).toBeVisible()
+  // The CI WebKit trace shows fast API replies but a cold initial render past 5s.
+  // Budget that bootstrap separately; all control/state assertions keep the default timeout.
+  await expect(page.getByLabel('Spieldatum')).toBeVisible({ timeout: 10_000 })
 }
 
 for (const width of [320, 390, 1280]) {
