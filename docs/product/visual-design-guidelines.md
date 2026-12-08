@@ -187,7 +187,10 @@ other screens. After trying the flat sheets, the PO requested a more worn,
 yellowed edge with small tears and creases, and hand-inked outlines around
 the date field and win/draw control. Use original edge and pen details inspired
 by the references; keep the reading area clear and do not add a rolled edge.
-The approved marble baseline is documented below.
+The PO accepted the worn edge for now and requested a further ink iteration:
+one stronger contour with pressure variation, rough edges and small dry-fibre
+gaps, replacing the thin double-line appearance. The approved marble baseline
+is documented below.
 
 The PO designed this element from scratch together with the agent and approved
 it for **two sections only**: "Spieldatum" and "Spielausgang" in the game editor
