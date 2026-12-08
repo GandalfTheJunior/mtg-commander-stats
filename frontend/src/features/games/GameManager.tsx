@@ -172,7 +172,7 @@ export default function GameManager({ group, savedPanel, ...handlers }: Props) {
         <Typography component="h3" variant="h5" id={`games-${id}`} sx={{ mb: 2 }}>Spielehistorie</Typography>
         {state.status === 'loading' && <p role="status">Spielehistorie wird geladen…</p>}
         {state.error && <Alert severity="error">{state.error}</Alert>}
-        {state.status === 'error' && <Button onClick={() => leave(refresh)}>Refresh games</Button>}
+        {state.status === 'error' && <Button color="secondary" onClick={() => leave(refresh)}>Refresh games</Button>}
         {state.status === 'ready' && <>
           <GameContent games={state.games!} />
           {pageStatus === 'loading' && <Typography role="status">Weitere Spiele werden geladen…</Typography>}

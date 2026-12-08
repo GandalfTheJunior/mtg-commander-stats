@@ -30,6 +30,6 @@ export function WoodBackdrop() {
         },
       }
     }} />
-    <Box aria-hidden="true" data-wood-backdrop="" sx={{ display: 'none' }} />
+    <Box aria-hidden="true" data-page-backdrop="" data-wood-backdrop="" sx={{ display: 'none' }} />
   </>
 }

@@ -7,6 +7,7 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { Link } from 'react-router'
 import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { BARREL_INSET, parchmentPress } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
 import { listGroups } from './api'
@@ -49,6 +50,7 @@ export default function Dashboard({ onUnauthorized, onOpen }: {
   const suffixes = groupSuffixes(groups.items)
   return (
     <Stack component="section" aria-labelledby="dashboard-heading" sx={{ gap: 4, minWidth: 0 }}>
+      <StoneBackdrop />
       <Typography component="h2" variant="h4" id="dashboard-heading">Dashboard</Typography>
       <Box component="section" aria-labelledby="dashboard-groups-heading">
         <Stack direction="row" useFlexGap sx={{ gap: 2, justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>

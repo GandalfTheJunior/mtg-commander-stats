@@ -117,7 +117,8 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
   serif player names, stone, firelight or any other Lounge material, and
   parchment on surfaces or screens beyond the player cards and the separately
   approved editor sheets and list cards. Each further use needs its own PO decision.
-  (The wood backdrop, editor sheets and list cards were approved later, see below.)
+  (The wood backdrop, editor sheets, list cards and the stone wall on the
+  dashboard, playgroups list and group pages were approved later, see below.)
 
 Colors come from the `parchment` palette entry and the nested `parchmentTheme`
 described in the [theme guidance](../development/frontend-theme.md#parchment-surface).
@@ -200,8 +201,10 @@ the parchment player cards visibly lie and move on a table.
   material; it is a deliberate exception to the redesign's exclusion of
   background illustrations, limited to this page.
 - **Not approved:** wood on any other page, a wood "table top" panel,
-  wood-specific drag shadows, stone, firelight, the window or any other Lounge
-  material. Each needs its own PO decision.
+  wood-specific drag shadows, stone (later approved for other screens,
+  see [the stone wall](#approved-stone-wall-backdrop-on-the-dashboard-playgroups-and-group-pages)),
+  firelight, the window or any other Lounge material. Each needs its own PO
+  decision.
 
 Colors come from the `wood` palette entry described in the
 [theme guidance](../development/frontend-theme.md#wood-backdrop).
@@ -368,10 +371,52 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
   channels, statically (they have no filter, so no motion and no bubbles).
 - **Not approved here:** materials (walnut, parchment) on the statistics pages,
   the report chooser, and the Playground's serif typography for seals. Each
-  needs its own PO decision.
+  needs its own PO decision. (The stone wall behind the statistics pages was
+  approved separately, see below; it does not restyle the channels or cards.)
 
 Colors come from the `statistics` palette entry described in the
 [theme guidance](../development/frontend-theme.md#mana-liquid-channels).
+
+## Approved: stone wall backdrop on the dashboard, playgroups and group pages
+
+The PO approved the stone wall of the Lounge experiment
+([#158](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/158))
+as the page backdrop of these screens only (decisions of 2026-12-08),
+implemented in [#421](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/421):
+the **Dashboard**, the **Playgroups list** and **every tab of a playgroup's
+page**: Overview, Games, Statistics with all its routes (landing, chooser and
+the four reports) and Members. The PO first limited the wall to Overview and
+Statistics and then extended it to Games and Members for now, during review of
+the implementation; those two tabs may get other backdrops later.
+
+- **Adopted:** the experiment's masonry (block sizes, split blocks, chipped
+  contours, raised accents, joints and face shading) as the background behind
+  the whole page below the app header and across the full window width; the
+  content column stays centered. The stones keep their large scale on phones
+  (drawn at least 760px wide, centred).
+- **Scrolls with the page:** like the wood table, the wall moves with the
+  content and covers any page height, including Safari's bar and overscroll
+  areas, without a visible seam or end.
+- **Even glaze:** one even darkening over the whole wall, its strength chosen
+  so that text and controls directly on the stone meet WCAG AA. The Lounge's
+  scene gradient (darker left and top, fading to a floor colour) is **not**
+  adopted.
+- **Warm edges at rest:** the warm edge highlights and shadows keep the fixed
+  resting level they show in the Lounge without firelight driving them. There
+  is no firelight and no animation.
+- **Material, not illustration:** as with the wood, the PO treats the stone as
+  a surface material; it is a deliberate exception to the redesign's exclusion
+  of background illustrations, limited to these screens.
+- **Unchanged:** app header and navigation, cards (parchment and dark),
+  statistics channels and seals, alerts, dialogs, the tab bar and all
+  behavior.
+- **Not approved:** stone on any other page (for example game details, the
+  game and deck editors, Decks, member deck pages, sign-in and invitations),
+  firelight, fireflies, the window or any other Lounge element. Each needs its
+  own PO decision.
+
+Colors come from the `stone` palette entry described in the
+[theme guidance](../development/frontend-theme.md#stone-wall-backdrop).
 
 ## Exploration: not yet binding
 

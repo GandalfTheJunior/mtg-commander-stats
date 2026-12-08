@@ -196,10 +196,11 @@ legacy light page colour from `index.css`. The tile is the original walnut
 texture stacked on its vertically mirrored copy, so it repeats downwards without
 a seam; each half is at least one large viewport tall and the tile at least as
 wide as the window. `base` shows until the texture has loaded. The styles are
-global only while the page is mounted. An empty `data-wood-backdrop` marker lets
-the app shell's root drop its own `background.default` through a
-`:has([data-wood-backdrop])` rule; the header and navigation keep their opaque
-`background.paper`. Do not reuse `wood` on other pages without a PO decision.
+global only while the page is mounted. An empty `data-page-backdrop` marker
+(here with `data-wood-backdrop`) lets the app shell's root drop its own
+`background.default` through a `:has([data-page-backdrop])` rule; the header and
+navigation keep their opaque felt. Do not reuse `wood` on other pages without a
+PO decision.
 
 The editor's headings and hints now sit on flat parchment sheets (see
 [Parchment surface](#parchment-surface)). Focus outlines that sit
@@ -211,6 +212,69 @@ formula over every pixel of the decoded texture with the glaze applied
 | --- | ---: |
 | `text.primary` (status text) | 9.29 / 15.93:1 |
 | Focus outline `interaction.focus` | 5.86 / 10.04:1 |
+
+## Stone wall backdrop
+
+`palette.stone` holds the stone wall behind the Dashboard, the Playgroups list
+and every tab of a playgroup's page only (#421, see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-stone-wall-backdrop-on-the-dashboard-playgroups-and-group-pages)).
+`tones` colour the stone faces in turn; `joint` fills the mortar (and is the
+document colour until the wall is painted) and `jointLine` outlines it; `sheen`
+and `shade` light each face from the upper left; `facet` and `crack` draw the
+chipped planes; `rim` and `edgeLight` give the warm resting light on the edges;
+`shadow` and `edgeShadow` the shadows cast to the upper left. `glaze` (44% of the
+page colour) darkens the whole wall evenly and was chosen for the contrast table
+below.
+
+`stoneWallTile` (`frontend/src/shared/ui/stoneWall.ts`) draws the experiment's
+masonry from these tokens as one SVG tile, 1600 × 4780 units: the Lounge's 24
+courses, 156 blocks and 16 raised accents, built once with no randomness. The
+courses start at the top of the tile and end exactly at its bottom, and the first
+and last course are drawn again across the opposite edges so their cast shadows
+continue over the seam; the tile therefore repeats downwards without a visible
+seam. The firelight's edge and shadow opacities are fixed at their resting values
+(`--card-fire` 0.3 in the experiment). `StoneBackdrop`
+(`frontend/src/shared/ui/`) sets the document (`:root`) background to the glaze
+over the tile as an SVG data URL (about 140 KB, generated once per theme),
+`max(100vw, 760px)` wide, centred and repeated downwards, so the wall scrolls with
+the page and fills Safari's bar and overscroll areas like the wood. It marks the
+page with `data-page-backdrop` and `data-stone-backdrop`. `Dashboard`,
+`GroupManager` and `GroupPage` (all tabs) mount it. Do not reuse `stone` on other pages
+without a PO decision.
+
+Content keeps the regular dark-theme tokens. Measured with the WCAG formula over
+every pixel of the rendered page background in Chromium with all content hidden,
+at 320, 375 and 1280px, each across more than one full tile height (lightest
+relative luminance 0.0729 on the warm raised edges, darkest 0.0105 in the
+joints):
+
+| Token on stone | Ratio (lightest / darkest stone) |
+| --- | ---: |
+| `text.primary` (headings, body and status text) | 7.24 / 14.71:1 |
+| `text.secondary` (helper text) | 4.76 / 9.67:1 |
+| `secondary` (gold text buttons, tab labels and indicator) and focus outline `interaction.focus` | 4.56 / 9.27:1 |
+| `success.main` text | 4.94 / 10.03:1 |
+| `error.main` text | 5.03 / 10.22:1 |
+| `interaction.border` (icon-button boundary) | 3.09 / 6.27:1 |
+| Contained primary button border `primary.light` | 3.15 / 6.39:1 |
+| `primary.light` as text (default text buttons) | 3.15 / 6.39:1, below AA |
+| `parchment.surface` (card against the wall) | 5.71 / 11.60:1 |
+| `background.paper` (dark card against the wall) | 1.78 / 1.14:1 |
+
+The dark `background.paper` cards (statistics teasers and the "Statistik im
+Fokus" card) are told apart from the wall by their flat fill against the
+textured masonry, as they were from the plain page (1.17:1 before); their titles
+and chevrons, not their edges, identify them as controls. A contained primary
+button's fill alone does not separate it from the stone (1.20 / 2.43:1, 2.49:1 on
+the plain page); its lighter border does. As text, `primary.light` fails AA on the
+lit stone, so text buttons directly on the wall use `color="secondary"`: the
+retry actions "Playgroups aktualisieren", "Gruppe erneut laden" and "Refresh
+games" in the error states. Default primary text buttons stay fine inside
+dialogs, alerts and on parchment. On the Members tab, the outline of the
+member filter's toggle group uses the decorative `divider` colour (MUI default,
+not themed): 2.19:1 on the plain page and 1.05 / 2.13:1 on the stone, so it can
+fade over a lit stone edge. The labels and the selected fill identify the
+filter; the outline was already below 3:1 before and is unchanged here.
 
 ## Maple inlay text
 
