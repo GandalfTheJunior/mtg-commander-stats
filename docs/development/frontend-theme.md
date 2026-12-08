@@ -73,11 +73,24 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 
 ## Parchment surface
 
-`palette.parchment` holds the light parchment palette approved for the game
-editor's player cards (#382), flat date/outcome sheets (#418), and the
-2026-12-08 extension to the editor header and hints. See the
-[card rules](../product/visual-design-guidelines.md#approved-parchment-player-cards-in-the-game-editor)
+`palette.parchment` holds the light parchment sheet approved for the game
+editor's player cards (#382), playgroup, game and deck list cards (#415), flat
+date/outcome sheets (#418), and the 2026-12-08 extension to the editor header
+and hints. See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
 and [sheet rules](../product/visual-design-guidelines.md#approved-parchment-sheets-in-the-game-editor).
+For cards, use the shared `ParchmentCard` (`frontend/src/shared/ui/`) rather
+than rebuilding the sheet: it paints grain, torn edge and, with `barrel`, the rolled
+edge, and provides `parchmentTheme` to its content. `parchmentSx.ts` holds
+`BARREL_INSET`, the left padding that keeps content clear of the roll, and
+`parchmentPress`, the hover/press feedback of a clickable area on the sheet.
+`wash` and `washPressed` are translucent ink overlays (6% and 10%) for that
+feedback, so the grain stays visible; the opaque `hover`/`pressed` tones remain
+for small controls such as the grip. Dialogs and other page-level surfaces
+opened from a sheet must render with `appTheme` again (as `FullCardView` does),
+because React context reaches portaled content. On the sheet, `interaction.primaryHover` maps to the
+darker `burgundyHover`, so a contained primary button visibly reacts to hover.
+Artwork slots use `interaction.border` (4.25:1 on the grain) rather than
+`divider` (`rim`, 2.40:1), which is too weak for a control boundary.
 Its `edge`/`rim` colors paint the torn border, `surface` sits behind the grain
 image. Content on the sheet is wrapped in a nested `ThemeProvider` with
 `parchmentTheme`, which maps the same semantic paths (`text.*`, `primary`,
@@ -106,6 +119,19 @@ The following player-card values use the WCAG formula against the darkest grain 
 | Focus outline on a focused menu item (`action.focus`, `#D3AD66`) | 5.55:1 |
 | Control border `interaction.border` | 4.25 / 3.52:1 |
 | Cream on contained accent button | 8.60:1 |
+| Cream on hovered contained primary button (`burgundyHover`, #415) | 10.88:1 |
+
+Under the hover and press washes (#415) the darkest grain tone becomes
+`#D3B273` and `#CCAC6F`:
+
+| Token on the washed grain | Hover / pressed |
+| --- | ---: |
+| Ink `text.primary` | 7.79 / 7.28:1 |
+| Secondary ink `text.secondary` | 5.43 / 5.07:1 |
+| Accent `secondary.main` | 5.02 / 4.68:1 |
+| Burgundy `primary.main` | 4.95 / 4.62:1 |
+| Focus outline | 5.80 / 5.41:1 |
+| Control border `interaction.border` | 3.84 / 3.59:1 |
 
 ### Flat date/outcome sheets
 

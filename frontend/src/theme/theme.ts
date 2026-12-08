@@ -51,9 +51,11 @@ declare module '@mui/material/Typography' {
 }
 
 /**
- * Light parchment foreground surface, approved for the game editor's player cards (#382)
- * and flat date/outcome sheets (#418).
- * `edge`/`rim` paint the torn border behind the grain; the remaining entries feed `parchmentTheme`.
+ * Light parchment foreground surface, approved for the game editor's player cards (#382),
+ * flat sheets (#418), and playgroup, game and deck list cards (#415).
+ * `edge`/`rim` paint the torn border behind the grain; `wash`/`washPressed` are translucent
+ * ink overlays for hover and press that keep the grain visible. The remaining entries
+ * feed `parchmentTheme`.
  */
 export type Parchment = {
   surface: string
@@ -66,11 +68,14 @@ export type Parchment = {
   accentHover: string
   accentPressed: string
   burgundy: string
+  burgundyHover: string
   error: string
   border: string
   focus: string
   hover: string
   pressed: string
+  wash: string
+  washPressed: string
   disabled: string
   disabledBackground: string
 }
@@ -86,11 +91,14 @@ const parchment: Parchment = {
   accentHover: '#6B4719',
   accentPressed: '#4A2E10',
   burgundy: '#6E2C40',
+  burgundyHover: '#561F31',
   error: '#7E1B17',
   border: '#6E4B2A',
   focus: '#582C1C',
   hover: '#E0BD78',
   pressed: '#D3AD66',
+  wash: 'rgb(46 32 20 / 0.06)',
+  washPressed: 'rgb(46 32 20 / 0.1)',
   disabled: '#5F4E3A',
   disabledBackground: '#E6C98A',
 }
@@ -487,7 +495,8 @@ export const parchmentTheme = createTheme(appTheme, {
       focus: parchment.focus,
       hover: parchment.hover,
       pressed: parchment.pressed,
-      primaryHover: parchment.burgundy,
+      // A darker burgundy, so a contained primary button visibly reacts to hover on the light sheet (#415).
+      primaryHover: parchment.burgundyHover,
     },
   },
 })

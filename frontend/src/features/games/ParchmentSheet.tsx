@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import Box from '@mui/material/Box'
 import { ThemeProvider } from '@mui/material/styles'
 import { parchmentTheme } from '../../theme/theme'
-import paperGrain from './parchment/paper-grain.webp'
+import paperGrain from '../../shared/ui/parchment/paper-grain.webp'
 import paperCreases from './parchment/paper-creases.svg'
 
 // Fixed-depth nicks preserve the edge detail on both short and tall sheets.

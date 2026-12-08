@@ -47,6 +47,13 @@ for (const width of [320, 390, 1280]) {
     expect(plusBox.height).toBeGreaterThanOrEqual(44)
     await plus.focus()
     expect(await plus.evaluate(element => getComputedStyle(element).outlineStyle)).toBe('solid')
+    // #415: the contained "Spiel erfassen" button on parchment visibly reacts to hover.
+    const record = cards.first().getByRole('link')
+    const fill = () => record.evaluate(element => getComputedStyle(element).backgroundColor)
+    const idleFill = await fill()
+    await record.hover()
+    await expect.poll(fill).not.toBe(idleFill)
+    await page.mouse.move(0, 0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     expect([...new Set(calls)]).toEqual(['/api/me', '/api/groups'])
     await page.screenshot({ path: info.outputPath(`dashboard-${width}.png`), fullPage: true })
