@@ -1,15 +1,12 @@
-import { useId, useRef, type RefObject } from 'react'
-import { Box, ButtonBase, CardActionArea, Stack, Typography } from '@mui/material'
+import { useId, useRef, type ReactNode, type RefObject } from 'react'
+import { Box, ButtonBase, CardActionArea, Typography } from '@mui/material'
 import type { Deck, SavedCommander, SavedCompanion } from './api'
 import type { MemberDeck } from '../games/api'
-import type { ArtworkSlot } from './ArtworkGallery'
-import { CommanderArtwork } from '../../shared/ui/CommanderArtwork'
 import { ParchmentCard } from '../../shared/ui/ParchmentCard'
 import { FullCardView } from './FullCardView'
 import { ManaBoxLink } from './ManaBoxLink'
 import { ManaSymbols } from './ManaSymbols'
 
-const focusRing = { '&:focus-visible, &.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2, zIndex: 3 } }
 // Artwork slots on parchment (#415): a control-strength border, a hover outline and a distinct, darker press.
 const artSlot = { border: '1px solid', borderColor: 'interaction.border', '&:hover': { outline: '2px solid', outlineColor: 'secondary.main' },
   '&:active': { outline: '3px solid', outlineColor: 'secondary.dark', filter: 'brightness(0.82)' } }
@@ -24,19 +21,18 @@ export function PencilBadge({ size = 28 }: { size?: number }) {
   </Box>
 }
 
-function ArtButton({ card, label, onClick, sx }: {
-  card: SavedCommander | SavedCompanion; label: string; onClick: (trigger: HTMLButtonElement) => void; sx: object
-}) {
-  return <ButtonBase aria-label={label} aria-haspopup="dialog" title={card.artist ? `Illustration: ${card.artist}` : undefined}
-    onClick={event => onClick(event.currentTarget)}
-    sx={{ position: 'absolute', overflow: 'hidden', borderRadius: 1, boxSizing: 'border-box',
-      bgcolor: 'background.raised', boxShadow: 2, ...artSlot, ...focusRing, ...sx }}>
-    <CommanderArtwork key={JSON.stringify([card.artCropUrl, card.illustrationId, card.artworkFaceIndex])} commander={card} compact />
-    <PencilBadge size={24} />
+/** The deck card's single artwork-gallery trigger (#431): a 44px target at the top right of the artwork cluster. */
+function PencilButton({ deckName, onClick }: { deckName: string; onClick: (trigger: HTMLButtonElement) => void }) {
+  return <ButtonBase aria-label={`Artwork ändern: ${deckName}`} aria-haspopup="dialog" onClick={event => onClick(event.currentTarget)}
+    sx={{ position: 'absolute', top: 0, right: 0, width: 44, height: 44, zIndex: 4, borderRadius: 1,
+      '&:hover > span': { outline: '2px solid', outlineColor: 'secondary.main' },
+      '&:active > span': { outline: '3px solid', outlineColor: 'secondary.dark', filter: 'brightness(0.82)' },
+      '&:focus-visible, &.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
+    <PencilBadge />
   </ButtonBase>
 }
 
-/** Read-only artwork slot (#199): opens the shared #222 full-card viewer, never the artwork gallery. */
+/** Artwork slot (#199, #431): opens the shared #222 full-card viewer, never the artwork gallery. */
 function ViewerArt({ card, label, preloadTarget, sx }: {
   card: SavedCommander | SavedCompanion; label: string; preloadTarget: RefObject<HTMLDivElement | null>; sx: object
 }) {
@@ -51,14 +47,15 @@ function ViewerArt({ card, label, preloadTarget, sx }: {
 
 type EditableProps = {
   deck: Deck; readOnly?: false; onOpen: () => void
-  onOpenArtwork?: (deck: Deck, slot: ArtworkSlot, trigger: HTMLButtonElement) => void
+  onOpenArtwork?: (deck: Deck, trigger: HTMLButtonElement) => void
 }
 /** Group-scoped member view (#199): artwork opens the shared viewer, the ManaBox icon is the only other target. */
 type ReadOnlyProps = { deck: MemberDeck; readOnly: true; onOpen?: never; onOpenArtwork?: never }
 
 /**
- * Compact personal deck card (#201). Commander names are prominent and the deck name quieter. Each artwork,
- * each "Karte anzeigen" control, the ManaBox link and the text region (editor) are independent, non-nested targets.
+ * Compact personal deck card (#201). Commander names are prominent and the deck name quieter. Each artwork (full-card
+ * view), the single pencil (artwork gallery, #431), the ManaBox link and the text region (editor) are independent,
+ * non-nested targets.
  * Both variants are compact parchment sheets without the rolled edge (#415).
  */
 export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
@@ -70,17 +67,19 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
   // Reserve stable dimensions so image loads cannot shift the card layout.
   const width = paired ? (companion ? 140 : 116) : 112
   const height = paired ? 92 : 84
-  const viewers = [...deck.commanders, ...(companion ? [companion] : [])]
   const commanderSlot = (index: number) => paired ? { top: 0, left: index === 0 ? 0 : width / 2 + 2, width: width / 2 - 2, height }
     : { top: 0, left: 0, width: companion ? 96 : width, height: companion ? 72 : height }
   const companionSlot = { bottom: 0, right: 0, width: 48, height: 48, zIndex: 2, boxShadow: 3 }
+  const artworks = (pencil?: ReactNode) => <Box ref={cluster} role="group" aria-label="Gespeicherte Kartenillustrationen"
+    sx={{ position: 'relative', width, height: height + (companion ? 12 : 0) }}>
+    {deck.commanders.map((commander, index) => <ViewerArt key={commander.position} card={commander} preloadTarget={cluster}
+      label={`Karte anzeigen: ${commander.name}`} sx={commanderSlot(index)} />)}
+    {companion && <ViewerArt card={companion} preloadTarget={cluster} label={`Companion anzeigen: ${companion.name}`} sx={companionSlot} />}
+    {pencil}
+  </Box>
   if (props.readOnly) return <ParchmentCard component="li">
     <Box sx={{ display: 'grid', gridTemplateColumns: `${width}px minmax(0, 1fr)`, gap: 1.5, p: 1.5, alignItems: 'start' }}>
-      <Box ref={cluster} role="group" aria-label="Gespeicherte Kartenillustrationen" sx={{ position: 'relative', width, height: height + (companion ? 12 : 0) }}>
-        {deck.commanders.map((commander, index) => <ViewerArt key={commander.position} card={commander} preloadTarget={cluster}
-          label={`Karte anzeigen: ${commander.name}`} sx={commanderSlot(index)} />)}
-        {companion && <ViewerArt card={companion} preloadTarget={cluster} label={`Companion anzeigen: ${companion.name}`} sx={companionSlot} />}
-      </Box>
+      {artworks()}
       <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         <Typography component="h3" variant="h6" sx={{ fontSize: '1.0625rem', lineHeight: 1.3 }}>
           {deck.commanders.map(commander => <Box key={commander.position} component="span" sx={{ display: 'block' }}>{commander.name}</Box>)}
@@ -101,19 +100,7 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
   const { onOpen, onOpenArtwork, deck: editable } = props
   return <ParchmentCard component="li">
     <Box sx={{ display: 'grid', gridTemplateColumns: `${width}px minmax(0, 1fr)`, gap: 1.5, p: 1.5, alignItems: 'start' }}>
-      <Stack sx={{ gap: 1, minWidth: 0 }}>
-        <Box ref={cluster} sx={{ position: 'relative', width, height: height + (companion ? 12 : 0) }}>
-          {deck.commanders.map((commander, index) => <ArtButton key={commander.position} card={commander}
-            label={`Artwork für ${commander.name} ändern`} onClick={trigger => onOpenArtwork?.(editable, { kind: 'commander', card: commander }, trigger)}
-            sx={commanderSlot(index)} />)}
-          {companion && <ArtButton card={companion} label={`Artwork für Companion ${companion.name} ändern`}
-            onClick={trigger => onOpenArtwork?.(editable, { kind: 'companion', card: companion }, trigger)}
-            sx={companionSlot} />}
-        </Box>
-        <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${viewers.length}, minmax(0, 1fr))`, gap: 0.5 }}>
-          {viewers.map((card, index) => <FullCardView key={index} card={card} preloadTarget={cluster} eye={viewers.length === 1 ? 'labelled' : 'icon'} />)}
-        </Box>
-      </Stack>
+      {artworks(<PencilButton deckName={deck.name} onClick={trigger => onOpenArtwork?.(editable, trigger)} />)}
       <Box sx={{ position: 'relative', isolation: 'isolate', pointerEvents: 'none', minWidth: 0, pr: 3, overflowWrap: 'anywhere' }}>
         <CardActionArea disableRipple onClick={onOpen} aria-label={`${deck.name} bearbeiten`} aria-describedby={`${id}-description`}
           sx={{ position: 'static', pointerEvents: 'auto', display: 'block', textAlign: 'left', color: 'text.primary', borderRadius: 1,

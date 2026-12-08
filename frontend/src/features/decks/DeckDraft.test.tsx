@@ -110,10 +110,14 @@ test('the collection Companion artwork shortcut writes only the Companion artwor
   const withCompanion: Deck = { ...deck, commanders: [savedCommander('Karn', ['B', 'R'])], colorIdentity: ['B', 'R'], companion: savedCompanion }
   const api = deckApi([withCompanion]); showDeckApp('/decks')
   api.next(artworksPath(savedCompanion.scryfallCardId), () => response([option(903)]))
-  fireEvent.click(await screen.findByRole('button', { name: `Artwork für Companion ${obosh.name} ändern` }))
+  fireEvent.click(await screen.findByRole('button', { name: `Artwork ändern: ${deck.name}` }))
+  const dialog = await screen.findByRole('dialog', { name: `Artworks für ${deck.name} ändern` })
+  fireEvent.click(within(dialog).getByRole('button', { name: new RegExp(`^Companion ${obosh.name}`) }))
   const updated = { ...withCompanion, companion: { ...savedCompanion, scryfallCardId: uid(903), selectionRef: { scryfallCardId: uid(903) }, artCropUrl: option(903).artCropUrl } }
   api.next(`/api/decks/${deck.id}/companion/artwork`, () => response(updated), 'PUT')
   fireEvent.click(await screen.findByRole('button', { name: /Illustration 1 von Artist 903 auswählen/ }))
+  expect(api.writes()).toHaveLength(0)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(api.writes().map(([path]) => path)).toEqual([`/api/decks/${deck.id}/companion/artwork`])
   expect(body(api)).toEqual({ scryfallCardId: uid(903) })

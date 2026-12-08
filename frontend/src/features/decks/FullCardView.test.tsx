@@ -216,17 +216,17 @@ test('only visible artworks preload every safe face, and unmount cancels unfinis
   expect(observers.every(observer => observer.disconnect.mock.calls.length >= 1)).toBe(true)
 })
 
-test('own paired decks retain the gallery action and open each card independently', async () => {
+test('own paired decks keep one gallery action and open each card independently', async () => {
   const onOpen = vi.fn(), onOpenArtwork = vi.fn(), fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
   const second = { ...savedCommander('Partner'), position: 2 }
   render(<SavedDeckCard deck={{ ...deck, commanders: [card, second], companion: { ...savedCommander('Companion'), cardFaces: faces } }}
     onOpen={onOpen} onOpenArtwork={onOpenArtwork} />)
-  fireEvent.click(screen.getByRole('button', { name: `Artwork für ${card.name} ändern` }))
+  fireEvent.click(screen.getByRole('button', { name: `Artwork ändern: ${deck.name}` }))
   expect(onOpenArtwork).toHaveBeenCalledOnce()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  for (const name of [card.name, second.name, 'Companion']) {
-    fireEvent.click(screen.getByRole('button', { name: `Karte anzeigen: ${name}` }))
+  for (const [label, name] of [['Karte anzeigen', card.name], ['Karte anzeigen', second.name], ['Companion anzeigen', 'Companion']]) {
+    fireEvent.click(screen.getByRole('button', { name: `${label}: ${name}` }))
     expect(screen.getByRole('dialog', { name })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Schließen' }))
   }

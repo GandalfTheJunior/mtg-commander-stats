@@ -145,14 +145,15 @@ test.describe('desktop personal deck interaction painting', () => {
 test.describe('desktop secondary deck controls (#415)', () => {
   test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 900 } })
 
-  test('eye, artwork and ManaBox controls show distinct hover and pressed feedback on parchment', async ({ page }) => {
+  test('artwork, pencil and ManaBox controls show distinct hover and pressed feedback on parchment', async ({ page }) => {
     await fixture(page)
     const deck = decks[0]
     await reveal(page, deck)
     const card = editor(page, deck).locator('xpath=ancestor::li[1]')
+    // The artwork's frame and the pencil's visible badge carry the feedback (#431), so read those elements.
     const controls = [
-      card.getByRole('button', { name: 'Karte anzeigen: First Commander', exact: true }),
-      card.getByRole('button', { name: 'Artwork für First Commander ändern', exact: true }),
+      card.getByRole('button', { name: 'Karte anzeigen: First Commander', exact: true }).locator('xpath=../..'),
+      card.getByRole('button', { name: `Artwork ändern: ${deck.name}`, exact: true }).locator('span').first(),
       card.getByRole('link', { name: /ManaBox/ }),
     ]
     // Pixels also change through focus and ripples, so compare the control's own painted styles.
@@ -230,7 +231,7 @@ for (const width of [320, 375, 390]) {
     await expect(popup).toHaveURL(deck.manaBoxUrl)
     await popup.close()
     await expect(page).toHaveURL(/\/decks$/)
-    const artwork = card.getByRole('button', { name: 'Artwork für First Commander ändern', exact: true })
+    const artwork = card.getByRole('button', { name: `Artwork ändern: ${deck.name}`, exact: true })
     await artwork.tap()
     const gallery = page.getByRole('dialog', { name: 'Artwork für First Commander ändern', exact: true })
     await expect(gallery).toBeVisible()
@@ -275,4 +276,38 @@ test('native touch scrolling through and outside the edit region never opens the
     await expectDetailsPainted(page, deck)
   }
   await session.detach()
+})
+
+test('the multi-artwork gallery fits a 320px phone: collapsed sections, one expanded, picking collapses it (#431)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await fixture(page)
+  await page.route('**/api/scryfall/cards/*/artworks*', route => route.fulfill({ json: [1, 2, 3].map(n => ({
+    scryfallCardId: id(900 + n), artworkFaceIndex: null, artCropUrl: `https://cards.scryfall.io/synthetic-${n}.svg`,
+    illustrationId: null, artist: `Artist ${n}`, scryfallUri: null })) }))
+  const deck = decks.find(item => item.name === 'Active pair companion')!
+  await reveal(page, deck)
+  const card = editor(page, deck).locator('xpath=ancestor::li[1]')
+  await expect(card.getByRole('button', { name: /^(Karte|Companion) anzeigen: / })).toHaveCount(3)
+  await expect(card.getByText('Karte anzeigen', { exact: true })).toHaveCount(0)
+  const pencil = card.getByRole('button', { name: `Artwork ändern: ${deck.name}`, exact: true })
+  const pencilBox = (await pencil.boundingBox())!
+  expect(Math.min(pencilBox.width, pencilBox.height)).toBeGreaterThanOrEqual(44)
+  await pencil.tap()
+  const dialog = page.getByRole('dialog', { name: `Artworks für ${deck.name} ändern`, exact: true })
+  await expect(dialog).toBeVisible()
+  const headers = dialog.getByRole('button', { name: /^(Commander|Companion)/ })
+  await expect(headers).toHaveCount(3)
+  for (const header of await headers.all()) await expect(header).toHaveAttribute('aria-expanded', 'false')
+  await headers.nth(1).tap()
+  await expect(headers.nth(1)).toHaveAttribute('aria-expanded', 'true')
+  await expect(dialog.getByRole('button', { name: /Illustration 2 von Artist 2 auswählen/ })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(await dialog.evaluate(element => [...element.querySelectorAll('.MuiDialogContent-root')].every(content => content.scrollWidth <= content.clientWidth))).toBe(true)
+  await dialog.getByRole('button', { name: /Illustration 2 von Artist 2 auswählen/ }).tap()
+  await expect(headers.nth(1)).toHaveAttribute('aria-expanded', 'false')
+  await expect(headers.nth(1)).toHaveAccessibleName('Commander · geändert Second Commander')
+  await dialog.getByRole('button', { name: 'Abbrechen' }).tap()
+  await expect(dialog).toHaveCount(0)
+  await expect(pencil).toBeFocused()
 })
