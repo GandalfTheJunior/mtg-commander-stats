@@ -43,9 +43,9 @@ Preserve the already agreed and implemented [shared visual system](frontend-rede
 the warm dark palette with burgundy and muted gold; readable cream text;
 modern system sans-serif for controls with restrained serif wordmark;
 8px spacing, modest rounding, touch-friendly controls, visible focus and
-semantically distinguishable states. (Scoped exceptions: engraved serif headings
-on the game editor's marble plaques and the embroidered wordmark on the felt app
-header, see below.) Use semantic tokens from
+semantically distinguishable states. (Scoped exception: the embroidered wordmark
+on the felt app header, see below. The former engraved marble headings are
+superseded by the parchment sheets' system sans-serif.) Use semantic tokens from
 `frontend/src/theme/theme.ts` instead of hard-coded new colors. Follow the
 [theme guidance](../development/frontend-theme.md) for component states and
 contrast checks.
@@ -76,7 +76,8 @@ The specific **wood backdrop / parchment foreground** interpretation in the
 is a Playground experiment. This high-level direction approves no material,
 texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
-buttons, the wood backdrop and the marble plaques, each for the game editor only,
+buttons, the wood backdrop and the parchment date/outcome sheets, each for
+the game editor only,
 the felt app header and navigation on every page, and the Mana liquid channels
 of the statistics reports, which adopt presentation only and no material.
 
@@ -114,8 +115,9 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
   behavior is adopted; Lounge lighting and materials remain unapproved.
 - **Not approved:** the mini wax-seal toggle, playground deck-mark tiles,
   serif player names, stone, firelight or any other Lounge material, and
-  parchment on any other surface or screen. Each needs its own PO decision.
-  (The wood backdrop behind this page was approved later, see below.)
+  parchment on surfaces or screens beyond the player cards and the separately
+  approved date/outcome sheets. Each further use needs its own PO decision.
+  (The wood backdrop and date/outcome sheets were approved later, see below.)
 
 Colors come from the `parchment` palette entry and the nested `parchmentTheme`
 described in the [theme guidance](../development/frontend-theme.md#parchment-surface).
@@ -163,9 +165,9 @@ the parchment player cards visibly lie and move on a table.
   replaces the still table first specified in #392. The texture repeats
   downwards as a tile of itself and its vertically mirrored copy, without a
   visible seam.
-- **Unchanged:** app header, parchment cards, wax seals, the dark date/outcome
-  cards, alerts, pickers and drag and drop. Adapting the form cards to the wood
-  is a separate, not yet specified redesign.
+- **Scope of the backdrop change:** app header, player cards, wax seals,
+  alerts, pickers and drag and drop keep their own rules. The date/outcome
+  surfaces were subsequently redesigned as the parchment sheets below.
 - **Material, not illustration:** the PO treats the texture as a surface
   material; it is a deliberate exception to the redesign's exclusion of
   background illustrations, limited to this page.
@@ -176,34 +178,47 @@ the parchment player cards visibly lie and move on a table.
 Colors come from the `wood` palette entry described in the
 [theme guidance](../development/frontend-theme.md#wood-backdrop).
 
-## Approved: marble plaques in the game editor
+## Approved: parchment sheets in the game editor
 
-The PO designed this element from scratch together with the agent and approved
-it for **two sections only**: "Spieldatum" and "Spielausgang" in the game editor
-("Spiel erfassen" / "Spiel bearbeiten"), implemented in
+The PO gave final visual approval on **2026-12-08** for **Spieldatum** and
+**Spielausgang** in the game editor ("Spiel erfassen" / "Spiel bearbeiten"),
+implemented in [PR #418](https://github.com/GandalfTheJunior/mtg-commander-stats/pull/418).
+The flat sheets replace the marble plaques for these two sections only.
+
+- **Material:** the player cards' paper grain and light parchment palette,
+  with uneven torn edges, small creases, stronger yellowing around the rim,
+  and a shallow shadow following the sheet silhouette on the wood table.
+  The sheets have **no rolled left edge**. The reading area stays clear.
+- **Ink:** one dark, rough contour around the date field and the win/draw
+  control, with uneven pressure, tiny dry-fibre gaps and subtle bleed.
+  The divider between win and draw uses the same ink treatment. Original
+  static SVG geometry interprets the PO's references; no stock images are used.
+- **Text and controls:** system sans-serif headings and labels in dark ink;
+  the stone engraving and dark recessed wells are superseded. The selected
+  outcome remains underlined, touch targets remain at least 48px, and native
+  date validation, accessible labels and error descriptions remain intact.
+- **States:** date errors use the parchment error color; disabled controls
+  remain legible. Keyboard focus is a separate dark outline. Forced colors
+  replace decorative frames with system borders and system selection colors.
+- **Scope:** this does not approve parchment or ink frames elsewhere. Player
+  cards retain their existing material and rolled edges.
+
+The [theme guidance](../development/frontend-theme.md#parchment-surface)
+owns palette use and rendered text-contrast measurements for both helper states.
+
+## Superseded: marble plaques in the game editor
+
+The cream-marble plaques with gold veins, concave corners, a stepped double
+frame, engraved serif labels and controls in dark wells were approved in
 [#395](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/395).
-They replace the dark form cards and lie on the wood table.
+They are replaced by the approved parchment sheets in #418 and are no longer
+the game editor's production design.
 
-- **Adopted:** two separate plaques of polished **cream marble with gold veins**
-  (finer taupe veins, soft clouding, sheen from the upper left), with concave
-  corners and a stepped double frame cut into the stone, casting a shadow on
-  the table. Drawn with CSS and SVG noise; no images.
-- **Engraving:** the headings "Spieldatum" and "Spielausgang" and the label
-  "Alternative Siegbedingung" are engraved in a serif (Georgia stack): a dark
-  recess with a lit lower edge. This is a scoped exception to the system
-  sans-serif rule; all controls keep the system sans-serif.
-- **Controls:** date field, outcome toggle and switch sit in dark recessed
-  wells with cream text. The selected outcome is a raised, polished stone key
-  with engraved, underlined text. Focus uses a dark outline on the stone;
-  "Spieldatum unbekannt" uses the engraving colour and date errors dark red.
-- **Rejected during design:** a riveted straight plate, and gold, brass,
-  yellow-gold and bronze (too close to the parchment cards); white and greige
-  marble were not chosen.
-- **Not approved:** marble, plaques or engraved serif text on any other
-  element or screen. Each needs its own PO decision.
-
-Colors come from the `marble` palette entry described in the
-[theme guidance](../development/frontend-theme.md#marble-plaques).
+`MarblePlaque`, `marblePlaqueSx`, their Storybook reference and their tests are
+retained for comparison. They are not used by the production game editor.
+Their palette and historical contrast results remain documented under
+[Marble plaques](../development/frontend-theme.md#marble-plaques).
+Re-adoption on a production surface requires a new PO decision.
 
 ## Approved: felt app header and navigation
 

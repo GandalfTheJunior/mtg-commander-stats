@@ -51,7 +51,8 @@ declare module '@mui/material/Typography' {
 }
 
 /**
- * Light parchment foreground surface (#382), approved only for the game editor's player cards.
+ * Light parchment foreground surface, approved for the game editor's player cards (#382)
+ * and flat date/outcome sheets (#418).
  * `edge`/`rim` paint the torn border behind the grain; the remaining entries feed `parchmentTheme`.
  */
 export type Parchment = {
@@ -152,7 +153,7 @@ const wood: Wood = {
 }
 
 /**
- * Cream marble with gold veins (#395), approved only for the game editor's date and outcome plaques.
+ * Historical cream-marble reference (#395), superseded in the game editor by parchment sheets (#418).
  * `light`/`base`/`shade` shade the stone from the lit upper left; `vein`/`fineVein`/`cloud` draw
  * its pattern; `highlight`/`groove` cut the frame. Controls sit in dark `well`s with `wellText`;
  * `engraving` colours the serif headings, `focus` the focus outline and `error` messages on the stone.
