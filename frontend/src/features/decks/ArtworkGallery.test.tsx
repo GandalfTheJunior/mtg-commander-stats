@@ -22,8 +22,9 @@ const withArt = (base: Deck, position = 1, art: Artwork = option): Deck => ({ ..
 const updated = (position = 1) => withArt(solo, position)
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: Error) => void; const promise = new Promise<T>((ok, fail) => { resolve = ok; reject = fail }); return { promise, resolve, reject } }
 async function open(name = deck.name) {
-  // The fixture deck is archived; its cards live in the collapsed archive section.
-  const archive = await screen.findByRole('button', { name: 'Archivierte Decks' })
+  // The fixture deck is archived; its cards live in the collapsed archive section. The first load renders the whole
+  // app and its deck list, which can exceed the default 1s under parallel CI load (#431 burn-in), so allow 5s here.
+  const archive = await screen.findByRole('button', { name: 'Archivierte Decks' }, { timeout: 5000 })
   if (archive.getAttribute('aria-expanded') === 'false') fireEvent.click(archive)
   const trigger = await screen.findByRole('button', { name: `Artwork ändern: ${name}` })
   fireEvent.click(trigger)
