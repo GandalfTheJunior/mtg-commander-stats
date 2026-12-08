@@ -92,11 +92,6 @@ with sync_playwright() as playwright:
         no_overflow(page)
         page.screenshot(path=str(OUTPUT / f'decks-{width}.png'), full_page=True, animations='disabled')
 
-        page.goto(f'{BASE}/dashboard')
-        expect(page.get_by_role('heading', name='Dashboard', exact=True)).to_be_visible()
-        expect(page.get_by_role('heading', name='Demo deck 2', exact=True)).to_have_count(0)
-        expect(page.get_by_role('link', name='Deck in ManaBox ansehen', exact=False)).to_have_count(0)
-
         page.goto(f'{BASE}/decks/{uid(102)}/edit')
         field = page.get_by_role('textbox', name='ManaBox-Link', exact=True)
         expect(field).to_have_value(f'{URL}-2')
@@ -138,4 +133,4 @@ with sync_playwright() as playwright:
         assert not any('scryfall' in path for path in requests), requests
         context.close()
     browser.close()
-print(f'PASS: owner/detail links, keyboard popup isolation, editor/validation/guards, Dashboard omission and layout at 1280/390/320px. Screenshots: {OUTPUT}')
+print(f'PASS: owner/detail links, keyboard popup isolation, editor/validation/guards and layout at 1280/390/320px. Screenshots: {OUTPUT}')

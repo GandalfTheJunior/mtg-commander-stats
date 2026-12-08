@@ -11,8 +11,8 @@ not force scroll reset. The fixed collection Back link targets `/playgroups`.
 
 | Path | Current behavior |
 | --- | --- |
-| `/dashboard` | Up to three Playgroups, direct group match entry, collection and creation shortcuts; no deck reads |
-| `/playgroups` | Complete collection and creation dialog; `?create=1` opens the dialog and is consumed with replace |
+| `/playgroups` | Signed-in landing page (#433): complete collection, direct group match entry and creation dialog; no deck reads |
+| `/dashboard` | Former Dashboard, removed by #433; redirects to `/playgroups` with history replacement |
 | `/playgroups/:groupId` | Freshly authorized Overview |
 | `/playgroups/:groupId/games` | Games history |
 | `/playgroups/:groupId/statistics` | #197 statistics landing with three fixed teasers |
@@ -33,7 +33,7 @@ only an allowlisted in-app pathname and then authorizes its resource. Group IDs
 and details response IDs are compared case-insensitively as UUIDs; malformed or
 mismatched responses remain hidden and retryable. Former query-tab values are
 discarded, not migrated. The old invitation-code route and manual join form are
-retired. Unknown routes use the safe Dashboard/auth fallback.
+retired. Unknown routes use the safe Playgroups/auth fallback.
 
 Only confirmed identity exposes the signed-in shell. Checking, login rotation,
 pending logout and uncertain recovery hide protected content. Logout advances
@@ -64,7 +64,7 @@ once, so a reload, leaving the view or a later Back/Forward traversal shows no
 panel and a blank form.
 
 The header shows username with only **Abmelden** in its menu. Global destinations
-are Dashboard, Playgroups, Decks. Group main views alone show Overview, Games,
+are Playgroups and Decks (#433). Group main views alone show Overview, Games,
 Statistics, Members. The mobile bottom bar hides on focused editors; desktop
 retains the horizontal row. Public invitation and claim pages provide their own exits.
 ADMIN is strictly decoded in group summaries/rosters. Cross-creator game actions
@@ -314,25 +314,25 @@ was #AA96A1 on #342A31 (4.99:1). The focused field's 2px gold outline (#DBB977)
 measures 8.13:1 against the card. The editor scopes native-select disabled/focus
 styles so legacy pale backgrounds do not override the themed fields.
 
-## Dashboard and group entry
+## Playgroups landing and group entry
 
-`Dashboard.tsx` reads only `listGroups` within the confirmed session. Loading,
-empty and failure are distinct; failures offer retry. Requests abort on route
-retirement and ignore late results, including 401s. Current 401s use App's
-session-expiration callback. Every mount fetches the groups afresh.
+Signed-in users land on `/playgroups` (#433), which replaced the former
+Dashboard (#191). `GroupManager.tsx` reads only `listGroups` within the
+confirmed session. Loading, empty and failure are distinct; failures offer retry.
+Requests abort on route retirement and ignore late results, including 401s.
+Current 401s use App's session-expiration callback. Every mount fetches the
+groups afresh. Development builds also render the dev-only phone QR code below
+the list.
 
-The first three API entries retain backend order. A small right-aligned collection
-link appears only for four or more groups. Cards show group name, Overview and a
-separate sibling link to `/playgroups/:groupId/games/new`. The contextual + below
-cards or the approved empty message opens `/playgroups?create=1`; GroupManager
-opens its existing creation dialog and consumes the flag with history replacement.
-Dashboard has no deck reads, role metadata, invitation controls or Playground link.
-Personal decks and artwork remain in Meine Decks. The shared theme supplies
-surfaces, interaction states and focus; no new dependencies are needed.
+All API entries retain backend order. Cards show group name, Overview and a
+separate sibling `contained` link to `/playgroups/:groupId/games/new`. The **+**
+on the heading row opens the creation dialog. The former Dashboard-only
+`?create=1` entry flag is retired; a leftover flag is ignored. The list has no
+deck reads, role metadata, invitation controls or Playground link. Personal decks
+and artwork remain in Meine Decks.
 
-Dashboard and Playgroups group buttons navigate directly to
-`/playgroups/:groupId`. The former single-use Dashboard group-entry handshake is
-removed; neither a stale summary role nor history state can authorize a group.
+Playgroups group buttons navigate directly to `/playgroups/:groupId`. The former
+single-use Dashboard group-entry handshake is removed; neither a stale summary role nor history state can authorize a group.
 Every group route mount first calls `GET /api/groups/{groupId}`. The list URL never
 contains an opened group's details. Creation uses the existing collection dialog and
 opens the acknowledged group Overview; opening or reopening a group always loads fresh
@@ -477,7 +477,7 @@ and name even if gameplay fields have become permanently locked. No ambiguous
 write is automatically repeated.
 
 `SavedDeckCard` shows an independent compact `ManaBoxLink` icon beside the deck name in
-Meine Decks, including used/archived decks; Dashboard has no deck cards. The anchor is a
+Meine Decks, including used/archived decks; the Playgroups list has no deck cards. The anchor is a
 positioned sibling above the stretched editor target, never inside it or the artwork/gallery
 triggers. The dedicated
 game details view uses only each participant's freshly authorized optional link,
@@ -495,7 +495,7 @@ provider calls, polling, imports, previews or new dependencies are introduced.
 Game history, recording/editing, selection and statistics do not gain actions.
 
 With Vite running, `python tools/ui/verify-manabox.py` checks the owner actions,
-Dashboard omission, keyboard/new-tab isolation, editor guards and mixed-link
+keyboard/new-tab isolation, editor guards and mixed-link
 game details at 1280, 390 and 320px using intercepted synthetic API responses.
 It saves screenshots under `/tmp/mtg-manabox-screenshots` by default;
 `MTG_UI_URL`, `CHROMIUM_PATH` and `MTG_SCREENSHOTS` override the server,
@@ -506,8 +506,8 @@ it does not establish live-backend, physical-device or screen-reader acceptance.
 
 ### Saved deck artwork and Meine Decks (#201)
 
-`DeckManager.tsx` renders Meine Decks with compact `SavedDeckCard`s; Dashboard has no deck
-cards (#191). A card reserves a fixed artwork cluster on the left: one Commander image, two
+`DeckManager.tsx` renders Meine Decks with compact `SavedDeckCard`s; no other destination
+shows deck cards. A card reserves a fixed artwork cluster on the left: one Commander image, two
 equal side-by-side images, and a smaller offset Companion image. Each image is its own gallery
 trigger with a pencil marker, each card has its own **Karte anzeigen** eye control for the
 shared read-only `FullCardView`, and the remaining text column is one stretched editor
@@ -609,15 +609,15 @@ See the official [Declarative Mode installation](https://reactrouter.com/start/d
 
 Vite's current default SPA behavior serves entry HTML for direct non-root routes
 in both `npm run dev` and `npm run preview` (after `npm run build`). Verify by
-opening/reloading `/dashboard`, `/playgroups`, `/decks`, `/decks/new` and
+opening/reloading `/playgroups`, `/decks`, `/decks/new` and
 `/decks/:deckId/edit` and each canonical group/game route in the table above directly. A future
 production host must rewrite non-file SPA paths to `index.html`, while retaining
 real static-file and `/api` handling. Hosting configuration is a separate deployment
 concern; this issue adds no rewrites or backend routes.
 
-`Dashboard.test.tsx` covers cards/order, independent loading/retry, fresh authorized
-entry, stable group authorization, manager-write freshness, and session/late-request
-fencing. `DeckEditor.test.tsx` and `DeckLifecycle.test.tsx` cover stable routes, trusted and
+`GroupManager.test.tsx` covers the collection, loading/retry and creation;
+`AppRouting.test.tsx` covers fresh authorized group entry, the Playgroups landing,
+the `/dashboard` redirect and session/late-request fencing. `DeckEditor.test.tsx` and `DeckLifecycle.test.tsx` cover stable routes, trusted and
 fallback return, dirty/clean/POP exits, beforeunload, WUBRG subsets, all lifecycle
 states, denial/conflict/ambiguous writes and session retirement.
 `AppRouting.test.tsx` exercises actual BrowserRouter history, direct URLs, checking,

@@ -13,37 +13,33 @@ This is a navigation and presentation redesign **over existing business features
 
 ## Navigation and app shell
 
-- After sign-in, land on **Dashboard**. On phones show the global bottom navigation **Dashboard | Playgroups | Decks**, with account/logout reachable from the top right. Do not imply profile editing exists.
+- After sign-in, land on **Playgroups** ([#433](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/433)). On phones show the global bottom navigation **Playgroups | Decks**, with account/logout reachable from the top right. Do not imply profile editing exists.
 - **Playgroups** is the destination for browsing groups and the existing create-group and join-by-code flows. Tapping a group opens it directly. **Decks** opens the full personal deck-management area.
 - Give screens and details clear back navigation and sensible browser history behavior. Adapt the same hierarchy for larger viewports; no separate desktop application.
-- Keep the phone layout vertically scrollable without nested dashboard/deck-list scrolling. Full-screen focused forms (game capture and deck create/edit) may temporarily hide the global bottom navigation, but must preserve clear back/cancel behavior.
+- Keep the phone layout vertically scrollable without nested playgroup-list/deck-list scrolling. Full-screen focused forms (game capture and deck create/edit) may temporarily hide the global bottom navigation, but must preserve clear back/cancel behavior.
 - Retire old protected state and stale requests on session/identity changes and loss of group membership; do not show stale invitation codes, game or deck information during access recovery.
 
-## Dashboard
+## Landing on Playgroups (#433)
 
-### Playgroups entry and match recording (#191)
+The former Dashboard (#191) showed only the first three playgroups of the same
+list that the Playgroups destination shows completely, so the PO removed it in
+[#433](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/433):
 
-- Show **Meine Playgroups** directly below the Dashboard heading at ordinary
-  spacing. There is no visible reserved design area or decorative content.
-- Render the first three groups in the existing API order (alphabetical name,
-  deterministic ID tie-break). Each compact card shows only the group name,
-  its Overview action and a separate **Spiel erfassen** action. The latter opens
-  the existing group-scoped editor directly, without a group picker or personal
-  deck requirement. Interactive targets are siblings.
-- Show the small right-aligned **Alle Playgroups anzeigen** shortcut on the
-  section heading row only for four or more groups. It opens `/playgroups`, the
-  same complete collection as global navigation, without expanding Dashboard.
-- A compact, left-aligned accessible **+** below the cards opens the existing
-  Playgroup creation dialog via `/playgroups?create=1`. The collection consumes
-  this entry flag with history replacement; reload does not reopen the dialog.
-- Only a successful empty list shows **Du bist noch keiner Playgroup beigetreten.
-  Erstelle eine eigene Playgroup oder öffne einen Einladungslink.** with the +
-  immediately below. Loading and failure have distinct feedback and retry.
-- Dashboard has no personal decks, deck requests, join button, invitation-code
-  input, group roles or artwork. Personal deck browsing and creation remain in
-  the global Decks destination. Link-only invitation acceptance belongs to #200.
-- Future atmosphere or statistics above Meine Playgroups require a separate
-  approved design issue; no placeholder or extra spacer reserves that space.
+- Signed-in users land on **Playgroups** (`/playgroups`), which keeps its
+  complete collection, its own **+** for the creation dialog, and empty,
+  loading and error states with retry.
+- Each playgroup card shows the group name with its Overview action and a
+  separate **Spiel erfassen** action, rendered as the `contained` button. It
+  opens the existing group-scoped editor directly, without a group picker or
+  personal deck requirement. Interactive targets are siblings.
+- The former `/dashboard` URL redirects to `/playgroups` with history
+  replacement, so bookmarks and preserved destinations keep working.
+- Personal deck browsing and creation remain in the global Decks destination.
+  Link-only invitation acceptance belongs to #200.
+- A dedicated start page with cross-group content (for example statistics or
+  atmosphere) requires a separate approved design issue. Opening a single
+  playgroup directly for users with exactly one membership is tracked
+  separately as a draft (#434).
 
 ## Opened playgroup
 
@@ -145,15 +141,15 @@ manual-text, WUBRG-selector draft of this section. In summary:
 - Prefer an **8 px spacing system**, gently rounded cards (roughly 12–16 px), understated borders, and touch targets at least approximately **44–48 px** high.
 - Reserve gold for selected navigation, key accents and restrained winner cues; it must not be the sole way of conveying state. Strong text/surface and primary-button contrast is mandatory. Validate all interactive, focus, disabled, error and WUBRG states against applicable accessibility contrast requirements before accepting final values. Decorative dividers alone are not focus or control outlines.
 - Use the centralized **Material UI** theme and product-specific components when truly shared (e.g. DeckCard, PlaygroupCard, StatisticsCard, ManaColorPicker). Follow [ADR 0003](../architecture/adr/0003-defer-ui-framework-until-after-mvp.md): introduce Material UI **after verified MVP completion**, and migrate incrementally. Do not wrap every MUI primitive without need.
-- Prefer native-feeling transitions only when functional and motion-safe. This redesign milestone does not include animated rain/fire, individualized room themes, background illustrations or gratuitous animation libraries. Exception: the PO approved the static walnut wood *material* as the game editor's page backdrop (#392, see the [visual design guidelines](visual-design-guidelines.md#approved-wood-table-backdrop-in-the-game-editor)); it is not an illustration and does not extend to other pages. On the same basis the PO approved the static stone wall *material* from the Lounge experiment as the page backdrop of the Dashboard, the Playgroups list and every tab of a playgroup's page ([#421](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/421), see the [visual design guidelines](visual-design-guidelines.md#approved-stone-wall-backdrop-on-the-dashboard-playgroups-and-group-pages)); it does not extend to other pages. The [long-term playgroup personalization idea](#future-exploration-playgroup-identity-and-personalization) does not change that current scope.
+- Prefer native-feeling transitions only when functional and motion-safe. This redesign milestone does not include animated rain/fire, individualized room themes, background illustrations or gratuitous animation libraries. Exception: the PO approved the static walnut wood *material* as the game editor's page backdrop (#392, see the [visual design guidelines](visual-design-guidelines.md#approved-wood-table-backdrop-in-the-game-editor)); it is not an illustration and does not extend to other pages. On the same basis the PO approved the static stone wall *material* from the Lounge experiment as the page backdrop of the Playgroups list and every tab of a playgroup's page ([#421](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/421), see the [visual design guidelines](visual-design-guidelines.md#approved-stone-wall-backdrop-on-the-playgroups-and-group-pages)); it does not extend to other pages. The [long-term playgroup personalization idea](#future-exploration-playgroup-identity-and-personalization) does not change that current scope.
 
 ## Acceptance and regression scenarios
 
 For each independently authorized implementation slice, exercise relevant cases and keep existing checks green:
 
-- 320 px and wider phone layouts, keyboard-only and screen-reader navigation, visible focus, legible WUBRG colors, responsive desktop, long/duplicate names, many decks and games, and no unwanted horizontal/nested dashboard scrolling.
-- Zero/one/three/more-than-three groups; Overview and match actions select the correct group; the collection shortcut is visible only above three; contextual creation and link-only invitations remain accessible.
-- Dashboard shows only up to three Playgroups. The Decks destination owns personal browsing and creation, including archived decks and its zero-deck state.
+- 320 px and wider phone layouts, keyboard-only and screen-reader navigation, visible focus, legible WUBRG colors, responsive desktop, long/duplicate names, many decks and games, and no unwanted horizontal/nested list scrolling.
+- Zero/one/many groups; Overview and match actions select the correct group; creation and link-only invitations remain accessible.
+- Playgroups shows the complete collection. The Decks destination owns personal browsing and creation, including archived decks and its zero-deck state.
 - Deck creation and editing: WUBRG and colorless, saved/unsaved forms, never-used vs ever-used locks, rename on archived deck, valid deletion/archival confirmations and correct handling of conflicts.
 - Game capture: untouched initial four slots, 2/3/4/6 participants, partial slot invalid, duplicate member ineligible, missing/deck-loading states, win with participating winner, draw without winner, unsaved changes, and no duplicate write.
 - Game history/details: server newest-first, recorded-vs-played timestamp labeling, historical former members/archived decks, owner/creator vs read-only member authorization, and confirmed destructive operations.
@@ -167,7 +163,7 @@ Relevant test levels and exact commands follow [testing guidance](../development
 
 1. **Material UI foundation and semantic theme**: dependencies, token definitions, typography, shared interaction states.
 2. **Responsive app shell/navigation**: session-aware state, bottom nav, account control, back/history behavior.
-3. **Dashboard (#191)**: up to three group cards, distinct Overview/match entry, conditional collection shortcut and contextual creation.
+3. **Dashboard (#191)**: up to three group cards, distinct Overview/match entry, conditional collection shortcut and contextual creation. Retired by #433; signed-in users land on Playgroups.
 4. **Deck create/edit**: full-screen editor, ManaColorPicker, lifecycle menus/confirmation.
 5. **Playgroup navigation and members**: Spiele/Statistiken/Mitglieder and single-use invitation sharing.
 6. **Game history and details**: history cards, dedicated details and authorized overflow actions.
@@ -198,6 +194,6 @@ between approved identity and future experiments.
 
 ## Non-goals and remaining implementation-time refinements
 
-**Not in scope:** seasons or season leaderboards, live Commander Companion, life tracking, multi-device sync, online invitations beyond the existing join code, favorites, new sorting/filter systems beyond the agreed dashboard alphabetical view, advanced analytics, player profiles, external card databases, new backend fields solely for presentation, PWA/offline or native app packaging, deployment/hosting, and ornamental animation.
+**Not in scope:** seasons or season leaderboards, live Commander Companion, life tracking, multi-device sync, online invitations beyond the existing join code, favorites, new sorting/filter systems beyond the agreed alphabetical playgroup list, advanced analytics, player profiles, external card databases, new backend fields solely for presentation, PWA/offline or native app packaging, deployment/hosting, and ornamental animation.
 
 **Still to refine in implementation issues:** exact accessible semantic colors for all states, exact typography/font availability, empty/error microcopy, group-card order based on current API behavior, responsive breakpoints, browser-history details and small component interactions. None of these permits silently changing an existing domain rule or expanding the approved scope.

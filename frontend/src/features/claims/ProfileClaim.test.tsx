@@ -905,10 +905,10 @@ test('a late accept result after leaving the link is ignored', async () => {
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Jetzt übernehmen' }))
   await screen.findByRole('button', { name: 'Übernahme läuft…' })
   // Browser history moves elsewhere while the POST is in flight.
-  act(() => { window.history.pushState(null, '', '/dashboard'); window.dispatchEvent(new PopStateEvent('popstate')) })
+  act(() => { window.history.pushState(null, '', '/playgroups'); window.dispatchEvent(new PopStateEvent('popstate')) })
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Schnellprofil übernehmen?' })).not.toBeInTheDocument())
   await act(async () => pending.resolve(new Response(null, { status: 204 })))
-  expect(window.location.pathname).toBe('/dashboard')
+  expect(window.location.pathname).toBe('/playgroups')
   expect(screen.queryByText('Schnellprofil erfolgreich übernommen.')).not.toBeInTheDocument()
 })
 
@@ -942,7 +942,7 @@ test('a 400 preview never reveals the reason and offers a safe exit', async () =
   show(`/claim/${code}`)
   expect(await screen.findByRole('heading', { name: 'Einladung nicht verfügbar' })).toBeInTheDocument()
   expect(screen.getByText('Dieser Link ist ungültig, abgelaufen oder kann nicht mehr verwendet werden.')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Zur Startseite' })).toHaveAttribute('href', '/dashboard')
+  expect(screen.getByRole('link', { name: 'Zur Startseite' })).toHaveAttribute('href', '/playgroups')
   expect(accepts(api)).toHaveLength(0)
 })
 

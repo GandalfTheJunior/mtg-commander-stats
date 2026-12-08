@@ -72,7 +72,7 @@ for (const width of [320, 390, 1280]) {
     await expect(report).toBeFocused()
     expect(await report.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid')
     await expect(report).toHaveAttribute('href', `${url}/statistics/reports/players`)
-    await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Dashboard', 'Playgroups', 'Decks'])
+    await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Playgroups', 'Decks'])
     await capture('populated')
     await report.click()
     await expect(page).toHaveURL(`${url}/statistics/reports/players`)

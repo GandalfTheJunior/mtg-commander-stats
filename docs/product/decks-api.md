@@ -295,7 +295,7 @@ connection is slow. Only image-file requests to Scryfall's image hosts are used;
 opening never calls an application or Scryfall API.
 
 The shared contract is ready for the redesigned game details (#195), read-only
-member decks (#199) and own collection (#201). Dashboard, game-history (#194)
+member decks (#199) and own collection (#201). The Playgroups list, game-history (#194)
 and record-match rows (#196) do not preload or open full cards.
 
 ## Optional MTG Companion
@@ -428,7 +428,7 @@ do not expose links; the match editor may consume the member-deck response but
 does not show a link action. The owner editor supports
 the optional link on unused, used and archived decks, with explicit clearing,
 dirty-state guards and authoritative reconciliation after uncertain writes.
-Meine Decks exposes an independent safe external icon beside the deck name; Dashboard does not.
+Meine Decks exposes an independent safe external icon beside the deck name; the Playgroups list does not.
 See [frontend behavior](../development/frontend-routing.md#manabox-links).
 This is external linking, not ManaBox API, account linking, import or synchronization.
 

@@ -14,7 +14,7 @@ const wallImage = (stone: Stone) => {
 }
 
 /**
- * Stone wall behind the dashboard, the playgroups list and every tab of a group's page
+ * Stone wall behind the playgroups list and every tab of a group's page
  * (#421), approved for those screens only.
  *
  * Like the wood table (#392), the wall is the document (`:root`) background: it scrolls with

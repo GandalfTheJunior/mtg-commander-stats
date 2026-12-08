@@ -575,10 +575,10 @@ test('presentation memory resets for another group and a new session', async () 
   fireEvent.change(form.getByLabelText('E-Mail'), { target: { value: 'owner@example.test' } })
   fireEvent.change(form.getByLabelText('Passwort'), { target: { value: 'correct horse battery' } })
   fireEvent.click(form.getByRole('button', { name: 'Anmelden' }))
-  // The signed-in shell commits before the router's transition to the dashboard; navigating
+  // The signed-in shell commits before the router's transition to the Playgroups list; navigating
   // earlier would be replaced by the redirect from the sign-in path, so wait until it settles.
   await screen.findByRole('navigation', { name: 'Main navigation' })
-  await waitFor(() => expect(history.path).toBe('/dashboard'))
+  await waitFor(() => expect(history.path).toBe('/playgroups'))
   await act(async () => { await history.navigate(reportUrl('players')) })
   await screen.findByRole('table', { name: 'Spielerstatistiken' })
   expect(radio('Alle')).toBeChecked()

@@ -29,7 +29,7 @@ import { ManaSymbols } from './ManaSymbols'
 import { safeManaBoxUrl } from './manaBoxUrl'
 import { randomUuid } from '../../app/navigationToken'
 
-export type DeckOverview = '/dashboard' | '/decks'
+export type DeckOverview = '/decks'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 type CommanderSlot = { choice: CommanderChoice; chosenColor: MagicColor | null; art: PreviewArt | null }

@@ -2,11 +2,11 @@
 const id = '[^/?#]+'
 const gameId = '(?!new(?:/|$))[^/?#]+'
 const protectedPaths = [
-  /^\/dashboard$/,
+  /^\/dashboard$/, // #433: redirects to /playgroups
   /^\/playgroups$/,
   new RegExp(`^/decks(?:/new|/${id}/edit)?$`, 'i'),
   new RegExp(`^/playgroups/${id}(?:/(?:games(?:/new|/${gameId}(?:/edit)?)?|statistics(?:/reports(?:/(?:players|decks|starting-seats|mana-colors))?)?|members(?:/${id}/decks(?:/new)?)?))?$`, 'i'),
 ]
 export const isProtectedPath = (path: string) => protectedPaths.some(pattern => pattern.test(path))
 export const isPublicPath = (path: string) => /^\/(?:invite|claim)\/[^/?#]+$/.test(path)
-export const returnDestination = (path: string) => isProtectedPath(path) || isPublicPath(path) ? path : '/dashboard'
+export const returnDestination = (path: string) => isProtectedPath(path) || isPublicPath(path) ? path : '/playgroups'

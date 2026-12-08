@@ -115,13 +115,13 @@ npm run dev
 Open the local URL printed by Vite (normally http://localhost:5173). The page
 supports account registration (followed by automatic sign-in) and login, displays the authenticated
 username from `GET /api/me`, and restores that session after a reload. An
-authenticated user lands on **Dashboard**, a concise welcome/wayfinding screen.
-The **Dashboard / Playgroups / Decks** navigation uses `/dashboard`, `/playgroups`
-and `/decks`, with a fixed bottom bar on phones and a top bar on wider screens.
+authenticated user lands on **Playgroups** (#433). The **Playgroups / Decks**
+navigation uses `/playgroups` and `/decks`, with a fixed bottom bar on phones and a top bar on wider screens.
 The current account and **Log out** are at the top right. A signed-out direct
-visit to one of those three URLs resumes that destination after verified login;
-generic sign-in opens Dashboard. Supported group tabs, OWNER invitation-code and
-deck-editor and Spieldetails URLs also resume after verification; unsupported paths return safely to Dashboard.
+visit to one of those URLs resumes that destination after verified login;
+generic sign-in opens Playgroups. The former `/dashboard` URL redirects to
+`/playgroups`. Supported group tabs, OWNER invitation-code and
+deck-editor and Spieldetails URLs also resume after verification; unsupported paths return safely to Playgroups.
 See [browser routing](frontend-routing.md) for session lifecycle
 and SPA fallback requirements.
 
@@ -152,7 +152,7 @@ controls cannot operate against the new backend. Do not deploy this backend alon
 In **Playgroups**, use **Gruppe erstellen** or **Gruppe beitreten** to create a named group
 or join/rejoin using a current invitation code. All memberships appear in API order
 as themed cards with **Gruppenersteller/Mitglied** roles. Identical group names show
-short distinguishing ID prefixes. Open a group from Dashboard or Playgroups to enter **Spiele**, with
+short distinguishing ID prefixes. Open a group from Playgroups to enter **Spiele**, with
 **Spiele / Statistiken / Mitglieder** tabs at `/playgroups/:groupId`. **Mitglieder**
 shows active members, German roles and **Du**; short stable ID suffixes distinguish
 duplicate display names only. **Mitglieder aktualisieren** reloads current membership; **Playgroups aktualisieren** retries or reloads your active memberships.
@@ -254,8 +254,8 @@ PowerShell commands, locally generated credentials, expected player/deck results
 and an explicit demo-only reset. The regular development database is untouched.
 
 Deck creation and management use `/decks/new` and `/decks/:deckId/edit`.
-Dashboard and Decks actions return to their calling overview after a confirmed
-write or explicit cancel/discard. Direct links/reloads return to Decks. See the
+Decks actions return to Decks after a confirmed write or explicit
+cancel/discard, as do direct links and reloads. See the
 [routing and draft-safety guide](frontend-routing.md#focused-deck-editor-and-return-context).
 
 ## Verification
@@ -298,9 +298,10 @@ required `frontend` CI job. Its output is not part of the application build.
 From the repository root, verify the demo tooling with `node --test tools/demo/*.test.mjs`.
 See [demo verification](demo.md#verification) for the opt-in real API check.
 
-Dashboard #191 layout, empty/error states and navigation use synthetic API
-responses in `frontend/e2e/dashboard.pw.ts`. From `frontend/`, run
-`npm run test:browser -- e2e/dashboard.pw.ts --project=chromium`; the test server
+The Playgroups landing (#433) layout, empty/error states, the `/dashboard`
+redirect and navigation use synthetic API responses in `frontend/e2e/playgroups.pw.ts`.
+From `frontend/`, run
+`npm run test:browser -- e2e/playgroups.pw.ts --project=chromium`; the test server
 starts automatically. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` for a system
 Chromium and `MTG_SCREENSHOTS` for an additional screenshot directory. The tests
 cover 320, 390 and 1280px widths; CI also runs them with WebKit.

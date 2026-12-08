@@ -68,17 +68,17 @@ test('hides the tech playground link outside development mode', async () => {
   expect(screen.queryByRole('button', { name: 'Show phone QR code' })).toBeNull()
 })
 
-test('offers the phone QR code on the dashboard only in development mode', async () => {
+test('offers the phone QR code on the Playgroups list only in development mode (#433)', async () => {
   const respond = (input: RequestInfo | URL) => Promise.resolve(String(input) === '/api/me' ? jsonResponse(user) : jsonResponse([]))
   vi.stubGlobal('fetch', vi.fn(respond))
-  const { unmount } = render(<App />, '/dashboard')
-  expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+  const { unmount } = render(<App />, '/playgroups')
+  expect(await screen.findByRole('heading', { level: 2, name: 'Playgroups' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Show phone QR code' })).toBeInTheDocument()
   unmount()
 
   vi.stubEnv('DEV', false)
-  render(<App />, '/dashboard')
-  expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+  render(<App />, '/playgroups')
+  expect(await screen.findByRole('heading', { level: 2, name: 'Playgroups' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Show phone QR code' })).toBeNull()
 })
 

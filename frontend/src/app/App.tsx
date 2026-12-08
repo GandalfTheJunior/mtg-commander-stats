@@ -11,7 +11,6 @@ import DeckManager, { type CollectionMemory } from '../features/decks/DeckManage
 import DeckEditor, { type DeckOverview } from '../features/decks/DeckEditor'
 import { EditorNavigation } from './EditorNavigation'
 import GroupManager from '../features/groups/GroupManager'
-import Dashboard from '../features/groups/Dashboard'
 import GroupPage from '../features/groups/GroupPage'
 import GameDetailsPage from '../features/games/GameDetailsPage'
 import { groupUrl } from '../features/groups/groupNavigation'
@@ -172,7 +171,7 @@ export default function App() {
         if (version !== sessionVersionRef.current) return
         setCurrentUser(user)
         setSessionStatus(user ? 'authenticated' : 'signed-out')
-        void navigate(user ? '/dashboard' : '/', { replace: true })
+        void navigate(user ? '/playgroups' : '/', { replace: true })
         setSessionNotice({
           kind: 'error',
           message: user ? authCopy.logoutStillSignedIn : authCopy.logoutInactive,
@@ -306,15 +305,8 @@ export default function App() {
       <EditorNavigation key={`navigation-${sessionVersion}`} onLogout={logOut}>
         <AppShell user={currentUser} notice={sessionNotice} onLogout={logOut}>
           {isProtectedPath(location.pathname) ? <Routes>
-            <Route path="/dashboard" element={
-              <>
-                <Dashboard key={`dashboard-${sessionVersion}`} onUnauthorized={sessionExpired} onOpen={(intent) => {
-                  setSessionNotice(null)
-                  void navigate(`/playgroups/${encodeURIComponent(intent.id)}`)
-                }} />
-                {import.meta.env.DEV && <DevPhoneQr />}
-              </>
-            } />
+            {/* #433: the former Dashboard URL keeps working for bookmarks and preserved destinations. */}
+            <Route path="/dashboard" element={<Navigate to="/playgroups" replace />} />
             <Route path="/decks" element={
               <DeckManager key={`decks-${sessionVersion}`} onUnauthorized={sessionExpired} takeMemory={takeCollectionMemory}
                 onOpen={(id, memory) => { collectionMemory.current = memory; openEditor('/decks', id) }} />
@@ -322,7 +314,10 @@ export default function App() {
             <Route path="/decks/new" element={editor} />
             <Route path="/decks/:deckId/edit" element={editor} />
             <Route path="/playgroups" element={
-              <GroupManager key={`groups-${sessionVersion}`} onUnauthorized={sessionExpired} />
+              <>
+                <GroupManager key={`groups-${sessionVersion}`} onUnauthorized={sessionExpired} />
+                {import.meta.env.DEV && <DevPhoneQr />}
+              </>
             } />
             <Route path="/playgroups/:groupId/games/new" element={<GameEditorPage key={`game-new-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={setSessionNotice} />} />
             <Route path="/playgroups/:groupId/games/:gameId/edit" element={<GameEditorPage key={`game-edit-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={setSessionNotice} />} />
@@ -343,7 +338,7 @@ export default function App() {
               element={<MemberDecksPage key={`${sessionVersion}-${location.pathname}`} onUnauthorized={sessionExpired} onNotice={setSessionNotice} />} />
             <Route path="/playgroups/:groupId/members/:memberId/decks/new"
               element={<QuickProfileDeckPage key={`${sessionVersion}-${location.pathname}`} onUnauthorized={sessionExpired} onNotice={setSessionNotice} />} />
-          </Routes> : <Navigate to="/dashboard" replace />}
+          </Routes> : <Navigate to="/playgroups" replace />}
         </AppShell>
       </EditorNavigation>
       </StatisticsMemoryContext.Provider>
