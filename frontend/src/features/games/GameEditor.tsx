@@ -10,8 +10,7 @@ import { memberDecks, type DeckSelection, type Game, type GameInput } from './ap
 import { PlayerSeatCard } from './PlayerSeatCard'
 import { DeckArtwork } from '../../shared/ui/DeckArtwork'
 import { WaxSealButton } from '../../shared/ui/WaxSealButton'
-import { MarblePlaque } from '../../shared/ui/MarblePlaque'
-import { engraved, plaqueDateField, plaqueSwitch, plaqueSwitchRow, plaqueToggles } from '../../shared/ui/marblePlaqueSx'
+import { ParchmentSheet } from './ParchmentSheet'
 import { seatSlotSx, useSeatDrag } from './useSeatDrag'
 import { DeckForm, type DeckFormContext } from '../decks/DeckEditor'
 import { EditorGuard, EditorLeave, useEditorGuard, type EditorGuardOptions } from '../../app/editorGuard'
@@ -395,39 +394,39 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
       <Typography variant="overline" component="p" sx={theme => ({ ...inlaidSmall(theme), lineHeight: 1.5 })}>Playgroup</Typography>
       <Typography component="p" variant="h6" sx={inlaid}>{group.name}</Typography>
     </Box>
-    {/* Date and outcome on marble plaques lying on the wood table (#395). */}
-    <MarblePlaque>
+    {/* Flat parchment sheets share the player cards’ material without their rolled edge. */}
+    <ParchmentSheet>
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
-      <Typography component="label" htmlFor="game-played-on" sx={theme => ({ ...engraved(theme), fontSize: '1.2rem' })}>Spieldatum</Typography>
+      <Typography component="label" htmlFor="game-played-on" sx={{ fontWeight: 700, fontSize: '1.2rem' }}>Spieldatum</Typography>
       <Box sx={{ textAlign: 'right' }}>
         <TextField id="game-played-on" type="date" size="small" value={playedOn ?? ''} disabled={busy}
           error={Boolean(shownDateError)}
           helperText={shownDateError || undefined}
           slotProps={{ htmlInput: { max: today, 'aria-describedby': [shownDateError ? 'game-played-on-helper-text' : '', !playedOn ? 'game-played-on-unknown' : ''].filter(Boolean).join(' ') || undefined } }}
           onFocus={() => setToday(localToday())}
-          onChange={event => { setPlayedOn(event.target.value || null); setDateError('') }} sx={[{ width: 180 }, plaqueDateField]} />
-        {!playedOn && <Typography id="game-played-on-unknown" variant="body2" sx={{ color: 'marble.engraving', fontWeight: 600, mt: 0.5 }}>Spieldatum unbekannt</Typography>}
+          onChange={event => { setPlayedOn(event.target.value || null); setDateError('') }} sx={{ width: 180, '& input': { minHeight: 32, colorScheme: 'light' } }} />
+        {!playedOn && <Typography id="game-played-on-unknown" variant="body2" sx={{ color: 'text.secondary', fontWeight: 600, mt: 0.5 }}>Spieldatum unbekannt</Typography>}
       </Box>
     </Box>
-    </MarblePlaque>
-    <MarblePlaque>
+    </ParchmentSheet>
+    <ParchmentSheet>
     <Box component="fieldset" sx={{ p: 0, m: 0, border: 'none', display: 'grid', gap: 1.5, minWidth: 0 }}>
-      <Typography component="legend" sx={theme => ({ ...engraved(theme), fontSize: '1.2rem', float: 'left', mb: 1.5, p: 0 })}>Spielausgang</Typography>
+      <Typography component="legend" sx={{ fontWeight: 700, fontSize: '1.2rem', float: 'left', mb: 1.5, p: 0 }}>Spielausgang</Typography>
       <ToggleButtonGroup exclusive fullWidth value={mode === 'DRAW' ? 'DRAW' : 'WIN'} disabled={busy} aria-label="Spielausgang"
         onChange={(_event, value: 'WIN' | 'DRAW' | null) => { if (value) setMode(value === 'DRAW' ? 'DRAW' : lastWinMode) }}
-        sx={[plaqueToggles, { clear: 'both', '& .MuiToggleButton-root': { minHeight: 48, px: 1, textTransform: 'none', fontWeight: 600, overflowWrap: 'normal' } }]}>
+        sx={{ clear: 'both', '& .MuiToggleButton-root': { minHeight: 48, px: 1, textTransform: 'none', fontWeight: 600, overflowWrap: 'normal' }, '& .Mui-selected': { textDecoration: 'underline', textUnderlineOffset: '0.25em' } }}>
         <ToggleButton value="WIN">Sieg</ToggleButton>
         <ToggleButton value="DRAW">Unentschieden</ToggleButton>
       </ToggleButtonGroup>
       {mode !== 'DRAW' && <FormControlLabel labelPlacement="start" label="Alternative Siegbedingung" disabled={busy}
-        sx={[{ m: 0, justifyContent: 'space-between', pt: 1 }, plaqueSwitchRow]}
-        control={<Switch sx={plaqueSwitch} checked={mode === 'ALTERNATE'} onChange={event => {
+        sx={{ m: 0, justifyContent: 'space-between', pt: 1, borderTop: '1px solid', borderColor: 'divider' }}
+        control={<Switch checked={mode === 'ALTERNATE'} onChange={event => {
           const next = event.target.checked ? 'ALTERNATE' : 'WIN'
           setMode(next)
           setLastWinMode(next)
         }} />} />}
     </Box>
-    </MarblePlaque>
+    </ParchmentSheet>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
       <Typography component="h3" variant="h6" sx={inlaid}>Spieler</Typography>
       <Typography variant="body2" sx={inlaidSmall}>2–6 Teilnehmer</Typography>

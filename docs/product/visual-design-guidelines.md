@@ -178,6 +178,13 @@ Colors come from the `wood` palette entry described in the
 
 ## Approved: marble plaques in the game editor
 
+**PO-requested trial (2026-12-08):** compare flat parchment sheets for these
+two sections using the player cards’ paper grain and dark ink, with subtle
+table shadows and no rolled left edge. The current candidate uses
+`ParchmentSheet`; the marble components remain available for comparison.
+This request authorizes the scoped trial, not final visual approval or use on
+other screens. The approved marble baseline is documented below.
+
 The PO designed this element from scratch together with the agent and approved
 it for **two sections only**: "Spieldatum" and "Spielausgang" in the game editor
 ("Spiel erfassen" / "Spiel bearbeiten"), implemented in
