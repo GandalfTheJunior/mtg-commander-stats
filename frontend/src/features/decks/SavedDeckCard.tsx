@@ -8,6 +8,8 @@ import { ManaBoxLink } from './ManaBoxLink'
 import { ManaSymbols } from './ManaSymbols'
 
 // Artwork slots on parchment (#415): a control-strength border, a hover outline and a distinct, darker press.
+const narrow = '@media (max-width: 359.98px)'
+const wide = '@media (min-width: 360px)'
 const artSlot = { border: '1px solid', borderColor: 'interaction.border', '&:hover': { outline: '2px solid', outlineColor: 'secondary.main' },
   '&:active': { outline: '3px solid', outlineColor: 'secondary.dark', filter: 'brightness(0.82)' } }
 
@@ -64,21 +66,33 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
   const cluster = useRef<HTMLDivElement>(null)
   const paired = deck.commanders.length === 2
   const companion = deck.companion ?? null
-  // Reserve stable dimensions so image loads cannot shift the card layout.
-  const width = paired ? (companion ? 140 : 116) : 112
-  const height = paired ? 92 : 84
-  const commanderSlot = (index: number) => paired ? { top: 0, left: index === 0 ? 0 : width / 2 + 2, width: width / 2 - 2, height }
-    : { top: 0, left: 0, width: companion ? 96 : width, height: companion ? 72 : height }
-  const companionSlot = { bottom: 0, right: 0, width: 48, height: 48, zIndex: 2, boxShadow: 3 }
+  // Reserve stable dimensions so image loads cannot shift the card layout. Without the former "Karte anzeigen"
+  // row, the editable card's artwork grows to fill the height of its text column (#431).
+  const large = !props.readOnly
+  const narrowWidth = paired ? (companion ? 140 : 116) : 112
+  const width = large ? (paired && companion ? 140 : 128) : narrowWidth
+  // Below 360px the wider artwork would squeeze the text column, so it keeps its former width there.
+  const responsive = (property: string, value: (columnWidth: number) => string | number) => large
+    ? { [narrow]: { [property]: value(narrowWidth) }, [wide]: { [property]: value(width) } } : { [property]: value(width) }
+  const height = large ? (paired && companion ? 116 : 128) : paired ? 92 : 84
+  const badge = large ? 52 : 48
+  const overhang = companion && (paired || !large) ? 12 : 0
+  // The editable cluster stretches with its text column (between its reserved minimum and 184px), so slot heights
+  // are relative to the cluster; the read-only cluster keeps its fixed size.
+  const fill = (inset: number) => large ? `calc(100% - ${inset}px)` : height - inset + overhang
+  const commanderSlot = (index: number) => paired
+    ? { top: 0, left: index === 0 ? 0 : 'calc(50% + 2px)', width: 'calc(50% - 2px)', height: fill(overhang) }
+    : companion ? { top: 0, left: 0, width: large ? 'calc(100% - 20px)' : 96, height: large ? fill(16) : 72 } : { top: 0, left: 0, width: '100%', height: fill(0) }
+  const companionSlot = { bottom: 0, right: 0, width: badge, height: badge, zIndex: 2, boxShadow: 3 }
   const artworks = (pencil?: ReactNode) => <Box ref={cluster} role="group" aria-label="Gespeicherte Kartenillustrationen"
-    sx={{ position: 'relative', width, height: height + (companion ? 12 : 0) }}>
+    sx={{ position: 'relative', ...responsive('width', columnWidth => columnWidth), ...(large ? { alignSelf: 'stretch', minHeight: height + overhang, maxHeight: 184 } : { height: height + overhang }) }}>
     {deck.commanders.map((commander, index) => <ViewerArt key={commander.position} card={commander} preloadTarget={cluster}
       label={`Karte anzeigen: ${commander.name}`} sx={commanderSlot(index)} />)}
     {companion && <ViewerArt card={companion} preloadTarget={cluster} label={`Companion anzeigen: ${companion.name}`} sx={companionSlot} />}
     {pencil}
   </Box>
   if (props.readOnly) return <ParchmentCard component="li">
-    <Box sx={{ display: 'grid', gridTemplateColumns: `${width}px minmax(0, 1fr)`, gap: 1.5, p: 1.5, alignItems: 'start' }}>
+    <Box sx={{ display: 'grid', ...responsive('gridTemplateColumns', columnWidth => `${columnWidth}px minmax(0, 1fr)`), gap: 1.5, p: 1.5, alignItems: 'start' }}>
       {artworks()}
       <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         <Typography component="h3" variant="h6" sx={{ fontSize: '1.0625rem', lineHeight: 1.3 }}>
@@ -99,7 +113,7 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
   </ParchmentCard>
   const { onOpen, onOpenArtwork, deck: editable } = props
   return <ParchmentCard component="li">
-    <Box sx={{ display: 'grid', gridTemplateColumns: `${width}px minmax(0, 1fr)`, gap: 1.5, p: 1.5, alignItems: 'start' }}>
+    <Box sx={{ display: 'grid', ...responsive('gridTemplateColumns', columnWidth => `${columnWidth}px minmax(0, 1fr)`), gap: 1.5, p: 1.5, alignItems: 'start' }}>
       {artworks(<PencilButton deckName={deck.name} onClick={trigger => onOpenArtwork?.(editable, trigger)} />)}
       <Box sx={{ position: 'relative', isolation: 'isolate', pointerEvents: 'none', minWidth: 0, pr: 3, overflowWrap: 'anywhere' }}>
         <CardActionArea disableRipple onClick={onOpen} aria-label={`${deck.name} bearbeiten`} aria-describedby={`${id}-description`}

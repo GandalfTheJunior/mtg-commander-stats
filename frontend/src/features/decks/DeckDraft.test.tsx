@@ -121,7 +121,8 @@ test('the collection Companion artwork shortcut writes only the Companion artwor
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(api.writes().map(([path]) => path)).toEqual([`/api/decks/${deck.id}/companion/artwork`])
   expect(body(api)).toEqual({ scryfallCardId: uid(903) })
-  expect(screen.getByRole('img', { name: `Illustration für ${obosh.name}` })).toHaveAttribute('src', option(903).artCropUrl)
+  // The page stays aria-hidden until the modal has cleaned up; wait for the image to become accessible again.
+  expect(await screen.findByRole('img', { name: `Illustration für ${obosh.name}` })).toHaveAttribute('src', option(903).artCropUrl)
 })
 
 // Review follow-up for PR #289: draft preservation and recovery.

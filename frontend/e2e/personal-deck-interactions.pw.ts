@@ -311,3 +311,22 @@ test('the multi-artwork gallery fits a 320px phone: collapsed sections, one expa
   await expect(dialog).toHaveCount(0)
   await expect(pencil).toBeFocused()
 })
+
+// Former widths below 360px (single 112, Partners 116); 128 above; Partners with a Companion always 140.
+for (const [width, single, pair] of [[320, 112, 116], [390, 128, 128]] as const) {
+  test(`editable deck artwork fills the card height at ${width}px (#431)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await fixture(page)
+    for (const deck of decks.filter(item => !item.archived)) {
+      await reveal(page, deck)
+      const cluster = editor(page, deck).locator('xpath=ancestor::li[1]').getByRole('group', { name: 'Gespeicherte Kartenillustrationen' })
+      const art = (await cluster.boundingBox())!
+      const text = (await region(page, deck).boundingBox())!
+      const paired = deck.commanders.length === 2
+      expect(Math.round(art.width)).toBe(paired ? (deck.companion ? 140 : pair) : single)
+      expect(art.height).toBeGreaterThanOrEqual(128)
+      // Either the artwork reaches the bottom of the text column or it has reached its 184px cap.
+      expect(art.height >= 183.5 || Math.abs(art.y + art.height - (text.y + text.height)) <= 2).toBe(true)
+    }
+  })
+}

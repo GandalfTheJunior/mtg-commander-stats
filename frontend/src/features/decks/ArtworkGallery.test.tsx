@@ -260,8 +260,8 @@ test('multiple artworks: "Fertig" writes only the changed cards one after anothe
   expect(JSON.parse(api.writes()[0][1]!.body as string)).toEqual({ scryfallCardId: option.scryfallCardId, artworkFaceIndex: 1 })
   expect(JSON.parse(api.writes()[1][1]!.body as string)).toEqual({ scryfallCardId: companionOption.scryfallCardId })
   await waitFor(() => expect(trigger).toHaveFocus())
-  expect(screen.getByRole('img', { name: 'Illustration für First' })).toHaveAttribute('src', option.artCropUrl)
-  expect(screen.getByRole('img', { name: 'Illustration für Obosh' })).toHaveAttribute('src', companionOption.artCropUrl)
+  expect(await screen.findByRole('img', { name: 'Illustration für First' })).toHaveAttribute('src', option.artCropUrl)
+  expect(await screen.findByRole('img', { name: 'Illustration für Obosh' })).toHaveAttribute('src', companionOption.artCropUrl)
 })
 
 test('multiple artworks: a partial failure keeps saved cards, names the unsaved card and "Fertig" retries only the rest', async () => {
