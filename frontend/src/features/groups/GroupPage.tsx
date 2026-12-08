@@ -15,6 +15,7 @@ import { statisticsUrl, type StatisticsView } from '../statistics/statisticsStat
 import type { Notice } from '../../app/App'
 import { groupUnavailable, groupUrl, type GroupTab } from './groupNavigation'
 import { forgetHandoff, handoffToken, offerHandoff, readHandoff } from '../games/gameHandoff'
+import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const tabs: { value: GroupTab; label: string }[] = [
@@ -284,6 +285,8 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
   }
 
   return <Stack component="section" aria-label="Group details" sx={{ gap: 2, minWidth: 0 }}>
+    {/* Stone wall on the Overview and Statistics tabs only (#421); Games and Members keep the plain background. */}
+    {(tab === 'overview' || tab === 'statistics') && <StoneBackdrop />}
     <Button component={Link} to="/playgroups" color="secondary" sx={{ alignSelf: 'flex-start' }}>Zurück zu Playgroups</Button>
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
     {status === 'error' && <>

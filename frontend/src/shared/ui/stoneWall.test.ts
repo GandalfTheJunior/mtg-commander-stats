@@ -1,0 +1,54 @@
+import { expect, test } from 'vitest'
+import { appTheme } from '../../theme/theme'
+import { raisedStoneCount, STONE_TILE_HEIGHT, STONE_TILE_WIDTH, stoneBlockCount, stoneWallImage, stoneWallTile } from './stoneWall'
+
+const stone = appTheme.palette.stone
+const parse = (markup: string) => new DOMParser().parseFromString(markup, 'image/svg+xml')
+const offsetY = (group: Element) => Number(/translate\(\S+ (-?\d+)\)/.exec(group.getAttribute('transform')!)![1])
+
+test('the tile is a static drawing without animation, filters, images or scripts (#421)', () => {
+  const svg = parse(stoneWallTile(stone))
+  expect(svg.querySelector('parsererror')).toBeNull()
+  expect(svg.documentElement.getAttribute('viewBox')).toBe(`0 0 ${STONE_TILE_WIDTH} ${STONE_TILE_HEIGHT}`)
+  expect(svg.querySelector('animate, animateTransform, set, filter, image, script, foreignObject')).toBeNull()
+  expect(stoneWallTile(stone)).toBe(stoneWallTile(stone))
+})
+
+test('the masonry keeps the experiment: 156 blocks with 16 irregularly spaced raised accents (#421)', () => {
+  expect(stoneBlockCount).toBe(156)
+  expect(raisedStoneCount).toBe(16)
+  expect(STONE_TILE_HEIGHT).toBe(4780)
+})
+
+test('the first and last course are drawn again across the edges, so the tile repeats without a seam (#421)', () => {
+  const groups = [...parse(stoneWallTile(stone)).querySelectorAll('svg > g')]
+  const above = groups.filter(group => offsetY(group) < 0)
+  const below = groups.filter(group => offsetY(group) >= STONE_TILE_HEIGHT)
+  const tile = groups.slice(above.length, above.length + stoneBlockCount)
+  // The first course is 180 high; split blocks start partway down it.
+  const first = tile.filter(group => offsetY(group) < 180)
+  expect(above.length).toBeGreaterThan(0)
+  expect(below.map(group => offsetY(group) - STONE_TILE_HEIGHT)).toEqual(first.map(offsetY))
+  expect(groups).toHaveLength(stoneBlockCount + above.length + below.length)
+  // The copies above the tile are the last course (195 high), which ends exactly where the first one begins.
+  const last = tile.filter(group => offsetY(group) >= STONE_TILE_HEIGHT - 195 && offsetY(group) < STONE_TILE_HEIGHT)
+  expect(above.map(group => offsetY(group) + STONE_TILE_HEIGHT)).toEqual(last.map(offsetY))
+})
+
+test('every colour of the tile is a stone token and the glaze is not baked in (#421)', () => {
+  const markup = stoneWallTile(stone)
+  const tokens = new Set([...stone.tones, stone.joint, stone.jointLine, stone.sheen, stone.shade, stone.facet,
+    stone.crack, stone.rim, stone.edgeLight, stone.shadow, stone.edgeShadow].map(color => color.toLowerCase()))
+  const used = new Set(markup.match(/#[0-9a-f]{6}\b/gi)!.map(color => color.toLowerCase()))
+  expect([...used].every(color => tokens.has(color))).toBe(true)
+  expect(used.has(stone.glaze.slice(0, 7).toLowerCase())).toBe(false)
+  for (const tone of stone.tones) expect(used.has(tone.toLowerCase())).toBe(true)
+})
+
+test('the CSS image is a percent-encoded SVG data URL that fits in a double-quoted url() (#421)', () => {
+  const image = stoneWallImage(stone)
+  expect(image.startsWith('url("data:image/svg+xml,%3Csvg ')).toBe(true)
+  const body = image.slice('url("data:image/svg+xml,'.length, -2)
+  expect(body).not.toMatch(/[#<>"]/)
+  expect(decodeURIComponent(body)).toBe(stoneWallTile(stone))
+})

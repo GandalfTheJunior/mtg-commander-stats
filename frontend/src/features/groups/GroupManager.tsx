@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { BARREL_INSET, parchmentPress } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
 import { createGroup, listGroups, type GroupSummary } from './api'
@@ -133,7 +134,8 @@ export default function GroupManager({ onUnauthorized }: { onUnauthorized: () =>
 
   return (
     <Stack component="section" aria-labelledby="groups-heading"
-      sx={{ gap: 3, minWidth: 0, bgcolor: 'background.default', color: 'text.primary', overflowWrap: 'anywhere' }}>
+      sx={{ gap: 3, minWidth: 0, color: 'text.primary', overflowWrap: 'anywhere' }}>
+      <StoneBackdrop />
       <Typography component="h2" variant="h4" id="groups-heading" sx={{ fontWeight: 600 }}>Playgroups</Typography>
       <Stack direction="row" sx={{ gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>
         <Typography component="h3" variant="h5" sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 600 }}>Meine Playgroups</Typography>

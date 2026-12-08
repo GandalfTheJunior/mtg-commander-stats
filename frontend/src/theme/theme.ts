@@ -10,6 +10,7 @@ declare module '@mui/material/styles' {
     parchment: Parchment
     wax: Wax
     wood: Wood
+    stone: Stone
     marble: Marble
     felt: Felt
     inlay: Inlay
@@ -27,6 +28,7 @@ declare module '@mui/material/styles' {
     parchment?: Parchment
     wax?: Wax
     wood?: Wood
+    stone?: Stone
     marble?: Marble
     felt?: Felt
     inlay?: Inlay
@@ -158,6 +160,46 @@ export type Wood = {
 const wood: Wood = {
   base: '#46281C',
   glaze: '#160B0814',
+}
+
+/**
+ * Stone wall behind the dashboard, the playgroups list and a group's Overview and Statistics
+ * tabs (#421), approved for those screens only. Adopted from the Lounge experiment (#158)
+ * without its firelight or scene gradient.
+ * `tones` colour the stone faces in turn; `joint` fills the mortar between them (and shows
+ * until the wall is drawn), `jointLine` outlines it. `sheen`/`shade` light each face from the
+ * upper left, `facet`/`crack` draw chipped planes, `rim` and `edgeLight` the warm resting
+ * light on the edges, `shadow`/`edgeShadow` the shadows cast to the upper left. `glaze`
+ * (with alpha) darkens the whole wall evenly.
+ */
+export type Stone = {
+  tones: readonly string[]
+  joint: string
+  jointLine: string
+  sheen: string
+  shade: string
+  facet: string
+  crack: string
+  rim: string
+  edgeLight: string
+  shadow: string
+  edgeShadow: string
+  glaze: string
+}
+
+const stone: Stone = {
+  tones: ['#453B34', '#4B4037', '#403934', '#51443A', '#473C36', '#49413A'],
+  joint: '#1B1E22',
+  jointLine: '#34363A',
+  sheen: '#EEE1C5',
+  shade: '#100D10',
+  facet: '#C9B99D',
+  crack: '#171418',
+  rim: '#B8A18A',
+  edgeLight: '#F3C080',
+  shadow: '#171B21',
+  edgeShadow: '#151A21',
+  glaze: '#19171B70',
 }
 
 /**
@@ -309,6 +351,7 @@ export const appTheme = createTheme({
     parchment,
     wax,
     wood,
+    stone,
     marble,
     felt,
     inlay,
