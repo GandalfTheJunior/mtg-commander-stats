@@ -312,7 +312,7 @@ test('the multi-artwork gallery fits a 320px phone: collapsed sections, one expa
   await expect(pencil).toBeFocused()
 })
 
-// Former widths below 360px (single 112, Partners 116); 128 above; Partners with a Companion always 140.
+// Former widths below 360px (single 112, Partners 116), 128 above; a Companion sits centred below the Commander art.
 for (const [width, single, pair] of [[320, 112, 116], [390, 128, 128]] as const) {
   test(`editable deck artwork fills the card height at ${width}px (#431)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
@@ -323,7 +323,12 @@ for (const [width, single, pair] of [[320, 112, 116], [390, 128, 128]] as const)
       const art = (await cluster.boundingBox())!
       const text = (await region(page, deck).boundingBox())!
       const paired = deck.commanders.length === 2
-      expect(Math.round(art.width)).toBe(paired ? (deck.companion ? 140 : pair) : single)
+      expect(Math.round(art.width)).toBe(paired ? pair : single)
+      if (deck.companion) {
+        const badge = (await cluster.getByRole('button', { name: /^Companion anzeigen: / }).boundingBox())!
+        expect(Math.abs(badge.x + badge.width / 2 - (art.x + art.width / 2))).toBeLessThanOrEqual(1)
+        expect(Math.abs(badge.y + badge.height - (art.y + art.height))).toBeLessThanOrEqual(1)
+      }
       expect(art.height).toBeGreaterThanOrEqual(128)
       // Either the artwork reaches the bottom of the text column or it has reached its 184px cap.
       expect(art.height >= 183.5 || Math.abs(art.y + art.height - (text.y + text.height)) <= 2).toBe(true)

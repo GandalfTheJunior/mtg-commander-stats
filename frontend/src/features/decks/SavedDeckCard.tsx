@@ -69,21 +69,23 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
   // Reserve stable dimensions so image loads cannot shift the card layout. Without the former "Karte anzeigen"
   // row, the editable card's artwork grows to fill the height of its text column (#431).
   const large = !props.readOnly
-  const narrowWidth = paired ? (companion ? 140 : 116) : 112
-  const width = large ? (paired && companion ? 140 : 128) : narrowWidth
-  // Below 360px the wider artwork would squeeze the text column, so it keeps its former width there.
+  // Below 360px the wider artwork would squeeze the text column, so the editable card keeps narrower widths there.
+  const narrowWidth = paired ? 116 : 112
+  const width = large ? 128 : paired ? (companion ? 140 : 116) : 112
   const responsive = (property: string, value: (columnWidth: number) => string | number) => large
     ? { [narrow]: { [property]: value(narrowWidth) }, [wide]: { [property]: value(width) } } : { [property]: value(width) }
-  const height = large ? (paired && companion ? 116 : 128) : paired ? 92 : 84
   const badge = large ? 52 : 48
-  const overhang = companion && (paired || !large) ? 12 : 0
+  // Editable card: the Companion badge sits centred below the Commander art and overlaps it (#431).
+  const overhang = companion ? (large ? 20 : 12) : 0
+  const height = large ? 128 - overhang : paired ? 92 : 84
   // The editable cluster stretches with its text column (between its reserved minimum and 184px), so slot heights
   // are relative to the cluster; the read-only cluster keeps its fixed size.
   const fill = (inset: number) => large ? `calc(100% - ${inset}px)` : height - inset + overhang
   const commanderSlot = (index: number) => paired
     ? { top: 0, left: index === 0 ? 0 : 'calc(50% + 2px)', width: 'calc(50% - 2px)', height: fill(overhang) }
-    : companion ? { top: 0, left: 0, width: large ? 'calc(100% - 20px)' : 96, height: large ? fill(16) : 72 } : { top: 0, left: 0, width: '100%', height: fill(0) }
-  const companionSlot = { bottom: 0, right: 0, width: badge, height: badge, zIndex: 2, boxShadow: 3 }
+    : companion && !large ? { top: 0, left: 0, width: 96, height: 72 } : { top: 0, left: 0, width: '100%', height: fill(overhang) }
+  const companionSlot = { bottom: 0, width: badge, height: badge, zIndex: 2, boxShadow: 3,
+    ...(large ? { left: `calc(50% - ${badge / 2}px)` } : { right: 0 }) }
   const artworks = (pencil?: ReactNode) => <Box ref={cluster} role="group" aria-label="Gespeicherte Kartenillustrationen"
     sx={{ position: 'relative', ...responsive('width', columnWidth => columnWidth), ...(large ? { alignSelf: 'stretch', minHeight: height + overhang, maxHeight: 184 } : { height: height + overhang }) }}>
     {deck.commanders.map((commander, index) => <ViewerArt key={commander.position} card={commander} preloadTarget={cluster}

@@ -509,9 +509,9 @@ it does not establish live-backend, physical-device or screen-reader acceptance.
 `DeckManager.tsx` renders Meine Decks with compact `SavedDeckCard`s; Dashboard has no deck
 cards (#191). A card reserves an artwork cluster on the left: one Commander image, two
 equal side-by-side images, and a smaller offset Companion image. On the editable card the
-cluster is 128px wide (140px for Partners with a Companion; the former narrower widths below
-360px) and grows with the text column from 128px up to 184px (#431); the read-only member
-card keeps its fixed size. Each image opens the shared
+cluster is 128px wide (112px, or 116px for Partners, below 360px), grows with the text column
+from 128px up to 184px, and centres the Companion below the Commander art (#431); the
+read-only member card keeps its fixed size and right-aligned Companion. Each image opens the shared
 read-only `FullCardView` of its card, one pencil at the top right of the cluster opens the
 artwork gallery for the whole deck (#431), and the remaining text column is one stretched editor
 target. Commander names are prominent, the deck name and optional Companion line quieter, and
