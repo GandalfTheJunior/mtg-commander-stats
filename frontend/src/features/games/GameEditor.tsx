@@ -26,6 +26,7 @@ type Assignment = { key: number; userId: string; deckId: string; expanded: boole
 type Choice = { status: 'loading' | 'ready' | 'error'; decks: DeckSelection[]; error?: string }
 type Picker = { kind: 'member' | 'deck'; key: number }
 type Props = {
+  header?: ReactNode
   group: GroupDetails
   game: Game | null
   currentUserId: string
@@ -83,7 +84,7 @@ function initialRows(game: Game | null, initialMembers: string[] | undefined, me
   return rows
 }
 
-export default function GameEditor({ group, game, currentUserId, initialMembers, busy, completed = false, writeError, playedOnWriteError, onSubmit, onAccessError }: Props) {
+export default function GameEditor({ header, group, game, currentUserId, initialMembers, busy, completed = false, writeError, playedOnWriteError, onSubmit, onAccessError }: Props) {
   const [addedMembers, setAddedMembers] = useState<GroupMember[]>([])
   const members = [...group.members, ...addedMembers.filter(added => !group.members.some(member => sameId(member.userId, added.userId)))]
   const [rows, setRows] = useState<Assignment[]>(() => initialRows(game, initialMembers, group.members))
@@ -357,6 +358,7 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
       onExit: finishNestedDeck,
     }
     return <Stack sx={{ gap: 2, minWidth: 0 }}>
+      {header && <ParchmentSheet>{header}</ParchmentSheet>}
       <Typography sx={{ color: 'text.secondary' }}>Deine Spielangaben bleiben erhalten. Nach dem Erstellen wird das Deck für {name} ausgewählt.</Typography>
       <EditorGuard.Provider value={nestedRegister}>
         <EditorLeave.Provider value={askNestedLeave}>
@@ -390,8 +392,10 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
     }}>
     {[...new Set(rows.map(row => row.userId).filter(id => id && active(id)))].map(userId =>
       <DeckLoader key={`${userId}:${retries[userId] ?? 0}`} groupId={group.id} userId={userId} onLoaded={loaded} onAccessError={onAccessError} />)}
-    {/* Flat parchment sheets share the player cards’ material without their rolled edge. */}
+    {/* Header, date and outcome share one continuous sheet on the table. */}
     <ParchmentSheet>
+    <Stack sx={{ gap: 2 }}>
+    {header}
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
       <Typography component="label" htmlFor="game-played-on" sx={{ fontWeight: 700, fontSize: '1.2rem' }}>Spieldatum</Typography>
       <Box sx={{ textAlign: 'right' }}>
@@ -404,8 +408,6 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
         {!playedOn && <Typography id="game-played-on-unknown" variant="body2" sx={{ color: 'text.secondary', fontWeight: 600, mt: 0.5 }}>Spieldatum unbekannt</Typography>}
       </Box>
     </Box>
-    </ParchmentSheet>
-    <ParchmentSheet>
     <Box component="fieldset" sx={{ p: 0, m: 0, border: 'none', display: 'grid', gap: 1.5, minWidth: 0 }}>
       <Typography component="legend" sx={{ fontWeight: 700, fontSize: '1.2rem', float: 'left', mb: 1.5, p: 0 }}>Spielausgang</Typography>
       <ToggleButtonGroup exclusive fullWidth value={mode === 'DRAW' ? 'DRAW' : 'WIN'} disabled={busy} aria-label="Spielausgang"
@@ -422,6 +424,7 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
           setLastWinMode(next)
         }} />} />}
     </Box>
+    </Stack>
     </ParchmentSheet>
     <ParchmentSheet>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>

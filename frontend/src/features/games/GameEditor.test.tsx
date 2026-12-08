@@ -45,19 +45,19 @@ test('a new group-scoped game starts with today, Sieg, alternate off and four em
   expect(screen.getByLabelText('Spieldatum')).toHaveValue(pinnedToday)
   expect(screen.getByRole('button', { name: 'Sieg' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('switch', { name: 'Alternative Siegbedingung' })).not.toBeChecked()
-  // The page header owns the group name; the form starts with the date sheet.
+  // The page supplies the group header; the player hints retain their own sheet.
   expect(screen.getByRole('heading', { name: 'Spieler' }).closest('[data-parchment-sheet]')).toContainElement(screen.getByText('2–6 Teilnehmer'))
   expect(pickerOpen('Gruppenmitglied auswählen')).not.toBeInTheDocument()
 })
 
-test('date and outcome sit on separate parchment sheets with their labels and controls intact', () => {
+test('date and outcome share one parchment sheet with their labels and controls intact', () => {
   pinClock(); gameApi(); show()
   const date = screen.getByLabelText('Spieldatum')
   // The fieldset and the toggle group are both named "Spielausgang"; the fieldset is the outer one.
   const outcome = screen.getAllByRole('group', { name: 'Spielausgang' }).find(group => group.tagName === 'FIELDSET')!
   expect(date.closest('[data-parchment-sheet]')).not.toBeNull()
   expect(outcome.closest('[data-parchment-sheet]')).not.toBeNull()
-  expect(date.closest('[data-parchment-sheet]')).not.toBe(outcome.closest('[data-parchment-sheet]'))
+  expect(date.closest('[data-parchment-sheet]')).toBe(outcome.closest('[data-parchment-sheet]'))
   expect(within(outcome).getByRole('button', { name: 'Sieg' })).toHaveAttribute('aria-pressed', 'true')
   expect(within(outcome).getByRole('switch', { name: 'Alternative Siegbedingung' })).not.toBeChecked()
 })

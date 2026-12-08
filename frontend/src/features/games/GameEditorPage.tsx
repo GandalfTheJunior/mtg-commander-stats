@@ -125,9 +125,7 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
         : 'Der Speichervorgang wurde nicht bestätigt und könnte bereits gespeichert worden sein. Prüfe die Spielehistorie vor einem erneuten Versuch.')
     } finally { if (!signal.aborted) setBusy(false) }
   }
-  return <Stack component="section" aria-labelledby="game-editor-heading" sx={{ gap: 2, maxWidth: 720, width: '100%', mx: 'auto', minWidth: 0 }}>
-    <WoodBackdrop />
-    <ParchmentSheet>
+  const header = <>
     <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
       <IconButton component={Link} to={gameId ? gameUrl(groupId, gameId) : groupUrl(groupId, 'games')} aria-label={gameId ? 'Zurück zum Spiel' : 'Zur Spielehistorie'}
         sx={{ width: 48, height: 48, flexShrink: 0, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
@@ -137,12 +135,15 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
         sx={{ minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700, '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>{gameId ? 'Spiel bearbeiten' : `Playgroup${group ? ` – ${group.name}` : ''}`}</Typography>
     </Stack>
     {gameId && group && <Typography sx={{ mt: 1, color: 'text.secondary', overflowWrap: 'anywhere' }}>Playgroup – {group.name}</Typography>}
-    </ParchmentSheet>
+  </>
+  return <Stack component="section" aria-labelledby="game-editor-heading" sx={{ gap: 2, maxWidth: 720, width: '100%', mx: 'auto', minWidth: 0 }}>
+    <WoodBackdrop />
+    {status !== 'ready' && <ParchmentSheet>{header}</ParchmentSheet>}
     {status === 'denied' && <Alert severity="warning">Dieses Spiel kann nicht bearbeitet werden.</Alert>}
     {status === 'loading' && <ParchmentSheet><Typography role="status">Gruppenberechtigung wird geprüft…</Typography></ParchmentSheet>}
     {status === 'error' && <><Alert severity="error">Die Berechtigung oder das Spiel konnte nicht geprüft werden.</Alert>
       <Button onClick={() => { setStatus('loading'); setRevision(value => value + 1) }}>Erneut versuchen</Button></>}
-    {status === 'ready' && group && <GameEditor group={group} game={game} currentUserId={currentUser.id} initialMembers={repeatMembers}
+    {status === 'ready' && group && <GameEditor header={header} group={group} game={game} currentUserId={currentUser.id} initialMembers={repeatMembers}
       busy={busy} completed={completed} writeError={writeError} playedOnWriteError={dateError} onSubmit={input => { void write(input) }}
       onAccessError={error => { const signal = controller.current?.signal; if (signal) void failed(error, signal) }} />}
   </Stack>

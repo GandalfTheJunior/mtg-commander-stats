@@ -275,7 +275,9 @@ text on the table. The playgroup header, player heading, participant count,
 reorder hint and six-player limit hint now use flat parchment sheets with
 system sans-serif and dark ink, matching Spieldatum and Spielausgang.
 
-The new-game header combines the back control with “Playgroup – <name>” and
+The PO then requested one continuous large parchment sheet for the playgroup
+header, Spieldatum and Spielausgang. The player heading/hints retain a separate
+sheet. The new-game header combines the back control with “Playgroup – <name>” and
 removes the visible “Spiel erfassen” title. The form retains its accessible
 name. Edit mode retains “Spiel bearbeiten” and the playgroup name on the same
 sheet. Back destinations, draft protection and editor behavior are unchanged.

@@ -23,6 +23,8 @@ test('editor headings and hints share parchment sheets with readable ink', async
   await expect(hint).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('heading', { name: 'Spiel erfassen' })).toHaveCount(0)
   const header = page.locator('[data-parchment-sheet]').filter({ has: title })
+  await expect(header.getByLabel('Spieldatum', { exact: true })).toBeVisible()
+  await expect(header.getByRole('button', { name: 'Unentschieden', exact: true })).toBeVisible()
   await expect(header.getByRole('link', { name: 'Zur Spielehistorie' })).toHaveAttribute('href', `/playgroups/${group.id}/games`)
   for (const locator of [title, page.getByRole('heading', { level: 3, name: 'Spieler' }), hint, page.getByText('2–6 Teilnehmer')]) {
     expect(await locator.evaluate(element => Boolean(element.closest('[data-parchment-sheet]')))).toBe(true)
