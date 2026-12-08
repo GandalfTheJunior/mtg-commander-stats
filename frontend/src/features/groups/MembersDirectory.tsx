@@ -101,11 +101,19 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
     const element = list.current
     if (!element) return
     const row = element.querySelector<HTMLElement>('li')
-    const limit = parseFloat(getComputedStyle(element).maxHeight)
+    const style = getComputedStyle(element)
+    const limit = parseFloat(style.maxHeight)
     const rowHeight = row?.offsetHeight ?? 0
+    const count = details.members.length
+    // The cards are separated by the list's row gap (#429); `max-height` also covers padding and
+    // borders when the list uses `border-box` sizing.
+    const gaps = (parseFloat(style.rowGap) || 0) * Math.max(count - 1, 0)
+    const box = style.boxSizing === 'border-box'
+      ? [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth].reduce((sum, value) => sum + (parseFloat(value) || 0), 0)
+      : 0
     setOverflowing(rowHeight > 0 && Number.isFinite(limit)
-      ? rowHeight * details.members.length > limit
-      : details.members.length > fallbackOverflowRows)
+      ? rowHeight * count + gaps + box > limit
+      : count > fallbackOverflowRows)
   }, [details.members.length])
   useLayoutEffect(measure, [measure, visible.length])
   useEffect(() => {
@@ -359,10 +367,11 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 72, py: 1, pl: 1.5, pr: 0.5 }}>
               <ButtonBase data-row-action onClick={() => openDecks(member)} aria-describedby="member-row-hint"
                 sx={{ position: 'static', flex: 1, minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', display: 'block',
-                  // The stretched layers make the whole card the target: `::after` carries the ink wash below
-                  // the text, `::before` the focus outline above it. The actions button stays on top and
-                  // outside this button, so pressing it does not press the card.
-                  '&::before, &::after': { content: '""', position: 'absolute', inset: 0, pointerEvents: 'none' },
+                  // The stretched layers make the whole card the target: `::after` takes the clicks across the
+                  // card and carries the ink wash below the text, `::before` the focus outline above it. The
+                  // actions button stays on top and outside this button, so pressing it does not press the card.
+                  '&::before, &::after': { content: '""', position: 'absolute', inset: 0 },
+                  '&::before': { pointerEvents: 'none' },
                   '&::after': { zIndex: -1, transition: 'background-color 150ms ease-out',
                     '@media (prefers-reduced-motion: reduce)': { transition: 'none' } },
                   '&:hover::after': { bgcolor: 'parchment.wash' },
