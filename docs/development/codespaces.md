@@ -26,7 +26,10 @@ The preview database is independent and initially empty on creation; an explicit
    `https://<codespace-name>-5174.app.github.dev/`. The page refreshes every ten
    seconds, shows the latest startup step and whether frontend/backend answer,
    and links to the app on port **5173** when ready. The app address is
-   `https://<codespace-name>-5173.app.github.dev/`.
+   `https://<codespace-name>-5173.app.github.dev/`. When the app is already open
+   on a desktop browser, the development-only **Show phone QR code** button on
+   the sign-in screen and the Dashboard encodes the current page URL as a QR
+   code for the iPhone camera instead (hidden in production builds).
 5. When both services report **Bereit**, tap **Anwendung jetzt öffnen**.
    The first fresh Codespace populates the existing isolated demo fixture once: 7 fictional accounts, 1 separate quick profile, 22 decks (including the quick profile's unused deck), 2 groups and 32 games. Sign in as `ada@commander.example` using `accountPassword` from the Codespace-local, ignored `.demo/credentials.json` file. Never share the password or that file.
 6. When finished, visit <https://github.com/codespaces>, select the three-dot

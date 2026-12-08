@@ -1,11 +1,14 @@
 import type { Theme } from '@mui/material/styles'
 
 /**
- * Maple wood inlay for the text lying on the game editor's wood table (#409): pale maple
+ * Maple wood inlay formerly used for the text lying on the game editor's wood table (#409): pale maple
  * letters set flush into the walnut (marquetry), with a fine lengthwise grain, a faint varnish
  * sheen and a thin dark joint around each letter, no shadow, because the inlay is part of the
  * table surface. Drawn with CSS gradients and inline SVG noise clipped to the letters; no
  * images. Colours come from `palette.inlay`.
+ *
+ * Superseded on 2026-12-08: the editor text now sits on parchment sheets. Retained for reference
+ * only, without a production consumer; a new use needs PO approval.
  */
 
 const rgb = (hex: string) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3))

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { Alert, Button, IconButton, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, IconButton, Stack, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { getGame, saveGame, type Game, type GameInput } from './api'
 import { getGroup, type GroupDetails } from '../groups/api'
@@ -12,8 +12,9 @@ import { gameUrl, mayManageGame } from './gamePresentation'
 import type { CurrentUser } from '../auth/api'
 import { playedOnProblem } from './playedOn'
 import { forgetHandoff, handoffToken, offerHandoff, readHandoff } from './gameHandoff'
-import { inlaid } from './woodInlaySx'
+import { ParchmentSheet } from './ParchmentSheet'
 
+const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', p: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 } as const
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }: {
@@ -125,22 +126,28 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
         : 'Der Speichervorgang wurde nicht bestätigt und könnte bereits gespeichert worden sein. Prüfe die Spielehistorie vor einem erneuten Versuch.')
     } finally { if (!signal.aborted) setBusy(false) }
   }
-  return <Stack component="section" aria-labelledby="game-editor-heading" sx={{ gap: 2, maxWidth: 720, width: '100%', mx: 'auto', minWidth: 0 }}>
-    <WoodBackdrop />
-    {/* Title inlaid in maple into the wood table (#409); no divider below it. */}
-    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, pb: 1 }}>
+  // Visible text stays short; screen readers still hear the page purpose before the group name.
+  const header = <>
+    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr) 48px' }}>
       <IconButton component={Link} to={gameId ? gameUrl(groupId, gameId) : groupUrl(groupId, 'games')} aria-label={gameId ? 'Zurück zum Spiel' : 'Zur Spielehistorie'}
-        sx={{ width: 48, height: 48, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
+        sx={{ width: 48, height: 48, flexShrink: 0, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
       </IconButton>
       <Typography component="h2" variant="h5" id="game-editor-heading" ref={heading} tabIndex={-1}
-        sx={theme => ({ ...inlaid(theme), '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } })}>{gameId ? 'Spiel bearbeiten' : 'Spiel erfassen'}</Typography>
+        sx={{ position: 'relative', minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700, justifySelf: 'center', maxWidth: '100%', fontSize: { xs: '1.25rem', sm: '1.5rem' }, textAlign: 'center', '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>
+        {gameId ? 'Spiel bearbeiten' : group ? <><Box component="span" sx={visuallyHidden}>Spiel erfassen:</Box>{' '}{group.name}</> : 'Spiel erfassen'}
+      </Typography>
     </Stack>
+    {gameId && group && <Typography sx={{ mt: 1, color: 'text.secondary', overflowWrap: 'anywhere', textAlign: 'center' }}>{group.name}</Typography>}
+  </>
+  return <Stack component="section" aria-labelledby="game-editor-heading" sx={{ gap: 2, maxWidth: 720, width: '100%', mx: 'auto', minWidth: 0 }}>
+    <WoodBackdrop />
+    {status !== 'ready' && <ParchmentSheet>{header}</ParchmentSheet>}
     {status === 'denied' && <Alert severity="warning">Dieses Spiel kann nicht bearbeitet werden.</Alert>}
-    {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
+    {status === 'loading' && <ParchmentSheet><Typography role="status">Gruppenberechtigung wird geprüft…</Typography></ParchmentSheet>}
     {status === 'error' && <><Alert severity="error">Die Berechtigung oder das Spiel konnte nicht geprüft werden.</Alert>
       <Button onClick={() => { setStatus('loading'); setRevision(value => value + 1) }}>Erneut versuchen</Button></>}
-    {status === 'ready' && group && <GameEditor group={group} game={game} currentUserId={currentUser.id} initialMembers={repeatMembers}
+    {status === 'ready' && group && <GameEditor header={header} group={group} game={game} currentUserId={currentUser.id} initialMembers={repeatMembers}
       busy={busy} completed={completed} writeError={writeError} playedOnWriteError={dateError} onSubmit={input => { void write(input) }}
       onAccessError={error => { const signal = controller.current?.signal; if (signal) void failed(error, signal) }} />}
   </Stack>

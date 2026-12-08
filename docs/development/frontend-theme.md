@@ -73,9 +73,11 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 
 ## Parchment surface
 
-`palette.parchment` holds the light parchment sheet approved for the game
-editor's player cards only (#382, see the
-[visual design guidelines](../product/visual-design-guidelines.md#approved-parchment-player-cards-in-the-game-editor)).
+`palette.parchment` holds the light parchment palette approved for the game
+editor's player cards (#382), flat date/outcome sheets (#418), and the
+2026-12-08 extension to the editor header and hints. See the
+[card rules](../product/visual-design-guidelines.md#approved-parchment-player-cards-in-the-game-editor)
+and [sheet rules](../product/visual-design-guidelines.md#approved-parchment-sheets-in-the-game-editor).
 Its `edge`/`rim` colors paint the torn border, `surface` sits behind the grain
 image. Content on the sheet is wrapped in a nested `ThemeProvider` with
 `parchmentTheme`, which maps the same semantic paths (`text.*`, `primary`,
@@ -90,7 +92,7 @@ ancestor resolves against the outer dark theme, a parchment container must
 re-assert focus and disabled-select colors with higher specificity, as
 `PlayerSeatCard` does.
 
-Measured with the WCAG formula against the darkest grain tone behind text
+The following player-card values use the WCAG formula against the darkest grain tone behind text
 (`#DEBB79`) and the darkest edge patina (`#CFA964`):
 
 | Token on parchment | Ratio (text area / edge) |
@@ -104,6 +106,44 @@ Measured with the WCAG formula against the darkest grain tone behind text
 | Focus outline on a focused menu item (`action.focus`, `#D3AD66`) | 5.55:1 |
 | Control border `interaction.border` | 4.25 / 3.52:1 |
 | Cream on contained accent button | 8.60:1 |
+
+### Flat date/outcome sheets
+
+`ParchmentSheet` reuses the grain and nested theme with additional static rim
+overlays, creases and a torn silhouette; it has no rolled edge. The ink masks
+and state styles live in `features/games/parchment/inkControlsSx.ts`.
+The masks use semantic ink/error/disabled colors and suppress the native
+borders with selectors at the container level. Keep explicit dark keyboard
+focus and restore native/system borders and selection colors in forced colors.
+Do not infer sheet contrast from the player-card table: the rim overlays
+change the rendered background.
+
+**Rendered helper-text verification (2026-12-08, Chromium, DPR 1):** both the
+future-date error and empty-date state were rendered at 320, 390 and 1280px
+(width × 900px height). The computed foreground color was recorded, then only
+the helper text was made transparent without changing layout. Every pixel
+within its DOM Range line rectangles was sampled from a screenshot of the
+sheet, including the actual grain, rim overlays, creases and shadows. The table
+reports the lowest WCAG sRGB contrast in those rectangles, conservatively
+including pixels between glyphs; it does not sample anti-aliased text pixels.
+
+| Viewport width | Helper state / foreground | Darkest sampled background | Minimum contrast |
+| --- | --- | --- | ---: |
+| 320px | Unknown date / `#4E3822` | `#E6C789` | 6.74:1 |
+| 390px | Unknown date / `#4E3822` | `#D3B175` | 5.39:1 |
+| 1280px | Unknown date / `#4E3822` | `#D3B174` | 5.39:1 |
+| 320px | Date error / `#7E1B17` | `#E3C383` | 6.03:1 |
+| 390px | Date error / `#7E1B17` | `#E2C382` | 6.01:1 |
+| 1280px | Date error / `#7E1B17` | `#D8B77B` | 5.34:1 |
+
+All measured helper states clear 4.5:1; no rim or color change was needed.
+These measurements cover the current texture, positions and text, not every
+possible future helper or layout. Repeat them when those or the rim change.
+`e2e/parchment-controls.pw.ts` guards frame, focus, error, disabled and
+forced-colors states in the real browser. It also enforces 4.5:1 for both helper
+states with the same rendered-pixel method at all three widths and attaches
+the measured ratios to the browser report. No image-decoding dependency is
+needed: the screenshot is decoded on an offscreen browser canvas.
 
 ## Wax seal
 
@@ -135,8 +175,8 @@ the app shell's root drop its own `background.default` through a
 `:has([data-wood-backdrop])` rule; the header and navigation keep their opaque
 `background.paper`. Do not reuse `wood` on other pages without a PO decision.
 
-The editor's own text on the wood is inlaid in maple (see
-[Maple inlay text](#maple-inlay-text)). Status text and focus outlines that sit
+The editor's headings and hints now sit on flat parchment sheets (see
+[Parchment surface](#parchment-surface)). Focus outlines that sit
 directly on the wood use the regular dark-theme tokens. Measured with the WCAG
 formula over every pixel of the decoded texture with the glaze applied
 (lightest grain relative luminance 0.0457, darkest 0.0059):
@@ -148,9 +188,13 @@ formula over every pixel of the decoded texture with the glaze applied
 
 ## Maple inlay text
 
+Historical reference: the PO replaced this treatment with parchment sheets for
+the remaining editor text on 2026-12-08. These tokens and styles are retained
+for reference and are no longer used by the production editor.
+
 `palette.inlay` holds the pale maple of the text inlaid into the game editor's
 wood table (#409, see the
-[visual design guidelines](../product/visual-design-guidelines.md#approved-maple-inlay-text-on-the-wood-table)).
+[visual design guidelines](../product/visual-design-guidelines.md#superseded-maple-inlay-text-on-the-wood-table)).
 `base` is the maple colour and the fallback text colour, `light` its lighter
 streaks and the varnish sheen, `grain` the darker late-wood lines drawn with
 lengthwise SVG noise, and `joint` (with alpha) the 0.5px joint drawn around the
@@ -184,10 +228,12 @@ rendered fill pixel comes close to that.
 
 ## Marble plaques
 
-`palette.marble` holds the cream marble with gold veins of `MarblePlaque`
-(`frontend/src/shared/ui/`), approved only for the game editor's date and
-outcome sections (#395, see the
-[visual design guidelines](../product/visual-design-guidelines.md#approved-marble-plaques-in-the-game-editor)).
+`palette.marble` holds the historical cream-marble reference for `MarblePlaque`
+(`frontend/src/shared/ui/`). The game editor's date/outcome adoption (#395) is
+superseded by the approved parchment sheets (#418); see the
+[visual design guidelines](../product/visual-design-guidelines.md#superseded-marble-plaques-in-the-game-editor).
+The component, content styles, Storybook reference and tests are retained for
+comparison, without a production consumer. A new production use needs PO approval.
 `light`, `base` and `shade` shade the stone from the lit upper left; `vein`,
 `fineVein` and `cloud` colour the pattern drawn with SVG noise; `highlight`
 and `groove` cut the stepped frame. Content styles live in `marblePlaqueSx.ts`:
@@ -197,7 +243,7 @@ for validation messages and the dark `focus` outline, which the plaque applies
 to everything focused inside it. Disabled controls dim to 60% opacity. Do not
 reuse `marble` on other elements without a PO decision.
 
-Measured with the WCAG formula over every pixel of the rendered stone inside
+Historical reference measurements with the WCAG formula over every pixel of the rendered stone inside
 both plaques at 320, 375 and 1280px, veins included (relative luminance
 0.501 to 0.910):
 
