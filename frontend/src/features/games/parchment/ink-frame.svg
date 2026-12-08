@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 52" preserveAspectRatio="none">
+  <!-- Original pen strokes: uneven corners, pressure and a faint second pass. -->
+  <g fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round">
+    <path vector-effect="non-scaling-stroke" stroke-width="1.35" d="M10 3 Q55 1 101 2.8 T196 2.4 Q240 1.4 289 3.2 Q297 3 297.4 11 L296.8 28 Q298 38 296.5 44 Q296 49 289 48.8 L198 49.5 Q149 48 101 49.2 L10 48.6 Q3 49 3.2 41 L2.6 14 Q2 5 10 3 Z"/>
+    <path vector-effect="non-scaling-stroke" stroke-width=".65" opacity=".38" d="M8 4.5 Q56 2.7 98 4 M170 48 Q232 50 289 47.4 M295.5 8 Q296 24 295.6 34 M4.5 25 L4.8 41 Q5 46 12 47"/>
+  </g>
+</svg>

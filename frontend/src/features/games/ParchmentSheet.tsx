@@ -3,26 +3,40 @@ import Box from '@mui/material/Box'
 import { ThemeProvider } from '@mui/material/styles'
 import { parchmentTheme } from '../../theme/theme'
 import paperGrain from './parchment/paper-grain.webp'
+import paperCreases from './parchment/paper-creases.svg'
+
+// Fixed-depth nicks preserve the edge detail on both short and tall sheets.
+const wornEdge = 'polygon(0 5px, 2% 2px, 4% 4px, 6% 1px, 8% 3px, 9% 8px, 9.5% 2px, 14% 0, 17% 3px, 21% 1px, 24% 4px, 29% 1px, 32% 3px, 36% 0, 41% 2px, 45% 1px, 48% 6px, 49% 2px, 54% 0, 59% 3px, 63% 1px, 68% 4px, 72% 1px, 77% 3px, 81% 0, 85% 2px, 87% 7px, 88% 2px, 93% 0, 97% 3px, 100% 5px, calc(100% - 2px) 18%, 100% 30%, calc(100% - 6px) 32%, calc(100% - 1px) 34%, calc(100% - 3px) 52%, 100% 65%, calc(100% - 4px) 77%, calc(100% - 1px) 87%, 100% calc(100% - 5px), 96% calc(100% - 2px), 92% calc(100% - 4px), 88% 100%, 84% calc(100% - 2px), 82% calc(100% - 8px), 81% calc(100% - 2px), 76% 100%, 71% calc(100% - 3px), 66% calc(100% - 1px), 60% calc(100% - 4px), 55% 100%, 51% calc(100% - 2px), 47% 100%, 42% calc(100% - 3px), 38% calc(100% - 1px), 36% calc(100% - 6px), 35% calc(100% - 2px), 30% 100%, 25% calc(100% - 3px), 20% calc(100% - 1px), 15% calc(100% - 4px), 11% 100%, 7% calc(100% - 2px), 3% calc(100% - 1px), 0 calc(100% - 5px), 2px 85%, 0 74%, 5px 71%, 1px 68%, 3px 52%, 0 39%, 2px 28%, 6px 26%, 1px 24%, 3px 12%)'
 
 /** A flat sheet on the game editor's table, using the player cards' paper and ink. */
 export function ParchmentSheet({ children }: { children: ReactNode }) {
   return <ThemeProvider theme={parchmentTheme}>
     <Box data-parchment-sheet="" sx={theme => ({
       position: 'relative', isolation: 'isolate', minWidth: 0, px: 2.5, py: 2,
-      color: 'text.primary', borderRadius: '5px 8px 5px 7px',
-      boxShadow: '0 2px 3px #0005, 0 5px 10px #0004',
+      color: 'text.primary',
+      filter: 'drop-shadow(0 2px 2px #0006) drop-shadow(0 4px 5px #0004)',
       '&::before': {
+        content: '""', position: 'absolute', inset: 0, zIndex: -2, pointerEvents: 'none',
+        clipPath: wornEdge,
+        background: [
+          `radial-gradient(ellipse at 2% 10%, ${theme.palette.parchment.rim}99, transparent 30%)`,
+          `radial-gradient(ellipse at 95% 95%, ${theme.palette.parchment.rim}70, transparent 25%)`,
+          `linear-gradient(to right, ${theme.palette.parchment.rim}99, transparent 18px, transparent calc(100% - 18px), ${theme.palette.parchment.rim}80)`,
+          `linear-gradient(to bottom, ${theme.palette.parchment.rim}b3, transparent 15px, transparent calc(100% - 16px), ${theme.palette.parchment.rim}99)`,
+          `url("${paperGrain}") center / 100% 100% no-repeat ${theme.palette.parchment.surface}`,
+        ].join(', '),
+      },
+      '&::after': {
         content: '""', position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none',
-        borderRadius: 'inherit',
-        clipPath: 'polygon(0 .8%, 8% 0, 19% .5%, 31% .2%, 48% 0, 63% .4%, 80% .2%, 96% 0, 100% 1%, 99.7% 35%, 100% 68%, 99.6% 86%, 100% 99%, 89% 100%, 73% 99.6%, 57% 100%, 41% 99.7%, 24% 100%, 9% 99.8%, 0 100%, .4% 68%, 0 36%)',
-        background: `url("${paperGrain}") center / 100% 100% no-repeat ${theme.palette.parchment.surface}`,
-        boxShadow: `inset 0 0 2px ${theme.palette.parchment.rim}, inset 0 1px 1px #fff1d380`,
+        clipPath: wornEdge, bgcolor: 'parchment.inkSecondary',
+        mask: `url("${paperCreases}") center / 100% 100% no-repeat`,
       },
       // Outrank the editor's focus rule, which resolves against the dark table theme.
       '&& :focus-visible, && .Mui-focusVisible': { outlineColor: theme.palette.interaction.focus },
       '@media (forced-colors: active)': {
-        border: '1px solid CanvasText', boxShadow: 'none',
-        '&::before': { background: 'Canvas', clipPath: 'none', boxShadow: 'none' },
+        border: '1px solid CanvasText', filter: 'none',
+        '&::before': { background: 'Canvas', clipPath: 'none' },
+        '&::after': { display: 'none' },
       },
     })}>{children}</Box>
   </ThemeProvider>

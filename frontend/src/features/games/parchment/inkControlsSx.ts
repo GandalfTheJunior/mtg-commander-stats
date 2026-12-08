@@ -1,0 +1,49 @@
+import type { Theme } from '@mui/material/styles'
+import inkFrame from './ink-frame.svg'
+import inkDivider from './ink-divider.svg'
+
+const frame = {
+  content: '""', position: 'absolute', inset: 0, pointerEvents: 'none',
+  backgroundColor: 'currentColor', mask: `url("${inkFrame}") center / 100% 100% no-repeat`,
+}
+
+/** Decorative pen strokes leave the native input, error and keyboard focus behavior intact. */
+export const inkDateField = (theme: Theme) => ({
+  width: 180,
+  '& input': { minHeight: 32, colorScheme: 'light' },
+  '& .MuiOutlinedInput-root': {
+    bgcolor: 'transparent', borderRadius: '9px 7px 8px 6px',
+    '&::before': { ...frame, color: theme.palette.parchment.inkSecondary },
+    '&& .MuiOutlinedInput-notchedOutline': { border: 0 },
+    '&.Mui-error::before': { color: theme.palette.error.main },
+    '&.Mui-disabled::before': { color: theme.palette.text.disabled },
+    '@media (forced-colors: active)': {
+      '&::before': { display: 'none' },
+      '&& .MuiOutlinedInput-notchedOutline': { border: '1px solid CanvasText' },
+      '&&.Mui-error .MuiOutlinedInput-notchedOutline': { borderWidth: 2 },
+    },
+  },
+})
+
+export const inkOutcome = (theme: Theme) => ({
+  clear: 'both', position: 'relative', borderRadius: '9px 7px 8px 6px',
+  '&::before': { ...frame, zIndex: 1, color: theme.palette.parchment.inkSecondary },
+  '& .MuiToggleButton-root': {
+    minHeight: 48, px: 1, textTransform: 'none', fontWeight: 600, overflowWrap: 'normal',
+    '&&': { border: 0, borderRadius: '8px 6px 7px 5px' },
+    '&:first-of-type::after': {
+      content: '""', position: 'absolute', right: -3, top: 0, bottom: 0, width: 6,
+      pointerEvents: 'none', bgcolor: theme.palette.parchment.inkSecondary,
+      mask: `url("${inkDivider}") center / 100% 100% no-repeat`,
+    },
+  },
+  '& .Mui-selected': { textDecoration: 'underline', textUnderlineOffset: '0.25em' },
+  '@media (forced-colors: active)': {
+    border: '1px solid CanvasText', '&::before': { display: 'none' },
+    '&& .MuiToggleButton-root': {
+      forcedColorAdjust: 'none', bgcolor: 'Canvas', color: 'CanvasText',
+      '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'Highlight', color: 'HighlightText' },
+    },
+    '& .MuiToggleButton-root:first-of-type::after': { mask: 'none', width: '1px', right: 0, bgcolor: 'CanvasText' },
+  },
+})

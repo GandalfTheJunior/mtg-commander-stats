@@ -11,6 +11,7 @@ import { PlayerSeatCard } from './PlayerSeatCard'
 import { DeckArtwork } from '../../shared/ui/DeckArtwork'
 import { WaxSealButton } from '../../shared/ui/WaxSealButton'
 import { ParchmentSheet } from './ParchmentSheet'
+import { inkDateField, inkOutcome } from './parchment/inkControlsSx'
 import { seatSlotSx, useSeatDrag } from './useSeatDrag'
 import { DeckForm, type DeckFormContext } from '../decks/DeckEditor'
 import { EditorGuard, EditorLeave, useEditorGuard, type EditorGuardOptions } from '../../app/editorGuard'
@@ -404,7 +405,7 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
           helperText={shownDateError || undefined}
           slotProps={{ htmlInput: { max: today, 'aria-describedby': [shownDateError ? 'game-played-on-helper-text' : '', !playedOn ? 'game-played-on-unknown' : ''].filter(Boolean).join(' ') || undefined } }}
           onFocus={() => setToday(localToday())}
-          onChange={event => { setPlayedOn(event.target.value || null); setDateError('') }} sx={{ width: 180, '& input': { minHeight: 32, colorScheme: 'light' } }} />
+          onChange={event => { setPlayedOn(event.target.value || null); setDateError('') }} sx={inkDateField} />
         {!playedOn && <Typography id="game-played-on-unknown" variant="body2" sx={{ color: 'text.secondary', fontWeight: 600, mt: 0.5 }}>Spieldatum unbekannt</Typography>}
       </Box>
     </Box>
@@ -414,7 +415,7 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
       <Typography component="legend" sx={{ fontWeight: 700, fontSize: '1.2rem', float: 'left', mb: 1.5, p: 0 }}>Spielausgang</Typography>
       <ToggleButtonGroup exclusive fullWidth value={mode === 'DRAW' ? 'DRAW' : 'WIN'} disabled={busy} aria-label="Spielausgang"
         onChange={(_event, value: 'WIN' | 'DRAW' | null) => { if (value) setMode(value === 'DRAW' ? 'DRAW' : lastWinMode) }}
-        sx={{ clear: 'both', '& .MuiToggleButton-root': { minHeight: 48, px: 1, textTransform: 'none', fontWeight: 600, overflowWrap: 'normal' }, '& .Mui-selected': { textDecoration: 'underline', textUnderlineOffset: '0.25em' } }}>
+        sx={inkOutcome}>
         <ToggleButton value="WIN">Sieg</ToggleButton>
         <ToggleButton value="DRAW">Unentschieden</ToggleButton>
       </ToggleButtonGroup>
