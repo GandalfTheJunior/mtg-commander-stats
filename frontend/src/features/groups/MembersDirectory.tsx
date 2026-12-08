@@ -6,6 +6,7 @@ import { ApiError } from '../../shared/http/client'
 import { changeMemberRole, createQuickProfile, deleteQuickProfile, offerOwnership, removeMember, renameQuickProfile, withdrawOwnership, type GroupDetails, type GroupMember, type OwnershipTransfer } from './api'
 import type { CurrentUser } from '../auth/api'
 import { groupUrl } from './groupNavigation'
+import { ParchmentCard } from '../../shared/ui/ParchmentCard'
 import InvitationDialog from './InvitationDialog'
 import ProfileClaimDialog from '../claims/ProfileClaimDialog'
 import { useInvitationCreation } from './useInvitationCreation'
@@ -346,35 +347,53 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
     {visible.length === 0 ? <EmptyState term={search} filter={filter}
       onReset={() => { setSearch(''); searchInput.current?.focus() }} onAll={() => setFilter('all')} />
       : <Box component="ul" ref={list} aria-label="Aktive Mitglieder"
-        sx={{ listStyle: 'none', p: 0, m: 0, maxHeight: 'max(320px, calc(100dvh - 300px))', overflowY: 'auto', overscrollBehavior: 'contain' }}>
+        // `isolation` keeps the cards' stacked content below the sticky search field. The padding
+        // leaves room for the parchment's torn edge, shadow and focus outline inside the scroll area.
+        sx={{ listStyle: 'none', p: 1, m: 0, display: 'grid', gap: 1, isolation: 'isolate',
+          maxHeight: 'max(320px, calc(100dvh - 300px))', overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {visible.map(member => {
           const actions = memberActions(details.role, currentUser.id, member, Boolean(transfer) || transferStale)
           const suffix = suffixes.get(member.userId)
-          return <Box component="li" key={member.userId} data-member={member.userId}
-            sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 1, minHeight: 72, py: 1, pl: 1, pr: 0.5,
-              borderBottom: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'interaction.hover' } }}>
-            <ButtonBase data-row-action onClick={() => openDecks(member)} aria-describedby="member-row-hint"
-              sx={{ position: 'static', flex: 1, minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', display: 'block',
-                '&::after': { content: '""', position: 'absolute', inset: 0 },
-                '&.Mui-focusVisible::after, &:focus-visible::after': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }}>
-              <Typography component="span" sx={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
-                fontSize: '1.0625rem', overflowWrap: 'anywhere' }}>
-                {member.username}
-                {suffix && <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}> · ID: {suffix}</Typography>}
-                {isOwnRow(member) && <Typography component="span" sx={{ fontSize: 'inherit' }}> (Du)</Typography>}
-              </Typography>
-              <Typography component="span" variant="body2" sx={{ display: 'block', color: 'text.secondary' }}>{roleLabel(member)}</Typography>
-            </ButtonBase>
-            {actions.length > 0 && <IconButton aria-label={`Aktionen für ${member.username}${suffix ? ` (ID: ${suffix})` : ''}`} aria-haspopup="menu"
-              aria-expanded={menu?.member.userId === member.userId} disabled={busy}
-              onClick={event => { event.stopPropagation(); setMenu({ anchor: event.currentTarget, member }) }}
-              sx={{ position: 'relative', zIndex: 1, width: 48, height: 48, borderRadius: 1, bgcolor: 'background.raised' }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
-              </svg>
-            </IconButton>}
-            <Box component="span" aria-hidden="true" sx={{ flexShrink: 0, width: 24, textAlign: 'center', fontSize: 28, lineHeight: 1, color: 'text.secondary', pointerEvents: 'none' }}>›</Box>
-          </Box>
+          // Compact parchment sheet without the rolled edge (#429).
+          return <ParchmentCard component="li" key={member.userId} data-member={member.userId} sx={{ flexShrink: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 72, py: 1, pl: 1.5, pr: 0.5 }}>
+              <ButtonBase data-row-action onClick={() => openDecks(member)} aria-describedby="member-row-hint"
+                sx={{ position: 'static', flex: 1, minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', display: 'block',
+                  // The stretched layers make the whole card the target: `::after` carries the ink wash below
+                  // the text, `::before` the focus outline above it. The actions button stays on top and
+                  // outside this button, so pressing it does not press the card.
+                  '&::before, &::after': { content: '""', position: 'absolute', inset: 0, pointerEvents: 'none' },
+                  '&::after': { zIndex: -1, transition: 'background-color 150ms ease-out',
+                    '@media (prefers-reduced-motion: reduce)': { transition: 'none' } },
+                  '&:hover::after': { bgcolor: 'parchment.wash' },
+                  '&:active::after': { bgcolor: 'parchment.washPressed', transition: 'none' },
+                  // Only the card-wide ink outline marks focus, not the global button outline around the text.
+                  '&:focus-visible': { outline: 'none' },
+                  '&.Mui-focusVisible::before, &:focus-visible::before': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }}>
+                <Typography component="span" sx={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
+                  fontSize: '1.0625rem', overflowWrap: 'anywhere' }}>
+                  {member.username}
+                  {suffix && <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}> · ID: {suffix}</Typography>}
+                  {isOwnRow(member) && <Typography component="span" sx={{ fontSize: 'inherit' }}> (Du)</Typography>}
+                </Typography>
+                <Typography component="span" variant="body2" sx={{ display: 'block', color: 'text.secondary' }}>{roleLabel(member)}</Typography>
+              </ButtonBase>
+              {actions.length > 0 && <IconButton aria-label={`Aktionen für ${member.username}${suffix ? ` (ID: ${suffix})` : ''}`} aria-haspopup="menu"
+                aria-expanded={menu?.member.userId === member.userId} disabled={busy}
+                onClick={event => { event.stopPropagation(); setMenu({ anchor: event.currentTarget, member }) }}
+                // Ink-outlined button on the paper, with the parchment controls' hover and pressed tones (#382).
+                sx={{ position: 'relative', zIndex: 1, width: 48, height: 48, flexShrink: 0, borderRadius: 1, color: 'text.primary',
+                  border: '1px solid', borderColor: 'interaction.border',
+                  '&:hover': { bgcolor: 'interaction.hover' }, '&:active': { bgcolor: 'interaction.pressed' },
+                  '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 },
+                  '&.Mui-disabled': { color: 'text.disabled', borderColor: 'text.disabled' } }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                  <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
+                </svg>
+              </IconButton>}
+              <Box component="span" aria-hidden="true" sx={{ flexShrink: 0, width: 24, textAlign: 'center', fontSize: 28, lineHeight: 1, color: 'text.secondary', pointerEvents: 'none' }}>›</Box>
+            </Box>
+          </ParchmentCard>
         })}
       </Box>}
     <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(null)}

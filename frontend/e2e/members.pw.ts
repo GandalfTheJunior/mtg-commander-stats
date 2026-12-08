@@ -59,6 +59,13 @@ for (const width of [320, 375, 390, 1280]) {
     expect(box.width).toBeGreaterThanOrEqual(44)
     expect(box.height).toBeGreaterThanOrEqual(44)
     expect(await noHorizontalOverflow(page)).toBe(true)
+    // #429: separate parchment cards, inset in the scroll area so edges, shadows and focus outlines are not clipped.
+    const listBox = (await list.boundingBox())!
+    const [first, second] = [(await list.getByRole('listitem').nth(0).boundingBox())!, (await list.getByRole('listitem').nth(1).boundingBox())!]
+    expect(second.y - (first.y + first.height)).toBeGreaterThanOrEqual(8)
+    expect(first.x - listBox.x).toBeGreaterThanOrEqual(8)
+    expect(listBox.x + listBox.width - (first.x + first.width)).toBeGreaterThanOrEqual(8)
+    expect(first.y - listBox.y).toBeGreaterThanOrEqual(8)
     await shot(page, info, `members-01-directory-${width}`)
 
     await trigger.click()

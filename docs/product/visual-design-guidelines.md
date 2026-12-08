@@ -150,6 +150,24 @@ All of them use the shared `ParchmentCard` (`frontend/src/shared/ui/`), which
   seals, marble or other materials on these pages, and parchment on any other
   surface. Each needs its own PO decision.
 
+### Member cards on the members page
+
+The PO extended the same sheet to the member rows of a playgroup's members page
+in [issue #429](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/429).
+
+- **Cards:** every member in the members list is a compact `ParchmentCard`
+  **without** the rolled edge; the cards are separated by a gap instead of
+  dividers. Content, layout and behavior of a row stay the same.
+- **Feedback:** the whole card carries the ink wash on hover and press. The
+  actions button is an ink-outlined control with the parchment hover and
+  pressed tones; pressing it does not press the card. Focus outlines use the
+  dark ink focus color and stay inside the list's scroll area.
+- **Unchanged:** the heading, the invite and quick-profile buttons, the
+  ownership transfer box, the filter, the search field, alerts, the empty
+  state, the actions menu and all dialogs keep the dark style.
+- **Not approved:** drag and drop for member cards and any other material on
+  the member cards.
+
 ## Approved: wax-seal action buttons in the game editor
 
 The PO approved an icon-only wax seal for **two actions only**: "Spieler
