@@ -4,6 +4,7 @@ import { login, logout, restoreSession, type CurrentUser } from '../features/aut
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import Button from '@mui/material/Button'
 import { AppShell } from './AppShell'
+import { DevPhoneQr } from './DevPhoneQr'
 import AuthEntry, { type Credentials, type LoginOptions } from '../features/auth/AuthEntry'
 import { authCopy } from '../features/auth/authCopy'
 import DeckManager, { type CollectionMemory } from '../features/decks/DeckManager'
@@ -306,10 +307,13 @@ export default function App() {
         <AppShell user={currentUser} notice={sessionNotice} onLogout={logOut}>
           {isProtectedPath(location.pathname) ? <Routes>
             <Route path="/dashboard" element={
-              <Dashboard key={`dashboard-${sessionVersion}`} onUnauthorized={sessionExpired} onOpen={(intent) => {
-                setSessionNotice(null)
-                void navigate(`/playgroups/${encodeURIComponent(intent.id)}`)
-              }} />
+              <>
+                <Dashboard key={`dashboard-${sessionVersion}`} onUnauthorized={sessionExpired} onOpen={(intent) => {
+                  setSessionNotice(null)
+                  void navigate(`/playgroups/${encodeURIComponent(intent.id)}`)
+                }} />
+                {import.meta.env.DEV && <DevPhoneQr />}
+              </>
             } />
             <Route path="/decks" element={
               <DeckManager key={`decks-${sessionVersion}`} onUnauthorized={sessionExpired} takeMemory={takeCollectionMemory}
@@ -356,11 +360,12 @@ export default function App() {
         context={claim !== null ? 'claim' : invitation !== null ? 'invitation' : null} contextPath={location.pathname}
         initialMode={inviteAuth ?? 'login'} focusOnReveal={inviteAuth !== null}
         onLogin={submitLogin} onRecheck={() => { void checkSession() }} onDismissNotice={() => setSessionNotice(null)}
-        footer={import.meta.env.DEV && (
+        footer={import.meta.env.DEV && <>
           <Button component="a" href="/dev/lounge.html" variant="text" size="small" sx={{ alignSelf: 'center' }}>
             Open Tech Playground
           </Button>
-        )} />
+          <DevPhoneQr />
+        </>} />
     </>
   )
 }

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200" preserveAspectRatio="none">
+  <!-- Original edge creases; the reading area stays clear. -->
+  <g fill="none" stroke="black" stroke-linecap="round">
+    <g stroke-width=".8" opacity=".5">
+      <path vector-effect="non-scaling-stroke" d="M7 4 14 12 11 22 M13 12 28 16 M61 1 58 9 63 14 M151 0 156 8 153 15 M327 1 330 7 341 12 M490 1 486 12 477 19 M587 2 577 10 579 21 M577 10 562 15 M599 58 588 63 583 71 M599 127 587 132 590 141 M596 192 580 181 568 184 M580 181 577 170 M511 199 504 190 491 187 M382 199 377 191 369 187 M209 200 214 191 206 184 M77 200 83 192 77 182 M2 196 14 185 25 186 M14 185 16 173 M0 141 11 137 16 129 M0 67 9 59 7 49"/>
+    </g>
+    <g stroke-width="2" opacity=".16">
+      <path vector-effect="non-scaling-stroke" d="M9 5 17 12 14 22 M63 2 60 8 M588 5 581 10 582 20 M596 61 590 65 M594 193 581 184 569 187 M510 197 505 193 491 190 M4 195 17 186 26 189 M2 68 12 59"/>
+    </g>
+  </g>
+</svg>
