@@ -319,10 +319,8 @@ for (const width of [375, 390]) {
     await choose(page, 1, 1)
     await page.getByRole('button', { name: 'Spieler 1 bearbeiten' }).click()
     const card = page.getByRole('region', { name: 'Spieler 1' })
-    // Read one layout frame: expansion and focus scrolling can move the card between CDP calls.
-    const tops = await card.getByRole('button', { name: /^(Mitglied ändern|Deck ändern|Spieler 1 entfernen)$/ })
-      .evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().y))
-    expect(tops).toHaveLength(3)
+    const tops = await Promise.all(['Mitglied ändern', 'Deck ändern', 'Spieler 1 entfernen']
+      .map(async name => (await card.getByRole('button', { name, exact: true }).boundingBox())!.y))
     expect(new Set(tops).size).toBe(1)
     expect(await noOverflow(page)).toBe(true)
   })
