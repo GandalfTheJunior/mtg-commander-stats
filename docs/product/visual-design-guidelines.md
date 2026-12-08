@@ -277,8 +277,10 @@ system sans-serif and dark ink, matching Spieldatum and Spielausgang.
 
 The PO then requested one continuous large parchment sheet for the playgroup
 header, Spieldatum and Spielausgang. The player heading/hints retain a separate
-sheet. The new-game header combines the back control with “Playgroup – <name>” and
-removes the visible “Spiel erfassen” title. The form retains its accessible
+sheet. The new-game header shows only the centered playgroup name, with the
+back control on the left and matching space on the right so the name is centered
+on the sheet. The “Playgroup –” prefix and visible “Spiel erfassen” title are
+removed. The form retains its accessible
 name. Edit mode retains “Spiel bearbeiten” and the playgroup name on the same
 sheet. Back destinations, draft protection and editor behavior are unchanged.
 This approval is limited to the game editor.

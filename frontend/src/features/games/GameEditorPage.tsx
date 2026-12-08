@@ -126,15 +126,15 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
     } finally { if (!signal.aborted) setBusy(false) }
   }
   const header = <>
-    <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, ...(!gameId && { display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr) 48px' }) }}>
       <IconButton component={Link} to={gameId ? gameUrl(groupId, gameId) : groupUrl(groupId, 'games')} aria-label={gameId ? 'Zurück zum Spiel' : 'Zur Spielehistorie'}
         sx={{ width: 48, height: 48, flexShrink: 0, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
       </IconButton>
       <Typography component="h2" variant="h5" id="game-editor-heading" ref={heading} tabIndex={-1}
-        sx={{ minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700, '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>{gameId ? 'Spiel bearbeiten' : `Playgroup${group ? ` – ${group.name}` : ''}`}</Typography>
+        sx={{ minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700, textAlign: gameId ? 'left' : 'center', '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>{gameId ? 'Spiel bearbeiten' : group?.name ?? 'Spiel'}</Typography>
     </Stack>
-    {gameId && group && <Typography sx={{ mt: 1, color: 'text.secondary', overflowWrap: 'anywhere' }}>Playgroup – {group.name}</Typography>}
+    {gameId && group && <Typography sx={{ mt: 1, color: 'text.secondary', overflowWrap: 'anywhere', textAlign: 'center' }}>{group.name}</Typography>}
   </>
   return <Stack component="section" aria-labelledby="game-editor-heading" sx={{ gap: 2, maxWidth: 720, width: '100%', mx: 'auto', minWidth: 0 }}>
     <WoodBackdrop />
