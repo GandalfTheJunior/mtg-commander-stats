@@ -132,7 +132,7 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
       </IconButton>
       <Typography component="h2" variant="h5" id="game-editor-heading" ref={heading} tabIndex={-1}
-        sx={{ minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700, textAlign: gameId ? 'left' : 'center', '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>{gameId ? 'Spiel bearbeiten' : group?.name ?? 'Spiel'}</Typography>
+        sx={{ minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700, justifySelf: 'center', maxWidth: '100%', fontSize: gameId ? undefined : { xs: '1.25rem', sm: '1.5rem' }, textAlign: gameId ? 'left' : 'center', '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>{gameId ? 'Spiel bearbeiten' : group?.name ?? 'Spiel'}</Typography>
     </Stack>
     {gameId && group && <Typography sx={{ mt: 1, color: 'text.secondary', overflowWrap: 'anywhere', textAlign: 'center' }}>{group.name}</Typography>}
   </>
