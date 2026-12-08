@@ -285,8 +285,8 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
   }
 
   return <Stack component="section" aria-label="Group details" sx={{ gap: 2, minWidth: 0 }}>
-    {/* Stone wall on the Overview and Statistics tabs only (#421); Games and Members keep the plain background. */}
-    {(tab === 'overview' || tab === 'statistics') && <StoneBackdrop />}
+    {/* Stone wall behind every tab of the group page (#421). */}
+    <StoneBackdrop />
     <Button component={Link} to="/playgroups" color="secondary" sx={{ alignSelf: 'flex-start' }}>Zurück zu Playgroups</Button>
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
     {status === 'error' && <>

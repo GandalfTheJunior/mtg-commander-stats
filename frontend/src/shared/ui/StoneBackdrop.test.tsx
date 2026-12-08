@@ -28,6 +28,8 @@ test.each([
   ['Dashboard', '/dashboard', 'Dashboard'],
   ['Playgroups list', '/playgroups', 'Playgroups'],
   ['group Overview', groupUrl(group.id), group.name],
+  ['group Games', groupUrl(group.id, 'games'), group.name],
+  ['group Members', groupUrl(group.id, 'members'), group.name],
   ['group Statistics', groupUrl(group.id, 'statistics'), group.name],
   ['Statistics chooser', `${groupUrl(group.id, 'statistics')}/reports`, group.name],
   ['Statistics report', `${groupUrl(group.id, 'statistics')}/reports/players`, group.name],
@@ -43,7 +45,7 @@ test.each([
   expect(rootColor()).toBe(stoneRoot)
 })
 
-test('Games and Members keep the plain background; switching tabs adds and removes the wall (#421)', async () => {
+test('the wall stays behind every group tab while switching between them (#421)', async () => {
   setup()
   renderApp(<App />, groupUrl(group.id))
   await screen.findByRole('heading', { name: group.name, level: 2 })
@@ -51,19 +53,21 @@ test('Games and Members keep the plain background; switching tabs adds and remov
 
   await selectTab('Spiele')
   await screen.findByRole('heading', { name: 'Spielehistorie' })
-  expect(stone()).toBeNull()
-  expect(rootColor()).not.toBe(stoneRoot)
-
-  await selectTab('Statistiken')
-  await waitFor(() => expect(stone()).not.toBeNull())
+  expect(document.querySelectorAll('[data-stone-backdrop]')).toHaveLength(1)
   expect(rootColor()).toBe(stoneRoot)
 
   await selectTab('Mitglieder')
-  await waitFor(() => expect(stone()).toBeNull())
-  expect(rootColor()).not.toBe(stoneRoot)
+  await screen.findByRole('heading', { name: 'Mitglieder' })
+  expect(document.querySelectorAll('[data-stone-backdrop]')).toHaveLength(1)
+  expect(rootColor()).toBe(stoneRoot)
+
+  await selectTab('Statistiken')
+  await waitFor(() => expect(screen.getByRole('tab', { name: 'Statistics' })).toHaveAttribute('aria-selected', 'true'))
+  expect(document.querySelectorAll('[data-stone-backdrop]')).toHaveLength(1)
+  expect(rootColor()).toBe(stoneRoot)
 })
 
-test('pages outside the four screens never show the wall (#421)', async () => {
+test('pages outside the dashboard, playgroups list and group tabs never show the wall (#421)', async () => {
   setup()
   renderApp(<App />, '/decks')
   await screen.findByRole('heading', { name: 'Meine Decks', level: 2 })

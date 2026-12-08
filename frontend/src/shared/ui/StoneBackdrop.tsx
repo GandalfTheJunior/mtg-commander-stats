@@ -14,8 +14,8 @@ const wallImage = (stone: Stone) => {
 }
 
 /**
- * Stone wall behind the dashboard, the playgroups list and a group's Overview and Statistics
- * tabs (#421), approved for those screens only.
+ * Stone wall behind the dashboard, the playgroups list and every tab of a group's page
+ * (#421), approved for those screens only.
  *
  * Like the wood table (#392), the wall is the document (`:root`) background: it scrolls with
  * the content, repeats downwards without a seam for any page height and fills Safari's bar and

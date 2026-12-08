@@ -216,8 +216,8 @@ formula over every pixel of the decoded texture with the glaze applied
 ## Stone wall backdrop
 
 `palette.stone` holds the stone wall behind the Dashboard, the Playgroups list
-and a playgroup's Overview and Statistics tabs only (#421, see the
-[visual design guidelines](../product/visual-design-guidelines.md#approved-stone-wall-backdrop-on-four-browsing-screens)).
+and every tab of a playgroup's page only (#421, see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-stone-wall-backdrop-on-the-dashboard-playgroups-and-group-pages)).
 `tones` colour the stone faces in turn; `joint` fills the mortar (and is the
 document colour until the wall is painted) and `jointLine` outlines it; `sheen`
 and `shade` light each face from the upper left; `facet` and `crack` draw the
@@ -238,8 +238,8 @@ seam. The firelight's edge and shadow opacities are fixed at their resting value
 over the tile as an SVG data URL (about 140 KB, generated once per theme),
 `max(100vw, 760px)` wide, centred and repeated downwards, so the wall scrolls with
 the page and fills Safari's bar and overscroll areas like the wood. It marks the
-page with `data-page-backdrop` and `data-stone-backdrop`. `GroupPage` mounts it
-only for the Overview and Statistics tabs. Do not reuse `stone` on other pages
+page with `data-page-backdrop` and `data-stone-backdrop`. `Dashboard`,
+`GroupManager` and `GroupPage` (all tabs) mount it. Do not reuse `stone` on other pages
 without a PO decision.
 
 Content keeps the regular dark-theme tokens. Measured with the WCAG formula over
@@ -265,7 +265,11 @@ Fokus" card) are told apart from the wall by their flat fill against the
 textured masonry, as they were from the plain page (1.17:1 before); their titles
 and chevrons, not their edges, identify them as controls. A contained primary
 button's fill alone does not separate it from the stone (1.20 / 2.43:1, 2.49:1 on
-the plain page); its lighter border does.
+the plain page); its lighter border does. On the Members tab, the outline of the
+member filter's toggle group uses the decorative `divider` colour (MUI default,
+not themed): 2.19:1 on the plain page and 1.05 / 2.13:1 on the stone, so it can
+fade over a lit stone edge. The labels and the selected fill identify the
+filter; the outline was already below 3:1 before and is unchanged here.
 
 ## Maple inlay text
 
