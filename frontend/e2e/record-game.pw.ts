@@ -172,8 +172,10 @@ test.describe('played-on validation', () => {
       await page.goto(`/playgroups/${group.id}/games/${operation === 'edit' ? `${id(20)}/edit` : 'new'}`)
       const heading = page.getByRole('heading', { level: 2, name: operation === 'edit' ? 'Spiel bearbeiten' : `Spiel erfassen: ${group.name}`, exact: true })
       await expect(heading).toBeVisible()
-      // Create and edit share one header layout: the heading is centered on its sheet.
-      const sheet = page.locator('[data-parchment-sheet]').filter({ has: heading })
+      // Create and edit share one header layout: the heading is centered on its sheet. The heading
+      // already shows while loading, so measure only once it sits on the editor's settings sheet.
+      const sheet = page.locator('[data-parchment-sheet]').filter({ has: heading }).filter({ has: page.getByLabel('Spieldatum') })
+      await expect(sheet).toBeVisible()
       const [headingBox, sheetBox] = [(await heading.boundingBox())!, (await sheet.boundingBox())!]
       expect(Math.abs(headingBox.x + headingBox.width / 2 - sheetBox.x - sheetBox.width / 2)).toBeLessThan(1)
       if (operation === 'edit') await expect(sheet.getByText(group.name, { exact: true })).toHaveCSS('text-align', 'center')
