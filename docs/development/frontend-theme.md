@@ -74,7 +74,8 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 ## Parchment surface
 
 `palette.parchment` holds the light parchment palette approved for the game
-editor's player cards (#382) and flat date/outcome sheets (#418). See the
+editor's player cards (#382), flat date/outcome sheets (#418), and the
+2026-12-08 extension to the editor header and hints. See the
 [card rules](../product/visual-design-guidelines.md#approved-parchment-player-cards-in-the-game-editor)
 and [sheet rules](../product/visual-design-guidelines.md#approved-parchment-sheets-in-the-game-editor).
 Its `edge`/`rim` colors paint the torn border, `surface` sits behind the grain
@@ -174,8 +175,8 @@ the app shell's root drop its own `background.default` through a
 `:has([data-wood-backdrop])` rule; the header and navigation keep their opaque
 `background.paper`. Do not reuse `wood` on other pages without a PO decision.
 
-The editor's own text on the wood is inlaid in maple (see
-[Maple inlay text](#maple-inlay-text)). Status text and focus outlines that sit
+The editor's headings and hints now sit on flat parchment sheets (see
+[Parchment surface](#parchment-surface)). Focus outlines that sit
 directly on the wood use the regular dark-theme tokens. Measured with the WCAG
 formula over every pixel of the decoded texture with the glaze applied
 (lightest grain relative luminance 0.0457, darkest 0.0059):
@@ -187,9 +188,13 @@ formula over every pixel of the decoded texture with the glaze applied
 
 ## Maple inlay text
 
+Historical reference: the PO replaced this treatment with parchment sheets for
+the remaining editor text on 2026-12-08. These tokens and styles are retained
+for reference and are no longer used by the production editor.
+
 `palette.inlay` holds the pale maple of the text inlaid into the game editor's
 wood table (#409, see the
-[visual design guidelines](../product/visual-design-guidelines.md#approved-maple-inlay-text-on-the-wood-table)).
+[visual design guidelines](../product/visual-design-guidelines.md#superseded-maple-inlay-text-on-the-wood-table)).
 `base` is the maple colour and the fallback text colour, `light` its lighter
 streaks and the varnish sheen, `grain` the darker late-wood lines drawn with
 lengthwise SVG noise, and `joint` (with alpha) the 0.5px joint drawn around the

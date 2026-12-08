@@ -76,8 +76,8 @@ The specific **wood backdrop / parchment foreground** interpretation in the
 is a Playground experiment. This high-level direction approves no material,
 texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
-buttons, the wood backdrop and the parchment date/outcome sheets, each for
-the game editor only,
+buttons, the wood backdrop and flat parchment sheets for date/outcome, headings and
+hints, each for the game editor only,
 the felt app header and navigation on every page, and the Mana liquid channels
 of the statistics reports, which adopt presentation only and no material.
 
@@ -183,7 +183,8 @@ Colors come from the `wood` palette entry described in the
 The PO gave final visual approval on **2026-12-08** for **Spieldatum** and
 **Spielausgang** in the game editor ("Spiel erfassen" / "Spiel bearbeiten"),
 implemented in [PR #418](https://github.com/GandalfTheJunior/mtg-commander-stats/pull/418).
-The flat sheets replace the marble plaques for these two sections only.
+The flat sheets replace the marble plaques for these two sections. The later
+2026-12-08 extension to the remaining editor text is recorded below.
 
 - **Material:** the player cards' paper grain and light parchment palette,
   with uneven torn edges, small creases, stronger yellowing around the rim,
@@ -200,8 +201,10 @@ The flat sheets replace the marble plaques for these two sections only.
 - **States:** date errors use the parchment error color; disabled controls
   remain legible. Keyboard focus is a separate dark outline. Forced colors
   replace decorative frames with system borders and system selection colors.
-- **Scope:** this does not approve parchment or ink frames elsewhere. Player
-  cards retain their existing material and rolled edges.
+- **Scope:** the PO subsequently extended the flat sheets to the editor
+  header and hints (see the superseded inlay section below). Ink frames remain
+  limited to date/outcome controls. Player cards retain their rolled edges;
+  no parchment is approved on other screens.
 
 The [theme guidance](../development/frontend-theme.md#parchment-surface)
 owns palette use and rendered text-contrast measurements for both helper states.
@@ -264,37 +267,28 @@ The navigation was first excluded and added by the PO during review of #407.
 Colors come from the `felt` palette entry described in the
 [theme guidance](../development/frontend-theme.md#felt-app-header-and-navigation).
 
-## Approved: maple inlay text on the wood table
+## Superseded: maple inlay text on the wood table
 
-The PO designed this element together with the agent (2026-12-03) and approved
-it for the **text lying directly on the game editor's wood table** ("Spiel
-erfassen" / "Spiel bearbeiten"), implemented in
-[#409](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/409).
+The maple inlay treatment from #409 is superseded in the game editor by the
+PO's 2026-12-08 request to extend the existing parchment sheets to the remaining
+text on the table. The playgroup header, player heading, participant count,
+reorder hint and six-player limit hint now use flat parchment sheets with
+system sans-serif and dark ink, matching Spieldatum and Spielausgang.
 
-- **Adopted:** pale **maple** letters inlaid flush into the walnut
-  (marquetry): a fine lengthwise grain, a faint varnish sheen from the upper
-  left and a thin dark joint around each letter, without a shadow. Drawn with
-  CSS and SVG noise clipped to the letters; no images.
-- **Texts:** the title, the playgroup overline and group name, the "Spieler"
-  heading with its participant count, the reorder hint and the player-limit
-  hint. Headings and the group name are bold; the small texts use the regular
-  weight.
-- **Serif:** the inlay uses the serif (Georgia stack), a scoped exception to
-  the system sans-serif rule. Controls, cards, plaques, alerts and status
-  messages keep their own styles.
-- **No dividers:** the lines under the title and above the wax-seal action bar
-  are removed; the inlay and the table carry the structure.
-- **Fallbacks:** without `background-clip: text` the text is plain maple
-  coloured; in forced-colours mode it uses the system text colour.
-- **Rejected during design:** text burned into the walnut (too little
-  contrast on the dark wood), burned text on a light inlay strip, glowing
-  ember burn and a decorative inlay line under the title; holly and the
-  sans-serif were not chosen.
-- **Not approved:** inlay, burned or other wood text on any other element or
-  screen. Each needs its own PO decision.
-
-Colors come from the `inlay` palette entry described in the
-[theme guidance](../development/frontend-theme.md#maple-inlay-text).
+The PO then requested one continuous large parchment sheet for the playgroup
+header, Spieldatum and Spielausgang. The player heading/hints retain a separate
+sheet. The new-game header shows only the centered playgroup name, with the
+back control on the left and matching space on the right so the name is centered
+on the sheet. The “Playgroup –” prefix and visible “Spiel erfassen” title are
+removed from view. The heading keeps the page purpose for assistive
+technology through a visually hidden “Spiel erfassen:” prefix, so its accessible
+name (and the page section's) is “Spiel erfassen: <group name>”. Before the
+group has loaded, and when loading fails, the visible heading falls back to
+“Spiel erfassen”. Edit mode uses the same header layout: “Spiel bearbeiten” is
+centered between the back control and the matching empty track, with the
+playgroup name centered below it on the same sheet. Back destinations, draft
+protection and editor behavior are unchanged.
+This approval is limited to the game editor.
 
 ## Approved: Mana liquid channels in the statistics reports
 
