@@ -104,7 +104,7 @@ for (const width of [320, 390, 1280]) {
     const shot = (name: string) => page.screenshot({ path: `${directory}/record-${width}-${name}.png`, fullPage: true })
     const writes = await mockApi(page)
     await page.goto(`/playgroups/${group.id}/games/new`)
-    await expect(page.getByRole('heading', { name: group.name })).toBeVisible()
+    await expect(page.getByRole('heading', { name: `Spiel erfassen: ${group.name}`, exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: /^Spieler \d$/ })).toHaveCount(4)
     expect(await noOverflow(page)).toBe(true)
     await shot('empty')
@@ -143,7 +143,7 @@ for (const width of [320, 390, 1280]) {
       .toEqual([['Gimli', 1, null], ['Aragorn', 2, null], ['Gandalf', 3, null], ['Legolas', 4, 1]])
 
     await panel.getByRole('button', { name: 'Noch ein Spiel – gleiche Spieler' }).click()
-    await expect(page.getByRole('heading', { name: group.name })).toBeVisible()
+    await expect(page.getByRole('heading', { name: `Spiel erfassen: ${group.name}`, exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Spieler 1' }).getByRole('heading', { name: 'Aragorn' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Deck auswählen' })).toHaveCount(4)
     expect(await noOverflow(page)).toBe(true)
@@ -170,7 +170,13 @@ test.describe('played-on validation', () => {
         return route.fulfill({ status: 400, json: { code: 'PLAYED_ON_FUTURE', field: 'playedOn', detail: 'Choose today or earlier.' } })
       })
       await page.goto(`/playgroups/${group.id}/games/${operation === 'edit' ? `${id(20)}/edit` : 'new'}`)
-      await expect(page.getByRole('heading', { name: operation === 'edit' ? 'Spiel bearbeiten' : group.name })).toBeVisible()
+      const heading = page.getByRole('heading', { level: 2, name: operation === 'edit' ? 'Spiel bearbeiten' : `Spiel erfassen: ${group.name}`, exact: true })
+      await expect(heading).toBeVisible()
+      // Create and edit share one header layout: the heading is centered on its sheet.
+      const sheet = page.locator('[data-parchment-sheet]').filter({ has: heading })
+      const [headingBox, sheetBox] = [(await heading.boundingBox())!, (await sheet.boundingBox())!]
+      expect(Math.abs(headingBox.x + headingBox.width / 2 - sheetBox.x - sheetBox.width / 2)).toBeLessThan(1)
+      if (operation === 'edit') await expect(sheet.getByText(group.name, { exact: true })).toHaveCSS('text-align', 'center')
       if (operation === 'create') {
         await choose(page, 1, 1); await choose(page, 2, 2)
         await page.getByRole('button', { name: 'Aragorn: Sieger des Spiels' }).click()

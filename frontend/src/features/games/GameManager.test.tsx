@@ -41,12 +41,14 @@ test('direct new-game route verifies group and mounts the existing focused edito
   setup([])
   renderApp(<App />, editorPath)
   expect(await screen.findByRole('form', { name: 'Spiel erfassen' })).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: group.name })).toHaveFocus()
-  expect(screen.queryByRole('heading', { name: 'Spiel erfassen' })).not.toBeInTheDocument()
-  const sheet = screen.getByRole('heading', { name: group.name }).closest('[data-parchment-sheet]')
+  // Only the group name is visible; the hidden prefix keeps the page purpose in the heading's name.
+  const heading = screen.getByRole('heading', { level: 2, name: `Spiel erfassen: ${group.name}` })
+  expect(heading).toHaveFocus()
+  expect(heading.closest('section')).toHaveAccessibleName(`Spiel erfassen: ${group.name}`)
+  const sheet = heading.closest('[data-parchment-sheet]')
   expect(sheet).toContainElement(screen.getByLabelText('Spieldatum'))
   expect(sheet).toContainElement(screen.getByRole('button', { name: 'Unentschieden' }))
-  expect(screen.getByRole('link', { name: 'Zur Spielehistorie' }).closest('[data-parchment-sheet]')).toContainElement(screen.getByRole('heading', { name: group.name }))
+  expect(screen.getByRole('link', { name: 'Zur Spielehistorie' }).closest('[data-parchment-sheet]')).toContainElement(heading)
   expect(screen.queryByRole('tablist', { name: 'Playgroup-Bereiche' })).not.toBeInTheDocument()
 })
 
@@ -163,6 +165,8 @@ test('a late group response after navigation cannot restore a retired editor', a
   api.next(`/api/groups/${group.id}`, () => status === 'loading' ? deferred().promise : response({}, 503))
   renderApp(<App />, editorPath)
   expect(await screen.findByRole('link', { name: 'Zur Spielehistorie' })).toHaveAttribute('href', gamesPath)
+  // Without a loaded group the page keeps its purpose as the visible heading.
+  expect(screen.getByRole('heading', { level: 2, name: 'Spiel erfassen' })).toBeVisible()
   if (status === 'error') expect(await screen.findByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument()
 })
 

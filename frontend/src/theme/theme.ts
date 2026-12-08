@@ -232,7 +232,8 @@ const felt: Felt = {
 }
 
 /**
- * Maple wood inlay (#409), approved only for the text lying on the game editor's wood table.
+ * Maple wood inlay (#409), superseded on 2026-12-08 by parchment sheets in the game editor and
+ * retained for reference only, without a production consumer; a new use needs PO approval.
  * `base` is the pale maple of the letters (also the fallback text colour), `light` its lighter
  * streaks and varnish sheen, `grain` the darker late-wood lines; `joint` (with alpha) draws the
  * thin dark joint between inlay and walnut.

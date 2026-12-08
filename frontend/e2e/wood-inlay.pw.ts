@@ -16,13 +16,17 @@ for (const width of [320, 390, 1280]) {
       return route.fulfill({ json: [] })
     })
     await page.goto(`/playgroups/${group.id}/games/new`)
-    const title = page.getByRole('heading', { level: 2, name: group.name })
+    const title = page.getByRole('heading', { level: 2, name: `Spiel erfassen: ${group.name}`, exact: true })
     const hint = page.locator('#game-reorder-hint')
     // The first render of the editor in a freshly started WebKit took up to about five seconds
     // in CI with or without the inlay (#410 burn-in: 3.2s cold vs 0.3s warm after the group
     // response); this test can be the first in that browser, so allow for the cold start.
     await expect(hint).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByRole('heading', { name: 'Spiel erfassen' })).toHaveCount(0)
+    // The page purpose is announced, not shown: the visible heading text is only the group name.
+    const prefix = title.getByText('Spiel erfassen:')
+    await expect(prefix).toHaveCSS('position', 'absolute')
+    expect((await prefix.boundingBox())!.width).toBeLessThanOrEqual(1)
+    expect(await title.evaluate(element => [...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim())).toBe(group.name)
     const header = page.locator('[data-parchment-sheet]').filter({ has: title })
     await expect(title).toHaveCSS('text-align', 'center')
     const headingBox = (await title.boundingBox())!

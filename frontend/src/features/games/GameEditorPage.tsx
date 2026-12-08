@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { Alert, Button, IconButton, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, IconButton, Stack, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { getGame, saveGame, type Game, type GameInput } from './api'
 import { getGroup, type GroupDetails } from '../groups/api'
@@ -14,6 +14,7 @@ import { playedOnProblem } from './playedOn'
 import { forgetHandoff, handoffToken, offerHandoff, readHandoff } from './gameHandoff'
 import { ParchmentSheet } from './ParchmentSheet'
 
+const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', p: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 } as const
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }: {
@@ -125,14 +126,17 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
         : 'Der Speichervorgang wurde nicht bestätigt und könnte bereits gespeichert worden sein. Prüfe die Spielehistorie vor einem erneuten Versuch.')
     } finally { if (!signal.aborted) setBusy(false) }
   }
+  // Visible text stays short; screen readers still hear the page purpose before the group name.
   const header = <>
-    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, ...(!gameId && { display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr) 48px' }) }}>
+    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr) 48px' }}>
       <IconButton component={Link} to={gameId ? gameUrl(groupId, gameId) : groupUrl(groupId, 'games')} aria-label={gameId ? 'Zurück zum Spiel' : 'Zur Spielehistorie'}
         sx={{ width: 48, height: 48, flexShrink: 0, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
       </IconButton>
       <Typography component="h2" variant="h5" id="game-editor-heading" ref={heading} tabIndex={-1}
-        sx={{ minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700, justifySelf: 'center', maxWidth: '100%', fontSize: gameId ? undefined : { xs: '1.25rem', sm: '1.5rem' }, textAlign: gameId ? 'left' : 'center', '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>{gameId ? 'Spiel bearbeiten' : group?.name ?? 'Spiel'}</Typography>
+        sx={{ position: 'relative', minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700, justifySelf: 'center', maxWidth: '100%', fontSize: { xs: '1.25rem', sm: '1.5rem' }, textAlign: 'center', '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>
+        {gameId ? 'Spiel bearbeiten' : group ? <><Box component="span" sx={visuallyHidden}>Spiel erfassen:</Box>{' '}{group.name}</> : 'Spiel erfassen'}
+      </Typography>
     </Stack>
     {gameId && group && <Typography sx={{ mt: 1, color: 'text.secondary', overflowWrap: 'anywhere', textAlign: 'center' }}>{group.name}</Typography>}
   </>

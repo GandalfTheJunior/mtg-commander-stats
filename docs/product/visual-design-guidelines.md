@@ -280,9 +280,14 @@ header, Spieldatum and Spielausgang. The player heading/hints retain a separate
 sheet. The new-game header shows only the centered playgroup name, with the
 back control on the left and matching space on the right so the name is centered
 on the sheet. The “Playgroup –” prefix and visible “Spiel erfassen” title are
-removed. The form retains its accessible
-name. Edit mode retains “Spiel bearbeiten” and the playgroup name on the same
-sheet. Back destinations, draft protection and editor behavior are unchanged.
+removed from view. The heading keeps the page purpose for assistive
+technology through a visually hidden “Spiel erfassen:” prefix, so its accessible
+name (and the page section's) is “Spiel erfassen: <group name>”. Before the
+group has loaded, and when loading fails, the visible heading falls back to
+“Spiel erfassen”. Edit mode uses the same header layout: “Spiel bearbeiten” is
+centered between the back control and the matching empty track, with the
+playgroup name centered below it on the same sheet. Back destinations, draft
+protection and editor behavior are unchanged.
 This approval is limited to the game editor.
 
 ## Approved: Mana liquid channels in the statistics reports
