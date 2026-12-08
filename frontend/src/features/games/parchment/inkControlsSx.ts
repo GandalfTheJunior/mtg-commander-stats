@@ -14,6 +14,8 @@ export const inkDateField = (theme: Theme) => ({
   '&& .MuiOutlinedInput-notchedOutline': { border: 0 },
   '& .MuiOutlinedInput-root': {
     bgcolor: 'transparent', borderRadius: '9px 7px 8px 6px',
+    // WebKit's native date segments can receive focus without MUI setting Mui-focused.
+    '&:focus-within': { outline: `2px solid ${theme.palette.interaction.focus}`, outlineOffset: 2 },
     '&::before': { ...frame, color: theme.palette.parchment.ink },
     '&.Mui-error::before': { color: theme.palette.error.main },
     '&.Mui-disabled::before': { color: theme.palette.text.disabled },

@@ -100,6 +100,10 @@ for (const width of [320, 390, 1280]) {
     await date.focus()
     await expect(input).toHaveCSS('outline-style', 'solid')
     expect(await input.evaluate(el => getComputedStyle(el).outlineWidth)).not.toBe('0px')
+    await expect(input).toHaveCSS('outline-color', 'rgb(88, 44, 28)') // Parchment interaction.focus (#582C1C).
+    if (width === 390 && info.repeatEachIndex === 0) {
+      await info.attach('focused-date', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    }
     await date.fill('')
     await expect(page.getByText('Spieldatum unbekannt')).toBeVisible()
     await expect(date).toHaveAttribute('aria-describedby', 'game-played-on-unknown')
