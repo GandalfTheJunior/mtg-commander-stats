@@ -32,6 +32,7 @@ test('editor headings and hints share parchment sheets with readable ink', async
     expect(await locator.evaluate(element => getComputedStyle(element).backgroundClip)).not.toBe('text')
   }
   await expect(title).toBeFocused()
+  await expect(title).toHaveCSS('outline-color', 'rgb(88, 44, 28)')
   // No divider under the title or above the wax-seal action bar.
   expect(await title.evaluate(element => getComputedStyle(element.parentElement!).borderBottomStyle)).toBe('none')
   const bar = page.getByRole('button', { name: 'Spiel speichern' }).locator('xpath=..')

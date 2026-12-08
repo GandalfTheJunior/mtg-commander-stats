@@ -32,7 +32,7 @@ export function ParchmentSheet({ children }: { children: ReactNode }) {
         mask: `url("${paperCreases}") center / 100% 100% no-repeat`,
       },
       // Outrank the editor's focus rule, which resolves against the dark table theme.
-      '&& :focus-visible, && .Mui-focusVisible': { outlineColor: theme.palette.interaction.focus },
+      '&& :focus-visible, && .Mui-focusVisible, && [tabindex="-1"]:focus': { outlineColor: theme.palette.interaction.focus },
       '@media (forced-colors: active)': {
         border: '1px solid CanvasText', filter: 'none',
         '&::before': { background: 'Canvas', clipPath: 'none' },
