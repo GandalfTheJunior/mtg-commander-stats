@@ -76,8 +76,8 @@ The specific **wood backdrop / parchment foreground** interpretation in the
 is a Playground experiment. This high-level direction approves no material,
 texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
-buttons, the wood backdrop and the parchment date/outcome sheets, each for
-the game editor only,
+buttons, the wood backdrop and flat parchment sheets for date/outcome, headings and
+hints, each for the game editor only,
 the felt app header and navigation on every page, and the Mana liquid channels
 of the statistics reports, which adopt presentation only and no material.
 
@@ -201,8 +201,10 @@ The flat sheets replace the marble plaques for these two sections. The later
 - **States:** date errors use the parchment error color; disabled controls
   remain legible. Keyboard focus is a separate dark outline. Forced colors
   replace decorative frames with system borders and system selection colors.
-- **Scope:** this does not approve parchment or ink frames elsewhere. Player
-  cards retain their existing material and rolled edges.
+- **Scope:** the PO subsequently extended the flat sheets to the editor
+  header and hints (see the superseded inlay section below). Ink frames remain
+  limited to date/outcome controls. Player cards retain their rolled edges;
+  no parchment is approved on other screens.
 
 The [theme guidance](../development/frontend-theme.md#parchment-surface)
 owns palette use and rendered text-contrast measurements for both helper states.
