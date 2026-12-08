@@ -76,7 +76,8 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
     ? { [narrow]: { [property]: value(narrowWidth) }, [wide]: { [property]: value(width) } } : { [property]: value(width) }
   const badge = large ? 52 : 48
   // Read-only card: the Companion badge hangs below the Commander art. Editable card (#431): the Commander art fills
-  // the whole cluster and the badge overlaps its bottom edge, centred for Partners and at the right otherwise.
+  // the whole cluster, as wide as without a Companion, and the badge lies inside it near the bottom edge, centred for
+  // Partners and at the right otherwise.
   const overhang = companion && !large ? 12 : 0
   const height = large ? 128 : paired ? 92 : 84
   // The editable cluster stretches with its text column (from its reserved minimum), so slot heights are relative to
@@ -84,10 +85,10 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
   const fill = (inset: number) => large ? `calc(100% - ${inset}px)` : height - inset + overhang
   const commanderSlot = (index: number) => paired
     ? { top: 0, left: index === 0 ? 0 : 'calc(50% + 2px)', width: 'calc(50% - 2px)', height: fill(overhang) }
-    : companion ? { top: 0, left: 0, width: large ? 'calc(100% - 20px)' : 96, height: large ? fill(0) : 72 }
-      : { top: 0, left: 0, width: '100%', height: fill(0) }
-  const companionSlot = { bottom: 0, width: badge, height: badge, zIndex: 2, boxShadow: 3,
-    ...(large && paired ? { left: `calc(50% - ${badge / 2}px)` } : { right: 0 }) }
+    : companion && !large ? { top: 0, left: 0, width: 96, height: 72 } : { top: 0, left: 0, width: '100%', height: fill(0) }
+  // A subtle dark rim keeps the Companion legible on top of other artwork.
+  const companionSlot = { width: badge, height: badge, zIndex: 2, boxShadow: 3, border: '2px solid', borderColor: 'common.black',
+    ...(!large ? { bottom: 0, right: 0 } : paired ? { bottom: 6, left: `calc(50% - ${badge / 2}px)` } : { bottom: 6, right: 6 }) }
   const artworks = (pencil?: ReactNode) => <Box ref={cluster} role="group" aria-label="Gespeicherte Kartenillustrationen"
     sx={{ position: 'relative', ...responsive('width', columnWidth => columnWidth), ...(large ? { alignSelf: 'stretch', minHeight: height } : { height: height + overhang }) }}>
     {deck.commanders.map((commander, index) => <ViewerArt key={commander.position} card={commander} preloadTarget={cluster}

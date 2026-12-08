@@ -312,8 +312,8 @@ test('the multi-artwork gallery fits a 320px phone: collapsed sections, one expa
   await expect(pencil).toBeFocused()
 })
 
-// Former widths below 360px (single 112, Partners 116), 128 above. The art fills the card height; a Companion badge
-// overlaps its bottom edge, centred for Partners and right-aligned otherwise.
+// Former widths below 360px (single 112, Partners 116), 128 above. The art fills the card height and width; a Companion
+// badge lies inside it 6px above the bottom edge, centred for Partners and 6px from the right otherwise.
 for (const [width, single, pair] of [[320, 112, 116], [390, 128, 128]] as const) {
   test(`editable deck artwork fills the card height at ${width}px (#431)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
@@ -328,12 +328,17 @@ for (const [width, single, pair] of [[320, 112, 116], [390, 128, 128]] as const)
       if (deck.companion) {
         const badge = (await cluster.getByRole('button', { name: /^Companion anzeigen: / }).boundingBox())!
         if (paired) expect(Math.abs(badge.x + badge.width / 2 - (art.x + art.width / 2))).toBeLessThanOrEqual(1)
-        else expect(Math.abs(badge.x + badge.width - (art.x + art.width))).toBeLessThanOrEqual(1)
-        expect(Math.abs(badge.y + badge.height - (art.y + art.height))).toBeLessThanOrEqual(1)
+        else expect(Math.abs(art.x + art.width - 6 - (badge.x + badge.width))).toBeLessThanOrEqual(2)
+        expect(Math.abs(art.y + art.height - 6 - (badge.y + badge.height))).toBeLessThanOrEqual(2)
         for (const commander of await cluster.getByRole('button', { name: /^Karte anzeigen: / }).all()) {
           const box = (await commander.boundingBox())!
           expect(Math.abs(box.y + box.height - (art.y + art.height))).toBeLessThanOrEqual(2)
+          // A single Commander is as wide as without a Companion.
+          if (!paired) expect(box.width).toBeGreaterThanOrEqual(art.width - 2)
         }
+        const rim = await cluster.getByRole('button', { name: /^Companion anzeigen: / }).locator('xpath=../..')
+          .evaluate(element => [getComputedStyle(element).borderTopWidth, getComputedStyle(element).borderTopColor])
+        expect(rim).toEqual(['2px', 'rgb(0, 0, 0)'])
       }
       expect(art.height).toBeGreaterThanOrEqual(128)
       expect(Math.abs(art.y + art.height - (text.y + text.height))).toBeLessThanOrEqual(2)
