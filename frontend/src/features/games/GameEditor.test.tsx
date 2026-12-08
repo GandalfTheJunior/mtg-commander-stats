@@ -45,7 +45,8 @@ test('a new group-scoped game starts with today, Sieg, alternate off and four em
   expect(screen.getByLabelText('Spieldatum')).toHaveValue(pinnedToday)
   expect(screen.getByRole('button', { name: 'Sieg' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('switch', { name: 'Alternative Siegbedingung' })).not.toBeChecked()
-  expect(screen.getByText('Friday games')).toBeInTheDocument()
+  // The page header owns the group name; the form starts with the date sheet.
+  expect(screen.getByRole('heading', { name: 'Spieler' }).closest('[data-parchment-sheet]')).toContainElement(screen.getByText('2–6 Teilnehmer'))
   expect(pickerOpen('Gruppenmitglied auswählen')).not.toBeInTheDocument()
 })
 

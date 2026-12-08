@@ -6,7 +6,7 @@ const groupId = id(10)
 
 // Measure the actual textured background under each line, without sampling text anti-aliasing.
 async function helperContrast(page: Page, helper: Locator) {
-  const sheet = page.locator('[data-parchment-sheet]').first()
+  const sheet = helper.locator('xpath=ancestor::*[@data-parchment-sheet][1]')
   await sheet.scrollIntoViewIfNeeded()
   const metadata = await helper.evaluate(el => {
     const origin = el.closest('[data-parchment-sheet]')!.getBoundingClientRect()

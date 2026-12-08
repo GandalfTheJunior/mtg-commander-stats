@@ -41,7 +41,9 @@ test('direct new-game route verifies group and mounts the existing focused edito
   setup([])
   renderApp(<App />, editorPath)
   expect(await screen.findByRole('form', { name: 'Spiel erfassen' })).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Spiel erfassen' })).toHaveFocus()
+  expect(screen.getByRole('heading', { name: `Playgroup – ${group.name}` })).toHaveFocus()
+  expect(screen.queryByRole('heading', { name: 'Spiel erfassen' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Zur Spielehistorie' }).closest('[data-parchment-sheet]')).toContainElement(screen.getByRole('heading', { name: `Playgroup – ${group.name}` }))
   expect(screen.queryByRole('tablist', { name: 'Playgroup-Bereiche' })).not.toBeInTheDocument()
 })
 

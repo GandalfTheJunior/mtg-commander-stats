@@ -21,7 +21,6 @@ import {
 } from './gameOutcome'
 import { publicName, sameId } from './gamePresentation'
 import { browserTimeZone, futurePlayedOn, invalidPlayedOn, missingPlayedOnZone } from './playedOn'
-import { inlaid, inlaidSmall } from './woodInlaySx'
 
 type Assignment = { key: number; userId: string; deckId: string; expanded: boolean; added?: boolean; outcome: OutcomeDraft }
 type Choice = { status: 'loading' | 'ready' | 'error'; decks: DeckSelection[]; error?: string }
@@ -391,10 +390,6 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
     }}>
     {[...new Set(rows.map(row => row.userId).filter(id => id && active(id)))].map(userId =>
       <DeckLoader key={`${userId}:${retries[userId] ?? 0}`} groupId={group.id} userId={userId} onLoaded={loaded} onAccessError={onAccessError} />)}
-    <Box>
-      <Typography variant="overline" component="p" sx={theme => ({ ...inlaidSmall(theme), lineHeight: 1.5 })}>Playgroup</Typography>
-      <Typography component="p" variant="h6" sx={inlaid}>{group.name}</Typography>
-    </Box>
     {/* Flat parchment sheets share the player cards’ material without their rolled edge. */}
     <ParchmentSheet>
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
@@ -428,13 +423,15 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
         }} />} />}
     </Box>
     </ParchmentSheet>
+    <ParchmentSheet>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
-      <Typography component="h3" variant="h6" sx={inlaid}>Spieler</Typography>
-      <Typography variant="body2" sx={inlaidSmall}>2–6 Teilnehmer</Typography>
-      <Typography id="game-reorder-hint" variant="body2" sx={theme => ({ ...inlaidSmall(theme), width: '100%' })}>
+      <Typography component="h3" variant="h6" sx={{ fontWeight: 700 }}>Spieler</Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>2–6 Teilnehmer</Typography>
+      <Typography id="game-reorder-hint" variant="body2" sx={{ color: 'text.secondary', width: '100%' }}>
         Reihenfolge: Griff links ziehen oder antippen (Pfeiltasten hoch/runter)
       </Typography>
     </Box>
+    </ParchmentSheet>
     <Typography role="status" aria-live="polite" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{movement}</Typography>
     {/* Positioned list: drag measurements are relative to its top edge; no scroll anchoring while previews shift. */}
     <Box ref={attachList} sx={{ position: 'relative', display: 'grid', gap: 2, minWidth: 0, overflowAnchor: 'none' }}>
@@ -475,7 +472,7 @@ export default function GameEditor({ group, game, currentUserId, initialMembers,
       Bitte die markierten Angaben korrigieren. {countError} {outcome.error}
       {rows.filter(row => errors.has(row.key)).map(row => <Typography key={row.key}>Spieler {rows.indexOf(row) + 1}: {errors.get(row.key)}</Typography>)}
     </Alert>}
-    {atPlayerLimit && <Typography id="game-player-limit" variant="body2" sx={theme => ({ ...inlaidSmall(theme), textAlign: 'center' })}>Maximal {MAX_PLAYERS} Spieler</Typography>}
+    {atPlayerLimit && <ParchmentSheet><Typography id="game-player-limit" variant="body2" sx={{ textAlign: 'center' }}>Maximal {MAX_PLAYERS} Spieler</Typography></ParchmentSheet>}
     {/* Approved action bar (#388): add player left, save right, at the end of the form. */}
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, px: 1, pt: 2 }}>
       <WaxSealButton id="game-add-player" symbol="addPlayer" label="Spieler hinzufügen" size={88} disabled={busy || atPlayerLimit}
