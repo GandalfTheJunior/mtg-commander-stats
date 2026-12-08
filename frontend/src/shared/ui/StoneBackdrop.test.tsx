@@ -5,16 +5,18 @@ import { renderApp } from '../../test/renderApp'
 import { selectTab } from '../../test/groupEntry'
 import { gameApi, group, response, uid } from '../../test/gameFixtures'
 import { groupUrl } from '../../features/groups/groupNavigation'
+import { appTheme } from '../../theme/theme'
 
 // The stone wall's mortar colour (`palette.stone.joint`), which the document shows beneath the wall.
 const stoneRoot = 'rgb(27, 30, 34)'
 const rootColor = () => getComputedStyle(document.documentElement).backgroundColor
 const stone = () => document.querySelector('[data-stone-backdrop]')
 
-function setup() {
+function setup(failing?: string) {
   const api = gameApi([])
   const previous = globalThis.fetch
   vi.stubGlobal('fetch', vi.fn((path: string, init?: RequestInit) => {
+    if (path.split('?')[0] === failing) return Promise.resolve(response({}, 500))
     if (path === '/api/me') return Promise.resolve(response({ id: uid(1), username: 'Owner' }))
     if (path === '/api/groups') return Promise.resolve(response([group]))
     if (path === '/api/decks') return Promise.resolve(response([]))
@@ -73,4 +75,16 @@ test('pages outside the dashboard, playgroups list and group tabs never show the
   await screen.findByRole('heading', { name: 'Meine Decks', level: 2 })
   expect(stone()).toBeNull()
   expect(rootColor()).not.toBe(stoneRoot)
+})
+
+test.each([
+  ['Playgroups list', '/playgroups', '/api/groups', 'Playgroups aktualisieren'],
+  ['group page', groupUrl(group.id), `/api/groups/${group.id}`, 'Gruppe erneut laden'],
+  ['Games tab', groupUrl(group.id, 'games'), `/api/groups/${group.id}/games/history`, 'Refresh games'],
+])('the %s error retry directly on the stone uses the gold text token (#421)', async (_screen, path, failing, label) => {
+  // primary.light text reaches only about 3.2:1 on the lightest stone; secondary keeps AA (4.56:1).
+  setup(failing)
+  renderApp(<App />, path)
+  expect(await screen.findByRole('button', { name: label })).toHaveStyle({ color: appTheme.palette.secondary.main })
+  expect(stone()).not.toBeNull()
 })

@@ -151,7 +151,7 @@ export default function GroupManager({ onUnauthorized }: { onUnauthorized: () =>
         <Stack>
           <Typography>Playgroups konnten nicht geladen werden. Nutze „Playgroups aktualisieren“, um es erneut zu versuchen.</Typography>
           <Feedback notice={notice} />
-          <Button onClick={() => { setNotice(null); setGroups([]); setStatus('loading'); setRevision(value => value + 1) }}>Playgroups aktualisieren</Button>
+          <Button color="secondary" onClick={() => { setNotice(null); setGroups([]); setStatus('loading'); setRevision(value => value + 1) }}>Playgroups aktualisieren</Button>
         </Stack>
       ) : groups.length === 0 ? <Typography>Du bist noch keiner Playgroup beigetreten. Erstelle eine eigene Playgroup oder öffne einen Einladungslink.</Typography> : (
         <Stack component="ul" aria-label="Deine Playgroups" sx={{ listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 }}>

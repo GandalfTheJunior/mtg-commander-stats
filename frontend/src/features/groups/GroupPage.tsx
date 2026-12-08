@@ -291,7 +291,7 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
     {status === 'error' && <>
       <Alert severity="error">Die Gruppenberechtigung konnte nicht geprüft werden.</Alert>
-      <Button onClick={recheck}>Gruppe erneut laden</Button>
+      <Button color="secondary" onClick={recheck}>Gruppe erneut laden</Button>
     </>}
     {details && <>
       {!checkingAccess && <>

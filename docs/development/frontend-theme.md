@@ -257,6 +257,7 @@ joints):
 | `error.main` text | 5.03 / 10.22:1 |
 | `interaction.border` (icon-button boundary) | 3.09 / 6.27:1 |
 | Contained primary button border `primary.light` | 3.15 / 6.39:1 |
+| `primary.light` as text (default text buttons) | 3.15 / 6.39:1, below AA |
 | `parchment.surface` (card against the wall) | 5.71 / 11.60:1 |
 | `background.paper` (dark card against the wall) | 1.78 / 1.14:1 |
 
@@ -265,7 +266,11 @@ Fokus" card) are told apart from the wall by their flat fill against the
 textured masonry, as they were from the plain page (1.17:1 before); their titles
 and chevrons, not their edges, identify them as controls. A contained primary
 button's fill alone does not separate it from the stone (1.20 / 2.43:1, 2.49:1 on
-the plain page); its lighter border does. On the Members tab, the outline of the
+the plain page); its lighter border does. As text, `primary.light` fails AA on the
+lit stone, so text buttons directly on the wall use `color="secondary"`: the
+retry actions "Playgroups aktualisieren", "Gruppe erneut laden" and "Refresh
+games" in the error states. Default primary text buttons stay fine inside
+dialogs, alerts and on parchment. On the Members tab, the outline of the
 member filter's toggle group uses the decorative `divider` colour (MUI default,
 not themed): 2.19:1 on the plain page and 1.05 / 2.13:1 on the stone, so it can
 fade over a lit stone edge. The labels and the selected fill identify the
