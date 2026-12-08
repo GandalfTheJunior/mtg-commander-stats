@@ -75,19 +75,21 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
   const responsive = (property: string, value: (columnWidth: number) => string | number) => large
     ? { [narrow]: { [property]: value(narrowWidth) }, [wide]: { [property]: value(width) } } : { [property]: value(width) }
   const badge = large ? 52 : 48
-  // Editable card: the Companion badge sits centred below the Commander art and overlaps it (#431).
-  const overhang = companion ? (large ? 20 : 12) : 0
-  const height = large ? 128 - overhang : paired ? 92 : 84
-  // The editable cluster stretches with its text column (between its reserved minimum and 184px), so slot heights
-  // are relative to the cluster; the read-only cluster keeps its fixed size.
+  // Read-only card: the Companion badge hangs below the Commander art. Editable card (#431): the Commander art fills
+  // the whole cluster and the badge overlaps its bottom edge, centred for Partners and at the right otherwise.
+  const overhang = companion && !large ? 12 : 0
+  const height = large ? 128 : paired ? 92 : 84
+  // The editable cluster stretches with its text column (from its reserved minimum), so slot heights are relative to
+  // the cluster; the read-only cluster keeps its fixed size.
   const fill = (inset: number) => large ? `calc(100% - ${inset}px)` : height - inset + overhang
   const commanderSlot = (index: number) => paired
     ? { top: 0, left: index === 0 ? 0 : 'calc(50% + 2px)', width: 'calc(50% - 2px)', height: fill(overhang) }
-    : companion && !large ? { top: 0, left: 0, width: 96, height: 72 } : { top: 0, left: 0, width: '100%', height: fill(overhang) }
+    : companion ? { top: 0, left: 0, width: large ? 'calc(100% - 20px)' : 96, height: large ? fill(0) : 72 }
+      : { top: 0, left: 0, width: '100%', height: fill(0) }
   const companionSlot = { bottom: 0, width: badge, height: badge, zIndex: 2, boxShadow: 3,
-    ...(large ? { left: `calc(50% - ${badge / 2}px)` } : { right: 0 }) }
+    ...(large && paired ? { left: `calc(50% - ${badge / 2}px)` } : { right: 0 }) }
   const artworks = (pencil?: ReactNode) => <Box ref={cluster} role="group" aria-label="Gespeicherte Kartenillustrationen"
-    sx={{ position: 'relative', ...responsive('width', columnWidth => columnWidth), ...(large ? { alignSelf: 'stretch', minHeight: height + overhang, maxHeight: 184 } : { height: height + overhang }) }}>
+    sx={{ position: 'relative', ...responsive('width', columnWidth => columnWidth), ...(large ? { alignSelf: 'stretch', minHeight: height } : { height: height + overhang }) }}>
     {deck.commanders.map((commander, index) => <ViewerArt key={commander.position} card={commander} preloadTarget={cluster}
       label={`Karte anzeigen: ${commander.name}`} sx={commanderSlot(index)} />)}
     {companion && <ViewerArt card={companion} preloadTarget={cluster} label={`Companion anzeigen: ${companion.name}`} sx={companionSlot} />}
