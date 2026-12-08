@@ -507,10 +507,15 @@ it does not establish live-backend, physical-device or screen-reader acceptance.
 ### Saved deck artwork and Meine Decks (#201)
 
 `DeckManager.tsx` renders Meine Decks with compact `SavedDeckCard`s; no other destination
-shows deck cards. A card reserves a fixed artwork cluster on the left: one Commander image, two
-equal side-by-side images, and a smaller offset Companion image. Each image is its own gallery
-trigger with a pencil marker, each card has its own **Karte anzeigen** eye control for the
-shared read-only `FullCardView`, and the remaining text column is one stretched editor
+shows deck cards. A card reserves an artwork cluster on the left: one Commander image, two
+equal side-by-side images, and a smaller offset Companion image. On the editable card the
+cluster is 128px wide (112px, or 116px for Partners, below 360px) and grows from 128px to the
+full height of the text column. The Commander art fills the whole cluster, with or without a
+Companion; the Companion badge lies inside it 6px above the bottom edge, centred for Partners
+and 6px from the right otherwise (#431). The read-only member card keeps its fixed size with
+the badge below the art. On both cards the badge has a 2px black rim for legibility. Each image opens the shared
+read-only `FullCardView` of its card, one pencil at the top right of the cluster opens the
+artwork gallery for the whole deck (#431), and the remaining text column is one stretched editor
 target. Commander names are prominent, the deck name and optional Companion line quieter, and
 WUBRG comes from the persisted deck `colorIdentity` as read-only mana symbols. Archived cards
 look like active ones; the section heading is the only status. Names wrap without truncation.

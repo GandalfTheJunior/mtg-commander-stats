@@ -93,7 +93,7 @@ test('own collection bounds preloading, keeps artwork editing separate and suppo
   await expect.poll(() => images.some(url => url.endsWith('deck=1'))).toBe(true)
   expect(images.some(url => url.endsWith('deck=9'))).toBe(false)
   const card = editor('Deck 1').locator('xpath=ancestor::li[1]')
-  await expect(card.getByRole('button', { name: `Artwork für ${name} ändern` })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Artwork ändern: Deck 1', exact: true })).toBeVisible()
   const trigger = card.getByRole('button', { name: `Karte anzeigen: ${name}` })
   const requestsBefore = apiRequests.length
   await trigger.focus()

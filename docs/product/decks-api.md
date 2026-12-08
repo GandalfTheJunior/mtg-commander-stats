@@ -283,8 +283,8 @@ fallback when the image is missing, unsafe or fails, and no token flip. The list
 belongs to the printing, so switching Commander faces keeps it. `null`/`[]` and
 Companions show no section, and nothing triggers metadata requests.
 
-The own deck collection has a separate **Karte anzeigen** control beside its
-artwork. Artwork activation continues to open the editing gallery. Its preloader
+In the own deck collection, artwork activation opens the full card, like the
+member deck view; a single pencil on the artwork opens the editing gallery (#431). Its preloader
 observes the artwork with zero viewport margin and starts all faces only when
 visible; it adds further cards as the user scrolls. The short game-details view
 preloads all participant cards and makes each Commander artwork a read-only

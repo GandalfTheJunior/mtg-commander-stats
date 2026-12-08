@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material'
+import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { listArtworks, listDecks, updateCommanderArtwork, updateCompanionArtwork, type Artwork, type CommanderSelectionRef, type Deck, type SavedCommander, type SavedCompanion } from './api'
 import { CommanderArtwork } from '../../shared/ui/CommanderArtwork'
@@ -55,8 +55,26 @@ function ArtworkOptions({ name, reference, current, disabled, busy, onPick, onUn
   </Box>
 }
 
-/** Collection shortcut: each choice immediately writes one artwork-only update for that saved card. */
-export default function ArtworkGallery({ deck, slot, onClose, onUpdated, onReconciled, onUnauthorized }: {
+type GalleryProps = { deck: Deck; onClose: () => void; onUpdated: (deck: Deck) => void; onReconciled: (decks: Deck[]) => void; onUnauthorized: () => void }
+
+/** Every saved card with artwork, in display order: Commanders by position, then the genuine Companion. */
+const slotsOf = (deck: Deck): ArtworkSlot[] => [
+  ...[...deck.commanders].sort((left, right) => left.position - right.position).map(card => ({ kind: 'commander' as const, card })),
+  ...(deck.companion ? [{ kind: 'companion' as const, card: deck.companion }] : []),
+]
+const keyOf = (slot: ArtworkSlot) => slot.kind === 'companion' ? 'companion' : `commander-${slot.card.position}`
+
+/**
+ * Collection gallery opened by the deck card's pencil (#431). A deck with a single artwork keeps the immediate
+ * one-card gallery; a deck with Partners and/or a Companion edits all its artworks as one draft.
+ */
+export default function ArtworkGallery(props: GalleryProps) {
+  const slots = slotsOf(props.deck)
+  return slots.length === 1 ? <SingleArtworkGallery {...props} slot={slots[0]} /> : <MultiArtworkGallery {...props} slots={slots} />
+}
+
+/** Single-artwork shortcut: each choice immediately writes one artwork-only update for that saved card. */
+function SingleArtworkGallery({ deck, slot, onClose, onUpdated, onReconciled, onUnauthorized }: {
   deck: Deck; slot: ArtworkSlot; onClose: () => void; onUpdated: (deck: Deck) => void; onReconciled: (decks: Deck[]) => void; onUnauthorized: () => void
 }) {
   const id = useId()
@@ -132,6 +150,161 @@ export default function ArtworkGallery({ deck, slot, onClose, onUpdated, onRecon
       <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>Illustrationen © Wizards of the Coast · Scryfall</Typography>
     </DialogContent>
     <DialogActions><Button disabled={busy} onClick={onClose}>Schließen</Button></DialogActions>
+  </Dialog>
+}
+
+function ChevronIcon() {
+  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+    strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" /></svg>
+}
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+type Shown = Presentation & Pick<Artwork, 'artCropUrl'>
+
+/**
+ * Multi-artwork gallery (#431): one collapsed section per card, at most one expanded. Choices are a local draft;
+ * "Fertig" writes only the changed cards, one after another, and "Abbrechen" discards them. Saved cards stay saved
+ * when a later write fails, and "Fertig" then retries only the remaining choices.
+ */
+function MultiArtworkGallery({ deck, slots, onClose, onUpdated, onReconciled, onUnauthorized }: GalleryProps & { slots: ArtworkSlot[] }) {
+  const id = useId()
+  const [phase, setPhase] = useState<'ready' | 'saving' | 'reconciling' | 'uncertain' | 'conflict'>('ready')
+  const [error, setError] = useState('')
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [opened, setOpened] = useState<string[]>([])
+  const [saved, setSaved] = useState<Record<string, Shown>>(() => Object.fromEntries(slots.map(slot => [keyOf(slot), slot.card])))
+  const [choices, setChoices] = useState<Record<string, Artwork>>({})
+  const pending = useRef(false)
+  const checking = useRef(false)
+  const lifetime = useRef<AbortController | null>(null)
+  const reduced = prefersReducedMotion()
+  useEffect(() => {
+    const controller = new AbortController()
+    lifetime.current = controller
+    return () => { controller.abort(); lifetime.current = null }
+  }, [])
+  const names = (keys: string[]) => slots.filter(slot => keys.includes(keyOf(slot))).map(slot => slot.card.name).join(', ')
+
+  function pick(slot: ArtworkSlot, artwork: Artwork) {
+    const key = keyOf(slot)
+    setChoices(previous => {
+      const next = { ...previous }
+      if (sameArt(saved[key], artwork)) delete next[key]
+      else next[key] = artwork
+      return next
+    })
+    setExpanded(null)
+    requestAnimationFrame(() => document.getElementById(`${id}-${key}-header`)?.focus())
+  }
+  async function reconcile(remaining: Record<string, Artwork>) {
+    if (checking.current) return
+    checking.current = true
+    setPhase('reconciling')
+    try {
+      const decks = await listDecks(lifetime.current?.signal)
+      if (!lifetime.current) return
+      onReconciled(decks)
+      const updated = decks.find(item => item.id === deck.id)
+      const current = updated ? slotsOf(updated) : []
+      const matching = slots.map(slot => current.find(item => keyOf(item) === keyOf(slot)))
+      if (!updated || current.length !== slots.length || matching.some((item, index) => item?.card.oracleId !== slots[index].card.oracleId)) {
+        setPhase('conflict')
+        setError('Das Deck wurde gelöscht oder seine Commander oder sein Companion wurden geändert. Die Deckliste ist aktualisiert. Schließe die Galerie und öffne bei Bedarf das aktuelle Artwork.')
+        return
+      }
+      const authoritative = Object.fromEntries(current.map(slot => [keyOf(slot), slot.card as Shown]))
+      // A choice the server already holds counts as saved; only the others remain for "Fertig".
+      const left = Object.fromEntries(Object.entries(remaining).filter(([key, artwork]) => !sameArt(authoritative[key], artwork)))
+      setSaved(authoritative); setChoices(left)
+      if (Object.keys(left).length === 0) { onClose(); return }
+      setError(`Der gespeicherte Stand wurde geprüft. Nicht gespeichert: ${names(Object.keys(left))}. Wähle „Fertig“, um es erneut zu versuchen.`)
+      setPhase('ready'); pending.current = false
+    } catch (cause) {
+      if (!lifetime.current) return
+      if (cause instanceof ApiError && cause.status === 401) { onUnauthorized(); return }
+      setPhase('uncertain')
+      setError('Das Speicherergebnis ist unklar. Prüfe zuerst den gespeicherten Stand, bevor du erneut speicherst.')
+    } finally { checking.current = false }
+  }
+  async function finish() {
+    if (pending.current) return
+    const remaining = { ...choices }
+    const changed = slots.filter(slot => remaining[keyOf(slot)])
+    if (changed.length === 0) { onClose(); return }
+    pending.current = true
+    setPhase('saving'); setError(''); setExpanded(null)
+    for (const slot of changed) {
+      const key = keyOf(slot)
+      const artwork = remaining[key]
+      try {
+        const updated = slot.kind === 'companion'
+          ? await updateCompanionArtwork(deck.id, slot.card, artwork, lifetime.current?.signal)
+          : await updateCommanderArtwork(deck.id, { ...slot.card, ...saved[key] }, artwork, lifetime.current?.signal)
+        if (!lifetime.current) return
+        onUpdated(updated)
+        delete remaining[key]
+        setSaved(previous => ({ ...previous, [key]: artwork }))
+        setChoices({ ...remaining })
+      } catch (cause) {
+        if (!lifetime.current) return
+        if (cause instanceof ApiError && cause.status === 401) { onUnauthorized(); return }
+        if (cause instanceof ApiError && [400, 403, 404, 409, 503].includes(cause.status)) {
+          setError(`${cause.message} Nicht gespeichert: ${names(Object.keys(remaining))}.`)
+          setPhase('ready'); pending.current = false
+        } else await reconcile(remaining)
+        return
+      }
+    }
+    onClose()
+  }
+  const busy = phase === 'saving' || phase === 'reconciling' || phase === 'uncertain'
+  const locked = phase !== 'ready'
+  return <Dialog open onClose={() => { if (!busy) onClose() }} aria-labelledby={`${id}-title`} fullWidth maxWidth="md">
+    <DialogTitle id={`${id}-title`}>Artworks für {deck.name} ändern</DialogTitle>
+    <DialogContent>
+      <Typography sx={{ mb: 2 }}>Wähle eine Karte und dann eine Illustration. Deine Auswahl wird erst mit „Fertig“ gespeichert.</Typography>
+      {phase === 'saving' && <Typography role="status" sx={{ mb: 2 }}>Artworks werden gespeichert…</Typography>}
+      {phase === 'reconciling' && <Typography role="status" sx={{ mb: 2 }}>Gespeicherte Artworks werden geprüft…</Typography>}
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {phase === 'uncertain' && <Button sx={{ mb: 2 }} onClick={() => void reconcile({ ...choices })}>Gespeicherten Stand prüfen</Button>}
+      <Stack sx={{ gap: 1 }}>
+        {slots.map(slot => {
+          const key = keyOf(slot)
+          const choice = choices[key]
+          const shown = choice ?? saved[key]
+          return <Accordion key={key} disableGutters disabled={locked} expanded={expanded === key}
+            onChange={(_, next) => { setExpanded(next ? key : null); if (next) setOpened(previous => previous.includes(key) ? previous : [...previous, key]) }}
+            slotProps={{ heading: { component: 'h3' }, transition: reduced ? { timeout: 0 } : undefined }}
+            sx={{ bgcolor: 'transparent', backgroundImage: 'none', boxShadow: 'none', '&::before': { display: 'none' },
+              '&.Mui-disabled': { bgcolor: 'transparent' } }}>
+            <AccordionSummary id={`${id}-${key}-header`} aria-controls={`${id}-${key}-panel`} expandIcon={<ChevronIcon />}
+              sx={{ minHeight: 64, px: 1.5, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,
+                '&.Mui-focusVisible': { bgcolor: 'transparent', outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 },
+                '& .MuiAccordionSummary-content': { my: 1, alignItems: 'center', gap: 1.5, minWidth: 0 } }}>
+              <Box aria-hidden="true" sx={{ width: 64, height: 48, flexShrink: 0, borderRadius: 0.5, overflow: 'hidden', bgcolor: 'background.raised' }}>
+                <CommanderArtwork key={JSON.stringify([shown.scryfallCardId, shown.artworkFaceIndex])} commander={{ name: slot.card.name, artCropUrl: shown.artCropUrl }} compact />
+              </Box>
+              <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                <Typography component="span" variant="body2" sx={{ display: 'block', color: 'text.secondary' }}>
+                  {slot.kind === 'companion' ? 'Companion' : 'Commander'}{choice ? ' · geändert' : ''}
+                </Typography>
+                <Typography component="span" sx={{ display: 'block', fontWeight: 700 }}>{slot.card.name}</Typography>
+              </Box>
+            </AccordionSummary>
+            <AccordionDetails id={`${id}-${key}-panel`} role="region" aria-labelledby={`${id}-${key}-header`} sx={{ px: 0, pt: 2 }}>
+              {opened.includes(key) && <ArtworkOptions name={slot.card.name} reference={slot.card.selectionRef} current={shown}
+                disabled={locked} busy={phase === 'saving' || phase === 'reconciling'} onPick={artwork => pick(slot, artwork)} onUnauthorized={onUnauthorized} />}
+            </AccordionDetails>
+          </Accordion>
+        })}
+      </Stack>
+      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>Illustrationen © Wizards of the Coast · Scryfall</Typography>
+    </DialogContent>
+    <DialogActions>
+      {phase === 'conflict' ? <Button onClick={onClose}>Schließen</Button> : <>
+        <Button disabled={busy} onClick={onClose}>Abbrechen</Button>
+        <Button variant="contained" disabled={busy} onClick={() => void finish()}>Fertig</Button>
+      </>}
+    </DialogActions>
   </Dialog>
 }
 

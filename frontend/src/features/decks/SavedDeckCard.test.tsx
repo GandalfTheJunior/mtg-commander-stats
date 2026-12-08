@@ -16,7 +16,7 @@ const companion: SavedCompanion = { oracleId: '00000000-0000-4000-8000-000000000
 const show = (props: Parameters<typeof SavedDeckCard>[0]) => render(<AppThemeProvider><ul><SavedDeckCard {...props} /></ul></AppThemeProvider>)
 afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
-test('one Commander: prominent name, quieter deck name, mana identity and independent artwork/full-card/editor targets', () => {
+test('one Commander: prominent name, quieter deck name, mana identity and independent artwork/pencil/editor targets (#431)', () => {
   const onOpen = vi.fn(), onOpenArtwork = vi.fn()
   show({ deck: { ...deck, name: 'Ein Deck', commanders: [first], colorIdentity: ['U', 'R'] }, onOpen, onOpenArtwork })
   const editor = screen.getByRole('button', { name: 'Ein Deck bearbeiten' })
@@ -24,21 +24,26 @@ test('one Commander: prominent name, quieter deck name, mana identity and indepe
   expect(editor).not.toHaveTextContent('Ein Deck')
   expect(editor).toHaveAccessibleDescription(expect.stringContaining('Ein Deck'))
   expect(screen.getByRole('img', { name: 'Farbidentität: Blau, Rot' })).toBeInTheDocument()
-  const art = screen.getByRole('button', { name: `Artwork für ${first.name} ändern` })
-  const viewer = screen.getByRole('button', { name: `Karte anzeigen: ${first.name}` })
-  expect(viewer).toHaveTextContent('Karte anzeigen')
-  for (const target of [art, viewer]) expect(target.parentElement?.closest('button')).toBeNull()
+  expect(screen.queryByText('Karte anzeigen')).not.toBeInTheDocument()
+  const art = screen.getByRole('button', { name: `Karte anzeigen: ${first.name}` })
+  const pencil = screen.getByRole('button', { name: 'Artwork ändern: Ein Deck' })
+  expect(pencil).toHaveAttribute('aria-haspopup', 'dialog')
+  expect(screen.getAllByRole('button', { name: /^Artwork/ })).toEqual([pencil])
+  for (const target of [art, pencil]) expect(target.parentElement?.closest('button')).toBeNull()
+  expect(art.contains(pencil) || pencil.contains(art)).toBe(false)
   expect(within(editor).queryByRole('button')).not.toBeInTheDocument()
-  fireEvent.click(art)
-  expect(onOpenArtwork).toHaveBeenCalledWith(expect.objectContaining({ id: deck.id }), { kind: 'commander', card: first }, art)
+  fireEvent.click(pencil)
+  expect(onOpenArtwork).toHaveBeenCalledWith(expect.objectContaining({ id: deck.id }), pencil)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(onOpen).not.toHaveBeenCalled()
-  fireEvent.click(viewer)
+  fireEvent.click(art)
   expect(screen.getByRole('dialog', { name: first.name })).toBeInTheDocument()
+  expect(onOpenArtwork).toHaveBeenCalledOnce()
   expect(onOpen).not.toHaveBeenCalled()
   fireEvent.click(editor)
   expect(onOpen).toHaveBeenCalledOnce()
 })
-test('two Commanders and a genuine Companion each have their own artwork and viewer targets; the Companion is labelled as such', () => {
+test('two Commanders and a genuine Companion: each artwork opens its own card, one pencil opens the gallery (#431)', () => {
   const onOpenArtwork = vi.fn()
   show({ deck: { ...deck, name: 'Partner-Protokoll', commanders: [first, second], companion, colorIdentity: ['W', 'U', 'B', 'R'] }, onOpen: vi.fn(), onOpenArtwork })
   const editor = screen.getByRole('button', { name: 'Partner-Protokoll bearbeiten' })
@@ -46,12 +51,18 @@ test('two Commanders and a genuine Companion each have their own artwork and vie
   expect(editor).toHaveTextContent(second.name)
   expect(editor).not.toHaveTextContent(companion.name)
   expect(screen.getByText(`Companion: ${companion.name}`)).toBeInTheDocument()
-  expect(screen.getAllByRole('button', { name: /^Artwork für / }).map(button => button.getAttribute('aria-label'))).toEqual([
-    `Artwork für ${first.name} ändern`, `Artwork für ${second.name} ändern`, `Artwork für Companion ${companion.name} ändern`])
-  expect(screen.getAllByRole('button', { name: /^Karte anzeigen: / })).toHaveLength(3)
-  fireEvent.click(screen.getByRole('button', { name: `Artwork für Companion ${companion.name} ändern` }))
-  expect(onOpenArtwork).toHaveBeenCalledWith(expect.anything(), { kind: 'companion', card: companion }, expect.any(HTMLButtonElement))
+  expect(screen.getAllByRole('button', { name: /anzeigen: / }).map(button => button.getAttribute('aria-label'))).toEqual([
+    `Karte anzeigen: ${first.name}`, `Karte anzeigen: ${second.name}`, `Companion anzeigen: ${companion.name}`])
+  expect(screen.getAllByRole('button', { name: /^Artwork/ }).map(button => button.getAttribute('aria-label'))).toEqual(['Artwork ändern: Partner-Protokoll'])
   expect(screen.getByRole('img', { name: `Illustration für ${second.name}` })).toHaveAttribute('src', second.artCropUrl)
+  for (const name of [first.name, second.name]) {
+    fireEvent.click(screen.getByRole('button', { name: `Karte anzeigen: ${name}` }))
+    expect(screen.getByRole('dialog', { name })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Schließen' }))
+  }
+  fireEvent.click(screen.getByRole('button', { name: `Companion anzeigen: ${companion.name}` }))
+  expect(screen.getByRole('dialog', { name: companion.name })).toBeInTheDocument()
+  expect(onOpenArtwork).not.toHaveBeenCalled()
 })
 test('missing or unsafe imagery and a long name keep a readable fallback', () => {
   const name = 'Long Commander name '.repeat(20).trim()
@@ -64,7 +75,7 @@ test('a broken image falls back without changing the saved choice', () => {
   show({ deck: { ...deck, commanders: [first] }, onOpen: vi.fn() })
   fireEvent.error(screen.getByRole('img', { name: `Illustration für ${first.name}` }))
   expect(screen.getByRole('img', { name: `Keine Illustration für ${first.name} verfügbar` })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: `Artwork für ${first.name} ändern` })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: `Artwork ändern: ${deck.name}` })).toBeInTheDocument()
 })
 test('a valid ManaBox link sits beside the deck name, outside the editor target', () => {
   const onOpen = vi.fn(), onOpenArtwork = vi.fn()
