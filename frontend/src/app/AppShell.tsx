@@ -57,8 +57,8 @@ export function AppShell({ user, notice, onLogout, children }: {
 
   return (
     <Box sx={{ bgcolor: 'background.default', color: 'text.primary', minHeight: '100dvh', fontFamily: (theme) => theme.typography.fontFamily,
-      // A page-level backdrop (the game editor's wood table, #392) shows through instead of the plain background.
-      '&:has([data-wood-backdrop])': { bgcolor: 'transparent' } }}>
+      // A page-level backdrop (the game editor's wood table #392, the stone wall #421) shows through instead of the plain background.
+      '&:has([data-page-backdrop])': { bgcolor: 'transparent' } }}>
       <Button component="a" href="#app-content" color="inherit" sx={{ position: 'absolute', top: -100, left: 16, zIndex: 3,
         '&:focus': { top: 8, bgcolor: 'background.raised' } }}>Skip to content</Button>
       {/* Burgundy wool felt for the header and the navigation, on every page (#406). */}
