@@ -555,22 +555,24 @@ test('the plates\' buttons answer like bronze: immediate under reduced motion, s
 })
 
 test('crossing Mana rows occlude each other: the moving row carries an opaque copy of the plate (#446)', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+  // Tall enough that the whole list stays clear of the bottom navigation.
+  await page.setViewportSize({ width: 390, height: 1400 })
   const errors = await serveMana(page)
   await page.goto(`${base}/reports/mana-colors`)
   await expect(white(page).locator('[data-rate-counter]')).toHaveText('58,33 %')
-  // On every frame: for each pair of colour labels that overlap, which row paints on top there.
+  // On every frame: for each pair of rows that overlap, which row paints on top in the middle of the
+  // overlap. Whole rows overlap for most of the move, so slow CI frames still sample crossings.
   await page.evaluate(() => {
     const crossings: { top: string | null; moving: boolean; opaque: boolean }[] = []
     Object.assign(window, { crossings })
     const sample = () => {
       const rows = Array.from(document.querySelectorAll<HTMLElement>('li[data-color]'))
-      const labels = rows.map(row => row.querySelector('p')!.getBoundingClientRect())
-      labels.forEach((a, i) => labels.slice(i + 1).forEach(b => {
+      const boxes = rows.map(row => row.getBoundingClientRect())
+      boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => {
         const left = Math.max(a.left, b.left), right = Math.min(a.right, b.right), top = Math.max(a.top, b.top), bottom = Math.min(a.bottom, b.bottom)
         if (right - left < 1 || bottom - top < 1) return
         const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
-        if (!hit?.closest('[data-bronze-plate]')) return // Under the bottom navigation.
+        if (!hit?.closest('[data-bronze-plate]')) return // Outside the plate's clipped field.
         const row = hit.closest<HTMLElement>('li[data-color]')
         crossings.push({ top: row?.dataset.color ?? null, moving: row?.hasAttribute('data-moving') ?? false,
           opaque: row ? getComputedStyle(row).backgroundImage.includes('svg') && getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)' : false })
