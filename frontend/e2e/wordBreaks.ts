@@ -6,13 +6,14 @@ export interface MidWordBreak { word: string, text: string }
  * Lists every visible word inside `root` (default: the whole page) whose glyphs render on more
  * than one line, i.e. words broken between letters (#449). A word is a run of letters and digits,
  * so ordinary break opportunities at spaces, hyphens, dashes or punctuation such as "…" are not
- * reported. `allowOverlong` skips words that are wider
- * than the whole line of their column, which user-provided content may break as a last resort.
+ * reported. Detection is strict: fixed interface text never qualifies for an exception. Only a word
+ * that belongs to one of the given `userText` strings (user-provided content such as a group name)
+ * and is wider than the whole line of its column may break, as a last resort.
  */
-export async function midWordBreaks(target: Page | Locator, { allowOverlong = true } = {}): Promise<MidWordBreak[]> {
+export async function midWordBreaks(target: Page | Locator, { userText = [] as string[] } = {}): Promise<MidWordBreak[]> {
   const root = 'locator' in target && typeof (target as Page).goto === 'function'
     ? (target as Page).locator('body') : target as Locator
-  return root.evaluate((element, allow) => {
+  return root.evaluate((element, userText) => {
     const found: { word: string, text: string }[] = []
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
     const measure = document.createElement('span')
@@ -29,7 +30,7 @@ export async function midWordBreaks(target: Page | Locator, { allowOverlong = tr
         range.setEnd(node, match.index + match[0].length)
         const tops = [...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top))
         if (new Set(tops.map(top => Math.round(top / 2))).size <= 1) continue
-        if (allow) {
+        if (userText.some(text => text.includes(match[0]))) {
           measure.style.font = style.font
           measure.style.letterSpacing = style.letterSpacing
           measure.textContent = match[0]
@@ -49,12 +50,15 @@ export async function midWordBreaks(target: Page | Locator, { allowOverlong = tr
     }
     measure.remove()
     return found
-  }, allowOverlong)
+  }, userText)
 }
 
-/** Fails when any word that fits its line is nevertheless broken between letters (#449). */
-export async function expectNoMidWordBreaks(target: Page | Locator) {
-  expect(await midWordBreaks(target)).toEqual([])
+/**
+ * Fails when any word is broken between letters (#449), except overlong words of the given
+ * user-provided strings, which may break when they are wider than their whole line.
+ */
+export async function expectNoMidWordBreaks(target: Page | Locator, userText: string[] = []) {
+  expect(await midWordBreaks(target, { userText })).toEqual([])
 }
 
 export interface ClippedText { text: string, overflow: number }

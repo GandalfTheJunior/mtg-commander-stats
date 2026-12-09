@@ -25,7 +25,8 @@ export function ConfirmDialog({ open, title, children, note, confirm, busy, onCo
 }) {
   return <Dialog open={open} onClose={busy ? undefined : onClose} aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`} fullWidth maxWidth="xs"
     slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)' } } }}>
-    <DialogTitle id={`${id}-title`} sx={{ pr: 7, fontWeight: 600 }}>{title}</DialogTitle>
+    {/* #449: on 320px phones long German compounds (Eigentümerschaft) must fit the title line beside the X. */}
+    <DialogTitle id={`${id}-title`} sx={{ pl: { xs: 2, sm: 3 }, pr: 7, fontWeight: 600, fontSize: { xs: '1.25rem', sm: undefined } }}>{title}</DialogTitle>
     <IconButton aria-label="Schließen" onClick={onClose} disabled={busy} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}>
       <CloseIcon />
     </IconButton>

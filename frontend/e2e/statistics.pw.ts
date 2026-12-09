@@ -626,6 +626,6 @@ for (const width of [320, 390]) test(`an unbroken long playgroup name wraps with
   await expect(title).toBeVisible()
   expect((await title.boundingBox())!.height).toBeGreaterThan(60) // The overlong word wraps inside its line.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await expectNoMidWordBreaks(page) // Only the overlong name may break; the fixed interface text stays whole.
+  await expectNoMidWordBreaks(page, [name]) // Only the overlong name may break; the fixed interface text stays whole.
   expect(errors).toEqual([])
 })
