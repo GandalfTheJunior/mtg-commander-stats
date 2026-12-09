@@ -460,7 +460,9 @@ test.each([1, 4])('LAN HTTP logout and login as %s retire a game draft and its h
   await screen.findByText('Du wurdest abgemeldet.')
   api.server.loginUser = { id: uid(actor), username: 'Replacement' }
   await login()
-  await screen.findByRole('heading', { name: 'Playgroups' })
+  // #434: the default login entry opens the sole active group's fresh Overview.
+  await screen.findByRole('heading', { name: group.name })
+  expect(window.location.pathname).toBe(groupUrl(group.id))
   act(() => window.history.back())
   await waitFor(() => expect(window.location.pathname).not.toBe(`${detailUrl}/edit`))
   expect(screen.queryByRole('form', { name: 'Spiel bearbeiten' })).not.toBeInTheDocument()
