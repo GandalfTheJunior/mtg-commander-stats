@@ -3,7 +3,7 @@ import { selectTab } from '../../test/groupEntry'
 import { openExistingDeck, openDeckAction } from '../../test/editorEntry'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import App from '../../app/App'
 import { renderApp, goTo } from '../../test/renderApp'
 
@@ -59,6 +59,19 @@ async function create() {
   await screen.findByRole('article')
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+// The first full-App render and the first deck editor of a file cost about 0.6 s once (module and style
+// initialization), on top of the slowest flow below; under burn-in load that pushed whichever test ran
+// first past its 5 s budget (#440). Warm both up outside any test's budget, under the hook timeout.
+beforeAll(async () => {
+  setup().state.history = [recorded()]
+  const view = render(<App />)
+  await open(); await screen.findByRole('article')
+  await goTo('Decks'); await openExistingDeck()
+  view.unmount()
+  vi.unstubAllGlobals(); vi.restoreAllMocks()
+  window.history.replaceState(null, '', '/')
+})
 
 test.each([
   { lateStatus: 200, role: 'OWNER' },
