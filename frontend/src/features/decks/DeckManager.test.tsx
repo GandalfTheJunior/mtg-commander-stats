@@ -73,7 +73,13 @@ test('an initial pending list shows card placeholders, never unconfirmed deck da
   showDeckApp(); await screen.findByText('Decks werden geladen…')
   expect(screen.getByRole('heading', { name: 'Meine Decks' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Deck erstellen' })).toBeInTheDocument()
-  const signal = api.fetchMock.mock.calls.find(([path]) => path === '/api/decks')![1]!.signal!
+  // The placeholders render before the passive effect sends the request (#439): wait for the request itself.
+  const request = await waitFor(() => {
+    const call = api.fetchMock.mock.calls.find(([path]) => path === '/api/decks')
+    expect(call).toBeDefined()
+    return call!
+  })
+  const signal = request[1]!.signal!
   await newDeck()
   expect(signal.aborted).toBe(true)
   await act(async () => pending.resolve(response([{ ...deck, name: 'Retired' }])))
