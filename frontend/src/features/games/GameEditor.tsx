@@ -10,7 +10,7 @@ import { memberDecks, type DeckSelection, type Game, type GameInput } from './ap
 import { PlayerSeatCard } from './PlayerSeatCard'
 import { DeckArtwork } from '../../shared/ui/DeckArtwork'
 import { WaxSealButton } from '../../shared/ui/WaxSealButton'
-import { ParchmentSheet } from './ParchmentSheet'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import { inkDateField, inkOutcome } from './parchment/inkControlsSx'
 import { seatSlotSx, useSeatDrag } from './useSeatDrag'
 import { DeckForm, type DeckFormContext } from '../decks/DeckEditor'

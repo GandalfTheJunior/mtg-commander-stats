@@ -73,7 +73,13 @@ test('an initial pending list shows card placeholders, never unconfirmed deck da
   showDeckApp(); await screen.findByText('Decks werden geladen…')
   expect(screen.getByRole('heading', { name: 'Meine Decks' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Deck erstellen' })).toBeInTheDocument()
-  const signal = api.fetchMock.mock.calls.find(([path]) => path === '/api/decks')![1]!.signal!
+  // The placeholders render before the passive effect sends the request (#439): wait for the request itself.
+  const request = await waitFor(() => {
+    const call = api.fetchMock.mock.calls.find(([path]) => path === '/api/decks')
+    expect(call).toBeDefined()
+    return call!
+  })
+  const signal = request[1]!.signal!
   await newDeck()
   expect(signal.aborted).toBe(true)
   await act(async () => pending.resolve(response([{ ...deck, name: 'Retired' }])))
@@ -85,6 +91,12 @@ test('search appears only when the full collection overflows and matches deck or
   showDeckApp()
   await screen.findByRole('button', { name: 'Gift bearbeiten' })
   const archive = screen.getByRole('button', { name: 'Archivierte Decks', expanded: false })
+  // #437: heading, create action and search share one parchment sheet; the deck cards stay off it.
+  const sheet = screen.getByRole('heading', { name: 'Meine Decks', level: 2 }).closest('[data-parchment-sheet]')
+  expect(sheet).not.toBeNull()
+  expect(sheet).toContainElement(search())
+  expect(sheet).toContainElement(screen.getByRole('button', { name: 'Deck erstellen' }))
+  expect(sheet).not.toContainElement(screen.getByRole('button', { name: 'Gift bearbeiten' }))
   fireEvent.change(search(), { target: { value: 'ATRAXA' } })
   expect(cardNames(screen.getByRole('list', { name: 'Aktive Decks' }))).toEqual(['Atraxas Garten bearbeiten'])
   // Matches in the archive expand it temporarily.
@@ -139,7 +151,7 @@ test('a fresh visit through navigation does not restore an older collection cont
   fireEvent.change(search(), { target: { value: 'Other' } })
   await editDeck('Other')
   fireEvent.click(screen.getByRole('link', { name: 'Playgroups' }))
-  await screen.findByRole('heading', { name: 'Playgroups' })
+  await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
   fireEvent.click(screen.getByRole('link', { name: 'Decks' }))
   expect(await screen.findByRole('searchbox', { name: 'Deckname oder Commander suchen' })).toHaveValue('')
 })

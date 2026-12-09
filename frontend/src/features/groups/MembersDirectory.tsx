@@ -11,6 +11,8 @@ import InvitationDialog from './InvitationDialog'
 import ProfileClaimDialog from '../claims/ProfileClaimDialog'
 import { useInvitationCreation } from './useInvitationCreation'
 import { displaySuffixes } from './groupSuffixes'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { sheetFieldOutline } from '../../shared/ui/parchmentSx'
 import { actionLabels, blank, canonicalName, directoryMemory, offerDirectoryMemory, fallbackOverflowRows, filters, matchesFilter, memberActions, normalized, roleLabel,
   type DirectoryMemory, type MemberAction, type MemberFilter } from './membersModel'
 
@@ -322,6 +324,8 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
   const confirmCopy = confirm && dialogCopy(confirm)
 
   return <Stack component="section" aria-labelledby="members-heading" sx={{ gap: 2, minWidth: 0 }}>
+    {/* Heading, the two create actions and the filters share one parchment sheet (#437). */}
+    <ParchmentSheet><Stack sx={{ gap: 2 }}>
     <Typography component="h3" variant="h5" id="members-heading" sx={{ fontWeight: 600 }}>Mitglieder</Typography>
     <Box component="span" id="member-row-hint" sx={{ display: 'none' }}>Öffnet die Decks dieses Mitglieds</Box>
     <Box sx={{ display: 'flex', gap: 1, alignItems: 'stretch' }}>
@@ -334,6 +338,24 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
         <Box component="span" aria-hidden="true" sx={{ mr: 0.5 }}>+</Box>Schnellprofil erstellen
       </Button>
     </Box>
+    <ToggleButtonGroup exclusive fullWidth size="small" value={filter} aria-label="Mitglieder filtern"
+      onChange={(_event, value: MemberFilter | null) => { if (value) setFilter(value) }}
+      sx={{ '& .MuiToggleButton-root': { minHeight: 48, px: 0.5, textTransform: 'none', lineHeight: 1.2, fontSize: { xs: '0.75rem', sm: '0.875rem' },
+        // On parchment the default divider boundary is too weak (#437): secondary ink border, and the selection is underlined like the tabs.
+        borderColor: 'text.secondary', '&.Mui-selected': { boxShadow: theme => `inset 0 -3px 0 ${theme.palette.secondary.main}` } } }}>
+      {filters.map(option => <ToggleButton key={option.value} value={option.value}>{option.label}</ToggleButton>)}
+    </ToggleButtonGroup>
+    </Stack></ParchmentSheet>
+    {/* The search keeps sticking while the list scrolls, on its own parchment strip (#437). */}
+    {showSearch && <Box sx={{ position: 'sticky', top: 0, zIndex: 1 }}>
+      {/* The sheet's own padding keeps the field clear of the torn edge and its yellowed rim. */}
+      <ParchmentSheet>
+        <TextField inputRef={searchInput} type="search" value={search} onChange={event => setSearch(event.target.value)}
+          placeholder="Mitglieder suchen …" fullWidth size="small"
+          slotProps={{ htmlInput: { 'aria-label': 'Mitglieder suchen' }, input: { sx: sheetFieldOutline } }}
+          sx={{ '& input': { minHeight: 32 } }} />
+      </ParchmentSheet>
+    </Box>}
     {ownerTransfer && <Box component="section" aria-labelledby="pending-transfer-title" role="status"
       sx={{ p: 2, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1, bgcolor: 'background.raised', display: 'grid', gap: 0.5 }}>
       <Typography id="pending-transfer-title" sx={{ fontWeight: 600 }}>Eigentümerübertragung angefragt</Typography>
@@ -341,15 +363,6 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
       <Button color="secondary" disabled={busy} onClick={() => { void withdraw() }}
         sx={{ justifySelf: 'start', minHeight: 44, px: 0, textDecoration: 'underline', textUnderlineOffset: '0.25em' }}>Anfrage zurückziehen</Button>
     </Box>}
-    <ToggleButtonGroup exclusive fullWidth size="small" value={filter} aria-label="Mitglieder filtern"
-      onChange={(_event, value: MemberFilter | null) => { if (value) setFilter(value) }}
-      sx={{ '& .MuiToggleButton-root': { minHeight: 48, px: 0.5, textTransform: 'none', lineHeight: 1.2, fontSize: { xs: '0.75rem', sm: '0.875rem' } } }}>
-      {filters.map(option => <ToggleButton key={option.value} value={option.value}>{option.label}</ToggleButton>)}
-    </ToggleButtonGroup>
-    {showSearch && <TextField inputRef={searchInput} type="search" value={search} onChange={event => setSearch(event.target.value)}
-      placeholder="Mitglieder suchen …" fullWidth size="small"
-      slotProps={{ htmlInput: { 'aria-label': 'Mitglieder suchen' } }}
-      sx={{ position: 'sticky', top: 0, zIndex: 1, bgcolor: 'background.default', '& input': { minHeight: 32 } }} />}
     {feedback && <Alert severity="error" role="alert" onClose={() => setFeedback(null)}
       sx={{ '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}>{feedback}</Alert>}
     {visible.length === 0 ? <EmptyState term={search} filter={filter}

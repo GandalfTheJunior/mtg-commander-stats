@@ -16,3 +16,10 @@ export const parchmentPress = {
   // MUI's own highlight would add a second, theme-dependent overlay.
   '& .MuiCardActionArea-focusHighlight': { display: 'none' },
 } as const
+
+/**
+ * Resting outline of a text field on a flat `ParchmentSheet` (#437). The sheet's yellowed rim and
+ * corners darken the paper behind wide fields, where `interaction.border` falls below 3:1; the
+ * secondary ink keeps the boundary visible. Hover, focus and error outlines keep their theme rules.
+ */
+export const sheetFieldOutline = { '& .MuiOutlinedInput-notchedOutline': { borderColor: 'text.secondary' } } as const

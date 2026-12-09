@@ -47,6 +47,22 @@ test('intentional tabs use canonical paths and the fixed collection back destina
   expect(screen.getByRole('link', { name: 'Zurück zu Playgroups' })).toHaveAttribute('href', '/playgroups')
 })
 
+test('back link, name, tabs and the overview record action share one parchment sheet (#437)', async () => {
+  vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/games') || path.endsWith('/history') ? response([]) : response(group))))
+  show()
+  const sheet = (await screen.findByRole('heading', { name: group.name, level: 2 })).closest('[data-parchment-sheet]')
+  expect(sheet).not.toBeNull()
+  expect(sheet).toContainElement(screen.getByRole('link', { name: 'Zurück zu Playgroups' }))
+  expect(sheet).toContainElement(screen.getByRole('tablist', { name: 'Playgroup-Bereiche' }))
+  expect(sheet).toContainElement(screen.getByRole('link', { name: 'Spiel erfassen' }))
+  expect(sheet).not.toContainElement(screen.getByRole('tabpanel'))
+  // Other tabs keep their own content; the header sheet carries no record action there.
+  fireEvent.click(screen.getByRole('tab', { name: 'Games' }))
+  expect(await screen.findByRole('tab', { name: 'Games' })).toHaveAttribute('aria-selected', 'true')
+  const games = screen.getByRole('heading', { name: group.name, level: 2 }).closest('[data-parchment-sheet]')!
+  expect(within(games as HTMLElement).queryByRole('link', { name: 'Spiel erfassen' })).not.toBeInTheDocument()
+})
+
 test('an ordinary member can load a roster containing an ADMIN without widening permissions', async () => {
   const detail = { ...group, role: 'MEMBER', members: [...group.members, { userId: uid(9), username: 'Admin player', role: 'ADMIN' }] }
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(detail)))

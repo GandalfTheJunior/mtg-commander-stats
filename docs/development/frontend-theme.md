@@ -76,8 +76,8 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 `palette.parchment` holds the light parchment sheet approved for the game
 editor's player cards (#382), playgroup, game and deck list cards (#415), the
 member cards on the members page (#429), flat
-date/outcome sheets (#418), and the 2026-12-08 extension to the editor header
-and hints. See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
+date/outcome sheets (#418), the 2026-12-08 extension to the editor header
+and hints, and the notice sheet (#441, `frontend/src/shared/ui/ParchmentNotice.tsx`). See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
 and [sheet rules](../product/visual-design-guidelines.md#approved-parchment-sheets-in-the-game-editor).
 For cards, use the shared `ParchmentCard` (`frontend/src/shared/ui/`) rather
 than rebuilding the sheet: it paints grain, torn edge and, with `barrel`, the rolled
@@ -137,8 +137,10 @@ Under the hover and press washes (#415) the darkest grain tone becomes
 
 ### Flat date/outcome sheets
 
-`ParchmentSheet` reuses the grain and nested theme with additional static rim
-overlays, creases and a torn silhouette; it has no rolled edge. The ink masks
+`ParchmentSheet` (`frontend/src/shared/ui/`) reuses the grain and nested theme with additional static rim
+overlays, creases and a torn silhouette; it has no rolled edge. Besides the game
+editor it carries the [page heading sheets](../product/visual-design-guidelines.md#page-heading-sheets)
+(#437), measured below. The ink masks
 and state styles live in `features/games/parchment/inkControlsSx.ts`.
 The masks use semantic ink/error/disabled colors and suppress the native
 borders with selectors at the container level. Keep explicit dark keyboard
@@ -172,6 +174,33 @@ forced-colors states in the real browser. It also enforces 4.5:1 for both helper
 states with the same rendered-pixel method at all three widths and attaches
 the measured ratios to the browser report. No image-decoding dependency is
 needed: the screenshot is decoded on an offscreen browser canvas.
+
+**Page heading sheets (#437, 2026-12-09, Chromium, DPR 1):** the five screens
+were rendered at 320, 390 and 1280px (× 900px) with synthetic data. Text was
+measured in the DOM Range line rectangles of every text node directly on a
+sheet, control boundaries in a 2px band just outside each text field, toggle
+group and outlined/icon button; the sheet content was then hidden (grain, rim,
+creases and shadow kept) and the band or rectangle sampled. Contained buttons
+keep their own fill and the measurements above. Results, as the lowest value
+over all screens and widths, using the 2nd-percentile background pixel so
+single crease strokes do not dominate, with the absolute minimum in brackets:
+
+| Element / foreground | Lowest contrast |
+| --- | ---: |
+| Body and label text (ink, secondary ink, accent tab label) | 4.89:1 (3.74:1) |
+| Back link `text.primary` on the yellowed top-left corner | 5.51:1 (5.35:1) |
+| Large headings `text.primary` | 5.23:1 (3.25:1) |
+| Text field outline `text.secondary` (`sheetFieldOutline`) | 4.20:1 (3.32:1) |
+| Member filter border `text.secondary` | 4.48:1 (2.79:1) |
+| **+** icon buttons `interaction.border` | 3.49:1 (2.40:1) |
+
+The bracketed minima are isolated crease strokes and the dark corners of the
+rim crossing a rectangle's edge (for text: one pixel beside the statistics
+subtitle at 1280px). The accent back link measured 3.45:1 on the yellowed
+corner and the default `interaction.border` field outline 2.97:1 on the wide
+members search sheet; both were darkened as listed. Wide sheets stretch the
+corner gradients, so repeat the measurement when a sheet gains a new
+left-aligned element near a corner.
 
 ## Wax seal
 

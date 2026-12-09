@@ -49,7 +49,6 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
   const players = statistics.status === 'ready' ? spotlightPlayers(statistics.data.players).map(player => ({ ...player, username: playerLabel(player) })) : []
   const memory = useStatisticsMemory(groupId)
   return <Stack sx={{ gap: 3, minWidth: 0 }}>
-    <Button component={Link} to={`${groupUrl(groupId, 'games')}/new`} variant="contained" sx={{ width: '100%' }}>Spiel erfassen</Button>
     <Box component="section" aria-labelledby="spotlight-heading" sx={{ minWidth: 0 }}>
       <Typography component="h3" variant="h5" id="spotlight-heading" sx={{ mb: 2 }}>Statistik im Fokus</Typography>
       <Card>

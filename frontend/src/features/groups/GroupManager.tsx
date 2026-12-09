@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { BARREL_INSET, parchmentPress } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
@@ -141,16 +142,16 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
     <Stack component="section" aria-labelledby="groups-heading"
       sx={{ gap: 3, minWidth: 0, color: 'text.primary', overflowWrap: 'anywhere' }}>
       <StoneBackdrop />
-      <Typography component="h2" variant="h4" id="groups-heading" sx={{ fontWeight: 600 }}>Playgroups</Typography>
-      <Stack direction="row" sx={{ gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography component="h3" variant="h5" sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 600 }}>Meine Playgroups</Typography>
+      {/* The page heading and its create action share one parchment sheet (#437). */}
+      <ParchmentSheet><Stack direction="row" sx={{ gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>
+        <Typography component="h2" variant="h5" id="groups-heading" sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 600 }}>Meine Playgroups</Typography>
         <IconButton aria-label="Playgroup erstellen" color="secondary" onClick={() => {
           setGroupName(''); setNameError(false); setCreateError(null); setDialogOpen(true)
         }} sx={{ minWidth: 44, minHeight: 44, flexShrink: 0, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,
           '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
           <Box component="span" aria-hidden="true" sx={{ fontSize: 28, lineHeight: 1 }}>+</Box>
         </IconButton>
-      </Stack>
+      </Stack></ParchmentSheet>
       {status === 'loading' ? <Typography role="status">Playgroups werden geladen…</Typography> : status === 'error' ? (
         <Stack>
           <Typography>Playgroups konnten nicht geladen werden. Nutze „Playgroups aktualisieren“, um es erneut zu versuchen.</Typography>

@@ -71,7 +71,7 @@ async function signIn() {
 
 function expectProtectedDataHidden() {
   expect(screen.queryByRole('heading', { name: 'Meine Decks' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: 'Playgroups' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Meine Playgroups', level: 2 })).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Group details' })).not.toBeInTheDocument()
   expect(screen.queryByDisplayValue(code)).not.toBeInTheDocument()
 }

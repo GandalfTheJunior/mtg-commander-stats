@@ -31,7 +31,13 @@ test.each([
 test('activating a locked field shows the top notice without changing the draft', async () => {
   const api = deckApi([{ ...deck, everUsed: true }]); showDeckApp(); await editDeck()
   fireEvent.click(screen.getByRole('button', { name: 'Commander ändern (gesperrt)' }))
-  expect(await screen.findByText('Feld gesperrt – dieses Deck wurde bereits gespielt.')).toBeInTheDocument()
+  const lockedNotice = await screen.findByText('Feld gesperrt – dieses Deck wurde bereits gespielt.')
+  // #441: the notice sits on the shared parchment sheet with a close button.
+  const sheet = lockedNotice.closest('[data-notice-kind]')
+  expect(sheet).toHaveAttribute('data-notice-kind', 'info')
+  expect(sheet).toHaveAttribute('role', 'status')
+  fireEvent.click(within(sheet as HTMLElement).getByRole('button', { name: 'Meldung schließen' }))
+  await waitFor(() => expect(screen.queryByText('Feld gesperrt – dieses Deck wurde bereits gespielt.')).not.toBeInTheDocument())
   fireEvent.click(screen.getByRole('radio', { name: 'Pauper Commander' }))
   expect(screen.getByRole('radio', { name: 'Commander' })).toHaveAttribute('aria-checked', 'true')
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument()

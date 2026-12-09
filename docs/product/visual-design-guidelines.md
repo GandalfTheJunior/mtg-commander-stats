@@ -78,8 +78,9 @@ texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
 buttons, the wood backdrop and flat parchment sheets for date/outcome, headings and
 hints, each for the game editor only, parchment playgroup, game and deck list
-cards, the felt app header and navigation on every page, and the Mana liquid
-channels of the statistics reports, which adopt presentation only and no material.
+cards, the felt app header and navigation on every page, the parchment app
+notice, and the Mana liquid channels of the statistics reports, which adopt
+presentation only and no material.
 
 ## Approved: parchment player cards in the game editor
 
@@ -164,9 +165,10 @@ in [issue #429](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/4
   actions button is an ink-outlined control with the parchment hover and
   pressed tones; pressing it does not press the card. Focus outlines use the
   dark ink focus color and stay inside the list's scroll area.
-- **Unchanged:** the heading, the invite and quick-profile buttons, the
-  ownership transfer box, the filter, the search field, alerts, the empty
-  state, the actions menu and all dialogs keep the dark style.
+- **Unchanged:** the ownership transfer box, alerts, the empty state, the
+  actions menu and all dialogs keep the dark style. The heading, the invite and
+  quick-profile buttons, the filters and the search later moved onto
+  [page heading sheets](#page-heading-sheets) (#437).
 - **Not approved:** drag and drop for member cards and any other material on
   the member cards.
 
@@ -252,12 +254,43 @@ The flat sheets replace the marble plaques for these two sections. The later
   remain legible. Keyboard focus is a separate dark outline. Forced colors
   replace decorative frames with system borders and system selection colors.
 - **Scope:** the PO subsequently extended the flat sheets to the editor
-  header and hints (see the superseded inlay section below). Ink frames remain
-  limited to date/outcome controls. Player cards retain their rolled edges;
-  no parchment is approved on other screens.
+  header and hints (see the superseded inlay section below) and to the page
+  headings listed in the next section. Ink frames remain limited to
+  date/outcome controls. Player cards retain their rolled edges.
 
 The [theme guidance](../development/frontend-theme.md#parchment-surface)
 owns palette use and rendered text-contrast measurements for both helper states.
+
+### Page heading sheets
+
+The PO extended the same flat sheet (`ParchmentSheet`, shared in
+`frontend/src/shared/ui/`) to page headings and their page-level controls in
+[issue #437](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/437).
+One continuous sheet holds each group of elements:
+
+- **Playgroups (`/playgroups`):** **Meine Playgroups** with its **+** button.
+  The former visible **Playgroups** title is removed; **Meine Playgroups** is
+  the page's h2 and labels the section.
+- **Decks (`/decks`):** **Meine Decks** with its **+** button and the search
+  field when it is shown.
+- **Playgroup page (every tab):** **Zurück zu Playgroups**, the playgroup name
+  and the four tabs; on the Overview tab also **Spiel erfassen**. The
+  owner-transfer banner, its alerts and the "joined" notice render directly
+  below this sheet.
+- **Statistics landing:** **Statistiken**, its subtitle and **Alle Statistiken
+  anzeigen**. The chooser and the reports are unchanged.
+- **Members tab:** **Mitglieder**, **Spieler einladen**, **Schnellprofil
+  erstellen** and the three filters. The member search keeps its sticky
+  positioning on its own small sheet directly below; the pending
+  owner-transfer box follows it.
+
+Text and controls use `parchmentTheme` in dark ink; no hand-drawn ink frames.
+The back link uses the primary ink, because the accent color falls below
+4.5:1 on the sheet's yellowed top-left corner. Text fields on these sheets have
+a secondary-ink outline, and the member filters a secondary-ink border with the
+selected filter underlined like the tabs. Cards, alerts, dialogs, empty states
+and the stone wall keep their look. Parchment on any other page element still
+needs its own PO decision.
 
 ## Superseded: marble plaques in the game editor
 
@@ -438,6 +471,40 @@ the implementation; those two tabs may get other backdrops later.
 
 Colors come from the `stone` palette entry described in the
 [theme guidance](../development/frontend-theme.md#stone-wall-backdrop).
+
+## Approved: parchment app notice
+
+On 2026-12-09 the PO requested that the signed-in app's central notice (for
+example "<Deck> wurde archiviert.") appears on a small parchment sheet and that
+success notices leave on their own, specified in
+[#441](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/441).
+During review the PO extended the sheet and the uniform 5-second lifetime to
+the page-level snackbars: the playgroup page's action feedback and ownership
+notices, and the deck editor's locked-field hint.
+
+- **Material:** a compact sheet from the shared `ParchmentCard` (grain, torn
+  edge, shallow shadow) **without** a rolled edge, with dark ink text in system
+  sans-serif. No wax seal or other material.
+- **Placement:** centered at the top of the content area, directly below the felt
+  header and navigation, at most 480px wide. It overlays the page instead of
+  pushing it down and stays at the top of the viewport while the page scrolls.
+- **Shared sheet and place:** `ParchmentNotice` (`frontend/src/shared/ui/`)
+  renders every notice. Page notices (`PageNotice`) appear in the same notice
+  area below the header as the app notice, below it when both are shown.
+- **Kinds:** a check icon marks success, an "i" icon marks information (ownership
+  notices, locked fields), an exclamation icon and the parchment error color mark
+  errors, so the kind does not depend on color alone. Success and information
+  are announced politely (`status`), errors as `alert`.
+- **Lifetime:** success and information notices disappear after **5 seconds**
+  (snackbars pause while hovered or focused). An app error notice stays until it
+  is closed or the route changes again after the navigation that raised it. A
+  newer notice replaces the current one and gets its own time. The close button
+  (×, "Meldung schließen", 48px) dismisses either kind at once.
+- **Motion:** a short fade in and out; immediate under reduced motion. Forced
+  colors replace the paper with a system border.
+- **Scope:** the notice of the signed-in app shell and the snackbars above. The
+  sign-in, invitation and claim pages and inline form/editor status texts are
+  unchanged. No other surface gains parchment through this approval.
 
 ## Exploration: not yet binding
 
