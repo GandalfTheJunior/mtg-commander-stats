@@ -79,7 +79,8 @@ export function AppShell({ user, notice, onDismissNotice, onLogout, children }: 
           <Button color="inherit" aria-haspopup="menu" aria-expanded={Boolean(accountMenu)}
             aria-controls={accountMenu ? 'account-menu' : undefined} onClick={event => setAccountMenu(event.currentTarget)}
             sx={{ ml: 'auto', maxWidth: '60%', overflowWrap: 'break-word', textAlign: 'right', minHeight: 48, textShadow: theme => `0 1px 2px ${theme.palette.felt.shadow}`, '&:hover': { bgcolor: 'felt.hover' } }}>
-            {user.username}
+            {/* #449: a flex item of its own may shrink, so an unbroken long username wraps inside the button. */}
+            <Box component="span" sx={{ minWidth: 0 }}>{user.username}</Box>
           </Button>
           <Menu id="account-menu" anchorEl={accountMenu} open={Boolean(accountMenu)} onClose={() => setAccountMenu(null)}>
             <MenuItem onClick={() => { setAccountMenu(null); onLogout() }}>Abmelden</MenuItem>
