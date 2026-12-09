@@ -277,7 +277,12 @@ test.each([0, 1, 2, 3, 4, 8])('%s groups render the first three API entries; the
   expect(api.fetchMock.mock.calls.map(([path]) => path)).toEqual(['/api/me', '/api/groups'])
   if (count > 3) {
     fireEvent.click(dashboard.getByRole('link', { name: 'Alle Playgroups anzeigen' }))
-    await screen.findByRole('heading', { name: 'Playgroups' })
+    const heading = await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+    // #437: the former "Playgroups" title is gone; the heading and its create action lie on one parchment sheet.
+    expect(screen.getByRole('region', { name: 'Meine Playgroups' })).toContainElement(heading)
+    expect(screen.queryByRole('heading', { name: 'Playgroups' })).not.toBeInTheDocument()
+    expect(heading.closest('[data-parchment-sheet]')).toContainElement(screen.getByRole('button', { name: 'Playgroup erstellen' }))
+    expect(heading.closest('[data-parchment-sheet]')).not.toContainElement(screen.getByRole('list', { name: 'Deine Playgroups' }))
     expect(screen.getAllByRole('listitem')).toHaveLength(count)
     expect(window.location.pathname).toBe('/playgroups')
   } else expect(dashboard.queryByRole('link', { name: 'Alle Playgroups anzeigen' })).not.toBeInTheDocument()

@@ -12,7 +12,7 @@ import { gameUrl, mayManageGame } from './gamePresentation'
 import type { CurrentUser } from '../auth/api'
 import { playedOnProblem } from './playedOn'
 import { forgetHandoff, handoffToken, offerHandoff, readHandoff } from './gameHandoff'
-import { ParchmentSheet } from './ParchmentSheet'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 
 const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', p: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 } as const
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

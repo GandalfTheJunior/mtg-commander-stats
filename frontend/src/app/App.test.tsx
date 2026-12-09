@@ -487,7 +487,7 @@ test('a group 401 expires the session and clears protected content', async () =>
   render(<App />, '/playgroups')
   fireEvent.click(await screen.findByRole('button', { name: 'Private group' }))
   await screen.findByText('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.')
-  expect(screen.queryByRole('heading', { name: 'Playgroups' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Meine Playgroups', level: 2 })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: user.username })).not.toBeInTheDocument()
 })
 
@@ -665,6 +665,6 @@ test.each(['request', 'csrf'])('a current deck %s 401 after re-login still expir
   await screen.findByText('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.')
   expect(screen.getByRole('heading', { name: 'Willkommen zurück!' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Meine Decks' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: 'Playgroups' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Meine Playgroups', level: 2 })).not.toBeInTheDocument()
   if (source === 'csrf') expect(fetchMock.mock.calls.some(([path, init]) => path === '/api/decks' && init?.method)).toBe(false)
 })

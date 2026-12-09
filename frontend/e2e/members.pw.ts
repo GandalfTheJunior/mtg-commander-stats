@@ -113,6 +113,21 @@ test('long rosters reveal a sticky search and Back restores filter, search and s
   const search = page.getByRole('searchbox', { name: 'Mitglieder suchen' })
   await expect(search).toBeVisible()
   const list = page.getByRole('list', { name: 'Aktive Mitglieder' })
+  // #437: the search lies on its own parchment strip, separate from the members sheet.
+  const strip = page.locator('[data-parchment-sheet]').filter({ has: search })
+  await expect(strip.getByRole('group', { name: 'Mitglieder filtern' })).toHaveCount(0)
+  const sheet = page.locator('[data-parchment-sheet]').filter({ has: page.getByRole('heading', { name: 'Mitglieder', exact: true }) })
+  await expect(sheet.getByRole('group', { name: 'Mitglieder filtern' })).toBeVisible()
+  await expect(sheet.getByRole('searchbox')).toHaveCount(0)
+  // The strip keeps the search's sticky positioning; the roster itself scrolls inside its own box.
+  await expect(strip.locator('..')).toHaveCSS('position', 'sticky')
+  await expect(strip.locator('..')).toHaveCSS('top', '0px')
+  // The filters keep an ink boundary on parchment, and the selection is underlined, not shown by fill alone.
+  const selected = page.getByRole('button', { name: 'Alle', exact: true })
+  await expect(selected).toHaveCSS('border-top-color', 'rgb(78, 56, 34)')
+  await expect(search.locator('xpath=..').locator('fieldset')).toHaveCSS('border-top-color', 'rgb(78, 56, 34)')
+  await expect(selected).toHaveCSS('box-shadow', /rgb\(92, 58, 20\) 0px -3px 0px 0px inset/)
+  await expect(page.getByRole('button', { name: 'Nur Schnellprofile' })).toHaveCSS('box-shadow', 'none')
   // Long names wrap to at most two lines.
   const nameHeight = await list.getByRole('listitem').nth(3).locator('span').first().evaluate(element => element.getBoundingClientRect().height)
   const lineHeight = await list.getByRole('listitem').nth(3).locator('span').first().evaluate(element => parseFloat(getComputedStyle(element).lineHeight))
@@ -175,7 +190,7 @@ test('the whole member card opens the decks, including its padding and chevron',
   await expect(page).toHaveURL(new RegExp(`/playgroups/${groupId}/members$`))
 })
 
-for (const width of [320, 390]) test(`ownership transfer: OWNER pending status and recipient banner above the tabs at ${width}px`, async ({ page }, info) => {
+for (const width of [320, 390]) test(`ownership transfer: OWNER pending status and recipient banner below the group header sheet at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 })
   await mockApi(page, owner, roster.slice(0, 3), transfer)
   await page.goto(`/playgroups/${groupId}/members`)
@@ -187,7 +202,10 @@ for (const width of [320, 390]) test(`ownership transfer: OWNER pending status a
   await page.goto(`/playgroups/${groupId}/members`)
   const banner = page.getByRole('region', { name: 'Eigentümerübertragung' })
   await expect(banner).toBeVisible()
-  expect((await banner.boundingBox())!.y).toBeLessThan((await page.getByRole('tablist').boundingBox())!.y)
+  // #437: the banner renders directly below the parchment sheet holding the name and the tabs.
+  const header = page.locator('[data-parchment-sheet]').filter({ has: page.getByRole('tablist') })
+  const headerBox = (await header.boundingBox())!
+  expect((await banner.boundingBox())!.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height)
   const decline = (await banner.getByRole('button', { name: 'Ablehnen' }).boundingBox())!
   const accept = (await banner.getByRole('button', { name: 'Annehmen' }).boundingBox())!
   expect(Math.abs(decline.width - accept.width)).toBeLessThan(1)

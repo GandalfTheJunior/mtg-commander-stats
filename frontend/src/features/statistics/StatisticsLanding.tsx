@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Box, Button, Card, CardActionArea, Chip, Divider, Stack, Typography } from '@mui/material'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import type { GroupStatistics } from './api'
 import { publicName } from '../games/gamePresentation'
 import { countsText, useGroupStatistics } from './statisticsData'
@@ -25,7 +26,8 @@ export default function StatisticsLanding({ groupId, onAccessError }: { groupId:
   const memory = useStatisticsMemory(groupId)
   const { load, retry } = useGroupStatistics(groupId, undefined, onAccessError)
   return <Stack component="section" aria-labelledby="statistics-landing-heading" sx={{ gap: 2, minWidth: 0 }}>
-    <Box>
+    {/* Heading, subtitle and the chooser link share one parchment sheet (#437). */}
+    <ParchmentSheet>
       <Stack direction="row" sx={{ gap: 1, alignItems: 'center', justifyContent: 'space-between' }}>
         <Typography component="h3" variant="h5" id="statistics-landing-heading" sx={{ minWidth: 0 }}>Statistiken</Typography>
         <Button component={Link} to={statisticsUrl(groupId, 'chooser')} variant="outlined" color="secondary" size="small"
@@ -34,7 +36,7 @@ export default function StatisticsLanding({ groupId, onAccessError }: { groupId:
         </Button>
       </Stack>
       <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>Drei feste Einblicke in eure Playgroup</Typography>
-    </Box>
+    </ParchmentSheet>
     <LoadFeedback load={load} onRetry={retry} />
     <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, display: 'grid', gap: 2, alignItems: 'stretch',
       gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(3, minmax(0, 1fr))' } }}>

@@ -85,6 +85,12 @@ test('search appears only when the full collection overflows and matches deck or
   showDeckApp()
   await screen.findByRole('button', { name: 'Gift bearbeiten' })
   const archive = screen.getByRole('button', { name: 'Archivierte Decks', expanded: false })
+  // #437: heading, create action and search share one parchment sheet; the deck cards stay off it.
+  const sheet = screen.getByRole('heading', { name: 'Meine Decks', level: 2 }).closest('[data-parchment-sheet]')
+  expect(sheet).not.toBeNull()
+  expect(sheet).toContainElement(search())
+  expect(sheet).toContainElement(screen.getByRole('button', { name: 'Deck erstellen' }))
+  expect(sheet).not.toContainElement(screen.getByRole('button', { name: 'Gift bearbeiten' }))
   fireEvent.change(search(), { target: { value: 'ATRAXA' } })
   expect(cardNames(screen.getByRole('list', { name: 'Aktive Decks' }))).toEqual(['Atraxas Garten bearbeiten'])
   // Matches in the archive expand it temporarily.

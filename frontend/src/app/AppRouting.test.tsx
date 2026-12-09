@@ -114,7 +114,7 @@ test.each([
 test('Back and Forward follow the URL and remount only the destination manager with fresh data', async () => {
   const api = setup(); show('/dashboard'); await destination('Dashboard')
   await goTo('Decks'); await screen.findByText(deck.name)
-  expect(screen.queryByRole('heading', { name: 'Playgroups' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Meine Playgroups', level: 2 })).not.toBeInTheDocument()
   await goTo('Playgroups'); await screen.findByRole('button', { name: group.name })
   expect(screen.queryByRole('heading', { name: 'Meine Decks' })).not.toBeInTheDocument()
   api.state.decks = [{ ...deck, name: 'Refreshed deck' }]

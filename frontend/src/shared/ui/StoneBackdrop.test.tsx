@@ -28,7 +28,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 test.each([
   ['Dashboard', '/dashboard', 'Dashboard'],
-  ['Playgroups list', '/playgroups', 'Playgroups'],
+  ['Playgroups list', '/playgroups', 'Meine Playgroups'],
   ['group Overview', groupUrl(group.id), group.name],
   ['group Games', groupUrl(group.id, 'games'), group.name],
   ['group Members', groupUrl(group.id, 'members'), group.name],

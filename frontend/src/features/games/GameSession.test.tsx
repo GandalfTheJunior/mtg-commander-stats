@@ -42,8 +42,8 @@ function setup() {
 async function open(name = group.name, waitForTab = true) {
   // The initial render already targets Playgroups; don't navigate there again
   // while its session bootstrap is completing.
-  if (screen.queryByText('Sitzung wird geprüft …')) await screen.findByRole('heading', { name: 'Playgroups' })
-  if (!screen.queryByRole('heading', { name: 'Playgroups' })) await goTo('Playgroups')
+  if (screen.queryByText('Sitzung wird geprüft …')) await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+  if (!screen.queryByRole('heading', { name: 'Meine Playgroups', level: 2 })) await goTo('Playgroups')
   fireEvent.click(await screen.findByRole('button', { name }))
   if (waitForTab) fireEvent.click(await screen.findByRole('tab', { name: 'Games' }))
 }
