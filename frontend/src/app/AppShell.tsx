@@ -9,6 +9,8 @@ import SvgIcon from '@mui/material/SvgIcon'
 import Typography from '@mui/material/Typography'
 import type { CurrentUser } from '../features/auth/api'
 import type { Notice } from './App'
+import { AppNotice } from './AppNotice'
+import { NoticeSlot } from '../shared/ui/noticeSlot'
 import { embroidered, feltDestination, feltHeader, feltNavigation } from './feltSx'
 
 const destinations = [
@@ -16,9 +18,10 @@ const destinations = [
   { path: '/decks', label: 'Decks', icon: 'M7 2h14v17h-2V4H7zM3 6h14v16H3zm2 2v12h10V8z' },
 ]
 
-export function AppShell({ user, notice, onLogout, children }: {
+export function AppShell({ user, notice, onDismissNotice, onLogout, children }: {
   user: CurrentUser
   notice: Notice
+  onDismissNotice: (notice: NonNullable<Notice>) => void
   onLogout: () => void
   children: ReactNode
 }) {
@@ -30,6 +33,7 @@ export function AppShell({ user, notice, onLogout, children }: {
   const content = useRef<HTMLElement>(null)
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
+  const [noticeSlot, setNoticeSlot] = useState<HTMLDivElement | null>(null)
   useEffect(() => {
     // The create form now mounts immediately and owns its initial heading focus.
     if (location.pathname !== '/decks/new') content.current?.focus()
@@ -37,6 +41,14 @@ export function AppShell({ user, notice, onLogout, children }: {
   useEffect(() => {
     if (navigationType === 'PUSH' && window.scrollY > 0) window.scrollTo(0, 0)
   }, [location.key, navigationType])
+  // #441: a notice commits together with the navigation that raises it (App raises notices in the router's
+  // transition). Any later route change (link, Back/Forward or a replacing navigation) retires it.
+  const committed = useRef({ key: location.key, notice })
+  useEffect(() => {
+    const previous = committed.current
+    committed.current = { key: location.key, notice }
+    if (location.key !== previous.key && notice && notice === previous.notice) onDismissNotice(notice)
+  }, [location.key, notice, onDismissNotice])
   useEffect(() => {
     const viewport = window.visualViewport
     if (!viewport) return
@@ -99,8 +111,8 @@ export function AppShell({ user, notice, onLogout, children }: {
         pb: { xs: focusedEditor ? 'calc(32px + env(safe-area-inset-bottom, 0px))' : 'calc(104px + env(safe-area-inset-bottom, 0px))', sm: 4 },
         overflowWrap: 'anywhere', '&:focus': { outline: 'none' },
       }}>
-        {notice && <Typography role="status" sx={{ mb: 2, color: notice.kind === 'error' ? 'error.main' : 'success.main' }}>{notice.message}</Typography>}
-        {children}
+        <AppNotice notice={notice} onDismiss={onDismissNotice} slotRef={setNoticeSlot} />
+        <NoticeSlot.Provider value={noticeSlot}>{children}</NoticeSlot.Provider>
       </Box>
     </Box>
   )

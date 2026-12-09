@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { Alert, Box, Button, Card, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Snackbar, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { PageNotice } from '../../shared/ui/ParchmentNotice'
+import { Alert, Box, Button, Card, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { acceptOwnership, acknowledgeOwnershipNotice, declineOwnership, getGroup, getOwnershipTransfer, leaveGroup, listOwnershipNotices, type GroupDetails, type OwnershipTransfer } from './api'
 import type { CurrentUser } from '../auth/api'
@@ -378,11 +379,9 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
       <Typography>Du wirst neuer Owner mit vollständigen Verwaltungsrechten.</Typography>
       <Typography>{transfer?.requesterUsername} wird zu einem normalen Mitglied. Alle Spiele, Decks, Mitglieder und Statistiken bleiben erhalten.</Typography>
     </ConfirmDialog>
-    <Snackbar key={currentToast?.key} open={Boolean(currentToast)} autoHideDuration={6000} message={currentToast?.message}
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      onClose={(_event, reason) => { if (reason !== 'clickaway') setToasts(current => current.slice(1)) }}
-      slotProps={{ content: { role: 'status' } }}
-      sx={{ bottom: { xs: 'calc(88px + env(safe-area-inset-bottom, 0px))', sm: 24 } }} />
+    {/* #441: the same parchment sheet, place and lifetime as the app notice. */}
+    <PageNotice key={currentToast?.key} open={Boolean(currentToast)} kind={currentToast?.shown ? 'info' : 'success'}
+      message={currentToast?.message} onClose={() => setToasts(current => current.slice(1))} />
   </Stack>
 }
 

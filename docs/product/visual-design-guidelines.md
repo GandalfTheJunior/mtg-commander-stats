@@ -78,8 +78,9 @@ texture or component for production by itself. The only approved adoptions so
 far are the scoped exceptions below: parchment player cards, wax-seal action
 buttons, the wood backdrop and flat parchment sheets for date/outcome, headings and
 hints, each for the game editor only, parchment playgroup, game and deck list
-cards, the felt app header and navigation on every page, and the Mana liquid
-channels of the statistics reports, which adopt presentation only and no material.
+cards, the felt app header and navigation on every page, the parchment app
+notice, and the Mana liquid channels of the statistics reports, which adopt
+presentation only and no material.
 
 ## Approved: parchment player cards in the game editor
 
@@ -470,6 +471,40 @@ the implementation; those two tabs may get other backdrops later.
 
 Colors come from the `stone` palette entry described in the
 [theme guidance](../development/frontend-theme.md#stone-wall-backdrop).
+
+## Approved: parchment app notice
+
+On 2026-12-09 the PO requested that the signed-in app's central notice (for
+example "<Deck> wurde archiviert.") appears on a small parchment sheet and that
+success notices leave on their own, specified in
+[#441](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/441).
+During review the PO extended the sheet and the uniform 5-second lifetime to
+the page-level snackbars: the playgroup page's action feedback and ownership
+notices, and the deck editor's locked-field hint.
+
+- **Material:** a compact sheet from the shared `ParchmentCard` (grain, torn
+  edge, shallow shadow) **without** a rolled edge, with dark ink text in system
+  sans-serif. No wax seal or other material.
+- **Placement:** centered at the top of the content area, directly below the felt
+  header and navigation, at most 480px wide. It overlays the page instead of
+  pushing it down and stays at the top of the viewport while the page scrolls.
+- **Shared sheet and place:** `ParchmentNotice` (`frontend/src/shared/ui/`)
+  renders every notice. Page notices (`PageNotice`) appear in the same notice
+  area below the header as the app notice, below it when both are shown.
+- **Kinds:** a check icon marks success, an "i" icon marks information (ownership
+  notices, locked fields), an exclamation icon and the parchment error color mark
+  errors, so the kind does not depend on color alone. Success and information
+  are announced politely (`status`), errors as `alert`.
+- **Lifetime:** success and information notices disappear after **5 seconds**
+  (snackbars pause while hovered or focused). An app error notice stays until it
+  is closed or the route changes again after the navigation that raised it. A
+  newer notice replaces the current one and gets its own time. The close button
+  (×, "Meldung schließen", 48px) dismisses either kind at once.
+- **Motion:** a short fade in and out; immediate under reduced motion. Forced
+  colors replace the paper with a system border.
+- **Scope:** the notice of the signed-in app shell and the snackbars above. The
+  sign-in, invitation and claim pages and inline form/editor status texts are
+  unchanged. No other surface gains parchment through this approval.
 
 ## Exploration: not yet binding
 

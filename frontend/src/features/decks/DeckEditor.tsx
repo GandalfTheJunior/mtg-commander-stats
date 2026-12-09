@@ -14,11 +14,11 @@ import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
-import Snackbar from '@mui/material/Snackbar'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { ApiError } from '../../shared/http/client'
+import { PageNotice } from '../../shared/ui/ParchmentNotice'
 import { archiveDeck, createDeck, deleteDeck, listDecks, magicColors, scryfallUnavailable, searchCommanders, searchCompanions, updateDeck, type Artwork, type ArtworkSelection, type CommanderChoice, type CompanionChoice, type Deck, type DeckFormat, type DeckInput, type MagicColor } from './api'
 import { DraftArtworkGallery } from './ArtworkGallery'
 import { CardSearch } from './CardSearch'
@@ -629,9 +629,8 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
       </Stack>
     </Box>}
 
-    <Snackbar open={locked} autoHideDuration={3000} onClose={() => setLocked(false)} anchorOrigin={{ vertical: 'top', horizontal: 'center' }}>
-      <Alert severity="info" role="status" onClose={() => setLocked(false)}>{lockedNotice}</Alert>
-    </Snackbar>
+    {/* #441: the same parchment sheet, place and lifetime as the app notice. */}
+    <PageNotice open={locked} kind="info" message={lockedNotice} onClose={() => setLocked(false)} />
     {gallery && galleryCard && <DraftArtworkGallery name={galleryCard.choice.name} reference={galleryCard.choice.selectionRef}
       current={galleryCard.art ?? { scryfallCardId: galleryCard.choice.selectionRef.scryfallCardId, artworkFaceIndex: null }}
       onSelect={chooseArt} onClose={closeGallery} onUnauthorized={onUnauthorized} />}

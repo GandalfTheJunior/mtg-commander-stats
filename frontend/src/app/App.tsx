@@ -56,6 +56,11 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null)
   const [sessionStatus, setSessionStatus] = useState<SessionStatus>('checking')
   const [sessionNotice, setSessionNotice] = useState<Notice>(null)
+  // #441: pages raise a notice together with the navigation to its destination. Joining the router's transition
+  // (BrowserRouter applies location changes in one) commits both together; any later route change retires it.
+  const raiseNotice = useCallback((notice: Notice) => startTransition(() => setSessionNotice(notice)), [])
+  // Only the notice that was dismissed is cleared; a newer one stays.
+  const dismissNotice = useCallback((notice: NonNullable<Notice>) => setSessionNotice(current => current === notice ? null : current), [])
   const [loggingIn, setLoggingIn] = useState(false)
   const loginPending = useRef(false)
   const [rechecking, setRechecking] = useState(false)
@@ -115,10 +120,13 @@ export default function App() {
         setSessionStatus('unverified')
       })
       if (version !== sessionVersionRef.current) return false
-      setCurrentUser(user)
-      setSessionStatus('authenticated')
-      setSessionNotice({ kind: 'success', message: authCopy.loginSuccess })
-      void navigate(destination, { replace: true })
+      // #441: the shell, its success notice and the destination commit together, so the notice survives the landing.
+      startTransition(() => {
+        setCurrentUser(user)
+        setSessionStatus('authenticated')
+        setSessionNotice({ kind: 'success', message: authCopy.loginSuccess })
+        void navigate(destination, { replace: true })
+      })
       return true
     } catch (error) {
       if (version !== sessionVersionRef.current) return false
@@ -169,12 +177,15 @@ export default function App() {
       try {
         const user = await restoreSession()
         if (version !== sessionVersionRef.current) return
-        setCurrentUser(user)
-        setSessionStatus(user ? 'authenticated' : 'signed-out')
-        void navigate(user ? '/playgroups' : '/', { replace: true })
-        setSessionNotice({
-          kind: 'error',
-          message: user ? authCopy.logoutStillSignedIn : authCopy.logoutInactive,
+        // #441: the notice commits together with the recovery navigation, so it survives it.
+        startTransition(() => {
+          setCurrentUser(user)
+          setSessionStatus(user ? 'authenticated' : 'signed-out')
+          void navigate(user ? '/playgroups' : '/', { replace: true })
+          setSessionNotice({
+            kind: 'error',
+            message: user ? authCopy.logoutStillSignedIn : authCopy.logoutInactive,
+          })
         })
       } catch {
         if (version !== sessionVersionRef.current) return
@@ -270,7 +281,7 @@ export default function App() {
     onFinished={(message, destination) => {
       if (sessionVersion !== sessionVersionRef.current) return
       editorOrigin.current = null
-      setSessionNotice({ kind: 'success', message })
+      raiseNotice({ kind: 'success', message })
       void navigate(destination, { replace: true, state: null })
     }} />
 
@@ -303,7 +314,7 @@ export default function App() {
     return (
       <StatisticsMemoryContext.Provider value={statisticsContext}>
       <EditorNavigation key={`navigation-${sessionVersion}`} onLogout={logOut}>
-        <AppShell user={currentUser} notice={sessionNotice} onLogout={logOut}>
+        <AppShell user={currentUser} notice={sessionNotice} onDismissNotice={dismissNotice} onLogout={logOut}>
           {isProtectedPath(location.pathname) ? <Routes>
             {/* #433: the former Dashboard URL keeps working for bookmarks and preserved destinations. */}
             <Route path="/dashboard" element={<Navigate to="/playgroups" replace />} />
@@ -319,25 +330,25 @@ export default function App() {
                 {import.meta.env.DEV && <DevPhoneQr />}
               </>
             } />
-            <Route path="/playgroups/:groupId/games/new" element={<GameEditorPage key={`game-new-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={setSessionNotice} />} />
-            <Route path="/playgroups/:groupId/games/:gameId/edit" element={<GameEditorPage key={`game-edit-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={setSessionNotice} />} />
+            <Route path="/playgroups/:groupId/games/new" element={<GameEditorPage key={`game-new-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
+            <Route path="/playgroups/:groupId/games/:gameId/edit" element={<GameEditorPage key={`game-edit-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
             <Route path="/playgroups/:groupId/games/:gameId" element={
               <GameDetailsPage key={`game-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired}
-                onNotice={setSessionNotice} onEdit={(groupId, gameId) => {
+                onNotice={raiseNotice} onEdit={(groupId, gameId) => {
                   void navigate(`${groupUrl(groupId, 'games')}/${encodeURIComponent(gameId)}/edit`)
                 }} />
             } />
             {(['overview', 'games', 'members'] as const).map(tab => <Route key={tab}
               path={tab === 'overview' ? '/playgroups/:groupId' : `/playgroups/:groupId/${tab}`}
               element={<GroupPage key={`group-${sessionVersion}-${location.pathname}`} tab={tab} currentUser={currentUser}
-                onUnauthorized={sessionExpired} onNotice={setSessionNotice} />} />)}
+                onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />)}
             {statisticsRoutes.map(([path, view]) => <Route key={path} path={`/playgroups/:groupId/statistics${path}`}
               element={<GroupPage key={`group-${sessionVersion}-${location.pathname}`} tab="statistics" statisticsView={view} currentUser={currentUser}
-                onUnauthorized={sessionExpired} onNotice={setSessionNotice} />} />)}
+                onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />)}
             <Route path="/playgroups/:groupId/members/:memberId/decks"
-              element={<MemberDecksPage key={`${sessionVersion}-${location.pathname}`} onUnauthorized={sessionExpired} onNotice={setSessionNotice} />} />
+              element={<MemberDecksPage key={`${sessionVersion}-${location.pathname}`} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
             <Route path="/playgroups/:groupId/members/:memberId/decks/new"
-              element={<QuickProfileDeckPage key={`${sessionVersion}-${location.pathname}`} onUnauthorized={sessionExpired} onNotice={setSessionNotice} />} />
+              element={<QuickProfileDeckPage key={`${sessionVersion}-${location.pathname}`} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
           </Routes> : <Navigate to="/playgroups" replace />}
         </AppShell>
       </EditorNavigation>
