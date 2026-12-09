@@ -74,11 +74,27 @@ beforeEach(stubLanHttpCrypto)
 
 afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
+test.each(['/unknown', '/decks/123'])('signed-out invalid %s becomes the default entry and opens the sole group after login', async path => {
+  const api = setup(); api.state.user = null
+  const length = window.history.length
+  show(path)
+  await screen.findByRole('heading', { name: 'Willkommen zurück!' })
+  expect(window.location.pathname).toBe('/')
+  hidden()
+  expect(api.fetchMock.mock.calls.some(([url]) => url === '/api/groups')).toBe(false)
+  await signIn()
+  await screen.findByRole('heading', { name: group.name })
+  expect(window.location.pathname).toBe(`/playgroups/${group.id}`)
+  expect(window.history.length).toBe(length)
+  expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+})
+
 test.each([
   ['/', 'Playgroups'], ['/dashboard', 'Playgroups'], ['/decks', 'Decks'], ['/playgroups', 'Playgroups'],
   ['/unknown', 'Playgroups'], ['/decks/123', 'Playgroups'], ['/playgroups/123', 'Playgroups'],
 ] as const)('signed-out %s is safe and sign-in opens only the valid destination %s', async (path, target) => {
   const api = setup(); api.state.user = null
+  api.state.groups = [group, { ...group, id: uid(11), name: 'Another group' }]
   show(path)
   await screen.findByRole('heading', { name: 'Willkommen zurück!' })
   hidden()
@@ -100,6 +116,7 @@ test.each([
   ['/missing', 'Playgroups'],
 ] as const)('restores %s only after confirming the session, canonicalizing with replace', async (path, target) => {
   const api = setup(), checking = deferred()
+  api.state.groups = [group, { ...group, id: uid(11), name: 'Another group' }]
   api.next('/api/me', () => checking.promise)
   const length = window.history.length
   show(path)
@@ -293,6 +310,7 @@ test('pending logout retires group details and browser Back cannot resurrect the
   await act(async () => pending.resolve(new Response(null, { status: 204 })))
   await screen.findByText('Du wurdest abgemeldet.')
   api.state.loginUser = { id: uid(4), username: 'Fourth' }
+  api.state.groups = [] // The next account has no membership; no old group content may return.
   await signIn()
   await destination('Playgroups')
   expect(screen.queryByRole('region', { name: 'Group details' })).not.toBeInTheDocument()
@@ -330,4 +348,119 @@ test.each([200, 401])('late group details %s cannot affect a different selected 
   expect(screen.getByRole('heading', { name: other.name })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: group.name })).not.toBeInTheDocument()
   expect(screen.queryByText(/session expired/)).not.toBeInTheDocument()
+})
+
+test.each(['restore', 'login'] as const)('default entry after %s opens the sole group with replacement and list exits remain available', async mode => {
+  const api = setup()
+  if (mode === 'login') api.state.user = null
+  const length = window.history.length
+  show('/')
+  if (mode === 'login') {
+    await screen.findByRole('heading', { name: 'Willkommen zurück!' })
+    await signIn()
+  }
+  await screen.findByRole('heading', { name: group.name })
+  expect(window.location.pathname).toBe(`/playgroups/${group.id}`)
+  expect(window.history.length).toBe(length)
+  expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+  expect(api.fetchMock.mock.calls.filter(([url]) => url === '/api/groups')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('link', { name: 'Zurück zu Playgroups' }))
+  await screen.findByRole('button', { name: group.name })
+  expect(window.location.pathname).toBe('/playgroups')
+  fireEvent.click(screen.getByRole('button', { name: group.name }))
+  await screen.findByRole('heading', { name: group.name })
+  await goTo('Playgroups')
+  await screen.findByRole('button', { name: group.name })
+  expect(screen.getByRole('button', { name: 'Playgroup erstellen' })).toBeVisible()
+})
+
+test('default entry with no memberships keeps the empty list', async () => {
+  const api = setup(); api.state.groups = []
+  show('/')
+  await screen.findByText('Du bist noch keiner Playgroup beigetreten. Erstelle eine eigene Playgroup oder öffne einen Einladungslink.')
+  expect(window.location.pathname).toBe('/playgroups')
+  expect(api.fetchMock.mock.calls.filter(([url]) => url === '/api/groups')).toHaveLength(1)
+})
+
+test('default entry shows only loading, then retains the list error and a successful retry never auto-opens', async () => {
+  const api = setup(), pending = deferred()
+  api.next('/api/groups', () => pending.promise)
+  show('/')
+  await screen.findByText('Playgroups werden geladen…')
+  expect(screen.queryByRole('heading', { name: 'Meine Playgroups' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Playgroup erstellen' })).not.toBeInTheDocument()
+  await act(async () => pending.resolve(response({}, 503)))
+  await screen.findByRole('button', { name: 'Playgroups aktualisieren' })
+  expect(window.location.pathname).toBe('/playgroups')
+  expect(api.fetchMock.mock.calls.filter(([url]) => url === '/api/groups')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Playgroups aktualisieren' }))
+  await screen.findByRole('button', { name: group.name })
+  expect(window.location.pathname).toBe('/playgroups')
+})
+
+test('explicit navigation to the list while default loading cancels automatic opening', async () => {
+  const api = setup(), pending = deferred()
+  api.next('/api/groups', () => pending.promise)
+  show('/')
+  await screen.findByText('Playgroups werden geladen…')
+  await goTo('Playgroups')
+  await waitFor(() => expect(window.location.pathname).toBe('/playgroups'))
+  await act(async () => pending.resolve(response([group])))
+  await screen.findByRole('button', { name: group.name })
+  expect(window.location.pathname).toBe('/playgroups')
+})
+
+test.each([200, 401])('a default-entry response (%s) retired by logout cannot navigate or affect the next account', async status => {
+  const api = setup(), pending = deferred()
+  api.next('/api/groups', () => pending.promise)
+  show('/')
+  await screen.findByText('Playgroups werden geladen…')
+  // Loading renders before the request effect; retire an actual in-flight read.
+  await waitFor(() => expect(api.fetchMock.mock.calls.some(([url]) => url === '/api/groups')).toBe(true))
+  const signal = api.fetchMock.mock.calls.find(([url]) => url === '/api/groups')![1]!.signal!
+  clickAccountLogout()
+  await screen.findByText('Du wurdest abgemeldet.')
+  expect(signal.aborted).toBe(true)
+  api.state.loginUser = { id: uid(4), username: 'Fourth' }
+  api.state.groups = []
+  await signIn()
+  await screen.findByText('Du bist noch keiner Playgroup beigetreten. Erstelle eine eigene Playgroup oder öffne einen Einladungslink.')
+  await act(async () => pending.resolve(response([group], status)))
+  expect(window.location.pathname).toBe('/playgroups')
+  expect(screen.getByRole('banner')).toHaveTextContent('Fourth')
+  expect(screen.queryByRole('heading', { name: group.name })).not.toBeInTheDocument()
+})
+
+test('lost access after automatic opening returns to the list without opening the stale sole membership again', async () => {
+  const api = setup()
+  api.next(`/api/groups/${group.id}`, () => response({}, 403))
+  show('/')
+  await screen.findByText('Du hast keinen Zugriff mehr auf diese Playgroup.')
+  await screen.findByRole('button', { name: group.name })
+  expect(window.location.pathname).toBe('/playgroups')
+  expect(api.fetchMock.mock.calls.filter(([url]) => url === `/api/groups/${group.id}`)).toHaveLength(1)
+})
+
+test.each(['/playgroups', '/dashboard'])('explicit %s remains a list destination after login with one membership', async path => {
+  const api = setup(); api.state.user = null
+  show(path)
+  await screen.findByRole('heading', { name: 'Willkommen zurück!' })
+  await signIn()
+  await screen.findByRole('button', { name: group.name })
+  expect(window.location.pathname).toBe('/playgroups')
+  expect(api.fetchMock.mock.calls.some(([url]) => url === `/api/groups/${group.id}`)).toBe(false)
+})
+
+test('a history change before the router commit wins over a pending default-entry response', async () => {
+  const api = setup(), pending = deferred()
+  api.next('/api/groups', () => pending.promise)
+  show('/')
+  await screen.findByText('Playgroups werden geladen…')
+  // Model BrowserRouter's window after history changes but before React commits.
+  window.history.pushState(null, '', '/playgroups')
+  await act(async () => pending.resolve(response([group])))
+  expect(window.location.pathname).toBe('/playgroups')
+  act(() => window.dispatchEvent(new PopStateEvent('popstate')))
+  await screen.findByRole('button', { name: group.name })
+  expect(window.location.pathname).toBe('/playgroups')
 })

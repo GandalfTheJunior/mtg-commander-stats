@@ -13,7 +13,7 @@ This is a navigation and presentation redesign **over existing business features
 
 ## Navigation and app shell
 
-- After sign-in, land on **Playgroups** ([#433](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/433)). On phones show the global bottom navigation **Playgroups | Decks**, with account/logout reachable from the top right. Do not imply profile editing exists.
+- After sign-in without an explicit return destination, open the sole active playgroup, or **Playgroups** for zero or multiple memberships ([#434](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/434)). On phones show the global bottom navigation **Playgroups | Decks**, with account/logout reachable from the top right. Do not imply profile editing exists.
 - **Playgroups** is the destination for browsing groups and the existing create-group and join-by-code flows. Tapping a group opens it directly. **Decks** opens the full personal deck-management area.
 - Give screens and details clear back navigation and sensible browser history behavior. Adapt the same hierarchy for larger viewports; no separate desktop application.
 - Keep the phone layout vertically scrollable without nested playgroup-list/deck-list scrolling. Full-screen focused forms (game capture and deck create/edit) may temporarily hide the global bottom navigation, but must preserve clear back/cancel behavior.
@@ -25,7 +25,7 @@ The former Dashboard (#191) showed only the first three playgroups of the same
 list that the Playgroups destination shows completely, so the PO removed it in
 [#433](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/433):
 
-- Signed-in users land on **Playgroups** (`/playgroups`), which keeps its
+- **Playgroups** (`/playgroups`) keeps its
   complete collection, its own **+** for the creation dialog, and empty,
   loading and error states with retry.
 - Each playgroup card shows the group name with its Overview action and a
@@ -39,7 +39,26 @@ list that the Playgroups destination shows completely, so the PO removed it in
 - A dedicated start page with cross-group content (for example statistics or
   atmosphere) requires a separate approved design issue. Opening a single
   playgroup directly for users with exactly one membership is tracked
-  separately as a draft (#434).
+  in #434, with the approved rules below.
+
+### Default entry (#434)
+
+- Only the default app entry (`/`), after sign-in or session restoration without
+  an explicit return destination, automatically opens the sole active playgroup's
+  **Overview** (`/playgroups/:groupId`). Zero or multiple memberships open the list.
+- Deliberate `/playgroups` visits, global navigation and the group's Back link
+  always show the complete list, including group creation. Invitation/claim links
+  and preserved protected destinations retain priority. The legacy `/dashboard`
+  redirect, access-loss and logout-failure recovery still target the list.
+- Show the existing loading message while deciding, without flashing the list.
+  On a list-read failure, show the existing list error with retry. Even if retry
+  finds one group, stay on the list. A current 401 keeps session-expiry recovery.
+- Automatic navigation replaces history; browser Back follows the actual previous
+  entry, with no synthetic list entry. The group's Back link explicitly opens
+  the list and cannot bounce back into the group.
+- Creating, joining, leaving or losing access keeps existing navigation. Membership
+  changes do not trigger automatic opening during a visit. Re-evaluate only on
+  the next default entry; do not persist a last-opened group.
 
 ## Opened playgroup
 
