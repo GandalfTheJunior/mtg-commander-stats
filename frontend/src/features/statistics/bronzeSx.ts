@@ -40,6 +40,35 @@ export function plateOffset(seed: string) {
 }
 
 /**
+ * The plate's background: soft, broad light only (a highlight from the upper left and a matte
+ * horizontal sheen band, as on brushed metal) over the texture; no specular gloss, and nothing
+ * darker than the texture, so the ink keeps its contrast. `at` places a copy of it on an element
+ * inside the plate: that element's offset within the plate and the plate's size (CSS lengths).
+ */
+export function plateBackground(bronze: Bronze, seed: string, at = { x: '0px', y: '0px', width: '100%', height: '100%' }) {
+  const { x, y } = plateOffset(seed)
+  const light = `calc(-1 * ${at.x}) calc(-1 * ${at.y}) / ${at.width} ${at.height} no-repeat`
+  return `linear-gradient(115deg, ${bronze.wash}, transparent 55%) ${light}, `
+    + `linear-gradient(178deg, transparent 22%, ${bronze.wash} 42%, transparent 64%) ${light}, `
+    + `${bronzeTexture(bronze)} calc(${-x}px - ${at.x}) calc(${-y}px - ${at.y}) / ${BRONZE_TILE}px ${BRONZE_TILE}px repeat ${bronze.surface}`
+}
+
+/**
+ * A row on a shared plate (the Mana list) is transparent at rest. While it moves (`data-moving`,
+ * set by the row motion) it paints an exact, opaque copy of the plate beneath it and rises above
+ * its neighbours, so crossing rows never show their text on
+ * top of each other.
+ */
+export const movingBacking = (seed: string) => ({
+  position: 'relative',
+  '&[data-moving]': {
+    zIndex: 1,
+    background: (theme: Theme) => plateBackground(theme.palette.bronze, seed, { x: 'var(--plate-x)', y: 'var(--plate-y)', width: 'var(--plate-w)', height: 'var(--plate-h)' }),
+    '@media (forced-colors: active)': { background: 'Canvas' },
+  },
+}) as const
+
+/**
  * Hover/press feedback for a link or button on a bronze plate: hover brightens the bronze with a
  * matte sheen, press sinks the field with a deeper inner shadow instead of darkening it, so the
  * engraved text keeps its contrast. Hover fades briefly (immediate under reduced motion); press is immediate.

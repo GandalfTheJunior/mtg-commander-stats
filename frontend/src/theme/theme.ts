@@ -308,7 +308,9 @@ const inlay: Inlay = {
  * Mana liquid channels and seals of the four statistics reports (#411), adopted from the
  * Playground's "Die Farben des Manas". `channel*` draw the recessed track on the dark cards,
  * `liquid*` the neutral brass fill of player and seat rows, `blackLiquid*` the readable
- * stand-in for Mana black (whose swatch equals the page background). `gloss`, `shade` and
+ * stand-in for Mana black (whose swatch equals the page background); `blackFillDeep` is the lower
+ * end of its fill, which equals `blackLiquidDeep` (the black seal) on the dark cards and is
+ * lighter on bronze, where the groove beside it is lighter. `gloss`, `shade` and
  * `bubble` are the translucent highlights on every liquid; `seal*` the neutral seals and their ink
  * (`sealNeutralInk` on the neutral seal, `sealInk` on light Mana seals). `edgeLight` is the light
  * lower lip of a groove or seal setting; it stays transparent on the dark cards and only
@@ -322,6 +324,7 @@ export type StatisticsMotion = {
   liquidDeep: string
   blackLiquid: string
   blackLiquidDeep: string
+  blackFillDeep: string
   gloss: string
   shade: string
   bubble: string
@@ -341,6 +344,7 @@ const statistics: StatisticsMotion = {
   liquidDeep: '#B48B4C',
   blackLiquid: '#9E89A8',
   blackLiquidDeep: '#5B4766',
+  blackFillDeep: '#5B4766',
   gloss: '#FFFFFF66',
   shade: '#00000033',
   bubble: '#FFFFFF99',
@@ -401,8 +405,11 @@ const bronze: Bronze = {
     channel: '#33221A',
     channelDeep: '#1E130C',
     channelEdge: '#5E3F28',
-    liquid: '#A0714A',
-    liquidDeep: '#6E4A2F',
+    // Light enough at their lower, shaded end to keep 3:1 against the groove beside them (#446).
+    liquid: '#B0825A',
+    liquidDeep: '#A47650',
+    blackFillDeep: '#8B7598',
+    shade: '#0000001A',
     gloss: '#FFFFFF4D',
     seal: '#4A3222',
     sealEdge: '#CFA274',
@@ -628,5 +635,20 @@ export const bronzeTheme = createTheme(appTheme, {
     action: { active: bronze.ink, hover: bronze.wash, focus: bronze.pressed, selected: bronze.pressed, disabled: bronze.disabled, disabledBackground: bronze.pressed },
     interaction: { border: bronze.inkSecondary, focus: bronze.focus, hover: bronze.wash, pressed: bronze.pressed, primaryHover: appTheme.palette.interaction.primaryHover },
     statistics: bronze.statistics,
+  },
+  components: {
+    MuiButton: {
+      // The plate's buttons (sorting, "Kennung anzeigen") answer like the plate's links (#446): a short
+      // sheen on hover, immediate under reduced motion, and a press that sinks into the bronze. A variant
+      // that matches every button is applied after the shared root override, which it extends.
+      variants: [{
+        props: {},
+        style: {
+          transition: 'background-color 150ms ease-out, box-shadow 150ms ease-out',
+          '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+          '&:active': { backgroundColor: bronze.pressed, boxShadow: `inset 0 2px 5px ${bronze.recess}`, transition: 'none' },
+        },
+      }],
+    },
   },
 })

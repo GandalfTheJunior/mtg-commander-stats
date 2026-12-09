@@ -449,8 +449,10 @@ plaque are mood references only; the material is drawn in code.
   scope (same day) to the **four reports**: every phone player and deck card and
   every seat section is a plate; each desktop player and deck table, including
   its sortable header row, sits on one plate; the Mana report's colour list is
-  one plate with engraved lines between the rows; the reports' loading
-  skeletons and empty states are plates too.
+  one plate with engraved lines between the rows (while rows change places,
+  each moving row carries the bronze opaquely, so crossing rows never show their
+  text over each other); the reports' loading skeletons and empty states are
+  plates too.
 - **Material:** matte, finely brushed bronze with subtle cloudy patina, close to
   machined bronze; only a soft broad highlight and a matte horizontal sheen, no
   specular gloss and no animated light. The texture phase varies per card.
@@ -466,7 +468,8 @@ plaque are mood references only; the material is drawn in code.
   (players, seats) are dark patina enamel with light ink; neutral fills are a
   patina-brown enamel, darker than the plate and lighter than the groove (a fill
   as dark as the seal would vanish in the groove); the PO saw this in the review
-  screenshots without objection. Teaser, spotlight and chooser channels stay
+  screenshots without objection. Every fill, including its shaded lower part,
+  stands off the groove at 3:1 or more. Teaser, spotlight and chooser channels stay
   static; report channels keep their bubbles and their animated fills, counters
   and row moves unchanged.
 - **Interaction:** hover brightens the bronze of the hovered link or button with

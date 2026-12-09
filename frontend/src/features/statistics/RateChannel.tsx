@@ -9,10 +9,10 @@ const liquidColor = (theme: Theme, color: ManaColor) => color === 'B' ? theme.pa
 
 /** One liquid colour: the Mana colour, its blend for multicolour decks, or brass; the gloss and shade overlay reads as liquid. */
 function liquidBackground(theme: Theme, liquid: Liquid) {
-  const { gloss, shade, liquid: brass, liquidDeep, blackLiquid, blackLiquidDeep } = theme.palette.statistics
+  const { gloss, shade, liquid: brass, liquidDeep, blackLiquid, blackFillDeep } = theme.palette.statistics
   const overlay = `linear-gradient(180deg, ${gloss}, transparent 30%, ${shade} 85%, ${gloss})`
   if (liquid === 'neutral') return `${overlay}, linear-gradient(180deg, ${brass}, ${liquidDeep})`
-  if (liquid.length === 1 && liquid[0] === 'B') return `${overlay}, linear-gradient(180deg, ${blackLiquid}, ${blackLiquidDeep})`
+  if (liquid.length === 1 && liquid[0] === 'B') return `${overlay}, linear-gradient(180deg, ${blackLiquid}, ${blackFillDeep})`
   return `${overlay}, ${mixColors(liquid.map(color => liquidColor(theme, color)))}`
 }
 

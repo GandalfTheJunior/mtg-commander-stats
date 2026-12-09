@@ -369,14 +369,23 @@ const luminance = ([r, g, b]: number[]) => [r, g, b].map(value => { const v = va
   .reduce((sum, v, index) => sum + v * [0.2126, 0.7152, 0.0722][index], 0)
 const rgb = (css: string) => css.match(/\d+/g)!.slice(0, 3).map(Number)
 const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-/** Darkest and lightest luminance of a plate's bare field (content hidden, shadowed field edges cropped). */
-async function fieldExtremes(page: Page, plate: Locator) {
+/**
+ * Darkest and lightest luminance of a plate's bare field (content hidden, shadowed field edges cropped).
+ * With `keep`, that element (a hovered link or button) keeps painting its own background; only
+ * its content is hidden.
+ */
+async function fieldExtremes(page: Page, plate: Locator, keep?: Locator) {
   const field = plate.locator('[data-bronze-field]')
+  const kept = keep ? await keep.elementHandle() : null
   // Hide the content and fixed overlays (the bottom navigation) so only the bare bronze is captured.
-  const toggle = (hidden: boolean) => field.evaluate((el, hide) => {
+  const toggle = (hidden: boolean) => field.evaluate((el, [hide, keeper]) => {
     const fixed = Array.from(document.querySelectorAll<HTMLElement>('body *')).filter(node => getComputedStyle(node).position === 'fixed')
-    for (const node of [...Array.from(el.children) as HTMLElement[], ...fixed]) node.style.visibility = hide ? 'hidden' : ''
-  }, hidden)
+    const content = Array.from(el.querySelectorAll<HTMLElement>('*')).filter(node => !(keeper && node.contains(keeper as Node)))
+    for (const node of [...content, ...fixed]) node.style.visibility = hide ? 'hidden' : ''
+    // Around a kept element: no text, engraved lines or (collapsed table) borders, only its own background.
+    if (hide) el.insertAdjacentHTML('afterbegin', '<style data-measuring>[data-bronze-field] * { color: transparent !important; text-shadow: none !important; border-color: transparent !important; box-shadow: none !important }</style>')
+    else el.querySelector('style[data-measuring]')?.remove()
+  }, [hidden, kept] as const)
   await toggle(true)
   const shot = await field.screenshot()
   await toggle(false)
@@ -396,6 +405,39 @@ async function fieldExtremes(page: Page, plate: Locator) {
   }, shot.toString('base64'))
 }
 
+/** Lowest contrast, row by row, between a channel's fill and the groove beside its leading edge (bubbles hidden). */
+async function fillEdgeRatio(page: Page, channel: Locator) {
+  // Hide the bubbles and fixed overlays (the bottom navigation), which a screenshot would include.
+  const toggle = (hidden: boolean) => channel.evaluate((el, hide) => {
+    const fixed = Array.from(document.querySelectorAll<HTMLElement>('body *')).filter(node => getComputedStyle(node).position === 'fixed')
+    for (const node of [...Array.from(el.querySelectorAll<HTMLElement>('[data-rate-fill] i')), ...fixed]) node.style.visibility = hide ? 'hidden' : ''
+  }, hidden)
+  const width = await channel.locator('[data-rate-fill]').evaluate(el => el.getBoundingClientRect().width)
+  await toggle(true)
+  const shot = await channel.screenshot()
+  await toggle(false)
+  return page.evaluate(async ({ png, width }) => {
+    const image = new Image(); image.src = `data:image/png;base64,${png}`; await image.decode()
+    const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height
+    const context = canvas.getContext('2d')!; context.drawImage(image, 0, 0)
+    const linear = (value: number) => { const v = value / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+    const at = (x: number, y: number) => { const [r, g, b] = context.getImageData(x, y, 1, 1).data; return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) }
+    // The fill's middle against the groove 3px past its rounded end, on every pixel row inside the 1px border.
+    const scale = devicePixelRatio
+    const fill = Math.round((1 + width / 2) * scale), groove = Math.round((1 + width + 3) * scale)
+    let min = Infinity
+    for (let y = 2 * scale; y < image.height - 2 * scale; y++) {
+      const a = at(fill, y), b = at(groove, y)
+      min = Math.min(min, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05))
+    }
+    return min
+  }, { png: shot.toString('base64'), width })
+}
+
+/** Every measured plate, at rest and with its link or button hovered; `MTG_MEASURE=1` prints them for the theme guidance. */
+const measured: string[] = []
+const report = (name: string, { min, max }: { min: number; max: number }) => measured.push(`${name}: darkest ${min.toFixed(4)}, lightest ${max.toFixed(4)}`)
+
 test('bronze plates hold the teasers, the spotlight, the chooser and the reports, with AA ink on their darkest point', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const errors = await serve(page)
@@ -404,22 +446,33 @@ test('bronze plates hold the teasers, the spotlight, the chooser and the reports
   await expect(plates).toHaveCount(3)
   const players = plates.first()
   await expect(players.getByRole('link', { name: 'Gesamtsiegquote pro Spieler' })).toBeVisible()
-  // Engraved ink on every plate, measured against the darkest and lightest pixel of the bare field.
+  // Engraved ink on every plate, measured against the darkest and lightest pixel of the bare field,
+  // at rest and with its link or button hovered.
   const ink = luminance(rgb(await players.getByRole('heading', { level: 4 }).evaluate(el => getComputedStyle(el).color)))
   const secondary = luminance(rgb(await players.getByText('24 Spiele · 10 Siege').evaluate(el => getComputedStyle(el).color)))
-  for (const plate of await plates.all()) {
-    const { min, max } = await fieldExtremes(page, plate)
-    expect(ratio(min, ink)).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(min, secondary)).toBeGreaterThanOrEqual(4.5)
-    expect(max).toBeLessThan(0.6) // Matte: no bright specular highlight.
+  const engravedOn = async (name: string, plate: Locator, hover?: Locator) => {
+    const rest = await fieldExtremes(page, plate)
+    report(name, rest)
+    for (const { min, max } of [rest, ...hover ? [await hovered(name, plate, hover, rest)] : []]) {
+      expect(ratio(min, ink)).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(min, secondary)).toBeGreaterThanOrEqual(4.5)
+      expect(max).toBeLessThan(0.6) // Matte: no bright specular highlight.
+    }
   }
-  // Hover brightens the bronze; keyboard focus is a dark outline inside the plate.
+  // The hover sheen is light and translucent: it brightens the bronze and so never lowers the ink's contrast.
+  const hovered = async (name: string, plate: Locator, target: Locator, rest: { min: number; max: number }) => {
+    const before = await target.evaluate(el => getComputedStyle(el).backgroundColor)
+    await target.hover()
+    await expect.poll(() => target.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(before)
+    await page.waitForTimeout(200) // The sheen fades in over 150 ms.
+    const lit = await fieldExtremes(page, plate, target)
+    report(`${name}, hovered`, lit)
+    expect(lit.min).toBeGreaterThanOrEqual(rest.min)
+    await page.mouse.move(0, 0)
+    return lit
+  }
+  for (const [index, plate] of (await plates.all()).entries()) await engravedOn(`landing ${index + 1}`, plate, plate.getByRole('link'))
   const link = players.getByRole('link')
-  const rest = await link.evaluate(el => getComputedStyle(el).backgroundColor)
-  await link.hover()
-  await expect.poll(() => link.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(rest)
-  // The hover layer is a light, translucent wash, so it can only raise the contrast of the dark ink.
-  expect(luminance(rgb(await link.evaluate(el => getComputedStyle(el).backgroundColor)))).toBeGreaterThan(0.6)
   await link.focus()
   await expect(link).toHaveCSS('outline-style', 'solid')
   expect(luminance(rgb(await link.evaluate(el => getComputedStyle(el).outlineColor)))).toBeLessThan(0.02)
@@ -427,29 +480,115 @@ test('bronze plates hold the teasers, the spotlight, the chooser and the reports
   await page.getByRole('link', { name: 'Alle Statistiken anzeigen' }).click()
   await expect(page.getByRole('heading', { name: 'Alle Statistiken' })).toBeVisible()
   await expect(plates).toHaveCount(3)
+  for (const [index, plate] of (await plates.all()).entries()) await engravedOn(`chooser ${index + 1}`, plate, plate.getByRole('button'))
   await page.getByRole('button', { name: 'Gruppe' }).click()
   await expect(plates.nth(2).getByRole('link')).toHaveCount(2)
+  await engravedOn('chooser, expanded', plates.nth(2), plates.nth(2).getByRole('link').first())
 
   // Reports on phones: one plate per player, deck and seat section; one plate for the whole Mana list.
+  // Every fill keeps 3:1 against the groove beside it along its whole height, shaded lower part included.
   const phone = { players: stats.players.length, decks: stats.decks.length, 'starting-seats': 2, 'mana-colors': 1 }
-  for (const [report, count] of Object.entries(phone)) {
-    await page.goto(`${base}/reports/${report}`)
+  for (const [name, count] of Object.entries(phone)) {
+    await page.goto(`${base}/reports/${name}`)
     await expect(page.locator('[data-rate-channel]').first()).toBeVisible()
     await expect(plates).toHaveCount(count)
+    for (const [index, plate] of (await plates.all()).entries()) {
+      const disclosure = plate.getByRole('button', { name: /^Kennung anzeigen/ })
+      await engravedOn(`${name} ${index + 1}`, plate, await disclosure.count() ? disclosure : undefined)
+    }
+    for (const channel of await page.locator('[data-rate-channel]').all()) {
+      const width = parseFloat((await channel.locator('[data-rate-fill]').getAttribute('style'))!.replace('width:', ''))
+      if (width < 3 || width > 90) continue // Too little fill, or too little groove beside it, to sample.
+      const edge = await fillEdgeRatio(page, channel)
+      measured.push(`${name} fill at ${width}%: ${edge.toFixed(2)}:1`)
+      expect(edge).toBeGreaterThanOrEqual(3)
+    }
   }
   await expect(plates.locator('[data-color]')).toHaveCount(6)
   // Desktop: each sortable table sits on one plate, its sort buttons in dark ink with a dark focus outline.
   await page.setViewportSize({ width: 1280, height: 900 })
-  for (const [report, name] of [['players', 'Spielerstatistiken'], ['decks', 'Deckstatistiken']]) {
-    await page.goto(`${base}/reports/${report}`)
+  for (const [name, table] of [['players', 'Spielerstatistiken'], ['decks', 'Deckstatistiken']]) {
+    await page.goto(`${base}/reports/${name}`)
     await expect(plates).toHaveCount(1)
-    await expect(plates.getByRole('table', { name })).toBeVisible()
+    await expect(plates.getByRole('table', { name: table })).toBeVisible()
     const sort = plates.getByRole('button', { name: 'Siege' })
     await sort.focus()
     await expect(sort).toHaveCSS('outline-style', 'solid')
     expect(luminance(rgb(await sort.evaluate(el => getComputedStyle(el).color)))).toBeLessThan(0.02)
-    const { min } = await fieldExtremes(page, plates.first())
-    expect(ratio(min, ink)).toBeGreaterThanOrEqual(4.5)
+    await sort.blur()
+    await engravedOn(`${name} table`, plates.first(), sort)
+  }
+
+  // The overview's spotlight.
+  await page.goto(`/playgroups/${group.id}`)
+  await expect(plates).toHaveCount(1)
+  await expect(plates.getByRole('listitem')).toHaveCount(3) // The three best players.
+  await engravedOn('spotlight', plates.first(), plates.getByRole('link'))
+  if (process.env.MTG_MEASURE) console.log(measured.join('\n'))
+  expect(errors).toEqual([])
+})
+
+test('the plates\' buttons answer like bronze: immediate under reduced motion, sunk while pressed (#446)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const errors = await serve(page)
+  const immediate = (button: Locator) => button.evaluate(el => getComputedStyle(el).transitionDuration.split(',').every(duration => parseFloat(duration) === 0))
+  const pressed = async (button: Locator) => {
+    await button.hover()
+    await page.mouse.down()
+    const shadow = await button.evaluate(el => getComputedStyle(el).boxShadow)
+    await page.mouse.up()
+    return shadow
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/reports/players`)
+  const sort = page.getByRole('button', { name: 'Siege' })
+  expect(await immediate(sort)).toBe(true)
+  expect(await pressed(sort)).toContain('inset')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const disclosure = page.getByRole('button', { name: /^Kennung anzeigen/ }).first()
+  expect(await immediate(disclosure)).toBe(true)
+  expect(await pressed(disclosure)).toContain('inset')
+  // Without reduced motion the hover sheen still fades in briefly.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  expect(await immediate(disclosure)).toBe(false)
+  expect(errors).toEqual([])
+})
+
+test('crossing Mana rows occlude each other: the moving row carries an opaque copy of the plate (#446)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = await serveMana(page)
+  await page.goto(`${base}/reports/mana-colors`)
+  await expect(white(page).locator('[data-rate-counter]')).toHaveText('58,33 %')
+  // On every frame: for each pair of colour labels that overlap, which row paints on top there.
+  await page.evaluate(() => {
+    const crossings: { top: string | null; moving: boolean; opaque: boolean }[] = []
+    Object.assign(window, { crossings })
+    const sample = () => {
+      const rows = Array.from(document.querySelectorAll<HTMLElement>('li[data-color]'))
+      const labels = rows.map(row => row.querySelector('p')!.getBoundingClientRect())
+      labels.forEach((a, i) => labels.slice(i + 1).forEach(b => {
+        const left = Math.max(a.left, b.left), right = Math.min(a.right, b.right), top = Math.max(a.top, b.top), bottom = Math.min(a.bottom, b.bottom)
+        if (right - left < 1 || bottom - top < 1) return
+        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+        if (!hit?.closest('[data-bronze-plate]')) return // Under the bottom navigation.
+        const row = hit.closest<HTMLElement>('li[data-color]')
+        crossings.push({ top: row?.dataset.color ?? null, moving: row?.hasAttribute('data-moving') ?? false,
+          opaque: row ? getComputedStyle(row).backgroundImage.includes('svg') && getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)' : false })
+      }))
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  await page.getByRole('radio', { name: '4' }).check()
+  await expect(page.getByRole('list', { name: 'Siegrate nach Manafarbe' }).getByRole('listitem').last()).toHaveAttribute('data-color', 'W')
+  await expect.poll(() => white(page).evaluate(row => row.getAnimations().length)).toBe(0)
+  const crossings = await page.evaluate(() => (window as unknown as { crossings: { top: string | null; moving: boolean; opaque: boolean }[] }).crossings)
+  expect(crossings.length).toBeGreaterThan(0) // White passes the other rows on its way down.
+  expect(crossings.every(crossing => crossing.top !== null && crossing.moving && crossing.opaque)).toBe(true)
+  // At rest the rows are transparent again and share the plate's texture.
+  for (const row of await page.locator('li[data-color]').all()) {
+    await expect(row).not.toHaveAttribute('data-moving')
+    expect(await row.evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none')
   }
   expect(errors).toEqual([])
 })

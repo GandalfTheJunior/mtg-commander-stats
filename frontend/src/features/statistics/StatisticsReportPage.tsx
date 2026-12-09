@@ -11,7 +11,7 @@ import {
 import { chooserState, reportOrigin, reportTitles, statisticsUrl, useStatisticsMemory, type StatisticsPresentation, type StatisticsReport } from './statisticsState'
 import type { Theme } from '@mui/material/styles'
 import { BronzePlate } from './BronzePlate'
-import { engraved } from './bronzeSx'
+import { engraved, movingBacking } from './bronzeSx'
 import { BackLink, CommanderTitle, EmptyState, IdentityDisclosure, LoadFeedback, PlayerCountControl, SeatRow, SkeletonCards } from './StatisticsParts'
 import { DeckSeals, RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
 import { deckIdentity, type Liquid } from './statisticsColors'
@@ -294,18 +294,23 @@ function ManaReport({ data, loading, playerCount }: ChartReport) {
     <Note>Mehrfarbige Decks zählen je enthaltener Farbe. Spiele = Farbauftritte, nicht eindeutige Partien.</Note>
     {loading && <SkeletonCards count={6} rows={1} compact />}
     {data && (colors.length === 0 ? <EmptyState>{playerCount ? `Keine Manafarben ${subset(playerCount)}vorhanden.` : 'Noch keine Manafarben aufgezeichnet.'}</EmptyState>
-      : <BronzePlate seed="mana-colors"><Stack component="ul" aria-label="Siegrate nach Manafarbe" sx={{ ...cardList, gap: 0 }}>
+      : <BronzePlate seed={manaPlate}><Stack component="ul" aria-label="Siegrate nach Manafarbe" sx={{ ...cardList, gap: 0 }}>
         {colors.map((row, index) => <ManaRow key={row.color} row={row} first={index === 0} />)}
       </Stack></BronzePlate>)}
   </>
 }
 
-/** One colour row on the shared Mana plate (#446), below the previous row's engraved line. */
+const manaPlate = 'mana-colors'
+
+/**
+ * One colour row on the shared Mana plate (#446), below the previous row's engraved line.
+ * Transparent at rest; while it moves to a new rank it carries an opaque copy of the plate.
+ */
 function ManaRow({ row, first }: { row: ManaStatistics; first: boolean }) {
   // Only observed colors are listed, so the rate is present.
   const rate = row.winRatePercent!
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`mana-${row.color}`, rate)
-  return <Box component="li" ref={rowRef} data-color={row.color} sx={{ px: 1.5, py: 1.25, minWidth: 0, ...(!first && engraved.top) }}>
+  return <Box component="li" ref={rowRef} data-color={row.color} sx={{ px: 1.5, py: 1.25, minWidth: 0, ...(!first && engraved.top), ...movingBacking(manaPlate) }}>
     <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
       <StatisticsSeal label={row.color} tone={row.color} size={40} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
