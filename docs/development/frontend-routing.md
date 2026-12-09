@@ -45,6 +45,9 @@ preference is used. A successful manual retry stays on the list.
 Explicit protected paths, invitations and claims keep priority. Legacy Dashboard,
 signed-in unknown-route, access-loss and logout-failure recovery keep their
 existing list fallback. Creating/joining/leaving groups does not activate the default-entry rule.
+Signed-out invalid paths (for example `/unknown` or `/decks/123`) are first
+normalized to `/`. They have no preserved allowlisted return destination and
+therefore count as default entry after sign-in, opening the sole group when present.
 Browser Back uses the real preceding entry; the group's explicit Back link opens
 the list without automatic opening. `AppRouting.test.tsx` and
 `e2e/single-playgroup-entry.pw.ts` cover default vs explicit entry, loading/error

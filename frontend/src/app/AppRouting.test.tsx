@@ -74,6 +74,21 @@ beforeEach(stubLanHttpCrypto)
 
 afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
+test.each(['/unknown', '/decks/123'])('signed-out invalid %s becomes the default entry and opens the sole group after login', async path => {
+  const api = setup(); api.state.user = null
+  const length = window.history.length
+  show(path)
+  await screen.findByRole('heading', { name: 'Willkommen zurück!' })
+  expect(window.location.pathname).toBe('/')
+  hidden()
+  expect(api.fetchMock.mock.calls.some(([url]) => url === '/api/groups')).toBe(false)
+  await signIn()
+  await screen.findByRole('heading', { name: group.name })
+  expect(window.location.pathname).toBe(`/playgroups/${group.id}`)
+  expect(window.history.length).toBe(length)
+  expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+})
+
 test.each([
   ['/', 'Playgroups'], ['/dashboard', 'Playgroups'], ['/decks', 'Decks'], ['/playgroups', 'Playgroups'],
   ['/unknown', 'Playgroups'], ['/decks/123', 'Playgroups'], ['/playgroups/123', 'Playgroups'],
