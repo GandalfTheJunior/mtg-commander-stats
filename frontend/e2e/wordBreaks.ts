@@ -4,8 +4,9 @@ export interface MidWordBreak { word: string, text: string }
 
 /**
  * Lists every visible word inside `root` (default: the whole page) whose glyphs render on more
- * than one line, i.e. words broken between letters (#449). Breaks after a hyphen or dash are
- * ordinary break opportunities and are not reported. `allowOverlong` skips words that are wider
+ * than one line, i.e. words broken between letters (#449). A word is a run of letters and digits,
+ * so ordinary break opportunities at spaces, hyphens, dashes or punctuation such as "…" are not
+ * reported. `allowOverlong` skips words that are wider
  * than the whole line of their column, which user-provided content may break as a last resort.
  */
 export async function midWordBreaks(target: Page | Locator, { allowOverlong = true } = {}): Promise<MidWordBreak[]> {
@@ -22,7 +23,7 @@ export async function midWordBreaks(target: Page | Locator, { allowOverlong = tr
       if (!parent || !parent.getClientRects().length) continue
       const style = getComputedStyle(parent)
       if (style.visibility !== 'visible') continue
-      for (const match of node.textContent!.matchAll(/[^\s\-‐‑–—]{2,}/g)) {
+      for (const match of node.textContent!.matchAll(/[\p{L}\p{N}]{2,}/gu)) {
         const range = document.createRange()
         range.setStart(node, match.index)
         range.setEnd(node, match.index + match[0].length)

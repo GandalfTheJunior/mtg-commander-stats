@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { fulfillNoOwnershipTransfer } from './ownershipTransfer.ts'
+import { expectNoMidWordBreaks } from './wordBreaks.ts'
 
 // Synthetic, non-sensitive fixtures for the #197 statistics landing, chooser and reports.
 const id = (n: number) => `bbbbbbbb-bbbb-4bbb-8bbb-${String(n).padStart(12, '0')}`
@@ -56,6 +57,7 @@ async function expectKeyboardRing(radio: Locator) {
 }
 async function capture(page: Page, name: string, width: number, full = true) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await expectNoMidWordBreaks(page) // #449: words that fit their line never break between letters.
   for (const select of await page.locator('select').all()) {
     expect(await select.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   }
@@ -610,5 +612,20 @@ test('crossing Mana rows occlude each other: the moving row carries an opaque co
     await expect(row).not.toHaveAttribute('data-moving')
     expect(await row.evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none')
   }
+  expect(errors).toEqual([])
+})
+
+for (const width of [320, 390]) test(`an unbroken long playgroup name wraps without page overflow at ${width}px (#449)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 })
+  const errors = await serve(page)
+  const name = 'Donnerstagsrunde'.repeat(4) // 64 letters without a break opportunity.
+  // Registered after serve(), so this route answers the group read first.
+  await page.route(`**/api/groups/${group.id}`, route => route.fulfill({ json: { ...group, name } }))
+  await page.goto(base)
+  const title = page.getByRole('heading', { name, level: 2 })
+  await expect(title).toBeVisible()
+  expect((await title.boundingBox())!.height).toBeGreaterThan(60) // The overlong word wraps inside its line.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await expectNoMidWordBreaks(page) // Only the overlong name may break; the fixed interface text stays whole.
   expect(errors).toEqual([])
 })

@@ -31,9 +31,10 @@ export default function StatisticsLanding({ groupId, onAccessError }: { groupId:
     {/* Heading, subtitle and the chooser link share one parchment sheet (#437). */}
     <ParchmentSheet>
       <Stack direction="row" sx={{ gap: 1, alignItems: 'center', justifyContent: 'space-between' }}>
-        <Typography component="h3" variant="h5" id="statistics-landing-heading" sx={{ minWidth: 0 }}>Statistiken</Typography>
+        {/* #449: the fixed heading keeps its word whole; the action yields space and wraps between words. */}
+        <Typography component="h3" variant="h5" id="statistics-landing-heading" sx={{ flexShrink: 0 }}>Statistiken</Typography>
         <Button component={Link} to={statisticsUrl(groupId, 'chooser')} variant="outlined" color="secondary" size="small"
-          sx={{ flexShrink: 0, maxWidth: '60%', textAlign: 'center' }}>
+          sx={{ minWidth: 0, maxWidth: '60%', textAlign: 'center' }}>
           Alle Statistiken anzeigen<Box component="span" aria-hidden="true" sx={{ ml: 1 }}>›</Box>
         </Button>
       </Stack>

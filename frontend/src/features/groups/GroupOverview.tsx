@@ -65,7 +65,7 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
               <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
                 <StatisticsSeal label={sealInitial(player.username)} size={32} />
                 <Stack direction="row" sx={{ flex: 1, minWidth: 0, gap: 2, justifyContent: 'space-between', alignItems: 'baseline' }}>
-                  <Typography sx={{ minWidth: 0, overflowWrap: 'break-word' }}>{publicName(player, players)}</Typography>
+                  <Typography sx={{ flex: 1, minWidth: 0, overflowWrap: 'break-word' }}>{publicName(player, players)}</Typography>
                   <RateFigure value={player.winRatePercent} />
                 </Stack>
               </Stack>
