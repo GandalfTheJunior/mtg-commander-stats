@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import Box from '@mui/material/Box'
 import Fade from '@mui/material/Fade'
 import useMediaQuery from '@mui/material/useMediaQuery'
@@ -10,7 +10,11 @@ import type { Notice } from './App'
  * without shifting the page, follows the viewport when the page is scrolled, and fades in and out
  * (immediately under reduced motion).
  */
-export function AppNotice({ notice, onDismiss }: { notice: Notice; onDismiss: (notice: NonNullable<Notice>) => void }) {
+export function AppNotice({ notice, onDismiss, slotRef }: {
+  notice: Notice; onDismiss: (notice: NonNullable<Notice>) => void
+  /** Receives the element that page notices (`PageNotice`) are rendered into, below the app notice. */
+  slotRef?: Ref<HTMLDivElement>
+}) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   // Keep the last notice rendered while it fades out.
   const [shown, setShown] = useState(notice)
@@ -27,7 +31,7 @@ export function AppNotice({ notice, onDismiss }: { notice: Notice; onDismiss: (n
     // Zero-height sticky track: the sheet overlays the content instead of pushing it down.
     <Box data-app-notice="" sx={theme => ({
       position: 'sticky', top: 0, height: 0, mt: -2, zIndex: theme.zIndex.appBar,
-      display: 'flex', justifyContent: 'center', pointerEvents: 'none',
+      display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none',
     })}>
       <Fade in={notice !== null} appear timeout={reducedMotion ? 0 : { enter: 200, exit: 300 }} unmountOnExit
         onExited={() => setShown(null)}>
@@ -35,6 +39,7 @@ export function AppNotice({ notice, onDismiss }: { notice: Notice; onDismiss: (n
           {shown && <ParchmentNotice kind={shown.kind} message={shown.message} onClose={() => onDismiss(shown)} />}
         </Box>
       </Fade>
+      <Box ref={slotRef} data-notice-slot="" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: '100%' }} />
     </Box>
   )
 }

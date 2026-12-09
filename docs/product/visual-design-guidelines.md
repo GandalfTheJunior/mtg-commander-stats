@@ -488,8 +488,9 @@ notices, and the deck editor's locked-field hint.
 - **Placement:** centered at the top of the content area, directly below the felt
   header and navigation, at most 480px wide. It overlays the page instead of
   pushing it down and stays at the top of the viewport while the page scrolls.
-- **Shared sheet:** `ParchmentNotice` (`frontend/src/shared/ui/`) renders every
-  notice; the page-level snackbars use it at the top center of the screen.
+- **Shared sheet and place:** `ParchmentNotice` (`frontend/src/shared/ui/`)
+  renders every notice. Page notices (`PageNotice`) appear in the same notice
+  area below the header as the app notice, below it when both are shown.
 - **Kinds:** a check icon marks success, an "i" icon marks information (ownership
   notices, locked fields), an exclamation icon and the parchment error color mark
   errors, so the kind does not depend on color alone. Success and information

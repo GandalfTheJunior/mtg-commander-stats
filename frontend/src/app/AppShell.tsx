@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography'
 import type { CurrentUser } from '../features/auth/api'
 import type { Notice } from './App'
 import { AppNotice } from './AppNotice'
+import { NoticeSlot } from '../shared/ui/noticeSlot'
 import { embroidered, feltDestination, feltHeader, feltNavigation } from './feltSx'
 
 const destinations = [
@@ -32,6 +33,7 @@ export function AppShell({ user, notice, onDismissNotice, onLogout, children }: 
   const content = useRef<HTMLElement>(null)
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
+  const [noticeSlot, setNoticeSlot] = useState<HTMLDivElement | null>(null)
   useEffect(() => {
     // The create form now mounts immediately and owns its initial heading focus.
     if (location.pathname !== '/decks/new') content.current?.focus()
@@ -109,8 +111,8 @@ export function AppShell({ user, notice, onDismissNotice, onLogout, children }: 
         pb: { xs: focusedEditor ? 'calc(32px + env(safe-area-inset-bottom, 0px))' : 'calc(104px + env(safe-area-inset-bottom, 0px))', sm: 4 },
         overflowWrap: 'anywhere', '&:focus': { outline: 'none' },
       }}>
-        <AppNotice notice={notice} onDismiss={onDismissNotice} />
-        {children}
+        <AppNotice notice={notice} onDismiss={onDismissNotice} slotRef={setNoticeSlot} />
+        <NoticeSlot.Provider value={noticeSlot}>{children}</NoticeSlot.Provider>
       </Box>
     </Box>
   )

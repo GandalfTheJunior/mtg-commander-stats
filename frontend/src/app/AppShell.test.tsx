@@ -4,7 +4,7 @@ import { MemoryRouter, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Notice } from './App'
 import { AppShell } from './AppShell'
-import { NOTICE_DURATION } from '../shared/ui/ParchmentNotice'
+import { NOTICE_DURATION, PageNotice } from '../shared/ui/ParchmentNotice'
 import { AppThemeProvider } from '../theme/AppThemeProvider'
 
 test('the felt header and navigation keep the wordmark, account menu and current page accessible (#406)', () => {
@@ -119,5 +119,21 @@ describe('app notice on a parchment sheet (#441)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Zurück zu Mitglieder' }))
     advance(1000)
     expect(screen.queryByText('Austritt nicht bestätigt.')).not.toBeInTheDocument()
+  })
+
+  test('a page notice joins the notice area below the header and leaves after 5 seconds', () => {
+    function Page() {
+      const [open, setOpen] = useState(true)
+      return <PageNotice open={open} kind="info" message="Feld gesperrt." onClose={() => setOpen(false)} />
+    }
+    render(<AppThemeProvider><MemoryRouter initialEntries={['/decks']}>
+      <AppShell user={{ id: 'u1', username: 'gandalf' }} notice={null} onDismissNotice={() => {}} onLogout={() => {}}><Page /></AppShell>
+    </MemoryRouter></AppThemeProvider>)
+    const sheet = screen.getByRole('status')
+    expect(sheet).toHaveTextContent('Feld gesperrt.')
+    expect(sheet.closest('[data-notice-slot]')?.closest('[data-app-notice]')).not.toBeNull()
+    advance(NOTICE_DURATION)
+    advance(1000)
+    expect(screen.queryByText('Feld gesperrt.')).not.toBeInTheDocument()
   })
 })

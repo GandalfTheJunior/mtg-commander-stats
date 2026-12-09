@@ -1,6 +1,11 @@
+import { useContext } from 'react'
+import { createPortal } from 'react-dom'
+import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
+import Snackbar from '@mui/material/Snackbar'
 import SvgIcon from '@mui/material/SvgIcon'
 import Typography from '@mui/material/Typography'
+import { NoticeSlot } from './noticeSlot'
 import { ParchmentCard } from './ParchmentCard'
 
 /**
@@ -34,4 +39,22 @@ export function ParchmentNotice({ kind, message, onClose }: { kind: NoticeKind; 
       <SvgIcon aria-hidden="true" focusable="false" fontSize="small"><path d={closeIcon} /></SvgIcon>
     </IconButton>
   </ParchmentCard>
+}
+
+/**
+ * A page-level transient notice (#441): the parchment sheet in the app shell's notice area below the header,
+ * leaving after `NOTICE_DURATION` (paused while hovered or focused). Without an app shell it falls back to a
+ * fixed snackbar at the top of the screen.
+ */
+export function PageNotice({ open, kind, message, onClose }: {
+  open: boolean; kind: Exclude<NoticeKind, 'error'>; message: string | undefined; onClose: () => void
+}) {
+  const slot = useContext(NoticeSlot)
+  const snackbar = <Snackbar open={open} autoHideDuration={NOTICE_DURATION} anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+    onClose={(_event, reason) => { if (reason !== 'clickaway') onClose() }}
+    // In the notice area the sheet flows below the app notice instead of floating over the header.
+    sx={slot ? { '&&': { position: 'static', inset: 'auto', transform: 'none', pt: 1, maxWidth: '100%', pointerEvents: 'auto' } } : undefined}>
+    <Box>{message !== undefined && <ParchmentNotice kind={kind} message={message} onClose={onClose} />}</Box>
+  </Snackbar>
+  return slot ? createPortal(snackbar, slot) : snackbar
 }
