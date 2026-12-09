@@ -11,7 +11,8 @@ not force scroll reset. The fixed collection Back link targets `/playgroups`.
 
 | Path | Current behavior |
 | --- | --- |
-| `/playgroups` | Signed-in landing page (#433): complete collection, direct group match entry and creation dialog; no deck reads |
+| `/` | Default entry (#434): load active memberships, replace with the sole group Overview or `/playgroups` |
+| `/playgroups` | Explicit collection (#433/#434), direct group match entry and creation dialog; never automatically opens a group; no deck reads |
 | `/dashboard` | Former Dashboard, removed by #433; redirects to `/playgroups` with history replacement |
 | `/playgroups/:groupId` | Freshly authorized Overview |
 | `/playgroups/:groupId/games` | Games history |
@@ -27,6 +28,30 @@ not force scroll reset. The fixed collection Back link targets `/playgroups`.
 | `/decks`, `/decks/new`, `/decks/:deckId/edit` | Personal collection and focused editors |
 | `/invite/:code` | #200 public invitation preview before the auth gate; explicit join after authentication |
 | `/claim/:code` | #247 public quick-profile claim preview before the auth gate; explicit claim after authentication |
+
+The default entry retains `/` across password login so that it remains distinct
+from an explicitly preserved `/playgroups` destination. Both `/` and `/playgroups`
+render the same session-keyed `GroupManager`: after its initial read, the default
+entry replaces the URL with the sole group Overview or the collection. Zero/many
+results and list errors retain the current manager and its loaded/error state;
+no second list read or automatic retry is needed. `useEffectEvent` reads the
+current entry intent when the request settles, so clicking Playgroups while the
+read is pending cancels automatic opening. App also checks the synchronous browser
+URL and session epoch before navigating: BrowserRouter updates history before its
+React transition commits. Leaving the manager or changing the session retires its
+reads as before. No history-state marker or persisted group
+preference is used. A successful manual retry stays on the list.
+
+Explicit protected paths, invitations and claims keep priority. Legacy Dashboard,
+signed-in unknown-route, access-loss and logout-failure recovery keep their
+existing list fallback. Creating/joining/leaving groups does not activate the default-entry rule.
+Signed-out invalid paths (for example `/unknown` or `/decks/123`) are first
+normalized to `/`. They have no preserved allowlisted return destination and
+therefore count as default entry after sign-in, opening the sole group when present.
+Browser Back uses the real preceding entry; the group's explicit Back link opens
+the list without automatic opening. `AppRouting.test.tsx` and
+`e2e/single-playgroup-entry.pw.ts` cover default vs explicit entry, loading/error
+and retry, session fencing, navigation cancellation and replacement history.
 
 Protected routes confirm `/api/me` before mounting private content. Login resumes
 only an allowlisted in-app pathname and then authorizes its resource. Group IDs

@@ -103,7 +103,7 @@ export default function App() {
     loginPending.current = true
     let version = sessionVersionRef.current
     let sessionChanged = false
-    const destination = returnDestination(location.pathname)
+    const destination = location.pathname === '/' ? '/' : returnDestination(location.pathname)
     setLoggingIn(true)
     setSessionNotice(null)
     try {
@@ -264,6 +264,13 @@ export default function App() {
     setSessionNotice({ kind: 'error', message: authCopy.expired })
   }, [sessionVersion])
 
+  const finishDefaultEntry = useCallback((groupId?: string) => {
+    // BrowserRouter updates history before its React transition commits. A late
+    // list response must not override a navigation or an immediately retired session.
+    if (sessionVersion !== sessionVersionRef.current || window.location.pathname !== '/') return
+    void navigate(groupId ? groupUrl(groupId) : '/playgroups', { replace: true, state: null })
+  }, [navigate, sessionVersion])
+
   function openEditor(overview: DeckOverview, id?: string) {
     const path = id ? `/decks/${encodeURIComponent(id)}/edit` : '/decks/new'
     const token = navigationToken()
@@ -315,7 +322,7 @@ export default function App() {
       <StatisticsMemoryContext.Provider value={statisticsContext}>
       <EditorNavigation key={`navigation-${sessionVersion}`} onLogout={logOut}>
         <AppShell user={currentUser} notice={sessionNotice} onDismissNotice={dismissNotice} onLogout={logOut}>
-          {isProtectedPath(location.pathname) ? <Routes>
+          {location.pathname === '/' || isProtectedPath(location.pathname) ? <Routes>
             {/* #433: the former Dashboard URL keeps working for bookmarks and preserved destinations. */}
             <Route path="/dashboard" element={<Navigate to="/playgroups" replace />} />
             <Route path="/decks" element={
@@ -324,12 +331,12 @@ export default function App() {
             } />
             <Route path="/decks/new" element={editor} />
             <Route path="/decks/:deckId/edit" element={editor} />
-            <Route path="/playgroups" element={
+            {['/', '/playgroups'].map(path => <Route key={path} path={path} element={
               <>
-                <GroupManager key={`groups-${sessionVersion}`} onUnauthorized={sessionExpired} />
-                {import.meta.env.DEV && <DevPhoneQr />}
+                <GroupManager key={`groups-${sessionVersion}`} onUnauthorized={sessionExpired} onDefaultEntryResolved={location.pathname === '/' ? finishDefaultEntry : undefined} />
+                {import.meta.env.DEV && location.pathname !== '/' && <DevPhoneQr />}
               </>
-            } />
+            } />)}
             <Route path="/playgroups/:groupId/games/new" element={<GameEditorPage key={`game-new-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
             <Route path="/playgroups/:groupId/games/:gameId/edit" element={<GameEditorPage key={`game-edit-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
             <Route path="/playgroups/:groupId/games/:gameId" element={

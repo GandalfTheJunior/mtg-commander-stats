@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { ParchmentCard } from '../../shared/ui/ParchmentCard'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
@@ -32,7 +32,10 @@ const cardAction = {
 } as const
 
 // App keys this component by session lifetime. Retire reads and writes on unmount.
-export default function GroupManager({ onUnauthorized }: { onUnauthorized: () => void }) {
+export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }: {
+  onUnauthorized: () => void
+  onDefaultEntryResolved?: (groupId?: string) => void
+}) {
   const navigate = useNavigate()
   const [groups, setGroups] = useState<GroupSummary[]>([])
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading')
@@ -62,6 +65,14 @@ export default function GroupManager({ onUnauthorized }: { onUnauthorized: () =>
     } else setNotice({ kind: 'error', message: messageFrom(error) })
   }, [onUnauthorized])
 
+  // Read the current entry intent when the request settles: deliberate navigation
+  // to the list while loading cancels automatic opening without discarding the read.
+  const resolveDefaultEntry = useEffectEvent((loaded?: GroupSummary[]) => {
+    if (!onDefaultEntryResolved) return
+    const single = revision === 0 && loaded?.length === 1 ? loaded[0] : null
+    onDefaultEntryResolved(single?.id)
+  })
+
   useEffect(() => {
     let current = true
     const controller = new AbortController()
@@ -69,11 +80,13 @@ export default function GroupManager({ onUnauthorized }: { onUnauthorized: () =>
       if (!current) return
       setGroups(loaded)
       setStatus('loaded')
+      resolveDefaultEntry(loaded)
     }).catch((error: unknown) => {
       if (!current) return
       setGroups([])
       setStatus('error')
       handleError(error)
+      if (!(error instanceof ApiError && error.status === 401)) resolveDefaultEntry()
     })
     return () => { current = false; controller.abort() }
   }, [revision, handleError])
@@ -119,6 +132,10 @@ export default function GroupManager({ onUnauthorized }: { onUnauthorized: () =>
     } finally {
       if (active.current) { pending.current = false; setBusy(false) }
     }
+  }
+
+  if (onDefaultEntryResolved && (status === 'loading' || (status === 'loaded' && groups.length === 1 && revision === 0))) {
+    return <Stack><StoneBackdrop /><Typography role="status">Playgroups werden geladen…</Typography></Stack>
   }
 
   return (
