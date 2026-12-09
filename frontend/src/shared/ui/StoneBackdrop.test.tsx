@@ -27,7 +27,6 @@ function setup(failing?: string) {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 test.each([
-  ['Dashboard', '/dashboard', 'Dashboard'],
   ['Playgroups list', '/playgroups', 'Playgroups'],
   ['group Overview', groupUrl(group.id), group.name],
   ['group Games', groupUrl(group.id, 'games'), group.name],
@@ -69,7 +68,7 @@ test('the wall stays behind every group tab while switching between them (#421)'
   expect(rootColor()).toBe(stoneRoot)
 })
 
-test('pages outside the dashboard, playgroups list and group tabs never show the wall (#421)', async () => {
+test('pages outside the playgroups list and group tabs never show the wall (#421)', async () => {
   setup()
   renderApp(<App />, '/decks')
   await screen.findByRole('heading', { name: 'Meine Decks', level: 2 })

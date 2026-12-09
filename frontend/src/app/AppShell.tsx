@@ -12,7 +12,6 @@ import type { Notice } from './App'
 import { embroidered, feltDestination, feltHeader, feltNavigation } from './feltSx'
 
 const destinations = [
-  { path: '/dashboard', label: 'Dashboard', icon: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z' },
   { path: '/playgroups', label: 'Playgroups', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm9 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM1 21v-3c0-4 16-4 16 0v3zm18 0v-3c0-2-1-3-3-4 4 0 7 1 7 4v3z' },
   { path: '/decks', label: 'Decks', icon: 'M7 2h14v17h-2V4H7zM3 6h14v16H3zm2 2v12h10V8z' },
 ]
@@ -84,7 +83,7 @@ export function AppShell({ user, notice, onLogout, children }: {
         pb: { xs: 'env(safe-area-inset-bottom, 0px)', sm: 0 },
       })}>
         {destinations.map(({ path, label, icon }) => (
-          <Button key={path} component={NavLink} to={path} end={path === '/dashboard'} color="inherit" sx={theme => ({
+          <Button key={path} component={NavLink} to={path} color="inherit" sx={theme => ({
             display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 0.5,
             flex: { xs: 1, sm: '0 1 200px' }, minWidth: 48, minHeight: { xs: 72, sm: 56 },
             px: 0.5, borderRadius: 0, fontSize: '0.875rem', transition: 'none',

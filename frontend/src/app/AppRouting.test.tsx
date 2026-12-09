@@ -61,11 +61,11 @@ function hidden() {
   expect(screen.queryByRole('region', { name: 'Group details' })).not.toBeInTheDocument()
 }
 
-async function destination(name: 'Dashboard' | 'Playgroups' | 'Decks') {
+async function destination(name: 'Playgroups' | 'Decks') {
   const link = await screen.findByRole('link', { name, current: 'page' })
   expect(link).toHaveAttribute('href', `/${name.toLowerCase()}`)
   const navigation = screen.getByRole('navigation', { name: 'Main navigation' })
-  expect(within(navigation).getAllByRole('link')).toHaveLength(3)
+  expect(within(navigation).getAllByRole('link')).toHaveLength(2)
   expect(within(navigation).getAllByRole('link', { current: 'page' })).toHaveLength(1)
 }
 
@@ -75,8 +75,8 @@ beforeEach(stubLanHttpCrypto)
 afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
 test.each([
-  ['/', 'Dashboard'], ['/dashboard', 'Dashboard'], ['/decks', 'Decks'], ['/playgroups', 'Playgroups'],
-  ['/unknown', 'Dashboard'], ['/decks/123', 'Dashboard'], ['/playgroups/123', 'Playgroups'],
+  ['/', 'Playgroups'], ['/dashboard', 'Playgroups'], ['/decks', 'Decks'], ['/playgroups', 'Playgroups'],
+  ['/unknown', 'Playgroups'], ['/decks/123', 'Playgroups'], ['/playgroups/123', 'Playgroups'],
 ] as const)('signed-out %s is safe and sign-in opens only the valid destination %s', async (path, target) => {
   const api = setup(); api.state.user = null
   show(path)
@@ -85,19 +85,19 @@ test.each([
   expect(api.fetchMock).toHaveBeenCalledTimes(1)
   await signIn()
   await destination(target)
+  expect(window.location.pathname).toBe(`/${target.toLowerCase()}`)
   if (target === 'Decks') await screen.findByText(deck.name)
-  else if (target === 'Playgroups') await screen.findByRole('button', { name: group.name })
   else {
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
     await screen.findByRole('button', { name: group.name })
+    expect(screen.getByRole('heading', { level: 2, name: 'Playgroups' })).toBeInTheDocument()
+    // #433: the Playgroups landing reads only groups; deck reads belong to the Decks destination.
     expect(api.fetchMock.mock.calls.some(([url]) => url === '/api/decks')).toBe(false)
-    expect(api.fetchMock.mock.calls.some(([url]) => url === '/api/groups')).toBe(true)
   }
 })
 
 test.each([
-  ['/', 'Dashboard'], ['/dashboard', 'Dashboard'], ['/decks', 'Decks'], ['/playgroups', 'Playgroups'],
-  ['/missing', 'Dashboard'],
+  ['/', 'Playgroups'], ['/dashboard', 'Playgroups'], ['/decks', 'Decks'], ['/playgroups', 'Playgroups'],
+  ['/missing', 'Playgroups'],
 ] as const)('restores %s only after confirming the session, canonicalizing with replace', async (path, target) => {
   const api = setup(), checking = deferred()
   api.next('/api/me', () => checking.promise)
@@ -112,7 +112,8 @@ test.each([
 })
 
 test('Back and Forward follow the URL and remount only the destination manager with fresh data', async () => {
-  const api = setup(); show('/dashboard'); await destination('Dashboard')
+  const api = setup(); show('/playgroups'); await destination('Playgroups')
+  await screen.findByRole('button', { name: group.name })
   await goTo('Decks'); await screen.findByText(deck.name)
   expect(screen.queryByRole('heading', { name: 'Playgroups' })).not.toBeInTheDocument()
   await goTo('Playgroups'); await screen.findByRole('button', { name: group.name })
@@ -127,20 +128,20 @@ test('Back and Forward follow the URL and remount only the destination manager w
   // Wait for fresh response content before checking exact request counts.
   await screen.findByRole('button', { name: 'Refreshed group' })
   expect(screen.queryByText('Refreshed deck')).not.toBeInTheDocument()
-  // Dashboard reads only groups; deck reads belong to the Decks destination.
   expect(api.fetchMock.mock.calls.filter(([url]) => url === '/api/decks')).toHaveLength(2)
   expect(api.fetchMock.mock.calls.filter(([url]) => url === '/api/groups')).toHaveLength(3)
 })
 
 test.each(['Decks', 'Playgroups'] as const)('a current %s route 401 retires the session; Back still shows only safe authentication', async name => {
   const api = setup()
-  show('/dashboard'); await destination('Dashboard')
-  await screen.findByRole('button', { name: group.name })
+  const start = name === 'Decks' ? 'Playgroups' : 'Decks'
+  show(`/${start.toLowerCase()}`); await destination(start)
+  await screen.findByText(start === 'Decks' ? deck.name : group.name)
   api.next(`/api/${name === 'Decks' ? 'decks' : 'groups'}`, () => response({}, 401))
   await goTo(name)
   await screen.findByText('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.'); hidden()
   await act(async () => window.history.back())
-  await waitFor(() => expect(window.location.pathname).toBe('/dashboard'))
+  await waitFor(() => expect(window.location.pathname).toBe(`/${start.toLowerCase()}`))
   hidden()
   expect(screen.getByRole('heading', { name: 'Willkommen zurück!' })).toBeInTheDocument()
 })
@@ -214,7 +215,7 @@ test('confirmed group access loss redirects to collection with the approved mess
   expect(screen.queryByRole('heading', { name: group.name })).not.toBeInTheDocument()
 })
 
-test('ambiguous logout gates navigation during recovery and confirms a fresh identity before the dashboard', async () => {
+test('ambiguous logout gates navigation during recovery and confirms a fresh identity before the landing page', async () => {
   const api = setup(), checking = deferred()
   show('/decks'); await screen.findByText(deck.name)
   api.next('/api/session', () => response({}, 403), 'DELETE')
@@ -223,7 +224,7 @@ test('ambiguous logout gates navigation during recovery and confirms a fresh ide
   hidden()
   await waitFor(() => expect(api.fetchMock.mock.calls.filter(([url]) => url === '/api/me')).toHaveLength(2))
   await act(async () => checking.resolve(response({ id: uid(4), username: 'Fourth' })))
-  await destination('Dashboard')
+  await destination('Playgroups')
   expect(screen.getByRole('banner')).toHaveTextContent('Fourth')
   expect(screen.getByText(/Die Abmeldung konnte nicht bestätigt werden/)).toBeInTheDocument()
   expect(screen.queryByText('Du wurdest abgemeldet.')).not.toBeInTheDocument()
@@ -240,7 +241,7 @@ test('failed restoration and uncertain logout recovery never enable protected na
   clickAccountLogout()
   await screen.findByText('Die Abmeldung konnte nicht bestätigt werden. Bitte prüfe deine Sitzung, bevor du fortfährst.'); hidden()
   fireEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }))
-  await destination('Dashboard')
+  await destination('Playgroups')
 })
 
 test.each([200, 401])('a retired deck list (%s) cannot overwrite the reopened manager or expire its session', async status => {
@@ -278,7 +279,7 @@ test.each([200, 401])('a retired Playgroups list (%s) cannot overwrite the reope
 
 test('pending logout retires group details and browser Back cannot resurrect them', async () => {
   const api = setup(), pending = deferred()
-  show('/dashboard'); await destination('Dashboard')
+  show('/decks'); await destination('Decks')
   await goTo('Playgroups')
   fireEvent.click(await screen.findByRole('button', { name: group.name }))
   await screen.findByRole('heading', { name: group.name })
@@ -293,14 +294,14 @@ test('pending logout retires group details and browser Back cannot resurrect the
   await screen.findByText('Du wurdest abgemeldet.')
   api.state.loginUser = { id: uid(4), username: 'Fourth' }
   await signIn()
-  await destination('Dashboard')
+  await destination('Playgroups')
   expect(screen.queryByRole('region', { name: 'Group details' })).not.toBeInTheDocument()
 })
 
 test('a malformed signed-in claim link is unavailable with a safe exit and no claim request', async () => {
   const api = setup(); show('/claim/token')
   expect(await screen.findByRole('heading', { name: 'Einladung nicht verfügbar' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Zur Startseite' })).toHaveAttribute('href', '/dashboard')
+  expect(screen.getByRole('link', { name: 'Zur Startseite' })).toHaveAttribute('href', '/playgroups')
   expect(screen.getByRole('heading', { level: 1, name: 'Profilübernahme' })).toBeInTheDocument()
   expect(api.fetchMock.mock.calls.some(([path]) => String(path).startsWith('/api/profile-invitations'))).toBe(false)
 })

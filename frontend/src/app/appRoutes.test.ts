@@ -25,5 +25,5 @@ test.each(['/invite/a%2Fb', '/claim/token', '/invite/123'])('matches public path
 test.each(['https://evil.example/steal', '//evil.example/steal', '/playgroups/x/invitation-code',
   '/playgroups/x?tab=members', '/claim', '/invite/a/b', '/playgroups/x/statistics/reports/builder',
   '/playgroups/x/games/new/edit'])('rejects unsafe or unsupported return path %s', path => {
-  expect(returnDestination(path)).toBe('/dashboard')
+  expect(returnDestination(path)).toBe('/playgroups')
 })

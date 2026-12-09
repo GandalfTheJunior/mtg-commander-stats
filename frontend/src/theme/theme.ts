@@ -163,7 +163,7 @@ const wood: Wood = {
 }
 
 /**
- * Stone wall behind the dashboard, the playgroups list and every tab of a group's page
+ * Stone wall behind the playgroups list and every tab of a group's page
  * (#421), approved for those screens only. Adopted from the Lounge experiment (#158)
  * without its firelight or scene gradient.
  * `tones` colour the stone faces in turn; `joint` fills the mortar between them (and shows

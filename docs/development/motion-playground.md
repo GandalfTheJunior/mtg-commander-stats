@@ -22,7 +22,7 @@ regular application session and online lookup (see below). The ordinary build
 imports/emits neither this HTML nor its code/assets. `/dev/theme.html` remains separate. Do not add either to build inputs.
 
 The signed-out **Open Tech Playground** link is available in development and
-hidden in production builds. Dashboard has no Playground entry (#191); use the
+hidden in production builds. The signed-in app has no Playground entry (#191); use the
 direct development URL above when signed in.
 
 ## Interaction implementation

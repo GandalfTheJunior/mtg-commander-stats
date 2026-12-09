@@ -446,6 +446,11 @@ function manaCounter(color: string) {
   return screen.getByRole('list', { name: 'Siegrate nach Manafarbe' }).querySelector(`[data-color="${color}"] [data-rate-counter]`)!
 }
 
+// The bounded frame clock advances at most 32ms per rendered frame, so the 605ms fill needs at
+// least 19 frames. A loaded CI worker renders jsdom frames slowly enough to exceed waitFor's
+// default 1s while the animation is still on its last frames; allow it to settle.
+const settled = { timeout: 5000 }
+
 test('a player-count change animates the counter and fill from the last painted value and settles on the exact rate', async () => {
   const api = setup()
   api.filtered.set(4, () => response(whiteAt20()))
@@ -457,7 +462,7 @@ test('a player-count change animates the counter and fill from the last painted 
   // The accessible text is exact at once; the decorative counter starts from the painted value.
   expect(within(list).getByText('20 %', { ignore: '[aria-hidden="true"]' })).toBeInTheDocument()
   expect(manaCounter('W').textContent).not.toBe('20 %')
-  await waitFor(() => expect((list.querySelector('[data-color="W"] [data-rate-fill]') as HTMLElement).style.width).toBe('20%'))
+  await waitFor(() => expect((list.querySelector('[data-color="W"] [data-rate-fill]') as HTMLElement).style.width).toBe('20%'), settled)
   expect(manaCounter('W').textContent).toBe('20 %')
   expect(manaCounter('U').textContent).toBe('52,38 %') // An unchanged rate stays exact throughout.
 })
@@ -490,7 +495,7 @@ test('only rows visible in the previous result animate from it: a seat after an 
   // The seat in that place had no observation: no 41,67 % from two filters ago.
   expect(counterText(first())).toBe('25 %')
   expect(fillWidth(first())).toBe('0%')
-  await waitFor(() => expect(fillWidth(first())).toBe('25%'))
+  await waitFor(() => expect(fillWidth(first())).toBe('25%'), settled)
 })
 
 test('sorting during a player-count transition settles every row on its exact value', async () => {
@@ -575,10 +580,10 @@ test('presentation memory resets for another group and a new session', async () 
   fireEvent.change(form.getByLabelText('E-Mail'), { target: { value: 'owner@example.test' } })
   fireEvent.change(form.getByLabelText('Passwort'), { target: { value: 'correct horse battery' } })
   fireEvent.click(form.getByRole('button', { name: 'Anmelden' }))
-  // The signed-in shell commits before the router's transition to the dashboard; navigating
+  // The signed-in shell commits before the router's transition to the Playgroups list; navigating
   // earlier would be replaced by the redirect from the sign-in path, so wait until it settles.
   await screen.findByRole('navigation', { name: 'Main navigation' })
-  await waitFor(() => expect(history.path).toBe('/dashboard'))
+  await waitFor(() => expect(history.path).toBe('/playgroups'))
   await act(async () => { await history.navigate(reportUrl('players')) })
   await screen.findByRole('table', { name: 'Spielerstatistiken' })
   expect(radio('Alle')).toBeChecked()

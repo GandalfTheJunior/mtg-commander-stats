@@ -118,7 +118,7 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
   parchment on surfaces or screens beyond the player cards and the separately
   approved editor sheets and list cards. Each further use needs its own PO decision.
   (The wood backdrop, editor sheets, list cards and the stone wall on the
-  dashboard, playgroups list and group pages were approved later, see below.)
+  playgroups list and group pages were approved later, see below.)
 
 Colors come from the `parchment` palette entry and the nested `parchmentTheme`
 described in the [theme guidance](../development/frontend-theme.md#parchment-surface).
@@ -130,7 +130,8 @@ in [issue #415](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/4
 All of them use the shared `ParchmentCard` (`frontend/src/shared/ui/`), which
 `PlayerSeatCard` uses as well.
 
-- **Cards:** the playgroup cards on the dashboard and the "Playgroups" page,
+- **Cards:** the playgroup cards on the "Playgroups" page (and formerly the
+  Dashboard, removed in [#433](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/433)),
   the game cards (`CompactGameCard`) in the playgroup overview and the
   playgroup's game list, and the deck cards (`SavedDeckCard`) on "Decks" and,
   read-only, on a member's deck page.
@@ -220,7 +221,7 @@ the parchment player cards visibly lie and move on a table.
   background illustrations, limited to this page.
 - **Not approved:** wood on any other page, a wood "table top" panel,
   wood-specific drag shadows, stone (later approved for other screens,
-  see [the stone wall](#approved-stone-wall-backdrop-on-the-dashboard-playgroups-and-group-pages)),
+  see [the stone wall](#approved-stone-wall-backdrop-on-the-playgroups-and-group-pages)),
   firelight, the window or any other Lounge material. Each needs its own PO
   decision.
 
@@ -395,14 +396,16 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
 Colors come from the `statistics` palette entry described in the
 [theme guidance](../development/frontend-theme.md#mana-liquid-channels).
 
-## Approved: stone wall backdrop on the dashboard, playgroups and group pages
+## Approved: stone wall backdrop on the playgroups and group pages
 
 The PO approved the stone wall of the Lounge experiment
 ([#158](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/158))
 as the page backdrop of these screens only (decisions of 2026-12-08),
 implemented in [#421](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/421):
-the **Dashboard**, the **Playgroups list** and **every tab of a playgroup's
-page**: Overview, Games, Statistics with all its routes (landing, chooser and
+the **Playgroups list** and **every tab of a playgroup's page** (the
+approval also covered the Dashboard, which
+[#433](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/433)
+removed): Overview, Games, Statistics with all its routes (landing, chooser and
 the four reports) and Members. The PO first limited the wall to Overview and
 Statistics and then extended it to Games and Members for now, during review of
 the implementation; those two tabs may get other backdrops later.
