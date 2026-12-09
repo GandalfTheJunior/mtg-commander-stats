@@ -244,6 +244,11 @@ test('a player-count change interpolates counters, fills and row order and can b
   await page.getByRole('radio', { name: '4' }).check()
   await expect(white(page).locator('[data-rate-counter]')).toHaveText('20 %')
   await expect(white(page).locator('[data-rate-fill]')).toHaveAttribute('style', /width: 20%/)
+  // Counter and fill can already read their end values one frame before the row move ends: the last
+  // eased step before 605 ms rounds to 20 % while the row's animation keeps a sub-pixel offset
+  // (#442). Wait for the move itself to end, then for the recorder to sample a frame after it.
+  await expect.poll(() => white(page).evaluate(row => row.getAnimations().length)).toBe(0)
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const down = await whiteSamples(page)
   // No loading state between the two results: the row and no skeleton on every frame.
   expect(down.every(sample => sample.text !== '' && !sample.skeleton)).toBe(true)
