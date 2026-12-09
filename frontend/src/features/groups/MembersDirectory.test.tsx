@@ -152,6 +152,14 @@ test('quick-profile filter has its own empty state; search appears for long rost
   api(reads('OWNER', [owner, ...many]))
   show()
   await screen.findByRole('list', { name: 'Aktive Mitglieder' })
+  // #437: heading, both create actions and the filters share one sheet; the search has its own sticky strip.
+  const sheet = screen.getByRole('heading', { name: 'Mitglieder', level: 3 }).closest('[data-parchment-sheet]')!
+  for (const name of ['Spieler einladen', 'Schnellprofil erstellen', 'Mitglieder filtern'])
+    expect(sheet).toContainElement(screen.getByRole(name === 'Mitglieder filtern' ? 'group' : 'button', { name }))
+  const strip = screen.getByRole('searchbox', { name: 'Mitglieder suchen' }).closest('[data-parchment-sheet]')!
+  expect(strip).not.toBe(sheet)
+  expect(strip.parentElement).toHaveStyle({ position: 'sticky', top: '0px' })
+  expect(sheet).not.toContainElement(screen.getByRole('list', { name: 'Aktive Mitglieder' }))
   fireEvent.click(screen.getByRole('button', { name: 'Nur Schnellprofile' }))
   expect(screen.getByText('Keine Schnellprofile vorhanden')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Alle Mitglieder anzeigen' }))
@@ -325,6 +333,8 @@ test('OWNER offers ownership after confirmation, sees pending status and withdra
   expect(dialog).toHaveTextContent('Bis dahin bleibst du Owner.')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Angebot senden' }))
   expect(await screen.findByText('Eigentümerübertragung angefragt')).toBeInTheDocument()
+  // #437: the pending transfer box renders below the members sheet, not on it.
+  expect(screen.getByText('Eigentümerübertragung angefragt').closest('[data-parchment-sheet]')).toBeNull()
   expect(screen.getByText('Angebot an Saruman · Antwort ausstehend')).toBeInTheDocument()
   expect(server.body('POST', transferBase)).toEqual({ targetUserId: admin.userId })
   expect(await openMenu('Saruman')).toEqual(['Zum Mitglied zurückstufen'])
@@ -344,14 +354,17 @@ test('a failed withdrawal keeps the pending status after the authoritative re-re
   expect(screen.getByText('Eigentümerübertragung angefragt')).toBeInTheDocument()
 })
 
-test('recipient ADMIN gets the banner above the tabs on every tab; info never answers and decline is immediate', async () => {
+test('recipient ADMIN gets the banner below the group header sheet on every tab; info never answers and decline is immediate', async () => {
   const transfer = pendingTransfer()
   const server = api({ ...reads('ADMIN', roster, transfer), [`GET ${transferBase}`]: [() => response(transfer), () => response({}, 404)],
     [`POST ${transferBase}/decline`]: () => response(pendingTransfer('DECLINED')) })
   show(admin, groupUrl(groupId))
   const banner = await screen.findByRole('region', { name: 'Eigentümerübertragung' })
   expect(banner).toHaveTextContent('Gandalf möchte dir die Eigentümerschaft übertragen.')
-  expect(banner.compareDocumentPosition(screen.getByRole('tablist')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  // #437: the banner renders directly below the parchment sheet holding the name and the tabs.
+  const sheet = screen.getByRole('tablist').closest('[data-parchment-sheet]')!
+  expect(sheet).not.toContainElement(banner)
+  expect(sheet.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   fireEvent.click(within(banner).getByRole('button', { name: 'Was bedeutet das?' }))
   const info = screen.getByRole('dialog', { name: 'Was bedeutet das?' })
   expect(info).toHaveTextContent('Diese Information nimmt das Angebot nicht an.')

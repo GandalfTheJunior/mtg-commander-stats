@@ -164,9 +164,10 @@ in [issue #429](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/4
   actions button is an ink-outlined control with the parchment hover and
   pressed tones; pressing it does not press the card. Focus outlines use the
   dark ink focus color and stay inside the list's scroll area.
-- **Unchanged:** the heading, the invite and quick-profile buttons, the
-  ownership transfer box, the filter, the search field, alerts, the empty
-  state, the actions menu and all dialogs keep the dark style.
+- **Unchanged:** the ownership transfer box, alerts, the empty state, the
+  actions menu and all dialogs keep the dark style. The heading, the invite and
+  quick-profile buttons, the filters and the search later moved onto
+  [page heading sheets](#page-heading-sheets) (#437).
 - **Not approved:** drag and drop for member cards and any other material on
   the member cards.
 
@@ -252,12 +253,43 @@ The flat sheets replace the marble plaques for these two sections. The later
   remain legible. Keyboard focus is a separate dark outline. Forced colors
   replace decorative frames with system borders and system selection colors.
 - **Scope:** the PO subsequently extended the flat sheets to the editor
-  header and hints (see the superseded inlay section below). Ink frames remain
-  limited to date/outcome controls. Player cards retain their rolled edges;
-  no parchment is approved on other screens.
+  header and hints (see the superseded inlay section below) and to the page
+  headings listed in the next section. Ink frames remain limited to
+  date/outcome controls. Player cards retain their rolled edges.
 
 The [theme guidance](../development/frontend-theme.md#parchment-surface)
 owns palette use and rendered text-contrast measurements for both helper states.
+
+### Page heading sheets
+
+The PO extended the same flat sheet (`ParchmentSheet`, shared in
+`frontend/src/shared/ui/`) to page headings and their page-level controls in
+[issue #437](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/437).
+One continuous sheet holds each group of elements:
+
+- **Playgroups (`/playgroups`):** **Meine Playgroups** with its **+** button.
+  The former visible **Playgroups** title is removed; **Meine Playgroups** is
+  the page's h2 and labels the section.
+- **Decks (`/decks`):** **Meine Decks** with its **+** button and the search
+  field when it is shown.
+- **Playgroup page (every tab):** **Zurück zu Playgroups**, the playgroup name
+  and the four tabs; on the Overview tab also **Spiel erfassen**. The
+  owner-transfer banner, its alerts and the "joined" notice render directly
+  below this sheet.
+- **Statistics landing:** **Statistiken**, its subtitle and **Alle Statistiken
+  anzeigen**. The chooser and the reports are unchanged.
+- **Members tab:** **Mitglieder**, **Spieler einladen**, **Schnellprofil
+  erstellen** and the three filters. The member search keeps its sticky
+  positioning on its own small sheet directly below; the pending
+  owner-transfer box follows it.
+
+Text and controls use `parchmentTheme` in dark ink; no hand-drawn ink frames.
+The back link uses the primary ink, because the accent color falls below
+4.5:1 on the sheet's yellowed top-left corner. Text fields on these sheets have
+a secondary-ink outline, and the member filters a secondary-ink border with the
+selected filter underlined like the tabs. Cards, alerts, dialogs, empty states
+and the stone wall keep their look. Parchment on any other page element still
+needs its own PO decision.
 
 ## Superseded: marble plaques in the game editor
 

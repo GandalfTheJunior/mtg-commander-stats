@@ -89,7 +89,7 @@ test.each([
   if (target === 'Decks') await screen.findByText(deck.name)
   else {
     await screen.findByRole('button', { name: group.name })
-    expect(screen.getByRole('heading', { level: 2, name: 'Playgroups' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Meine Playgroups' })).toBeInTheDocument()
     // #433: the Playgroups landing reads only groups; deck reads belong to the Decks destination.
     expect(api.fetchMock.mock.calls.some(([url]) => url === '/api/decks')).toBe(false)
   }
@@ -115,7 +115,7 @@ test('Back and Forward follow the URL and remount only the destination manager w
   const api = setup(); show('/playgroups'); await destination('Playgroups')
   await screen.findByRole('button', { name: group.name })
   await goTo('Decks'); await screen.findByText(deck.name)
-  expect(screen.queryByRole('heading', { name: 'Playgroups' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Meine Playgroups', level: 2 })).not.toBeInTheDocument()
   await goTo('Playgroups'); await screen.findByRole('button', { name: group.name })
   expect(screen.queryByRole('heading', { name: 'Meine Decks' })).not.toBeInTheDocument()
   api.state.decks = [{ ...deck, name: 'Refreshed deck' }]

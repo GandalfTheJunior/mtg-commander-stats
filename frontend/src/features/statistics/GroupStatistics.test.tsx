@@ -128,6 +128,12 @@ test('landing shows three fixed unfiltered teasers with their exact selections a
   expect(teaser('Gesamtsiegquote pro Deck')).toHaveAttribute('href', reportUrl('decks'))
   expect(teaser('Siegrate nach Startplatz')).toHaveAttribute('href', reportUrl('starting-seats'))
   expect(screen.getByRole('link', { name: 'Alle Statistiken anzeigen' })).toHaveAttribute('href', chooser)
+  // #437: heading, subtitle and the chooser link share one parchment sheet; the teasers stay off it.
+  const sheet = screen.getByRole('heading', { name: 'Statistiken', level: 3 }).closest('[data-parchment-sheet]')
+  expect(sheet).not.toBeNull()
+  expect(sheet).toContainElement(screen.getByText('Drei feste Einblicke in eure Playgroup'))
+  expect(sheet).toContainElement(screen.getByRole('link', { name: 'Alle Statistiken anzeigen' }))
+  expect(sheet).not.toContainElement(teaser('Gesamtsiegquote pro Spieler'))
   expect(screen.queryByRole('button', { name: /aktualisieren/ })).not.toBeInTheDocument()
   // Most games, then display name: the deleted profile sorts by its localized label after Mara.
   const players = within(screen.getByRole('list', { name: 'Spieler mit den meisten Partien' })).getAllByRole('listitem')

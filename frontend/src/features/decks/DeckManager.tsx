@@ -10,6 +10,8 @@ import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { sheetFieldOutline } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
 import { listDecks, type Deck } from './api'
 import { collectionOverflows } from './collectionLayout'
@@ -103,6 +105,8 @@ export default function DeckManager({ onUnauthorized, onOpen, takeMemory }: {
   const card = (deck: Deck) => <SavedDeckCard key={deck.id} deck={deck} onOpenArtwork={openArtwork} onOpen={() => open(deck.id)} />
 
   return <Stack component="section" aria-labelledby="decks-heading" sx={{ gap: 2, minWidth: 0, maxWidth: 720, mx: 'auto' }}>
+    {/* Heading, create action and search share one parchment sheet (#437). */}
+    <ParchmentSheet><Stack sx={{ gap: 2 }}>
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
       <Typography component="h2" variant="h4" id="decks-heading" tabIndex={-1}>Meine Decks</Typography>
       <IconButton aria-label="Deck erstellen" color="secondary" onClick={() => open()}
@@ -113,9 +117,10 @@ export default function DeckManager({ onUnauthorized, onOpen, takeMemory }: {
     </Stack>
     {searchVisible && loaded && <TextField type="search" value={query} onChange={event => changeQuery(event.target.value)}
       placeholder="Deckname oder Commander suchen" fullWidth
-      slotProps={{ htmlInput: { 'aria-label': 'Deckname oder Commander suchen' }, input: { startAdornment: <InputAdornment position="start">
+      slotProps={{ htmlInput: { 'aria-label': 'Deckname oder Commander suchen' }, input: { sx: sheetFieldOutline, startAdornment: <InputAdornment position="start">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6" /><path d="M15 15l6 6" /></svg>
       </InputAdornment> } }} />}
+    </Stack></ParchmentSheet>
 
     {state.status === 'loading' && <Stack component="ul" aria-busy="true" aria-label="Decks werden geladen" sx={{ p: 0, m: 0, listStyle: 'none', gap: 2 }}>
       <Typography role="status" sx={visuallyHidden}>Decks werden geladen…</Typography>

@@ -231,6 +231,19 @@ test.each([0, 1, 3, 20])('the create action remains available with %s active gro
   expect(screen.queryByLabelText('Einladungscode')).not.toBeInTheDocument()
 })
 
+test('Meine Playgroups is the page heading and shares one parchment sheet with its create action (#437)', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response([group])))
+  show()
+  const heading = await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+  await screen.findByRole('button', { name: group.name })
+  // The former visible "Playgroups" title is gone; the heading labels the section.
+  expect(screen.getByRole('region', { name: 'Meine Playgroups' })).toContainElement(heading)
+  expect(screen.queryByRole('heading', { name: 'Playgroups' })).not.toBeInTheDocument()
+  const sheet = heading.closest('[data-parchment-sheet]')
+  expect(sheet).toContainElement(screen.getByRole('button', { name: 'Playgroup erstellen' }))
+  expect(sheet).not.toContainElement(screen.getByRole('list', { name: 'Deine Playgroups' }))
+})
+
 test('exactly empty names show inline feedback without requesting creation', async () => {
   const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(response([])))
   vi.stubGlobal('fetch', fetchMock)
