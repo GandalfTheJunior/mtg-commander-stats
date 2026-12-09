@@ -77,7 +77,7 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 editor's player cards (#382), playgroup, game and deck list cards (#415), the
 member cards on the members page (#429), flat
 date/outcome sheets (#418), the 2026-12-08 extension to the editor header
-and hints, and the app notice (#441, `frontend/src/app/AppNotice.tsx`). See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
+and hints, and the notice sheet (#441, `frontend/src/shared/ui/ParchmentNotice.tsx`). See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
 and [sheet rules](../product/visual-design-guidelines.md#approved-parchment-sheets-in-the-game-editor).
 For cards, use the shared `ParchmentCard` (`frontend/src/shared/ui/`) rather
 than rebuilding the sheet: it paints grain, torn edge and, with `barrel`, the rolled

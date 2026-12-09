@@ -39,14 +39,14 @@ export function AppShell({ user, notice, onDismissNotice, onLogout, children }: 
   useEffect(() => {
     if (navigationType === 'PUSH' && window.scrollY > 0) window.scrollTo(0, 0)
   }, [location.key, navigationType])
-  // #441: the user's own navigation (links, Back/Forward) retires the notice. Notices are raised together with
-  // a replacing navigation to their destination, which must keep them.
-  const noticeLocation = useRef(location.key)
+  // #441: a notice commits together with the navigation that raises it (App raises notices in the router's
+  // transition). Any later route change (link, Back/Forward or a replacing navigation) retires it.
+  const committed = useRef({ key: location.key, notice })
   useEffect(() => {
-    if (noticeLocation.current === location.key) return
-    noticeLocation.current = location.key
-    if (notice && navigationType !== 'REPLACE') onDismissNotice(notice)
-  }, [location.key, navigationType, notice, onDismissNotice])
+    const previous = committed.current
+    committed.current = { key: location.key, notice }
+    if (location.key !== previous.key && notice && notice === previous.notice) onDismissNotice(notice)
+  }, [location.key, notice, onDismissNotice])
   useEffect(() => {
     const viewport = window.visualViewport
     if (!viewport) return

@@ -193,7 +193,12 @@ test('promotion requires confirmation, sends only the role and refreshes from th
   fireEvent.click(screen.getByRole('button', { name: 'Ernennung bestätigen' }))
   await waitFor(() => expect(rowOf('Frodo')).toHaveTextContent('Admin'))
   expect(server.body('PATCH', `${base}/members/${frodo.userId}/role`)).toEqual({ role: 'ADMIN' })
-  expect(await screen.findByText('Frodo ist jetzt Admin.')).toBeInTheDocument()
+  // #441: action feedback is a success notice on the shared parchment sheet, closable at once.
+  const sheet = (await screen.findByText('Frodo ist jetzt Admin.')).closest('[data-notice-kind]') as HTMLElement
+  expect(sheet).toHaveAttribute('data-notice-kind', 'success')
+  expect(sheet).toHaveAttribute('role', 'status')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Meldung schließen' }))
+  await waitFor(() => expect(screen.queryByText('Frodo ist jetzt Admin.')).not.toBeInTheDocument())
 })
 
 test('confirmed removal drops the row; a repeated click cannot send a second DELETE', async () => {

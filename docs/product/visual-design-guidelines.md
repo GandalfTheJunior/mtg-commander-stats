@@ -446,6 +446,9 @@ On 2026-12-09 the PO requested that the signed-in app's central notice (for
 example "<Deck> wurde archiviert.") appears on a small parchment sheet and that
 success notices leave on their own, specified in
 [#441](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/441).
+During review the PO extended the sheet and the uniform 5-second lifetime to
+the page-level snackbars: the playgroup page's action feedback and ownership
+notices, and the deck editor's locked-field hint.
 
 - **Material:** a compact sheet from the shared `ParchmentCard` (grain, torn
   edge, shallow shadow) **without** a rolled edge, with dark ink text in system
@@ -453,18 +456,22 @@ success notices leave on their own, specified in
 - **Placement:** centered at the top of the content area, directly below the felt
   header and navigation, at most 480px wide. It overlays the page instead of
   pushing it down and stays at the top of the viewport while the page scrolls.
-- **Kinds:** a check icon marks success, an exclamation icon and the parchment
-  error color mark errors, so the kind does not depend on color alone. Success
-  is announced politely (`status`), errors as `alert`.
-- **Lifetime:** a success notice disappears after **5 seconds**. An error notice
-  stays until it is closed or the user navigates (a link, Back or Forward). A
+- **Shared sheet:** `ParchmentNotice` (`frontend/src/shared/ui/`) renders every
+  notice; the page-level snackbars use it at the top center of the screen.
+- **Kinds:** a check icon marks success, an "i" icon marks information (ownership
+  notices, locked fields), an exclamation icon and the parchment error color mark
+  errors, so the kind does not depend on color alone. Success and information
+  are announced politely (`status`), errors as `alert`.
+- **Lifetime:** success and information notices disappear after **5 seconds**
+  (snackbars pause while hovered or focused). An app error notice stays until it
+  is closed or the route changes again after the navigation that raised it. A
   newer notice replaces the current one and gets its own time. The close button
   (×, "Meldung schließen", 48px) dismisses either kind at once.
 - **Motion:** a short fade in and out; immediate under reduced motion. Forced
   colors replace the paper with a system border.
-- **Scope:** only the notice of the signed-in app shell. The sign-in, invitation
-  and claim pages, inline form/editor status texts and the existing snackbars
-  are unchanged. No other surface gains parchment through this approval.
+- **Scope:** the notice of the signed-in app shell and the snackbars above. The
+  sign-in, invitation and claim pages and inline form/editor status texts are
+  unchanged. No other surface gains parchment through this approval.
 
 ## Exploration: not yet binding
 

@@ -1,10 +1,10 @@
-import { useCallback, useState } from 'react'
+import { startTransition, useCallback, useState } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Notice } from './App'
 import { AppShell } from './AppShell'
-import { SUCCESS_NOTICE_DURATION } from './AppNotice'
+import { NOTICE_DURATION } from '../shared/ui/ParchmentNotice'
 import { AppThemeProvider } from '../theme/AppThemeProvider'
 
 test('the felt header and navigation keep the wordmark, account menu and current page accessible (#406)', () => {
@@ -28,11 +28,16 @@ test('the felt header and navigation keep the wordmark, account menu and current
 function NoticeHarness({ initial }: { initial: Notice }) {
   const [notice, setNotice] = useState<Notice>(initial)
   const navigate = useNavigate()
+  // Like App: a notice joins the router's transition.
+  const raise = (raised: NonNullable<Notice>) => startTransition(() => setNotice(raised))
   const dismiss = useCallback((dismissed: NonNullable<Notice>) => setNotice(current => current === dismissed ? null : current), [])
   return <AppShell user={{ id: 'u1', username: 'gandalf' }} notice={notice} onDismissNotice={dismiss} onLogout={() => {}}>
-    <button onClick={() => setNotice({ kind: 'success', message: 'Beta wurde archiviert.' })}>Neue Meldung</button>
+    <button onClick={() => raise({ kind: 'success', message: 'Beta wurde archiviert.' })}>Neue Meldung</button>
+    <button onClick={() => raise({ kind: 'error', message: 'Austritt nicht bestätigt.' })}>Fehler</button>
     <button onClick={() => { void navigate('/playgroups/g1') }}>Öffnen</button>
-    <button onClick={() => { setNotice({ kind: 'error', message: 'Kein Zugriff.' }); void navigate('/playgroups', { replace: true }) }}>Ersetzen</button>
+    <button onClick={() => { void navigate('/playgroups/g1/members', { replace: true }) }}>Zurück zu Mitglieder</button>
+    <button onClick={() => { raise({ kind: 'error', message: 'Kein Zugriff.' }); void navigate('/playgroups', { replace: true }) }}>Ersetzen</button>
+    <button onClick={() => { void navigate('/playgroups', { replace: true }); raise({ kind: 'error', message: 'Abmeldung nicht bestätigt.' }) }}>Erst navigieren</button>
   </AppShell>
 }
 
@@ -51,7 +56,7 @@ describe('app notice on a parchment sheet (#441)', () => {
     const notice = screen.getByRole('status')
     expect(notice).toHaveTextContent('Alpha wurde archiviert.')
     expect(notice.closest('[data-app-notice]')).not.toBeNull()
-    advance(SUCCESS_NOTICE_DURATION - 1)
+    advance(NOTICE_DURATION - 1)
     expect(screen.getByText('Alpha wurde archiviert.')).toBeInTheDocument()
     advance(1)
     advance(1000)
@@ -61,7 +66,7 @@ describe('app notice on a parchment sheet (#441)', () => {
   test('an error notice is an alert that stays until it is closed', () => {
     renderNotice({ kind: 'error', message: 'Kein Zugriff.' })
     expect(screen.getByRole('alert')).toHaveTextContent('Kein Zugriff.')
-    advance(SUCCESS_NOTICE_DURATION * 3)
+    advance(NOTICE_DURATION * 3)
     expect(screen.getByRole('alert')).toHaveTextContent('Kein Zugriff.')
     fireEvent.click(screen.getByRole('button', { name: 'Meldung schließen' }))
     advance(1000)
@@ -97,5 +102,22 @@ describe('app notice on a parchment sheet (#441)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Öffnen' }))
     advance(1000)
     expect(screen.queryByText('Kein Zugriff.')).not.toBeInTheDocument()
+  })
+
+  test('a notice raised before or after its navigation in the same step survives that navigation', () => {
+    renderNotice(null)
+    fireEvent.click(screen.getByRole('button', { name: 'Erst navigieren' }))
+    advance(1000)
+    expect(screen.getByRole('alert')).toHaveTextContent('Abmeldung nicht bestätigt.')
+  })
+
+  test("the user's own replacing navigation also retires an existing error notice (#443 review)", () => {
+    renderNotice(null)
+    fireEvent.click(screen.getByRole('button', { name: 'Fehler' }))
+    advance(1000)
+    expect(screen.getByRole('alert')).toHaveTextContent('Austritt nicht bestätigt.')
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück zu Mitglieder' }))
+    advance(1000)
+    expect(screen.queryByText('Austritt nicht bestätigt.')).not.toBeInTheDocument()
   })
 })
