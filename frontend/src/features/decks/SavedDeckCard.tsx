@@ -104,7 +104,8 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
           {deck.commanders.map(commander => <Box key={commander.position} component="span" sx={{ display: 'block' }}>{commander.name}</Box>)}
         </Typography>
         <Box sx={{ mt: 0.5, display: 'grid', gap: 0.75, color: 'text.secondary' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minHeight: 32 }}>
+          {/* #449: when the name does not fit beside the link, the link moves to the next line instead of squeezing the name between letters. */}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5, minHeight: 32 }}>
             <Typography variant="body2" component="span" sx={{ minWidth: 0 }}>{deck.name}</Typography>
             <Box component="span" sx={{ flexShrink: 0, '& a': { width: 44, height: 44 } }}>
               <ManaBoxLink compact url={deck.manaBoxUrl} deckName={deck.name} />
@@ -135,7 +136,8 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
         </CardActionArea>
         <Box id={`${id}-description`} sx={{ mt: 0.5, display: 'grid', gap: 0.75, color: 'text.secondary' }}>
           {companion && <Typography variant="body2">Companion: {companion.name}</Typography>}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minHeight: 32 }}>
+          {/* #449: when the name does not fit beside the link, the link moves to the next line instead of squeezing the name between letters. */}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5, minHeight: 32 }}>
             <Typography variant="body2" component="span" sx={{ minWidth: 0 }}>{deck.name}</Typography>
             {/* Positioned above the stretched editor target; the link is its sibling, never nested. */}
             <Box component="span" sx={{ position: 'relative', zIndex: 1, pointerEvents: 'auto', flexShrink: 0, '& a': { width: 48, height: 48 } }}>

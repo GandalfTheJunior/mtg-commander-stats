@@ -34,12 +34,13 @@ export async function midWordBreaks(target: Page | Locator, { userText = [] as s
           measure.style.font = style.font
           measure.style.letterSpacing = style.letterSpacing
           measure.textContent = match[0]
-          // The line the word may use: the nearest block that is not itself a shrinkable flex item,
-          // so a row that squeezes its text below the word's width still counts as a defect.
+          // The line the word may use: the nearest block that is not itself a non-growing flex item in a row,
+          // so a row that squeezes its text below the word's width still counts as a defect. A growing
+          // item (flex: 1) already takes all the room its row leaves, so its width is the line.
           let block: Element = parent
           const squeezable = (el: Element) => getComputedStyle(el).display.startsWith('inline')
             || (!!el.parentElement && getComputedStyle(el.parentElement).display.endsWith('flex')
-              && getComputedStyle(el.parentElement).flexDirection.startsWith('row'))
+              && getComputedStyle(el.parentElement).flexDirection.startsWith('row') && getComputedStyle(el).flexGrow === '0')
           while (block.parentElement && squeezable(block)) block = block.parentElement
           const box = getComputedStyle(block)
           const line = block.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight)
