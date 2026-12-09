@@ -434,44 +434,51 @@ async function fillEdgeRatio(page: Page, channel: Locator) {
   }, { png: shot.toString('base64'), width })
 }
 
-/** Every measured plate, at rest and with its link or button hovered; `MTG_MEASURE=1` prints them for the theme guidance. */
-const measured: string[] = []
-const report = (name: string, { min, max }: { min: number; max: number }) => measured.push(`${name}: darkest ${min.toFixed(4)}, lightest ${max.toFixed(4)}`)
+/** `MTG_MEASURE=1` prints every measured plate (at rest and hovered) and fill edge for the theme guidance. */
+const measure = (line: string) => { if (process.env.MTG_MEASURE) console.log(line) }
+// The engraved inks of `bronzeTheme` (`ink`, `inkSecondary`); the landing test checks that the plates render them.
+const ink = luminance([20, 10, 4])
+const secondary = luminance([24, 13, 6])
+const plates = (page: Page) => page.locator('[data-bronze-plate]')
 
-test('bronze plates hold the teasers, the spotlight, the chooser and the reports, with AA ink on their darkest point', async ({ page }) => {
+/**
+ * Engraved ink on a plate, against the darkest and lightest pixel of its bare field, at rest and,
+ * with `hover`, with that link or button hovered. The hover sheen is light and translucent: it
+ * brightens the bronze and so never lowers the ink's contrast.
+ */
+async function engravedOn(page: Page, name: string, plate: Locator, hover?: Locator) {
+  const rest = await fieldExtremes(page, plate)
+  measure(`${name}: darkest ${rest.min.toFixed(4)}, lightest ${rest.max.toFixed(4)}`)
+  const extremes = [rest]
+  if (hover) {
+    const before = await hover.evaluate(el => getComputedStyle(el).backgroundColor)
+    await hover.hover()
+    await expect.poll(() => hover.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(before)
+    await page.waitForTimeout(200) // The sheen fades in over 150 ms.
+    const lit = await fieldExtremes(page, plate, hover)
+    measure(`${name}, hovered: darkest ${lit.min.toFixed(4)}, lightest ${lit.max.toFixed(4)}`)
+    expect(lit.min).toBeGreaterThanOrEqual(rest.min)
+    await page.mouse.move(0, 0)
+    extremes.push(lit)
+  }
+  for (const { min, max } of extremes) {
+    expect(ratio(min, ink)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(min, secondary)).toBeGreaterThanOrEqual(4.5)
+    expect(max).toBeLessThan(0.6) // Matte: no bright specular highlight.
+  }
+}
+
+test('bronze plates hold the landing teasers and the chooser, with AA ink at rest and on hover', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const errors = await serve(page)
   await page.goto(base)
-  const plates = page.locator('[data-bronze-plate]')
-  await expect(plates).toHaveCount(3)
-  const players = plates.first()
+  await expect(plates(page)).toHaveCount(3)
+  const players = plates(page).first()
   await expect(players.getByRole('link', { name: 'Gesamtsiegquote pro Spieler' })).toBeVisible()
-  // Engraved ink on every plate, measured against the darkest and lightest pixel of the bare field,
-  // at rest and with its link or button hovered.
-  const ink = luminance(rgb(await players.getByRole('heading', { level: 4 }).evaluate(el => getComputedStyle(el).color)))
-  const secondary = luminance(rgb(await players.getByText('24 Spiele · 10 Siege').evaluate(el => getComputedStyle(el).color)))
-  const engravedOn = async (name: string, plate: Locator, hover?: Locator) => {
-    const rest = await fieldExtremes(page, plate)
-    report(name, rest)
-    for (const { min, max } of [rest, ...hover ? [await hovered(name, plate, hover, rest)] : []]) {
-      expect(ratio(min, ink)).toBeGreaterThanOrEqual(4.5)
-      expect(ratio(min, secondary)).toBeGreaterThanOrEqual(4.5)
-      expect(max).toBeLessThan(0.6) // Matte: no bright specular highlight.
-    }
-  }
-  // The hover sheen is light and translucent: it brightens the bronze and so never lowers the ink's contrast.
-  const hovered = async (name: string, plate: Locator, target: Locator, rest: { min: number; max: number }) => {
-    const before = await target.evaluate(el => getComputedStyle(el).backgroundColor)
-    await target.hover()
-    await expect.poll(() => target.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(before)
-    await page.waitForTimeout(200) // The sheen fades in over 150 ms.
-    const lit = await fieldExtremes(page, plate, target)
-    report(`${name}, hovered`, lit)
-    expect(lit.min).toBeGreaterThanOrEqual(rest.min)
-    await page.mouse.move(0, 0)
-    return lit
-  }
-  for (const [index, plate] of (await plates.all()).entries()) await engravedOn(`landing ${index + 1}`, plate, plate.getByRole('link'))
+  expect(rgb(await players.getByRole('heading', { level: 4 }).evaluate(el => getComputedStyle(el).color))).toEqual([20, 10, 4])
+  expect(rgb(await players.getByText('24 Spiele · 10 Siege').evaluate(el => getComputedStyle(el).color))).toEqual([24, 13, 6])
+  for (const [index, plate] of (await plates(page).all()).entries()) await engravedOn(page, `landing ${index + 1}`, plate, plate.getByRole('link'))
+  // Keyboard focus is a dark outline inside the plate.
   const link = players.getByRole('link')
   await link.focus()
   await expect(link).toHaveCSS('outline-style', 'solid')
@@ -479,52 +486,61 @@ test('bronze plates hold the teasers, the spotlight, the chooser and the reports
 
   await page.getByRole('link', { name: 'Alle Statistiken anzeigen' }).click()
   await expect(page.getByRole('heading', { name: 'Alle Statistiken' })).toBeVisible()
-  await expect(plates).toHaveCount(3)
-  for (const [index, plate] of (await plates.all()).entries()) await engravedOn(`chooser ${index + 1}`, plate, plate.getByRole('button'))
+  await expect(plates(page)).toHaveCount(3)
+  for (const [index, plate] of (await plates(page).all()).entries()) await engravedOn(page, `chooser ${index + 1}`, plate, plate.getByRole('button'))
   await page.getByRole('button', { name: 'Gruppe' }).click()
-  await expect(plates.nth(2).getByRole('link')).toHaveCount(2)
-  await engravedOn('chooser, expanded', plates.nth(2), plates.nth(2).getByRole('link').first())
+  const category = plates(page).nth(2)
+  await expect(category.getByRole('link')).toHaveCount(2)
+  await engravedOn(page, 'chooser, expanded', category, category.getByRole('link').first())
+  expect(errors).toEqual([])
+})
 
-  // Reports on phones: one plate per player, deck and seat section; one plate for the whole Mana list.
-  // Every fill keeps 3:1 against the groove beside it along its whole height, shaded lower part included.
+test('bronze plates hold every phone report card, seat section and the Mana list; every fill stands off its groove', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = await serve(page)
+  // One plate per player, deck and seat section; one plate for the whole Mana list. Every fill keeps
+  // 3:1 against the groove beside it along its whole height, shaded lower part included.
   const phone = { players: stats.players.length, decks: stats.decks.length, 'starting-seats': 2, 'mana-colors': 1 }
   for (const [name, count] of Object.entries(phone)) {
     await page.goto(`${base}/reports/${name}`)
     await expect(page.locator('[data-rate-channel]').first()).toBeVisible()
-    await expect(plates).toHaveCount(count)
-    for (const [index, plate] of (await plates.all()).entries()) {
+    await expect(plates(page)).toHaveCount(count)
+    for (const [index, plate] of (await plates(page).all()).entries()) {
       const disclosure = plate.getByRole('button', { name: /^Kennung anzeigen/ })
-      await engravedOn(`${name} ${index + 1}`, plate, await disclosure.count() ? disclosure : undefined)
+      await engravedOn(page, `${name} ${index + 1}`, plate, await disclosure.count() ? disclosure : undefined)
     }
     for (const channel of await page.locator('[data-rate-channel]').all()) {
       const width = parseFloat((await channel.locator('[data-rate-fill]').getAttribute('style'))!.replace('width:', ''))
       if (width < 3 || width > 90) continue // Too little fill, or too little groove beside it, to sample.
       const edge = await fillEdgeRatio(page, channel)
-      measured.push(`${name} fill at ${width}%: ${edge.toFixed(2)}:1`)
+      measure(`${name} fill at ${width}%: ${edge.toFixed(2)}:1`)
       expect(edge).toBeGreaterThanOrEqual(3)
     }
   }
-  await expect(plates.locator('[data-color]')).toHaveCount(6)
-  // Desktop: each sortable table sits on one plate, its sort buttons in dark ink with a dark focus outline.
+  await expect(plates(page).locator('[data-color]')).toHaveCount(6)
+  expect(errors).toEqual([])
+})
+
+test('bronze plates hold the desktop tables and the overview spotlight, with AA ink at rest and on hover', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
+  const errors = await serve(page)
+  // Each sortable table sits on one plate, its sort buttons in dark ink with a dark focus outline.
   for (const [name, table] of [['players', 'Spielerstatistiken'], ['decks', 'Deckstatistiken']]) {
     await page.goto(`${base}/reports/${name}`)
-    await expect(plates).toHaveCount(1)
-    await expect(plates.getByRole('table', { name: table })).toBeVisible()
-    const sort = plates.getByRole('button', { name: 'Siege' })
+    await expect(plates(page)).toHaveCount(1)
+    await expect(plates(page).getByRole('table', { name: table })).toBeVisible()
+    const sort = plates(page).getByRole('button', { name: 'Siege' })
     await sort.focus()
     await expect(sort).toHaveCSS('outline-style', 'solid')
     expect(luminance(rgb(await sort.evaluate(el => getComputedStyle(el).color)))).toBeLessThan(0.02)
     await sort.blur()
-    await engravedOn(`${name} table`, plates.first(), sort)
+    await engravedOn(page, `${name} table`, plates(page).first(), sort)
   }
-
-  // The overview's spotlight.
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`/playgroups/${group.id}`)
-  await expect(plates).toHaveCount(1)
-  await expect(plates.getByRole('listitem')).toHaveCount(3) // The three best players.
-  await engravedOn('spotlight', plates.first(), plates.getByRole('link'))
-  if (process.env.MTG_MEASURE) console.log(measured.join('\n'))
+  await expect(plates(page)).toHaveCount(1)
+  await expect(plates(page).getByRole('listitem')).toHaveCount(3) // The three best players.
+  await engravedOn(page, 'spotlight', plates(page).first(), plates(page).getByRole('link'))
   expect(errors).toEqual([])
 })
 
@@ -545,8 +561,10 @@ test('the plates\' buttons answer like bronze: immediate under reduced motion, s
   expect(await immediate(sort)).toBe(true)
   expect(await pressed(sort)).toContain('inset')
   await page.setViewportSize({ width: 390, height: 844 })
-  const disclosure = page.getByRole('button', { name: /^Kennung anzeigen/ }).first()
-  expect(await immediate(disclosure)).toBe(true)
+  // The phone cards replace the table; read the settled card button, not one mid-switch.
+  await expect(page.getByRole('table')).toHaveCount(0)
+  const disclosure = page.getByRole('listitem').getByRole('button', { name: /^Kennung anzeigen/ }).first()
+  await expect.poll(() => immediate(disclosure)).toBe(true)
   expect(await pressed(disclosure)).toContain('inset')
   // Without reduced motion the hover sheen still fades in briefly.
   await page.emulateMedia({ reducedMotion: 'no-preference' })

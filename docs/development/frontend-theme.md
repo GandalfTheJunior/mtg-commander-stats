@@ -525,8 +525,8 @@ hidden, 6px shadowed edges cropped) in Chromium at 390px: the three landing plat
 the three chooser plates and the expanded group category, every plate of the four
 phone reports, the overview spotlight and, at 1280px, the two desktop table plates.
 Each plate with a link or button is measured again with it hovered (its content
-hidden, its sheen painted). The browser test `bronze plates hold the teasers…` in
-`frontend/e2e/statistics.pw.ts` repeats these checks; `MTG_MEASURE=1` prints the values.
+hidden, its sheen painted). The three `bronze plates hold …` browser tests in
+`frontend/e2e/statistics.pw.ts` repeat these checks; `MTG_MEASURE=1` prints the values.
 At rest the darkest relative luminance is 0.204–0.239 (patina), the lightest
 0.416–0.458 (brushing and sheen). Hovered, the darkest point is 0.227–0.297 and the
 lightest 0.447–0.502: the `wash` only lightens, so no hovered point is darker than at rest.
