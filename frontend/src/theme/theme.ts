@@ -15,6 +15,7 @@ declare module '@mui/material/styles' {
     felt: Felt
     inlay: Inlay
     statistics: StatisticsMotion
+    bronze: Bronze
     interaction: {
       border: string
       focus: string
@@ -33,6 +34,7 @@ declare module '@mui/material/styles' {
     felt?: Felt
     inlay?: Inlay
     statistics?: StatisticsMotion
+    bronze?: Bronze
     interaction?: Palette['interaction']
   }
   interface TypographyVariants {
@@ -306,8 +308,13 @@ const inlay: Inlay = {
  * Mana liquid channels and seals of the four statistics reports (#411), adopted from the
  * Playground's "Die Farben des Manas". `channel*` draw the recessed track on the dark cards,
  * `liquid*` the neutral brass fill of player and seat rows, `blackLiquid*` the readable
- * stand-in for Mana black (whose swatch equals the page background). `gloss`, `shade` and
- * `bubble` are the translucent highlights on every liquid; `seal*` the neutral seals and their ink.
+ * stand-in for Mana black (whose swatch equals the page background); `blackFillDeep` is the lower
+ * end of its fill, which equals `blackLiquidDeep` (the black seal) on the dark cards and is
+ * lighter on bronze, where the groove beside it is lighter. `gloss`, `shade` and
+ * `bubble` are the translucent highlights on every liquid; `seal*` the neutral seals and their ink
+ * (`sealNeutralInk` on the neutral seal, `sealInk` on light Mana seals). `edgeLight` is the light
+ * lower lip of a groove or seal setting; it stays transparent on the dark cards and only
+ * `bronzeTheme` shows it.
  */
 export type StatisticsMotion = {
   channel: string
@@ -317,6 +324,7 @@ export type StatisticsMotion = {
   liquidDeep: string
   blackLiquid: string
   blackLiquidDeep: string
+  blackFillDeep: string
   gloss: string
   shade: string
   bubble: string
@@ -324,6 +332,8 @@ export type StatisticsMotion = {
   sealEdge: string
   sealInk: string
   sealInkOnDark: string
+  sealNeutralInk: string
+  edgeLight: string
 }
 
 const statistics: StatisticsMotion = {
@@ -334,6 +344,7 @@ const statistics: StatisticsMotion = {
   liquidDeep: '#B48B4C',
   blackLiquid: '#9E89A8',
   blackLiquidDeep: '#5B4766',
+  blackFillDeep: '#5B4766',
   gloss: '#FFFFFF66',
   shade: '#00000033',
   bubble: '#FFFFFF99',
@@ -341,6 +352,70 @@ const statistics: StatisticsMotion = {
   sealEdge: '#927041',
   sealInk: '#261C18',
   sealInkOnDark: '#F3DFC7',
+  sealNeutralInk: '#261C18',
+  edgeLight: '#00000000',
+}
+
+/**
+ * Matte bronze plates of the statistics landing teasers, the overview spotlight, the report
+ * chooser and the four reports (#446), approved for those cards only. `surface` is the plate
+ * colour under the drawn texture: `brush` lightens the fine horizontal brushing, `patina` darkens
+ * brushing and cloudy mottling. `rimLight`/`rimShade` light the raised rim, `recess` shades the
+ * shallow field and the engraved lines, whose light lower edge is `engraveLight`. `wash`/`pressed`
+ * are the translucent hover and press sheens of buttons (both lighten, so the ink keeps its
+ * contrast). `ink`/`inkSecondary` engrave the text (WCAG AA against the darkest patina point,
+ * see the theme guidance); `focus` is the focus outline. `statistics` replaces the
+ * channel and seal colours on the plates: dark milled grooves, so every enamel fill stands off
+ * them; a dark patina enamel for the neutral seal and a patina-brown enamel for neutral fills
+ * (a fill as dark as the seal would vanish in the groove). Mana colours keep their swatches.
+ */
+export type Bronze = {
+  surface: string
+  brush: string
+  patina: string
+  rimLight: string
+  rimShade: string
+  recess: string
+  engraveLight: string
+  wash: string
+  pressed: string
+  ink: string
+  inkSecondary: string
+  focus: string
+  disabled: string
+  statistics: StatisticsMotion
+}
+
+const bronze: Bronze = {
+  surface: '#B8875F',
+  brush: '#FFE2C2',
+  patina: '#3E2312',
+  rimLight: '#E8C59C',
+  rimShade: '#5A3820',
+  recess: '#5A382080',
+  engraveLight: '#FFE9CC73',
+  wash: '#FFE9CC24',
+  pressed: '#FFE9CC14',
+  ink: '#140A04',
+  inkSecondary: '#180D06',
+  focus: '#140A04',
+  disabled: '#4E3522',
+  statistics: {
+    ...statistics,
+    channel: '#33221A',
+    channelDeep: '#1E130C',
+    channelEdge: '#5E3F28',
+    // Light enough at their lower, shaded end to keep 3:1 against the groove beside them (#446).
+    liquid: '#B0825A',
+    liquidDeep: '#A47650',
+    blackFillDeep: '#8B7598',
+    shade: '#0000001A',
+    gloss: '#FFFFFF4D',
+    seal: '#4A3222',
+    sealEdge: '#CFA274',
+    sealNeutralInk: '#F3DFC7',
+    edgeLight: '#FFE9CC80',
+  },
 }
 
 // Keep product colors here. Screens consume semantic theme tokens through sx.
@@ -356,6 +431,7 @@ export const appTheme = createTheme({
     felt,
     inlay,
     statistics,
+    bronze,
     contrastThreshold: 4.5,
     background: { default: '#19171B', paper: '#29242A', raised: '#342A31' },
     primary: { main: '#854358', light: '#C98C9F', dark: '#71364A', contrastText: '#F4EBDF' },
@@ -540,6 +616,39 @@ export const parchmentTheme = createTheme(appTheme, {
       pressed: parchment.pressed,
       // A darker burgundy, so a contained primary button visibly reacts to hover on the light sheet (#415).
       primaryHover: parchment.burgundyHover,
+    },
+  },
+})
+
+/**
+ * Nested theme for the bronze statistics plates (#446): engraved dark ink, engraved dividers,
+ * a dark focus outline and the bronze channel and seal colours. Only `BronzePlate` provides it.
+ */
+export const bronzeTheme = createTheme(appTheme, {
+  palette: {
+    mode: 'light',
+    background: { default: bronze.surface, paper: bronze.surface, raised: bronze.surface },
+    // The overview's "Alle Spielerstatistiken ansehen" link uses `secondary`; the gold accent would vanish on bronze.
+    secondary: { main: bronze.ink, light: bronze.ink, dark: bronze.ink, contrastText: bronze.surface },
+    text: { primary: bronze.ink, secondary: bronze.inkSecondary, disabled: bronze.disabled },
+    divider: bronze.rimShade,
+    action: { active: bronze.ink, hover: bronze.wash, focus: bronze.pressed, selected: bronze.pressed, disabled: bronze.disabled, disabledBackground: bronze.pressed },
+    interaction: { border: bronze.inkSecondary, focus: bronze.focus, hover: bronze.wash, pressed: bronze.pressed, primaryHover: appTheme.palette.interaction.primaryHover },
+    statistics: bronze.statistics,
+  },
+  components: {
+    MuiButton: {
+      // The plate's buttons (sorting, "Kennung anzeigen") answer like the plate's links (#446): a short
+      // sheen on hover, immediate under reduced motion, and a press that sinks into the bronze. A variant
+      // that matches every button is applied after the shared root override, which it extends.
+      variants: [{
+        props: {},
+        style: {
+          transition: 'background-color 150ms ease-out, box-shadow 150ms ease-out',
+          '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+          '&:active': { backgroundColor: bronze.pressed, boxShadow: `inset 0 2px 5px ${bronze.recess}`, transition: 'none' },
+        },
+      }],
     },
   },
 })

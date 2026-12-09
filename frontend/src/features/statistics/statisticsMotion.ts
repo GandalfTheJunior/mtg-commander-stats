@@ -7,6 +7,26 @@ export const motionDuration = 605
 const rowEasing = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const easeOut = (progress: number) => 1 - (1 - progress) ** 3
 
+/**
+ * Marks a row as moving (`data-moving`) for the length of its move. Rows that share one bronze
+ * plate (the Mana list, #446) are transparent at rest; while marked they paint an opaque copy of
+ * the plate, so crossing rows occlude each other instead of overlapping their text. The CSS
+ * variables place that copy: the row's padding box within the plate's, and the plate's size.
+ * Measure before the move starts, so the row is at its final place.
+ */
+function markMoving(row: HTMLElement) {
+  const plate = row.parentElement?.closest<HTMLElement>('[data-bronze-plate]')
+  if (plate) {
+    const outer = plate.getBoundingClientRect()
+    const inner = row.getBoundingClientRect()
+    row.style.setProperty('--plate-x', `${inner.left + row.clientLeft - outer.left - plate.clientLeft}px`)
+    row.style.setProperty('--plate-y', `${inner.top + row.clientTop - outer.top - plate.clientTop}px`)
+    row.style.setProperty('--plate-w', `${plate.clientWidth}px`)
+    row.style.setProperty('--plate-h', `${plate.clientHeight}px`)
+  }
+  row.dataset.moving = ''
+}
+
 /** What a mounted row showed when the filter changed: fill width, counter and position. */
 type Source = { fill?: number; counter?: number; top: number }
 
@@ -112,6 +132,7 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
     const delta = element && source ? source.top - element.getBoundingClientRect().top : 0
     let move: Animation | undefined
     if (element && delta && typeof element.animate === 'function') {
+      markMoving(element)
       move = element.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: motionDuration, easing: rowEasing, fill: 'both' })
       move.pause()
       move.currentTime = 0
@@ -130,10 +151,14 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
       paint(fillFrom + (target - fillFrom) * progress, counter)
     }
     let stop: (() => void) | undefined
+    const land = () => {
+      move?.cancel()
+      if (move && element) delete element.dataset.moving
+    }
     const finish = () => {
       stop?.()
       stop = undefined
-      move?.cancel()
+      land()
       store.running.delete(finish)
       final()
     }
@@ -143,7 +168,7 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
       const time = Math.min(motionDuration, elapsed)
       if (move) move.currentTime = time
       step(easeOut(time / motionDuration))
-      if (time === motionDuration) { move?.cancel(); stop = undefined; store.running.delete(finish) }
+      if (time === motionDuration) { land(); stop = undefined; store.running.delete(finish) }
       return time < motionDuration
     })
     // Reduced motion or forced colours switched on, or the tab hidden, mid-transition: show the result.
@@ -156,7 +181,7 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
       document.removeEventListener('visibilitychange', changed)
       store.running.delete(finish)
       stop?.()
-      move?.cancel()
+      land()
     }
   }, [store, key, value, generation])
   return { rowRef, fillRef, counterRef }

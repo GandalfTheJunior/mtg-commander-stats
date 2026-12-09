@@ -292,10 +292,10 @@ joints):
 | `parchment.surface` (card against the wall) | 5.71 / 11.60:1 |
 | `background.paper` (dark card against the wall) | 1.78 / 1.14:1 |
 
-The dark `background.paper` cards (statistics teasers and the "Statistik im
-Fokus" card) are told apart from the wall by their flat fill against the
-textured masonry, as they were from the plain page (1.17:1 before); their titles
-and chevrons, not their edges, identify them as controls. A contained primary
+The dark `background.paper` cards (on these screens; all statistics cards are
+bronze plates since #446, see [Bronze plates](#bronze-plates)) are told apart from the wall by their flat fill
+against the textured masonry, as they were from the plain page (1.17:1 before);
+their titles and chevrons, not their edges, identify them as controls. A contained primary
 button's fill alone does not separate it from the stone (1.20 / 2.43:1, 2.49:1 on
 the plain page); its lighter border does. As text, `primary.light` fails AA on the
 lit stone, so text buttons directly on the wall use `color="secondary"`: the
@@ -473,6 +473,94 @@ Computed with the WCAG formula on the flat token colours:
 The channel is decorative and always accompanied by the exact rate as text;
 the darker lower half of the Mana-black stand-in (`blackLiquidDeep`) is a
 shading only and is not relied on for the fill boundary.
+
+## Bronze plates
+
+`palette.bronze` holds the matte bronze plates of the statistics landing teasers,
+the "Statistik im Fokus" card, the report chooser categories and the four reports
+(cards, seat sections, desktop tables, the Mana list, loading and empty states)
+only (#446, see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-bronze-plates-for-the-statistics-cards)).
+`surface` is the plate colour; `brush` and `patina` tint the texture; `rimLight`
+and `rimShade` light the raised rim (`rimShade` is also the plate border and the
+engraved line colour); `recess` shades the field and the sunken press of plate
+links; `engraveLight` is the light lower edge of engraved text and lines; `wash`
+and `pressed` are the translucent hover and press sheens (`pressed` is the MUI
+buttons' press colour inside `bronzeTheme`, under the same sunken `recess` shadow as
+plate links; both lighten, so the ink never loses contrast); `ink`, `inkSecondary` and `focus` are the engraved ink
+and the focus outline. `bronze.statistics` replaces `palette.statistics` on the
+plates: dark grooves (`channel*`), the patina-brown neutral fill (`liquid*`) and a
+lighter lower end of the Mana-black fill (`blackFillDeep`; the black seal keeps
+`blackLiquidDeep`), a weaker liquid `shade`, so every fill keeps 3:1 against the groove
+down to its shaded lower part, the
+dark patina neutral seal (`seal`, `sealNeutralInk`), light bronze seal settings
+(`sealEdge`), a less glossy enamel (`gloss`) and the light lip below grooves and
+seals (`edgeLight`, transparent in `appTheme`, so channels outside plates are unchanged).
+
+`BronzePlate` (`frontend/src/features/statistics/BronzePlate.tsx`, Storybook:
+`Patterns/Bronze plate`) renders a `Card` with the rim and a recessed field (with
+optional padding `p`; the plate takes the `ref` that the reports' row motion moves) and
+provides the nested `bronzeTheme` (dark ink for `text.*` and `secondary`, the
+engraved `divider`, the dark focus outline and `bronze.statistics`). The texture
+is one 480px SVG tile drawn in code with fixed seeds: stretched fractal noise for
+the fine horizontal brushing, a slower one for the patina, `stitchTiles` for a
+seamless repeat; each card shifts it by an offset derived from a stable seed. Two
+broad, translucent light gradients add the matte sheen. The helpers live in
+`bronzeSx.ts` next to the component: `bronzeTexture` and `plateOffset` draw and
+shift the tile, `plateBackground` paints the plate (or, placed by offset and plate size,
+an exact copy of it on an element inside the plate), `bronzePress` gives links
+and buttons the hover sheen and the sunken press; `engraved.rule` and
+`engraved.top`/`engraved.bottom` draw engraved dividers and row separators; the
+desktop tables add the light edge on top of each body row's cells. Ripples are off.
+`bronzeTheme` extends the shared MUI button style with a theme variant: the sort and
+"Kennung anzeigen" buttons fade their hover sheen in 150 ms (immediately under reduced
+motion) and sink with the `recess` shadow while pressed. The Mana rows share one plate
+and are transparent at rest; while the row motion moves one (`data-moving`, with its
+offset in the plate and the plate's size as CSS variables), `movingBacking` gives it an
+opaque copy of the plate and raises it, so crossing rows never paint their text over
+each other. In forced-colours mode the plate shows `Canvas` with a `CanvasText` border.
+
+Measured with the WCAG formula over every pixel of the bare plate field (content
+hidden, 6px shadowed edges cropped) in Chromium at 390px: the three landing plates,
+the three chooser plates and the expanded group category, every plate of the four
+phone reports, the overview spotlight and, at 1280px, the two desktop table plates.
+Each plate with a link or button is measured again with it hovered (its content
+hidden, its sheen painted). The three `bronze plates hold …` browser tests in
+`frontend/e2e/statistics.pw.ts` repeat these checks; `MTG_MEASURE=1` prints the values.
+At rest the darkest relative luminance is 0.204–0.239 (patina), the lightest
+0.416–0.458 (brushing and sheen). Hovered, the darkest point is 0.227–0.297 and the
+lightest 0.447–0.502: the `wash` only lightens, so no hovered point is darker than at rest.
+
+| Token on bronze | At rest (darkest / lightest point) | Hovered (darkest / lightest point) |
+| --- | ---: | ---: |
+| `ink` (`text.primary`, `secondary`, titles, rates, links) | 4.73 / 9.46:1 | 5.16 / 10.27:1 |
+| `inkSecondary` (`text.secondary`, counts, overline, status texts) | 4.63 / 9.25:1 | 5.04 / 10.04:1 |
+
+| Token on bronze | Ratio |
+| --- | ---: |
+| `focus` outline vs flat `surface` | 6.17:1 |
+| `rimShade` (plate border, engraved lines) vs flat `surface` | 3.30:1 |
+| `surface` against the stone tones | 2.97–3.58:1 |
+
+Computed on the flat token colours of `bronze.statistics`:
+
+| Pair | Contrast ratio |
+| --- | ---: |
+| Seal ink on W / U / R / G / C seals (unchanged) | 14.13 / 8.48 / 8.27 / 9.63 / 7.37:1 |
+| `sealNeutralInk` on the dark patina seal | 9.10:1 |
+| Light seal ink on the Mana-black seal (unchanged) | 6.38:1 |
+| Fill vs. groove (`channel`): W / U / R / G / C | 12.90 / 7.74 / 7.55 / 8.80 / 6.72:1 |
+| Fill vs. groove: neutral patina (upper / lower end) | 4.47 / 3.82:1 |
+| Fill vs. groove: Mana-black stand-in (upper / lower end) | 4.77 / 3.68:1 |
+| Blended deck colours (all 26 multicolour identities) vs. groove | 6.01:1 (BR) to 10.72:1 (WG) |
+
+The flat pairs overstate the rendered edge: the liquid's gloss and `shade` overlay and
+the groove's gradient and inner shadow meet at the fill's lower part, where the fill is
+darkest and the groove lightest. The browser test therefore also compares, on every pixel
+row inside the channel border, the middle of each fill with the groove 3px past its end,
+for every report fill between 3 % and 90 % at 390px. Lowest rendered ratios: neutral
+3.37:1 (player and seat rows), Mana black 3.33:1, the other Mana colours 5.72:1 (C) to
+10.63:1 (W), deck blends 6.61:1.
 
 ## Coexistence and fixture
 

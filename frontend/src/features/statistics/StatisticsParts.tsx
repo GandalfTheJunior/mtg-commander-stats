@@ -1,8 +1,10 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Alert, Box, Button, Card, Skeleton, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Skeleton, Stack, Typography } from '@mui/material'
 import type { DeckStatistics, PlayerCount, SeatStatistics } from './api'
 import { RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
+import { BronzePlate } from './BronzePlate'
+import { engraved } from './bronzeSx'
 import { useRateMotion } from './statisticsMotion'
 import { countsText, type StatisticsLoad } from './statisticsData'
 
@@ -38,15 +40,19 @@ export function SkeletonLines({ rows = 3 }: { rows?: number }) {
     </Box>)}
   </Stack>
 }
-/** Report-shaped placeholders: cards for player/deck rows, a section, or six compact color rows. */
+/** Report-shaped bronze placeholders (#446): plates for player/deck rows or a section, or one plate with compact color rows. */
 export function SkeletonCards({ count, rows = 1, compact = false }: { count: number; rows?: number; compact?: boolean }) {
-  return <Stack aria-hidden="true" sx={{ gap: compact ? 1 : 2 }}>
-    {Array.from({ length: count }, (_, index) => <Card key={index} sx={{ p: compact ? 1.5 : 2 }}><SkeletonLines rows={rows} /></Card>)}
+  const indices = Array.from({ length: count }, (_, index) => index)
+  if (compact) return <BronzePlate seed="skeleton-list" aria-hidden="true">
+    {indices.map(index => <Box key={index} sx={{ px: 1.5, py: 1.25, ...(index > 0 && engraved.top) }}><SkeletonLines rows={rows} /></Box>)}
+  </BronzePlate>
+  return <Stack aria-hidden="true" sx={{ gap: 2 }}>
+    {indices.map(index => <BronzePlate key={index} seed={`skeleton-${index}`} p={2}><SkeletonLines rows={rows} /></BronzePlate>)}
   </Stack>
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
-  return <Card sx={{ p: 2 }}><Typography>{children}</Typography></Card>
+  return <BronzePlate seed="empty" p={2}><Typography>{children}</Typography></BronzePlate>
 }
 
 const playerCounts: (PlayerCount | undefined)[] = [undefined, 2, 3, 4, 5, 6]
@@ -84,7 +90,7 @@ export function PlayerCountControl({ value, onChange }: { value?: PlayerCount; o
 export function IdentityDisclosure({ id, open, onToggle, label, lines }: {
   id: string; open: boolean; onToggle: () => void; label: string; lines: [string, string][]
 }) {
-  return <Box sx={{ mt: 1, pt: 0.5, borderTop: '1px solid', borderColor: 'divider' }}>
+  return <Box sx={{ mt: 1, pt: 0.5, ...engraved.top }}>
     <Button color="secondary" aria-expanded={open} aria-controls={id} aria-label={`Kennung ${open ? 'verbergen' : 'anzeigen'}: ${label}`} onClick={onToggle}
       sx={{ px: 0.5, width: '100%', justifyContent: 'space-between', fontWeight: 400, color: 'text.secondary' }}>
       Kennung {open ? 'verbergen' : 'anzeigen'}<Box component="span" aria-hidden="true">{open ? '▴' : '▾'}</Box>

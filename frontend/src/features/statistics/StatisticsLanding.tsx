@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Box, Button, Card, CardActionArea, Chip, Divider, Stack, Typography } from '@mui/material'
+import { Box, Button, CardActionArea, Chip, Divider, Stack, Typography } from '@mui/material'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import type { GroupStatistics } from './api'
 import { publicName } from '../games/gamePresentation'
@@ -9,6 +9,8 @@ import { deckIdentity, distinctSuffix, ownerLabel, playerLabel, sealInitial, sec
 import { originState, statisticsUrl, useStatisticsMemory, type StatisticsReport } from './statisticsState'
 import { CommanderTitle, LoadFeedback, SeatRow, SkeletonLines } from './StatisticsParts'
 import { DeckSeals, RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
+import { BronzePlate } from './BronzePlate'
+import { bronzePress, engraved } from './bronzeSx'
 import { deckIdentity as colorIdentity } from './statisticsColors'
 
 type Teaser = { report: StatisticsReport; category: string; title: string; empty: string; content: (data: GroupStatistics) => ReactNode }
@@ -51,19 +53,19 @@ export default function StatisticsLanding({ groupId, onAccessError }: { groupId:
 
 function TeaserCard({ teaser, to, onOpen, children }: { teaser: Teaser; to: string; onOpen: () => void; children: ReactNode }) {
   const titleId = useId()
-  return <Card component="li" sx={{ minWidth: 0, display: 'flex' }}>
-    <CardActionArea component={Link} to={to} state={originState({ kind: 'landing' })} onClick={onOpen} aria-labelledby={titleId}
-      sx={{ p: 2, display: 'block', textAlign: 'left', color: 'text.primary', textDecoration: 'none', alignSelf: 'stretch',
+  return <BronzePlate component="li" seed={teaser.report}>
+    <CardActionArea component={Link} to={to} state={originState({ kind: 'landing' })} onClick={onOpen} aria-labelledby={titleId} disableRipple
+      sx={{ ...bronzePress, flex: 1, p: 2, display: 'block', textAlign: 'left', color: 'text.primary', textDecoration: 'none',
         '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }}>
       <Typography variant="overline" sx={{ color: 'text.secondary', lineHeight: 1.5 }}>{teaser.category}</Typography>
       <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Typography component="h4" variant="h6" id={titleId} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{teaser.title}</Typography>
         <Box component="span" aria-hidden="true" sx={{ fontSize: '1.25rem' }}>›</Box>
       </Stack>
-      <Divider sx={{ my: 1.5 }} />
+      <Divider sx={{ my: 1.5, ...engraved.rule }} />
       {children}
     </CardActionArea>
-  </Card>
+  </BronzePlate>
 }
 
 const rowList = { listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 } as const
@@ -99,7 +101,7 @@ function DeckRows({ data }: { data: GroupStatistics }) {
       return <Box component="li" key={deck.deckId} sx={{ minWidth: 0 }}>
         <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <CommanderTitle deck={deck} />
-          {deck.archived && <Chip size="small" label="Archiviert" variant="outlined" sx={{ flexShrink: 0, color: 'text.secondary' }} />}
+          {deck.archived && <Chip size="small" label="Archiviert" variant="outlined" sx={{ flexShrink: 0, color: 'text.secondary', borderColor: 'text.secondary' }} />}
         </Stack>
         <Box sx={{ my: 0.5 }}><DeckSeals identity={colorIdentity(deck)} size={22} /></Box>
         <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>
