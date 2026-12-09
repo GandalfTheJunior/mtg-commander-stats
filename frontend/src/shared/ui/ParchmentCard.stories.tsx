@@ -8,7 +8,7 @@ import { ParchmentCard } from './ParchmentCard'
 import { BARREL_INSET, parchmentPress } from './parchmentSx'
 
 /**
- * Parchment sheet (#382, #415). The playgroup cards on the dashboard and the playgroups page carry the
+ * Parchment sheet (#382, #415). The playgroup cards on the playgroups page carry the
  * rolled edge; the compact game and deck cards do not. Hover, press and focus use dark-ink feedback.
  */
 type Props = { name: string; suffix?: string; barrel: boolean; onOpen: () => void }

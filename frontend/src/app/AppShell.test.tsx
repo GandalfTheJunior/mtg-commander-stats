@@ -5,7 +5,7 @@ import { AppShell } from './AppShell'
 import { AppThemeProvider } from '../theme/AppThemeProvider'
 
 test('the felt header and navigation keep the wordmark, account menu and current page accessible (#406)', () => {
-  render(<AppThemeProvider><MemoryRouter initialEntries={['/dashboard']}>
+  render(<AppThemeProvider><MemoryRouter initialEntries={['/playgroups']}>
     <AppShell user={{ id: 'u1', username: 'gandalf' }} notice={null} onLogout={() => {}}>Inhalt</AppShell>
   </MemoryRouter></AppThemeProvider>)
   const header = screen.getByRole('banner')
@@ -16,6 +16,8 @@ test('the felt header and navigation keep the wordmark, account menu and current
   expect(within(header).queryByRole('navigation')).toBeNull()
   const navigation = screen.getByRole('navigation', { name: 'Main navigation' })
   expect(navigation).toHaveAttribute('data-felt-navigation')
-  expect(within(navigation).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+  // #433: Playgroups and Decks are the only destinations.
+  expect(within(navigation).getAllByRole('link').map(link => link.textContent)).toEqual(['Playgroups', 'Decks'])
+  expect(within(navigation).getByRole('link', { name: 'Playgroups' })).toHaveAttribute('aria-current', 'page')
   expect(within(navigation).getByRole('link', { name: 'Decks' })).not.toHaveAttribute('aria-current')
 })

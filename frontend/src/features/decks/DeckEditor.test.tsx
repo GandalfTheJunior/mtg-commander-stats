@@ -101,7 +101,7 @@ test.each(['/decks'] as const)('save/cancel/discard use trusted calling overview
 })
 test.each(['/decks/new', `/decks/${deck.id}/edit`])('direct authenticated route %s waits for identity and verifies an existing target; untrusted origin falls back', async path => {
   const api = deckApi(), checking = deferred(); api.next('/api/me', () => checking.promise)
-  showDeckApp(path, { editorToken: 'forged', from: '/dashboard' })
+  showDeckApp(path, { editorToken: 'forged', from: '/playgroups' })
   expect(screen.queryByRole('textbox', { name: /Deckname/ })).not.toBeInTheDocument()
   expect(api.fetchMock).toHaveBeenCalledTimes(1)
   await act(async () => checking.resolve(response(owner)))
@@ -141,7 +141,7 @@ test('a no-op draft is clean, dirty exits stay with intact input/focus, and befo
   await changeDeck('Changed'); expect(warning()).toBe(true)
   await changeDeck(deck.name); expect(warning()).toBe(false)
   await changeDeck('Changed'); field().focus()
-  await goTo('Dashboard'); await stay()
+  await goTo('Playgroups'); await stay()
   expect(field()).toHaveValue('Changed')
   await waitFor(() => expect(field()).toHaveFocus())
   await goTo('Playgroups'); await discard()
@@ -149,7 +149,7 @@ test('a no-op draft is clean, dirty exits stay with intact input/focus, and befo
   expect(warning()).toBe(false)
 })
 test('actual BrowserRouter Back/Forward preserves dirty editor, stay restores URL, discard replays intended traversal', async () => {
-  deckApi(); showDeckApp('/dashboard'); await goTo('Decks'); await editDeck(); await changeDeck('Draft')
+  deckApi(); showDeckApp('/playgroups'); await goTo('Decks'); await editDeck(); await changeDeck('Draft')
   const editorPath = window.location.pathname
   await act(async () => window.history.back())
   await screen.findByRole('dialog')
@@ -231,7 +231,7 @@ test('native links leaving the editor prompt, same-page skip links do not, logou
   deckApi(); showDeckApp('/decks/new'); await screen.findByRole('textbox', { name: /Deckname/ })
   await changeDeck('Native link draft', 'Karn')
   const link = document.createElement('a')
-  link.href = '/dashboard'; link.textContent = 'Native exit'; document.body.append(link)
+  link.href = '/playgroups'; link.textContent = 'Native exit'; document.body.append(link)
   fireEvent.click(link); await stay()
   expect(field()).toHaveValue('Native link draft')
   fireEvent.click(screen.getByRole('link', { name: 'Skip to content' }))

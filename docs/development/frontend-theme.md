@@ -246,9 +246,9 @@ formula over every pixel of the decoded texture with the glaze applied
 
 ## Stone wall backdrop
 
-`palette.stone` holds the stone wall behind the Dashboard, the Playgroups list
+`palette.stone` holds the stone wall behind the Playgroups list
 and every tab of a playgroup's page only (#421, see the
-[visual design guidelines](../product/visual-design-guidelines.md#approved-stone-wall-backdrop-on-the-dashboard-playgroups-and-group-pages)).
+[visual design guidelines](../product/visual-design-guidelines.md#approved-stone-wall-backdrop-on-the-playgroups-and-group-pages)).
 `tones` colour the stone faces in turn; `joint` fills the mortar (and is the
 document colour until the wall is painted) and `jointLine` outlines it; `sheen`
 and `shade` light each face from the upper left; `facet` and `crack` draw the
@@ -269,7 +269,7 @@ seam. The firelight's edge and shadow opacities are fixed at their resting value
 over the tile as an SVG data URL (about 140 KB, generated once per theme),
 `max(100vw, 760px)` wide, centred and repeated downwards, so the wall scrolls with
 the page and fills Safari's bar and overscroll areas like the wood. It marks the
-page with `data-page-backdrop` and `data-stone-backdrop`. `Dashboard`,
+page with `data-page-backdrop` and `data-stone-backdrop`.
 `GroupManager` and `GroupPage` (all tabs) mount it. Do not reuse `stone` on other pages
 without a PO decision.
 

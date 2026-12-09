@@ -13,7 +13,7 @@ for (const username of ['Demo', 'Catherine']) {
       if (path === '/api/me') return route.fulfill({ json: { id: id(1), username } })
       return route.fulfill({ json: [] })
     })
-    await page.goto('/dashboard')
+    await page.goto('/playgroups')
     const header = page.getByRole('banner')
     const wordmark = header.getByRole('heading', { level: 1, name: 'MTG Commander Stats' })
     const account = header.getByRole('button', { name: username })

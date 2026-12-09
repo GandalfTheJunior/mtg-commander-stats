@@ -5,7 +5,7 @@ import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { BARREL_INSET, parchmentPress } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
 import { createGroup, listGroups, type GroupSummary } from './api'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { groupSuffixes } from './groupSuffixes'
 import { Alert, Box, Button, CardActionArea, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, TextField, Typography } from '@mui/material'
 
@@ -34,32 +34,20 @@ const cardAction = {
 // App keys this component by session lifetime. Retire reads and writes on unmount.
 export default function GroupManager({ onUnauthorized }: { onUnauthorized: () => void }) {
   const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
   const [groups, setGroups] = useState<GroupSummary[]>([])
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading')
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
   const [groupName, setGroupName] = useState('')
-  const [dialogOpen, setDialogOpen] = useState(() => params.get('create') === '1')
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [nameError, setNameError] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const request = useRef<AbortController | null>(null)
   const active = useRef(false)
   const pending = useRef(false)
   const nameInput = useRef<HTMLInputElement>(null)
-  const createButton = useRef<HTMLButtonElement>(null)
-  const [entryFromDashboard, setEntryFromDashboard] = useState(() => params.get('create') === '1')
   const suffixes = groupSuffixes(groups)
-
-  // Consume the contextual creation entry so reload does not reopen the dialog.
-  useEffect(() => {
-    if (params.get('create') === '1') {
-      const next = new URLSearchParams(params)
-      next.delete('create')
-      setParams(next, { replace: true })
-    }
-  }, [params, setParams])
 
   useEffect(() => {
     active.current = true
@@ -140,8 +128,7 @@ export default function GroupManager({ onUnauthorized }: { onUnauthorized: () =>
       {/* The page heading and its create action share one parchment sheet (#437). */}
       <ParchmentSheet><Stack direction="row" sx={{ gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>
         <Typography component="h2" variant="h5" id="groups-heading" sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 600 }}>Meine Playgroups</Typography>
-        <IconButton ref={createButton} aria-label="Playgroup erstellen" color="secondary" onClick={() => {
-          setEntryFromDashboard(false)
+        <IconButton aria-label="Playgroup erstellen" color="secondary" onClick={() => {
           setGroupName(''); setNameError(false); setCreateError(null); setDialogOpen(true)
         }} sx={{ minWidth: 44, minHeight: 44, flexShrink: 0, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,
           '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
@@ -170,18 +157,17 @@ export default function GroupManager({ onUnauthorized }: { onUnauthorized: () =>
               </CardActionArea>
               {/* The grain covers the sheet's 1px border, so 15px inside it keep the approved 16px to the visible edge. */}
               <Box sx={{ display: 'flex', justifyContent: 'flex-end', pr: '15px', pl: BARREL_INSET, pb: 2 }}>
-                <Button component={Link} to={`/playgroups/${encodeURIComponent(group.id)}/games/new`} variant="outlined"
+                <Button component={Link} to={`/playgroups/${encodeURIComponent(group.id)}/games/new`} variant="contained"
                   aria-label={`Spiel erfassen: ${group.name}, ${group.id}`}>Spiel erfassen</Button>
               </Box>
             </ParchmentCard>
           ))}
         </Stack>
       )}
-      <Dialog open={dialogOpen} onClose={closeDialog} disableRestoreFocus={entryFromDashboard}
+      <Dialog open={dialogOpen} onClose={closeDialog}
         aria-labelledby="create-group-heading" fullWidth maxWidth="xs"
         slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)' } }, transition: {
           onEntered: () => nameInput.current?.focus(),
-          onExited: () => { if (entryFromDashboard) createButton.current?.focus() },
         } }}>
         <Box component="form" noValidate onSubmit={submit} aria-labelledby="create-group-heading" aria-busy={busy}>
           <DialogTitle id="create-group-heading" sx={{ p: { xs: 2, sm: 3 }, fontWeight: 600 }}>Playgroup erstellen</DialogTitle>

@@ -138,7 +138,7 @@ UI work is separate (#196, #198, #199, #201).
   ManaBox API, import, sync, hosted decklist or DeckVersion. See [Deck API](decks-api.md)
   for snapshot fields, strict write contracts and disposable local data migration.
   Owners edit links in the existing deck editor and open them from Meine Decks;
-  Dashboard intentionally has no ManaBox action. Authorized game details show
+  The Playgroups list intentionally has no ManaBox action. Authorized game details show
   each available participant link as a separate external action in a new tab.
 - Browser deletion and archival each require their own confirmation. Canceling
   does not change the deck; the UI updates only after the server acknowledges

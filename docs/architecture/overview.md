@@ -403,7 +403,7 @@ Backend authorization remains authoritative. Identity changes and session
 expiration unmount protected content. Browser logout advances the session
 version and unmounts protected views before CSRF preparation and DELETE;
 only `204` confirms logout. Other statuses or network failures recheck
-`/api/me`. A valid identity remounts Dashboard and fresh destination views;
+`/api/me`. A valid identity remounts the Playgroups landing and fresh destination views;
 an absent identity exposes signed-out controls, while an unavailable check
 keeps protected content hidden until explicit recovery. Session epochs fence
 old callbacks during recovery. The shell uses React Router Declarative Mode;

@@ -260,7 +260,7 @@ The dedicated browser details view renders one safe external ManaBox action for
 each participant whose fresh response includes a valid link. Omission is normal:
 the frontend neither infers membership permission nor recovers previously seen
 links. Historical presentation remains intact. History cards, game editing and
-selection, Dashboard and statistics expose no ManaBox actions.
+selection, the Playgroups list and statistics expose no ManaBox actions.
 
 ## Paginated history
 

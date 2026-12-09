@@ -4,7 +4,7 @@ import { DevPhoneQr } from './DevPhoneQr'
 import { qrGeometry } from '../features/groups/invitationLink'
 
 test('shows the given URL as a QR code on request and closes again', async () => {
-  const url = 'https://example-5173.app.github.dev/dashboard'
+  const url = 'https://example-5173.app.github.dev/playgroups'
   render(<DevPhoneQr url={url} />)
   expect(screen.queryByRole('dialog')).toBeNull()
 

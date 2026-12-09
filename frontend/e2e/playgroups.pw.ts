@@ -60,6 +60,14 @@ for (const width of [320, 390, 1280]) {
       expect(cardBox.x + cardBox.width - match.x - match.width).toBeCloseTo(16, 0)
       previousBottom = cardBox.y + cardBox.height
     }
+    // #415/#433: the contained "Spiel erfassen" button on parchment visibly reacts to hover.
+    const record = cards.first().getByRole('link')
+    const fill = () => record.evaluate(element => getComputedStyle(element).backgroundColor)
+    const idleFill = await fill()
+    expect(idleFill).not.toBe('rgba(0, 0, 0, 0)')
+    await record.hover()
+    await expect.poll(fill).not.toBe(idleFill)
+    await page.mouse.move(0, 0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.screenshot({ path: info.outputPath(`wireframe-collection-${width}.png`) })
     await plus.click()
@@ -213,4 +221,16 @@ test('loading does not display the successful empty message', async ({ page }, i
   await page.screenshot({ path: info.outputPath('loading.png') })
   finish()
   await expect(page.getByText(empty, { exact: true })).toBeVisible()
+})
+
+test('the former Dashboard URL replaces itself with the Playgroups list (#433)', async ({ page }) => {
+  await setup(page, wireframeGroups)
+  await page.goto('/decks')
+  await expect(page.getByRole('heading', { name: 'Meine Decks' })).toBeVisible()
+  await page.goto('/dashboard')
+  await expect(page).toHaveURL('/playgroups')
+  await expect(page.getByRole('region', { name: 'Meine Playgroups', exact: true }).getByRole('listitem')).toHaveCount(6)
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Playgroups', 'Decks'])
+  await page.goBack()
+  await expect(page).toHaveURL('/decks')
 })

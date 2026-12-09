@@ -460,7 +460,7 @@ test.each([1, 4])('LAN HTTP logout and login as %s retire a game draft and its h
   await screen.findByText('Du wurdest abgemeldet.')
   api.server.loginUser = { id: uid(actor), username: 'Replacement' }
   await login()
-  await screen.findByRole('heading', { name: 'Dashboard' })
+  await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
   act(() => window.history.back())
   await waitFor(() => expect(window.location.pathname).not.toBe(`${detailUrl}/edit`))
   expect(screen.queryByRole('form', { name: 'Spiel bearbeiten' })).not.toBeInTheDocument()
