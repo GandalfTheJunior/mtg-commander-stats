@@ -400,6 +400,8 @@ test.each([200, 401])('a default-entry response (%s) retired by logout cannot na
   api.next('/api/groups', () => pending.promise)
   show('/')
   await screen.findByText('Playgroups werden geladen…')
+  // Loading renders before the request effect; retire an actual in-flight read.
+  await waitFor(() => expect(api.fetchMock.mock.calls.some(([url]) => url === '/api/groups')).toBe(true))
   const signal = api.fetchMock.mock.calls.find(([url]) => url === '/api/groups')![1]!.signal!
   clickAccountLogout()
   await screen.findByText('Du wurdest abgemeldet.')
