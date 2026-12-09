@@ -56,3 +56,51 @@ export async function midWordBreaks(target: Page | Locator, { allowOverlong = tr
 export async function expectNoMidWordBreaks(target: Page | Locator) {
   expect(await midWordBreaks(target)).toEqual([])
 }
+
+export interface ClippedText { text: string, overflow: number }
+
+/**
+ * Lists visible text that extends past the box of its nearest clipping ancestor (overflow other
+ * than `visible`) or past the viewport, e.g. an unbroken long name that widened its grid track
+ * instead of wrapping inside the card (#449). Intentional scroll containers and visually hidden
+ * text (1px clip boxes) are ignored.
+ */
+export async function clippedText(target: Page | Locator): Promise<ClippedText[]> {
+  const root = 'locator' in target && typeof (target as Page).goto === 'function'
+    ? (target as Page).locator('body') : target as Locator
+  return root.evaluate(element => {
+    const found: { text: string, overflow: number }[] = []
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement
+      if (!parent || !node.textContent!.trim() || !parent.getClientRects().length) continue
+      if (getComputedStyle(parent).visibility !== 'visible') continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const text = range.getBoundingClientRect()
+      if (!text.width) continue
+      let left = 0
+      let right = document.documentElement.clientWidth
+      let hidden = false
+      for (let box = parent as Element | null; box; box = box.parentElement) {
+        const style = getComputedStyle(box)
+        if (style.overflowX === 'visible') continue
+        if (style.overflowX === 'auto' || style.overflowX === 'scroll') { hidden = true; break } // Scrolls on purpose.
+        const rect = box.getBoundingClientRect()
+        if (rect.width <= 1 || rect.height <= 1) { hidden = true; break } // Visually hidden text.
+        left = Math.max(left, rect.left)
+        right = Math.min(right, rect.right)
+        break
+      }
+      if (hidden) continue
+      const overflow = Math.max(left - text.left, text.right - right)
+      if (overflow > 1) found.push({ text: node.textContent!.trim().slice(0, 80), overflow: Math.round(overflow) })
+    }
+    return found
+  })
+}
+
+/** Fails when visible text is clipped by its container or the viewport instead of wrapping (#449). */
+export async function expectNoClippedText(target: Page | Locator) {
+  expect(await clippedText(target)).toEqual([])
+}
