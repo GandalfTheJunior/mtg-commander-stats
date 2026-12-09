@@ -233,7 +233,10 @@ The findings and proposed model were presented before implementation. The PO the
 explicitly approved implementation in Codex chat, following the gate in
 [the PR handoff](https://github.com/GandalfTheJunior/mtg-commander-stats/pull/136#issuecomment-6440134337).
 `firelightModel.ts` implements that approved model; injected random input permits
-repeatable tests. It reuses existing opacity variables with no new rendering
+repeatable tests. Since #451 the model lives in production source
+(`frontend/src/shared/ui/firelightModel.ts`), where it also lights the stone wall
+(see the [theme guidance](frontend-theme.md#firelight-on-the-stone-wall)); the
+Playground's `Firelight` imports it from there unchanged. It reuses existing opacity variables with no new rendering
 layers, dependencies or changes to fireflies or card interactions.
 
 ## Reference-model verification (2026-10-27)

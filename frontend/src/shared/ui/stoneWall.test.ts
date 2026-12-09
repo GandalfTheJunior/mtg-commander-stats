@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { appTheme } from '../../theme/theme'
-import { raisedStoneCount, STONE_TILE_HEIGHT, STONE_TILE_WIDTH, stoneBlockCount, stoneWallImage, stoneWallTile } from './stoneWall'
+import { RESTING_FIRE, raisedStoneCount, STONE_TILE_HEIGHT, STONE_TILE_WIDTH, stoneBlockCount, stoneWallImage, stoneWallTile } from './stoneWall'
 
 const stone = appTheme.palette.stone
 const parse = (markup: string) => new DOMParser().parseFromString(markup, 'image/svg+xml')
@@ -51,4 +51,18 @@ test('the CSS image is a percent-encoded SVG data URL that fits in a double-quot
   const body = image.slice('url("data:image/svg+xml,'.length, -2)
   expect(body).not.toMatch(/[#<>"]/)
   expect(decodeURIComponent(body)).toBe(stoneWallTile(stone))
+})
+
+test('the firelight energy changes only the edge highlights and cast edge shadows (#451)', () => {
+  const rest = stoneWallTile(stone), dim = stoneWallTile(stone, .0256), bright = stoneWallTile(stone, .1936)
+  expect(stoneWallTile(stone, RESTING_FIRE)).toBe(rest)
+  const style = (markup: string) => /<style>(.*)<\/style>/.exec(markup)![1]
+  const rules = (markup: string) => Object.fromEntries(style(markup).split('}').filter(Boolean).map(rule => rule.split('{')))
+  const [d, b] = [rules(dim), rules(bright)]
+  const changed = Object.keys(d).filter(selector => d[selector] !== b[selector])
+  expect(changed.sort()).toEqual(['.ef', '.er', '.lf', '.lr'])
+  // The masonry itself is identical.
+  expect(dim.replace(style(dim), '')).toBe(bright.replace(style(bright), ''))
+  const opacity = (rule: string) => Number(/(?:stroke-)?opacity:([\d.]+)/.exec(rule)![1])
+  for (const selector of changed) expect(opacity(b[selector])).toBeGreaterThan(opacity(d[selector]))
 })

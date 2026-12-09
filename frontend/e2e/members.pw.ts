@@ -34,7 +34,9 @@ async function mockApi(page: Page, viewer: Member, members: Member[], pending: t
 }
 async function shot(page: Page, info: TestInfo, name: string) {
   // Overlays are captured in the viewport after their transitions, so the fixed bottom bar stays in place.
-  await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined))))
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    // The stone wall's firelight (#451) never ends; only transitions are awaited.
+    .filter(animation => animation.id !== 'stone-firelight').map(animation => animation.finished.catch(() => undefined))))
   const fullPage = await page.getByRole('dialog').or(page.getByRole('menu')).count() === 0
   await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage })
   if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/${name}.png`, fullPage })

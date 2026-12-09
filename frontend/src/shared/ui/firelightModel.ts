@@ -1,4 +1,10 @@
-import { smooth } from './flight'
+/**
+ * Firelight signal of the Lounge experiment (#156, #162; approved model of PR #136), used in
+ * production by the stone wall's firelight (#451) and still by the Playground's `Firelight`.
+ */
+
+// Smoothstep: eases both ends, so channels and flares never step on or off.
+const smooth = (t: number) => { const p = Math.max(0, Math.min(1, t)); return p * p * (3 - 2 * p) }
 
 export type FireSignal = { slow: number; flutter: number; flare: number }
 
@@ -61,4 +67,47 @@ export function reflectedLevels(signal: FireSignal, strong: boolean) {
   return strong
     ? { a: .34 + .125 * Math.tanh(shared / .12), b: .28 + .09 * Math.tanh(diffuse / .13) }
     : { a: .4 + .09 * Math.tanh(shared / .12), b: .3 + .065 * Math.tanh(diffuse / .13) }
+}
+
+/** Strength of the flames' fast shimmer, in signal units. */
+const SHIMMER = .02
+
+/**
+ * The flames' fast shimmer on the stone wall (#451): two independent channels that drift to a
+ * new random level every 60–180ms, smoothly interpolated, so the two glows flicker slightly
+ * against each other on top of the slower firelight signal. Same contract as the model: call
+ * with increasing visible-page elapsed milliseconds; random injection makes tests exact.
+ */
+export function createShimmer(rng: () => number = Math.random) {
+  const channels = [0, 1].map(() => ({ from: 0, to: 0, start: 0, duration: 0 }))
+  return {
+    sample(time: number): readonly [number, number] {
+      const [first, second] = channels.map(channel => {
+        if (time - channel.start >= channel.duration) {
+          channel.from = channel.to
+          channel.to = (rng() * 2 - 1) * SHIMMER
+          channel.start = time; channel.duration = 60 + rng() * 120
+        }
+        return channel.from + (channel.to - channel.from) * smooth((time - channel.start) / channel.duration)
+      })
+      return [first, second]
+    },
+  }
+}
+
+/** The quiet ("Dezent") card light spans .16–.44; its square drives the stone edges. */
+export const STONE_FIRE_RANGE = { low: .16 * .16, high: .44 * .44 } as const
+
+/**
+ * The quiet firelight on the stone wall (#451): `edge` blends the dim (0) into the bright (1)
+ * drawing of the edge highlights and cast edge shadows, `a` and `b` are the opacities of the two
+ * warm glows. The first shimmer channel moves the edges and the first glow, the second one the
+ * other glow. A zero signal without shimmer gives the resting light of the experiment.
+ */
+export function stoneWallLight(signal: FireSignal, shimmer: readonly [number, number] = [0, 0]) {
+  const near = { ...signal, flutter: signal.flutter + shimmer[0] }
+  const card = cardLightLevel(near, false)
+  const { low, high } = STONE_FIRE_RANGE
+  const edge = Math.min(1, Math.max(0, (card * card - low) / (high - low)))
+  return { edge, a: reflectedLevels(near, false).a, b: reflectedLevels({ ...signal, flutter: signal.flutter + shimmer[1] }, false).b }
 }

@@ -63,7 +63,9 @@ async function mockApi(page: Page, decks: Record<string, DeckReply>, members = r
   })
 }
 async function shot(page: Page, info: TestInfo, name: string) {
-  await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined))))
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    // The stone wall's firelight (#451) never ends; only transitions are awaited.
+    .filter(animation => animation.id !== 'stone-firelight').map(animation => animation.finished.catch(() => undefined))))
   // Wait only for artwork inside the viewport. Lazy images below a scroll region never load, and WebKit's decode()
   // on such an image never settles; load/error events with a bound keep the capture deterministic in both engines.
   await page.evaluate(() => Promise.all([...document.images].filter(image => {

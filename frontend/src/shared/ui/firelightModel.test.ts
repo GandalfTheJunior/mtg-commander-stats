@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cardLightLevel, createFirelightModel, flareEnvelope, reflectedLevels } from './firelightModel'
+import { cardLightLevel, createFirelightModel, createShimmer, flareEnvelope, reflectedLevels, stoneWallLight } from './firelightModel'
 
 test('card illumination shares flare direction with the room, has distinct modes and peak headroom', () => {
   const model = createFirelightModel(seeded(156))
@@ -66,4 +66,47 @@ test('base glow persists and both modes retain headroom and bounded frame change
 test('slow baseline can remain on the same side instead of alternating compulsory highs/lows', () => {
   const model = createFirelightModel(() => .8)
   for (let t = 0; t <= 40000; t += 33) expect(model.sample(t).slow).toBeGreaterThanOrEqual(0)
+})
+
+test('the stone wall rests at the experiment\'s resting light without fire (#451)', () => {
+  const rest = stoneWallLight({ slow: 0, flutter: 0, flare: 0 })
+  // Edge energy .3² = .09 between the dim .16² and the bright .44² drawing.
+  expect(rest.edge).toBeCloseTo((.09 - .0256) / (.1936 - .0256), 6)
+  expect(rest).toMatchObject({ a: .4, b: .3 })
+})
+
+test('the wall light flickers within bounds that keep the measured contrast (#451)', () => {
+  const model = createFirelightModel(seeded(451)), shimmer = createShimmer(seeded(9))
+  const edges: number[] = [], glows: number[] = [], embers: number[] = []
+  for (let t = 0; t < 120000; t += 1000 / 30) {
+    const { edge, a, b } = stoneWallLight(model.sample(t), shimmer.sample(t))
+    edges.push(edge); glows.push(a); embers.push(b)
+  }
+  expect(Math.min(...edges)).toBeGreaterThanOrEqual(0)
+  expect(Math.max(...edges)).toBeLessThanOrEqual(1)
+  // Flares brighten the edges markedly; the glows stay below the peak used for the contrast table.
+  expect(Math.max(...edges) - Math.min(...edges)).toBeGreaterThan(.4)
+  expect(Math.max(...glows)).toBeLessThanOrEqual(.49)
+  expect(Math.max(...embers)).toBeLessThanOrEqual(.365)
+  expect(Math.min(...glows)).toBeGreaterThan(.31)
+})
+
+test('the shimmer is fast, bounded, smooth and independent per glow (#451)', () => {
+  const a = createShimmer(seeded(3)), b = createShimmer(seeded(3))
+  let previous = a.sample(0), direction = 0, reversals = 0, apart = 0
+  b.sample(0)
+  for (let t = 1000 / 30; t < 20000; t += 1000 / 30) {
+    const sample = a.sample(t)
+    expect(sample).toEqual(b.sample(t))
+    for (const channel of sample) expect(Math.abs(channel)).toBeLessThanOrEqual(.02)
+    expect(Math.abs(sample[0] - previous[0])).toBeLessThan(.02)
+    const now = Math.sign(sample[0] - previous[0])
+    if (now && direction && now !== direction) reversals++
+    if (now) direction = now
+    if (Math.abs(sample[0] - sample[1]) > .005) apart++
+    previous = sample
+  }
+  // A new level every 60–180ms (about 160 in 20s), many of them turning back: a shimmer, not a drift.
+  expect(reversals).toBeGreaterThan(50)
+  expect(apart).toBeGreaterThan(200)
 })

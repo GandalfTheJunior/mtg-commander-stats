@@ -167,12 +167,13 @@ const wood: Wood = {
 /**
  * Stone wall behind the playgroups list and every tab of a group's page
  * (#421), approved for those screens only. Adopted from the Lounge experiment (#158)
- * without its firelight or scene gradient.
+ * without its scene gradient, lit by its firelight (#451).
  * `tones` colour the stone faces in turn; `joint` fills the mortar between them (and shows
  * until the wall is drawn), `jointLine` outlines it. `sheen`/`shade` light each face from the
  * upper left, `facet`/`crack` draw chipped planes, `rim` and `edgeLight` the warm resting
  * light on the edges, `shadow`/`edgeShadow` the shadows cast to the upper left. `glaze`
- * (with alpha) darkens the whole wall evenly.
+ * (with alpha) darkens the whole wall evenly. `fireGlow` and `emberGlow` colour the two warm
+ * glows of the off-screen fireplace (#451), whose flicker also drives the edge light.
  */
 export type Stone = {
   tones: readonly string[]
@@ -187,6 +188,8 @@ export type Stone = {
   shadow: string
   edgeShadow: string
   glaze: string
+  fireGlow: string
+  emberGlow: string
 }
 
 const stone: Stone = {
@@ -201,7 +204,9 @@ const stone: Stone = {
   edgeLight: '#F3C080',
   shadow: '#171B21',
   edgeShadow: '#151A21',
-  glaze: '#19171B70',
+  glaze: '#19171BB3',
+  fireGlow: '#FFAE473D',
+  emberGlow: '#F47B3430',
 }
 
 /**
