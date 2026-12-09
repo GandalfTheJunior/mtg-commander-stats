@@ -3,7 +3,7 @@ import { selectTab } from '../../test/groupEntry'
 import { openExistingDeck, openDeckAction } from '../../test/editorEntry'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import App from '../../app/App'
 import { renderApp, goTo } from '../../test/renderApp'
 
@@ -42,8 +42,8 @@ function setup() {
 async function open(name = group.name, waitForTab = true) {
   // The initial render already targets Playgroups; don't navigate there again
   // while its session bootstrap is completing.
-  if (screen.queryByText('Sitzung wird geprüft …')) await screen.findByRole('heading', { name: 'Playgroups' })
-  if (!screen.queryByRole('heading', { name: 'Playgroups' })) await goTo('Playgroups')
+  if (screen.queryByText('Sitzung wird geprüft …')) await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+  if (!screen.queryByRole('heading', { name: 'Meine Playgroups', level: 2 })) await goTo('Playgroups')
   fireEvent.click(await screen.findByRole('button', { name }))
   if (waitForTab) fireEvent.click(await screen.findByRole('tab', { name: 'Games' }))
 }
@@ -59,6 +59,19 @@ async function create() {
   await screen.findByRole('article')
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+// The first full-App render and the first deck editor of a file cost about 0.6 s once (module and style
+// initialization), on top of the slowest flow below; under burn-in load that pushed whichever test ran
+// first past its 5 s budget (#440). Warm both up outside any test's budget, under the hook timeout.
+beforeAll(async () => {
+  setup().state.history = [recorded()]
+  const view = render(<App />)
+  await open(); await screen.findByRole('article')
+  await goTo('Decks'); await openExistingDeck()
+  view.unmount()
+  vi.unstubAllGlobals(); vi.restoreAllMocks()
+  window.history.replaceState(null, '', '/')
+})
 
 test.each([
   { lateStatus: 200, role: 'OWNER' },

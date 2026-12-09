@@ -39,7 +39,7 @@ for (const width of [320, 390, 1280]) {
   test(`approved wireframe layout in all three states at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 850 })
     await setup(page, wireframeGroups)
-    const section = page.getByRole('region', { name: 'Playgroups', exact: true })
+    const section = page.getByRole('region', { name: 'Meine Playgroups', exact: true })
     const heading = section.getByRole('heading', { name: 'Meine Playgroups' })
     const plus = section.getByRole('button', { name: 'Playgroup erstellen', exact: true })
     const headingBox = (await heading.boundingBox())!
@@ -216,7 +216,7 @@ test('loading does not display the successful empty message', async ({ page }, i
     await route.fulfill({ json: [] })
   })
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Playgroups', exact: true }).getByRole('status')).toContainText('Playgroups werden geladen…')
+  await expect(page.getByRole('region', { name: 'Meine Playgroups', exact: true }).getByRole('status')).toContainText('Playgroups werden geladen…')
   await expect(page.getByText(empty, { exact: true })).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('loading.png') })
   finish()
@@ -229,7 +229,7 @@ test('the former Dashboard URL replaces itself with the Playgroups list (#433)',
   await expect(page.getByRole('heading', { name: 'Meine Decks' })).toBeVisible()
   await page.goto('/dashboard')
   await expect(page).toHaveURL('/playgroups')
-  await expect(page.getByRole('region', { name: 'Playgroups', exact: true }).getByRole('listitem')).toHaveCount(6)
+  await expect(page.getByRole('region', { name: 'Meine Playgroups', exact: true }).getByRole('listitem')).toHaveCount(6)
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Playgroups', 'Decks'])
   await page.goBack()
   await expect(page).toHaveURL('/decks')

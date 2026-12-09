@@ -9,6 +9,7 @@ import MembersDirectory, { CloseIcon, ConfirmDialog } from './MembersDirectory'
 import { directoryMemory } from './membersModel'
 import GameManager from '../games/GameManager'
 import GroupOverview from './GroupOverview'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import StatisticsLanding from '../statistics/StatisticsLanding'
 import StatisticsChooser from '../statistics/StatisticsChooser'
 import StatisticsReportPage from '../statistics/StatisticsReportPage'
@@ -288,15 +289,30 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
   return <Stack component="section" aria-label="Group details" sx={{ gap: 2, minWidth: 0 }}>
     {/* Stone wall behind every tab of the group page (#421). */}
     <StoneBackdrop />
-    <Button component={Link} to="/playgroups" color="secondary" sx={{ alignSelf: 'flex-start' }}>Zurück zu Playgroups</Button>
+    {/* Back link, group name, tabs and (on the overview) the record action share one parchment sheet (#437).
+        Banners and alerts render directly below it so the sheet stays continuous. */}
+    <ParchmentSheet><Stack sx={{ gap: 2 }}>
+    {/* Dark ink: the accent colour falls below 4.5:1 on the yellowed top-left corner of the sheet (#437). */}
+    <Button component={Link} to="/playgroups" color="secondary" sx={{ alignSelf: 'flex-start', color: 'text.primary' }}>Zurück zu Playgroups</Button>
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
+    {details && !checkingAccess && <>
+      <Typography component="h2" variant="h4" ref={heading} tabIndex={-1} sx={{ overflowWrap: 'anywhere' }}>{details.name}</Typography>
+      <Tabs value={tab} variant="fullWidth" textColor="secondary" indicatorColor="secondary" aria-label="Playgroup-Bereiche"
+        onChange={(_event, value: GroupTab) => { void navigate(groupUrl(groupId, value)) }}
+        sx={{ '& .MuiTab-root': { minHeight: 48, minWidth: 0, px: 0.5, fontSize: { xs: '0.75rem', sm: '0.875rem' }, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
+        {tabs.map(({ value, label }) => <Tab key={value} value={value} label={label} id={`group-tab-${value}`} aria-controls={`group-panel-${value}`}
+          // Deliberately selecting Statistics always lands on its teaser page, even from a report.
+          onClick={value === 'statistics' && tab === 'statistics' && statisticsView !== 'landing' ? () => { void navigate(statisticsUrl(groupId)) } : undefined} />)}
+      </Tabs>
+      {tab === 'overview' && <Button component={Link} to={`${groupUrl(groupId, 'games')}/new`} variant="contained" sx={{ width: '100%' }}>Spiel erfassen</Button>}
+    </>}
+    </Stack></ParchmentSheet>
     {status === 'error' && <>
       <Alert severity="error">Die Gruppenberechtigung konnte nicht geprüft werden.</Alert>
       <Button color="secondary" onClick={recheck}>Gruppe erneut laden</Button>
     </>}
     {details && <>
       {!checkingAccess && <>
-      <Typography component="h2" variant="h4" ref={heading} tabIndex={-1} sx={{ overflowWrap: 'anywhere' }}>{details.name}</Typography>
       {transfer && details.role === 'ADMIN' && transfer.targetUserId.toLowerCase() === currentUser.id.toLowerCase() &&
         <TransferBanner transfer={transfer} busy={transferBusy} onInfo={() => setTransferDialog('info')}
           onDecline={() => { void respond('decline') }} onAccept={() => setTransferDialog('accept')} />}
@@ -305,13 +321,6 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
         action={<Button color="inherit" size="small" onClick={() => { void refresh() }} sx={{ minHeight: 44 }}>Erneut versuchen</Button>}>
         Der Status der Eigentümerübertragung konnte nicht geprüft werden.
       </Alert>}
-      <Tabs value={tab} variant="fullWidth" textColor="secondary" indicatorColor="secondary" aria-label="Playgroup-Bereiche"
-        onChange={(_event, value: GroupTab) => { void navigate(groupUrl(groupId, value)) }}
-        sx={{ '& .MuiTab-root': { minHeight: 48, minWidth: 0, px: 0.5, fontSize: { xs: '0.75rem', sm: '0.875rem' }, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
-        {tabs.map(({ value, label }) => <Tab key={value} value={value} label={label} id={`group-tab-${value}`} aria-controls={`group-panel-${value}`}
-          // Deliberately selecting Statistics always lands on its teaser page, even from a report.
-          onClick={value === 'statistics' && tab === 'statistics' && statisticsView !== 'landing' ? () => { void navigate(statisticsUrl(groupId)) } : undefined} />)}
-      </Tabs>
       {tab === 'overview' && <Box role="tabpanel" id="group-panel-overview" aria-labelledby="group-tab-overview">
         {joined && <Alert severity="success" role="status" onClose={() => setJoined(false)}
           slotProps={{ closeButton: { 'aria-label': 'Hinweis schließen', sx: { width: 44, height: 44 } } }}
