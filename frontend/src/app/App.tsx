@@ -56,6 +56,8 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null)
   const [sessionStatus, setSessionStatus] = useState<SessionStatus>('checking')
   const [sessionNotice, setSessionNotice] = useState<Notice>(null)
+  // Only the notice that was dismissed is cleared; a newer one stays.
+  const dismissNotice = useCallback((notice: NonNullable<Notice>) => setSessionNotice(current => current === notice ? null : current), [])
   const [loggingIn, setLoggingIn] = useState(false)
   const loginPending = useRef(false)
   const [rechecking, setRechecking] = useState(false)
@@ -303,7 +305,7 @@ export default function App() {
     return (
       <StatisticsMemoryContext.Provider value={statisticsContext}>
       <EditorNavigation key={`navigation-${sessionVersion}`} onLogout={logOut}>
-        <AppShell user={currentUser} notice={sessionNotice} onLogout={logOut}>
+        <AppShell user={currentUser} notice={sessionNotice} onDismissNotice={dismissNotice} onLogout={logOut}>
           {isProtectedPath(location.pathname) ? <Routes>
             {/* #433: the former Dashboard URL keeps working for bookmarks and preserved destinations. */}
             <Route path="/dashboard" element={<Navigate to="/playgroups" replace />} />

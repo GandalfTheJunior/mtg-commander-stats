@@ -9,6 +9,7 @@ import SvgIcon from '@mui/material/SvgIcon'
 import Typography from '@mui/material/Typography'
 import type { CurrentUser } from '../features/auth/api'
 import type { Notice } from './App'
+import { AppNotice } from './AppNotice'
 import { embroidered, feltDestination, feltHeader, feltNavigation } from './feltSx'
 
 const destinations = [
@@ -16,9 +17,10 @@ const destinations = [
   { path: '/decks', label: 'Decks', icon: 'M7 2h14v17h-2V4H7zM3 6h14v16H3zm2 2v12h10V8z' },
 ]
 
-export function AppShell({ user, notice, onLogout, children }: {
+export function AppShell({ user, notice, onDismissNotice, onLogout, children }: {
   user: CurrentUser
   notice: Notice
+  onDismissNotice: (notice: NonNullable<Notice>) => void
   onLogout: () => void
   children: ReactNode
 }) {
@@ -37,6 +39,14 @@ export function AppShell({ user, notice, onLogout, children }: {
   useEffect(() => {
     if (navigationType === 'PUSH' && window.scrollY > 0) window.scrollTo(0, 0)
   }, [location.key, navigationType])
+  // #441: the user's own navigation (links, Back/Forward) retires the notice. Notices are raised together with
+  // a replacing navigation to their destination, which must keep them.
+  const noticeLocation = useRef(location.key)
+  useEffect(() => {
+    if (noticeLocation.current === location.key) return
+    noticeLocation.current = location.key
+    if (notice && navigationType !== 'REPLACE') onDismissNotice(notice)
+  }, [location.key, navigationType, notice, onDismissNotice])
   useEffect(() => {
     const viewport = window.visualViewport
     if (!viewport) return
@@ -99,7 +109,7 @@ export function AppShell({ user, notice, onLogout, children }: {
         pb: { xs: focusedEditor ? 'calc(32px + env(safe-area-inset-bottom, 0px))' : 'calc(104px + env(safe-area-inset-bottom, 0px))', sm: 4 },
         overflowWrap: 'anywhere', '&:focus': { outline: 'none' },
       }}>
-        {notice && <Typography role="status" sx={{ mb: 2, color: notice.kind === 'error' ? 'error.main' : 'success.main' }}>{notice.message}</Typography>}
+        <AppNotice notice={notice} onDismiss={onDismissNotice} />
         {children}
       </Box>
     </Box>
