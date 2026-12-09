@@ -81,7 +81,7 @@ hints, each for the game editor only, parchment playgroup, game and deck list
 cards, the felt app header and navigation on every page, the parchment app
 notice, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
-teasers, the overview spotlight and the report chooser.
+teasers, the overview spotlight, the report chooser and the four reports.
 
 ## Approved: parchment player cards in the game editor
 
@@ -426,9 +426,10 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
   the report chooser, and the Playground's serif typography for seals. Each
   needs its own PO decision. (The stone wall behind the statistics pages was
   approved separately, see below; it does not restyle the channels or cards.
-  The [bronze plates](#approved-bronze-plates-for-the-statistics-cards) give the
-  teasers, the spotlight card and the chooser a material; the four reports keep
-  the channels and cards described here.)
+  Since #446 the [bronze plates](#approved-bronze-plates-for-the-statistics-cards)
+  give all statistics cards, including the reports, a bronze material; the
+  channels keep their presentation and motion described here, as enamel in
+  bronze grooves.)
 
 Colors come from the `statistics` palette entry described in the
 [theme guidance](../development/frontend-theme.md#mana-liquid-channels).
@@ -443,8 +444,13 @@ plaque are mood references only; the material is drawn in code.
 
 - **Scope:** the three teasers of the statistics landing, the "Statistik im
   Fokus" card on the playgroup overview and the three category cards of the
-  report chooser (`BronzePlate` in `frontend/src/features/statistics/`). One
-  plate per card.
+  report chooser (`BronzePlate` in `frontend/src/features/statistics/`), one
+  plate per card. After reviewing the first implementation the PO extended the
+  scope (same day) to the **four reports**: every phone player and deck card and
+  every seat section is a plate; each desktop player and deck table, including
+  its sortable header row, sits on one plate; the Mana report's colour list is
+  one plate with engraved lines between the rows; the reports' loading
+  skeletons and empty states are plates too.
 - **Material:** matte, finely brushed bronze with subtle cloudy patina, close to
   machined bronze; only a soft broad highlight and a matte horizontal sheen, no
   specular gloss and no animated light. The texture phase varies per card.
@@ -459,16 +465,21 @@ plaque are mood references only; the material is drawn in code.
   identity blends and the Mana-black stand-in keep their colours. Neutral seals
   (players, seats) are dark patina enamel with light ink; neutral fills are a
   patina-brown enamel, darker than the plate and lighter than the groove (a fill
-  as dark as the seal would vanish in the groove). Channels stay static here.
+  as dark as the seal would vanish in the groove); the PO saw this in the review
+  screenshots without objection. Teaser, spotlight and chooser channels stay
+  static; report channels keep their bubbles and their animated fills, counters
+  and row moves unchanged.
 - **Interaction:** hover brightens the bronze of the hovered link or button with
   a matte sheen; press sinks the field with a deeper inner shadow; keyboard focus
-  is a dark 3px outline inside the plate. No ripple; no transition under reduced
+  is a dark 3px outline inside the plate. Report plates are not links: only their
+  buttons (sortable table headers, "Kennung anzeigen") react, in dark ink with a
+  light sheen on hover and press. No ripple; no transition under reduced
   motion. Forced colours show `Canvas` with a `CanvasText` border.
-- **Unchanged:** the four statistics reports (cards, tables, seat sections, Mana
-  rows and their channels), headings and buttons outside the cards, the parchment
-  heading sheets, the stone wall, all behavior and wording.
-- **Not approved:** bronze on the reports, on any other page or element (headings,
-  buttons, app shell, dialogs), raised cast lettering, figurative relief,
+- **Unchanged:** headings, back links, notes, the player-count filter, the mobile
+  sort selects and alerts outside the plates, the parchment heading sheets, the
+  stone wall, all behavior, motion and wording.
+- **Not approved:** bronze on any other page or element (headings, report
+  controls outside the plates, buttons, app shell, dialogs), raised cast lettering, figurative relief,
   ornaments, animated light or photo textures. Each needs its own PO decision.
 
 Colors come from the `bronze` palette entry and the nested `bronzeTheme`

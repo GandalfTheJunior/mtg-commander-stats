@@ -1,6 +1,6 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { useLocation } from 'react-router'
-import { Box, Button, Card, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material'
+import { Box, Button, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material'
 import type { DeckStatistics, GroupStatistics, ManaStatistics, PlayerCount, PlayerStatistics } from './api'
 import { groupUrl } from '../groups/groupNavigation'
 import { countsText, useAllGroupStatistics } from './statisticsData'
@@ -9,6 +9,9 @@ import {
   type DeckColumn, type PlayerColumn, type ReportSort, type SortDirection,
 } from './statisticsOrder'
 import { chooserState, reportOrigin, reportTitles, statisticsUrl, useStatisticsMemory, type StatisticsPresentation, type StatisticsReport } from './statisticsState'
+import type { Theme } from '@mui/material/styles'
+import { BronzePlate } from './BronzePlate'
+import { engraved } from './bronzeSx'
 import { BackLink, CommanderTitle, EmptyState, IdentityDisclosure, LoadFeedback, PlayerCountControl, SeatRow, SkeletonCards } from './StatisticsParts'
 import { DeckSeals, RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
 import { deckIdentity, type Liquid } from './statisticsColors'
@@ -111,7 +114,11 @@ function SortHeader<Name extends string>({ column, sort, onSort, width }: { colu
   </TableCell>
 }
 
-const tableStyle = { width: '100%', tableLayout: 'fixed', '& th, & td': { px: 1, py: 1.5, verticalAlign: 'top', borderColor: 'divider', overflowWrap: 'anywhere' }, '& td': { fontVariantNumeric: 'tabular-nums' } } as const
+// Rows are separated by engraved lines: the dark cell border, and a light edge on top of the next row's cells (#446).
+const tableStyle = {
+  width: '100%', tableLayout: 'fixed', '& th, & td': { px: 1, py: 1.5, verticalAlign: 'top', borderColor: 'divider', overflowWrap: 'anywhere' }, '& td': { fontVariantNumeric: 'tabular-nums' },
+  '& tbody tr > *': { boxShadow: (theme: Theme) => `inset 0 1px 0 ${theme.palette.bronze.engraveLight}` }, '& tbody tr:last-of-type > *': { borderBottom: 0 },
+} as const
 const cardList = { listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 } as const
 
 /** Exact rate above the liquid channel; both follow the row's motion. */
@@ -146,10 +153,10 @@ function PlayerReport({ groupId, load, loading, playerCount, sort, onSort, discl
     {!desktop && <SortControls id={`statistics-players-${groupId}`} columns={playerColumns} sort={sort} onSort={onSort} />}
     {loading && <SkeletonCards count={3} />}
     {load && (rows.length === 0 ? <EmptyState>{playerCount ? `Keine Spielerstatistiken ${subset(playerCount)}vorhanden.` : 'Noch keine Spielerstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'}</EmptyState>
-      : desktop ? <Table aria-label="Spielerstatistiken" sx={tableStyle}>
+      : desktop ? <BronzePlate seed="players-table" p={1}><Table aria-label="Spielerstatistiken" sx={tableStyle}>
         <TableHead><TableRow>{playerColumns.map(column => <SortHeader key={column.column} column={column} sort={sort} onSort={onSort} width={column.column === 'name' ? '40%' : column.column === 'winRate' ? '24%' : undefined} />)}</TableRow></TableHead>
         <TableBody>{rows.map((player, index) => <PlayerTableRow key={player.userId} player={player} disclosure={disclosure(player, index)} />)}</TableBody>
-      </Table>
+      </Table></BronzePlate>
       : <Stack component="ul" aria-label="Spielerstatistiken" sx={cardList}>
         {rows.map((player, index) => <PlayerCard key={player.userId} player={player} disclosure={disclosure(player, index)} />)}
       </Stack>)}
@@ -172,7 +179,7 @@ function PlayerTableRow({ player, disclosure }: { player: PlayerStatistics; disc
 function PlayerCard({ player, disclosure }: { player: PlayerStatistics; disclosure: ReactNode }) {
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`player-${player.userId}`, player.winRatePercent)
   const label = playerLabel(player)
-  return <Card component="li" ref={rowRef} sx={{ p: 2, minWidth: 0 }}>
+  return <BronzePlate component="li" ref={rowRef} seed={player.userId} p={2}>
     <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center' }}>
       <StatisticsSeal label={sealInitial(label)} />
       <Stack direction="row" sx={{ flex: 1, minWidth: 0, gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -183,11 +190,11 @@ function PlayerCard({ player, disclosure }: { player: PlayerStatistics; disclosu
     <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 1 }}>{countsText(player.games, player.wins)}</Typography>
     <RateChannel value={player.winRatePercent} liquid="neutral" seed={player.userId} fill={fillRef} bubbles />
     {disclosure}
-  </Card>
+  </BronzePlate>
 }
 
 function ArchivedChip() {
-  return <Chip size="small" label="Archiviert" variant="outlined" sx={{ flexShrink: 0, color: 'text.secondary' }} />
+  return <Chip size="small" label="Archiviert" variant="outlined" sx={{ flexShrink: 0, color: 'text.secondary', borderColor: 'text.secondary' }} />
 }
 
 function DeckReport({ groupId, load, loading, playerCount, sort, onSort, disclosed, onToggle }: RowReport<DeckStatistics, DeckColumn>) {
@@ -204,11 +211,11 @@ function DeckReport({ groupId, load, loading, playerCount, sort, onSort, disclos
     {!desktop && <SortControls id={`statistics-decks-${groupId}`} columns={deckColumns} sort={sort} onSort={onSort} />}
     {loading && <SkeletonCards count={3} rows={1} />}
     {load && (rows.length === 0 ? <EmptyState>{playerCount ? `Keine Deckstatistiken ${subset(playerCount)}vorhanden.` : 'Noch keine Deckstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'}</EmptyState>
-      : desktop ? <Table aria-label="Deckstatistiken" sx={tableStyle}>
+      : desktop ? <BronzePlate seed="decks-table" p={1}><Table aria-label="Deckstatistiken" sx={tableStyle}>
         <TableHead><TableRow>{deckColumns.map(column => <SortHeader key={column.column} column={column} sort={sort} onSort={onSort}
           width={column.column === 'name' ? '34%' : column.column === 'owner' ? '18%' : column.column === 'winRate' ? '20%' : undefined} />)}</TableRow></TableHead>
         <TableBody>{rows.map((deck, index) => <DeckTableRow key={deck.deckId} deck={deck} disclosure={disclosure(deck, index)} />)}</TableBody>
-      </Table>
+      </Table></BronzePlate>
       : <Stack component="ul" aria-label="Deckstatistiken" sx={cardList}>
         {rows.map((deck, index) => <DeckCard key={deck.deckId} deck={deck} disclosure={disclosure(deck, index)} />)}
       </Stack>)}
@@ -233,7 +240,7 @@ function DeckTableRow({ deck, disclosure }: { deck: DeckStatistics; disclosure: 
 function DeckCard({ deck, disclosure }: { deck: DeckStatistics; disclosure: ReactNode }) {
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`deck-${deck.deckId}`, deck.winRatePercent)
   const identity = deckIdentity(deck)
-  return <Card component="li" ref={rowRef} sx={{ p: 2, minWidth: 0 }}>
+  return <BronzePlate component="li" ref={rowRef} seed={deck.deckId} p={2}>
     <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
       <Typography variant="overline" sx={{ color: 'text.secondary', lineHeight: 1.5 }}>Commander</Typography>
       {deck.archived && <ArchivedChip />}
@@ -249,7 +256,7 @@ function DeckCard({ deck, disclosure }: { deck: DeckStatistics; disclosure: Reac
     </Stack>
     <RateChannel value={deck.winRatePercent} liquid={identity} seed={deck.deckId} fill={fillRef} bubbles />
     {disclosure}
-  </Card>
+  </BronzePlate>
 }
 
 function Note({ children }: { children: ReactNode }) {
@@ -266,14 +273,14 @@ function SeatReport({ data, loading, playerCount }: ChartReport) {
     {loading && <SkeletonCards count={1} rows={4} />}
     {data && (sections.length === 0 ? <EmptyState>{playerCount ? `Keine Startplatzdaten ${subset(playerCount)}vorhanden.` : 'Noch keine Startplätze aufgezeichnet.'}</EmptyState>
       : <Box sx={{ display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
-        {sections.map((section, slot) => <Card key={section.playerCount} component="section" aria-labelledby={`seat-section-${section.playerCount}`} sx={{ p: 2, minWidth: 0 }}>
-          <Typography component="h4" variant="h6" id={`seat-section-${section.playerCount}`} sx={{ pb: 1, mb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+        {sections.map((section, slot) => <BronzePlate key={section.playerCount} component="section" aria-labelledby={`seat-section-${section.playerCount}`} seed={`seats-${slot}`} p={2}>
+          <Typography component="h4" variant="h6" id={`seat-section-${section.playerCount}`} sx={{ pb: 1, mb: 1.5, ...engraved.bottom }}>
             {section.playerCount} Spieler · {sectionGames(section)} Partien
           </Typography>
           <Stack component="ul" aria-label={`Startplätze bei ${section.playerCount} Spielern`} sx={{ ...cardList, gap: 2 }}>
             {section.seats.map(seat => <SeatRow key={seat.startPosition} slot={slot} tableSize={section.playerCount} seat={seat} bubbles />)}
           </Stack>
-        </Card>)}
+        </BronzePlate>)}
       </Box>)}
   </>
 }
@@ -287,17 +294,18 @@ function ManaReport({ data, loading, playerCount }: ChartReport) {
     <Note>Mehrfarbige Decks zählen je enthaltener Farbe. Spiele = Farbauftritte, nicht eindeutige Partien.</Note>
     {loading && <SkeletonCards count={6} rows={1} compact />}
     {data && (colors.length === 0 ? <EmptyState>{playerCount ? `Keine Manafarben ${subset(playerCount)}vorhanden.` : 'Noch keine Manafarben aufgezeichnet.'}</EmptyState>
-      : <Stack component="ul" aria-label="Siegrate nach Manafarbe" sx={{ ...cardList, gap: 1 }}>
-        {colors.map(row => <ManaRow key={row.color} row={row} />)}
-      </Stack>)}
+      : <BronzePlate seed="mana-colors"><Stack component="ul" aria-label="Siegrate nach Manafarbe" sx={{ ...cardList, gap: 0 }}>
+        {colors.map((row, index) => <ManaRow key={row.color} row={row} first={index === 0} />)}
+      </Stack></BronzePlate>)}
   </>
 }
 
-function ManaRow({ row }: { row: ManaStatistics }) {
+/** One colour row on the shared Mana plate (#446), below the previous row's engraved line. */
+function ManaRow({ row, first }: { row: ManaStatistics; first: boolean }) {
   // Only observed colors are listed, so the rate is present.
   const rate = row.winRatePercent!
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`mana-${row.color}`, rate)
-  return <Card component="li" ref={rowRef} data-color={row.color} sx={{ px: 1.5, py: 1.25, minWidth: 0 }}>
+  return <Box component="li" ref={rowRef} data-color={row.color} sx={{ px: 1.5, py: 1.25, minWidth: 0, ...(!first && engraved.top) }}>
     <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
       <StatisticsSeal label={row.color} tone={row.color} size={40} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -309,5 +317,5 @@ function ManaRow({ row }: { row: ManaStatistics }) {
       </Box>
     </Stack>
     <Box sx={{ mt: 0.75 }}><RateChannel value={rate} liquid={[row.color]} seed={row.color} fill={fillRef} bubbles /></Box>
-  </Card>
+  </Box>
 }

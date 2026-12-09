@@ -1,4 +1,4 @@
-import type { ElementType, ReactNode } from 'react'
+import type { ElementType, ReactNode, Ref } from 'react'
 import { Box, Card } from '@mui/material'
 import { ThemeProvider } from '@mui/material/styles'
 import { bronzeTheme } from '../../theme/theme'
@@ -9,18 +9,22 @@ export type BronzePlateProps = {
   /** Varies the texture phase between cards; any stable string such as the card's route. */
   seed: string
   children: ReactNode
-  [data: `data-${string}`]: string | number | undefined
+  /** Padding of the recessed field in theme spacing units; links and buttons that fill the field bring their own. */
+  p?: number
+  /** The plate is the element that moves in the reports' row animation. */
+  ref?: Ref<HTMLElement>
+  [data: `data-${string}` | `aria-${string}`]: string | number | undefined
 }
 
 /**
- * Matte bronze plate of the statistics teasers, the overview spotlight and the chooser (#446): a slightly
+ * Matte bronze plate of the statistics teasers, spotlight, chooser and reports (#446): a slightly
  * raised rim frames a shallow recessed field that holds the content. The content is rendered with
  * `bronzeTheme`, so text is engraved in dark patina and seals and channels become enamel in bronze.
  */
-export function BronzePlate({ seed, children, ...props }: BronzePlateProps) {
+export function BronzePlate({ seed, children, p = 0, component = 'div', ref, ...props }: BronzePlateProps) {
   const { x, y } = plateOffset(seed)
   return <ThemeProvider theme={bronzeTheme}>
-    <Card data-bronze-plate="" {...props} sx={theme => {
+    <Card data-bronze-plate="" {...props} component={component} ref={ref as Ref<HTMLDivElement>} sx={theme => {
       const bronze = theme.palette.bronze
       return {
         display: 'flex', minWidth: 0, p: '5px', color: 'text.primary', borderRadius: '10px',
@@ -35,7 +39,7 @@ export function BronzePlate({ seed, children, ...props }: BronzePlateProps) {
       }
     }}>
       <Box data-bronze-field="" sx={theme => ({
-        flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: '6px',
+        flex: 1, minWidth: 0, p, display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: '6px',
         boxShadow: `inset 1px 1px 2px ${theme.palette.bronze.recess}, inset -1px -1px 0 ${theme.palette.bronze.engraveLight}`,
         '@media (forced-colors: active)': { boxShadow: 'none' },
       })}>{children}</Box>

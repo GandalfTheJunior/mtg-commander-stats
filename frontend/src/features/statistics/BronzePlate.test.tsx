@@ -1,3 +1,4 @@
+import { createRef } from 'react'
 import { render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import Typography from '@mui/material/Typography'
@@ -55,4 +56,16 @@ test('the texture is drawn in code, stable, and offset per card (#446)', () => {
     expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThan(BRONZE_TILE)
     expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThan(BRONZE_TILE)
   }
+})
+
+test('the plate root takes the ref and ARIA labelling the report rows and sections need (#446)', () => {
+  const ref = createRef<HTMLElement>()
+  render(<AppThemeProvider>
+    <BronzePlate component="section" aria-labelledby="seat-heading" ref={ref} seed="seats-0" p={2}>
+      <h4 id="seat-heading">4 Spieler</h4>
+    </BronzePlate>
+  </AppThemeProvider>)
+  const section = screen.getByRole('region', { name: '4 Spieler' })
+  expect(ref.current).toBe(section)
+  expect(section).toHaveAttribute('data-bronze-plate')
 })

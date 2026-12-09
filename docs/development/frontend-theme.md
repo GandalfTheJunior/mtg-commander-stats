@@ -292,9 +292,8 @@ joints):
 | `parchment.surface` (card against the wall) | 5.71 / 11.60:1 |
 | `background.paper` (dark card against the wall) | 1.78 / 1.14:1 |
 
-The dark `background.paper` cards (statistics report cards; the teasers, the
-"Statistik im Fokus" card and the chooser are bronze plates since #446, see
-[Bronze plates](#bronze-plates)) are told apart from the wall by their flat fill
+The dark `background.paper` cards (on these screens; all statistics cards are
+bronze plates since #446, see [Bronze plates](#bronze-plates)) are told apart from the wall by their flat fill
 against the textured masonry, as they were from the plain page (1.17:1 before);
 their titles and chevrons, not their edges, identify them as controls. A contained primary
 button's fill alone does not separate it from the stone (1.20 / 2.43:1, 2.49:1 on
@@ -478,21 +477,26 @@ shading only and is not relied on for the fill boundary.
 ## Bronze plates
 
 `palette.bronze` holds the matte bronze plates of the statistics landing teasers,
-the "Statistik im Fokus" card and the report chooser categories only (#446, see the
+the "Statistik im Fokus" card, the report chooser categories and the four reports
+(cards, seat sections, desktop tables, the Mana list, loading and empty states)
+only (#446, see the
 [visual design guidelines](../product/visual-design-guidelines.md#approved-bronze-plates-for-the-statistics-cards)).
 `surface` is the plate colour; `brush` and `patina` tint the texture; `rimLight`
 and `rimShade` light the raised rim (`rimShade` is also the plate border and the
-engraved line colour); `recess` shades the field and the pressed state;
-`engraveLight` is the light lower edge of engraved text and lines; `wash` is the
-translucent hover sheen; `ink`, `inkSecondary` and `focus` are the engraved ink
+engraved line colour); `recess` shades the field and the sunken press of plate
+links; `engraveLight` is the light lower edge of engraved text and lines; `wash`
+and `pressed` are the translucent hover and press sheens (`pressed` is the MUI
+buttons' press colour inside `bronzeTheme`; both lighten, so the ink never loses
+contrast); `ink`, `inkSecondary` and `focus` are the engraved ink
 and the focus outline. `bronze.statistics` replaces `palette.statistics` on the
 plates: dark grooves (`channel*`), the patina-brown neutral fill (`liquid*`), the
 dark patina neutral seal (`seal`, `sealNeutralInk`), light bronze seal settings
 (`sealEdge`), a less glossy enamel (`gloss`) and the light lip below grooves and
-seals (`edgeLight`, transparent in `appTheme`, so the reports are unchanged).
+seals (`edgeLight`, transparent in `appTheme`, so channels outside plates are unchanged).
 
 `BronzePlate` (`frontend/src/features/statistics/BronzePlate.tsx`, Storybook:
-`Patterns/Bronze plate`) renders a `Card` with the rim and a recessed field and
+`Patterns/Bronze plate`) renders a `Card` with the rim and a recessed field (with
+optional padding `p`; the plate takes the `ref` that the reports' row motion moves) and
 provides the nested `bronzeTheme` (dark ink for `text.*` and `secondary`, the
 engraved `divider`, the dark focus outline and `bronze.statistics`). The texture
 is one 480px SVG tile drawn in code with fixed seeds: stretched fractal noise for
@@ -502,12 +506,13 @@ broad, translucent light gradients add the matte sheen. The helpers live in
 `bronzeSx.ts` next to the component: `bronzeTexture` and `plateOffset` draw and
 shift the tile, `bronzePress` gives links
 and buttons the hover sheen and the sunken press; `engraved.rule` and
-`engraved.top` draw engraved dividers and row separators. Ripples are off. In
+`engraved.top`/`engraved.bottom` draw engraved dividers and row separators; the
+desktop tables add the light edge on top of each body row's cells. Ripples are off. In
 forced-colours mode the plate shows `Canvas` with a `CanvasText` border.
 
 Measured with the WCAG formula over every pixel of the bare plate field (content
 hidden, 6px shadowed edges cropped) of the three landing plates in Chromium at
-390px; the browser test `bronze plates hold the teasers…` in
+390px (the desktop table plates are checked the same way); the browser test `bronze plates hold the teasers…` in
 `frontend/e2e/statistics.pw.ts` repeats this check. Darkest relative luminance
 0.204–0.225 (patina), lightest 0.427–0.461 (brushing and sheen). Hover only adds
 the light `wash`, so it can only raise these ratios for the dark ink.

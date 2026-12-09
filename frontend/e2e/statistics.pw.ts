@@ -359,7 +359,7 @@ test(`${mode} shows the final values and order at once, without bubbles`, async 
   expect(errors).toEqual([])
 })
 
-// #446: bronze plates for the landing teasers, the overview spotlight and the chooser; the reports keep their cards.
+// #446: bronze plates for the landing teasers, the overview spotlight, the chooser and the four reports.
 const luminance = ([r, g, b]: number[]) => [r, g, b].map(value => { const v = value / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
   .reduce((sum, v, index) => sum + v * [0.2126, 0.7152, 0.0722][index], 0)
 const rgb = (css: string) => css.match(/\d+/g)!.slice(0, 3).map(Number)
@@ -391,7 +391,7 @@ async function fieldExtremes(page: Page, plate: Locator) {
   }, shot.toString('base64'))
 }
 
-test('bronze plates hold the teasers, the spotlight and the chooser, with AA ink on their darkest point', async ({ page }) => {
+test('bronze plates hold the teasers, the spotlight, the chooser and the reports, with AA ink on their darkest point', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const errors = await serve(page)
   await page.goto(base)
@@ -425,10 +425,26 @@ test('bronze plates hold the teasers, the spotlight and the chooser, with AA ink
   await page.getByRole('button', { name: 'Gruppe' }).click()
   await expect(plates.nth(2).getByRole('link')).toHaveCount(2)
 
-  for (const report of ['players', 'decks', 'starting-seats', 'mana-colors']) {
+  // Reports on phones: one plate per player, deck and seat section; one plate for the whole Mana list.
+  const phone = { players: stats.players.length, decks: stats.decks.length, 'starting-seats': 2, 'mana-colors': 1 }
+  for (const [report, count] of Object.entries(phone)) {
     await page.goto(`${base}/reports/${report}`)
     await expect(page.locator('[data-rate-channel]').first()).toBeVisible()
-    await expect(plates).toHaveCount(0) // The reports keep their dark cards.
+    await expect(plates).toHaveCount(count)
+  }
+  await expect(plates.locator('[data-color]')).toHaveCount(6)
+  // Desktop: each sortable table sits on one plate, its sort buttons in dark ink with a dark focus outline.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  for (const [report, name] of [['players', 'Spielerstatistiken'], ['decks', 'Deckstatistiken']]) {
+    await page.goto(`${base}/reports/${report}`)
+    await expect(plates).toHaveCount(1)
+    await expect(plates.getByRole('table', { name })).toBeVisible()
+    const sort = plates.getByRole('button', { name: 'Siege' })
+    await sort.focus()
+    await expect(sort).toHaveCSS('outline-style', 'solid')
+    expect(luminance(rgb(await sort.evaluate(el => getComputedStyle(el).color)))).toBeLessThan(0.02)
+    const { min } = await fieldExtremes(page, plates.first())
+    expect(ratio(min, ink)).toBeGreaterThanOrEqual(4.5)
   }
   expect(errors).toEqual([])
 })

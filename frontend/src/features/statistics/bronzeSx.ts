@@ -53,8 +53,9 @@ export const bronzePress = {
   '& .MuiCardActionArea-focusHighlight': { display: 'none' },
 } as const
 
-/** Engraved lines: a dark cut with a light lower edge, as a `Divider` rule or as a row's top border. */
+/** Engraved lines: a dark cut with a light lower edge, as a `Divider` rule or as a top or bottom border. */
 export const engraved = {
   rule: { borderColor: 'divider', boxShadow: (theme: Theme) => `0 1px 0 ${theme.palette.bronze.engraveLight}` },
   top: { borderTop: '1px solid', borderColor: 'divider', boxShadow: (theme: Theme) => `inset 0 1px 0 ${theme.palette.bronze.engraveLight}` },
+  bottom: { borderBottom: '1px solid', borderColor: 'divider', boxShadow: (theme: Theme) => `0 1px 0 ${theme.palette.bronze.engraveLight}` },
 } as const

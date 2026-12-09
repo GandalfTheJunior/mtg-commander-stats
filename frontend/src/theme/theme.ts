@@ -353,13 +353,14 @@ const statistics: StatisticsMotion = {
 }
 
 /**
- * Matte bronze plates of the statistics landing teasers, the overview spotlight and the report
- * chooser (#446), approved for those cards only. `surface` is the plate colour under the drawn
- * texture: `brush` lightens the fine horizontal brushing, `patina` darkens brushing and cloudy
- * mottling. `rimLight`/`rimShade` light the raised rim, `recess` shades the shallow field and the
- * engraved lines, whose light lower edge is `engraveLight`. `wash`/`pressed` are the translucent
- * hover and press overlays. `ink`/`inkSecondary` engrave the text (WCAG AA against the darkest
- * patina point, see the theme guidance); `focus` is the focus outline. `statistics` replaces the
+ * Matte bronze plates of the statistics landing teasers, the overview spotlight, the report
+ * chooser and the four reports (#446), approved for those cards only. `surface` is the plate
+ * colour under the drawn texture: `brush` lightens the fine horizontal brushing, `patina` darkens
+ * brushing and cloudy mottling. `rimLight`/`rimShade` light the raised rim, `recess` shades the
+ * shallow field and the engraved lines, whose light lower edge is `engraveLight`. `wash`/`pressed`
+ * are the translucent hover and press sheens of buttons (both lighten, so the ink keeps its
+ * contrast). `ink`/`inkSecondary` engrave the text (WCAG AA against the darkest patina point,
+ * see the theme guidance); `focus` is the focus outline. `statistics` replaces the
  * channel and seal colours on the plates: dark milled grooves, so every enamel fill stands off
  * them; a dark patina enamel for the neutral seal and a patina-brown enamel for neutral fills
  * (a fill as dark as the seal would vanish in the groove). Mana colours keep their swatches.
@@ -390,7 +391,7 @@ const bronze: Bronze = {
   recess: '#5A382080',
   engraveLight: '#FFE9CC73',
   wash: '#FFE9CC24',
-  pressed: '#3A22121F',
+  pressed: '#FFE9CC14',
   ink: '#140A04',
   inkSecondary: '#180D06',
   focus: '#140A04',
