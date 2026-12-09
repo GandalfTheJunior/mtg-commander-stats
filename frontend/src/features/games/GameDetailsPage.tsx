@@ -130,7 +130,7 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
   const people = ready ? [...ready.game.participants, ...ready.group.members.filter(member => !ready.game.participants.some(person => sameId(person.userId, member.userId)))] : []
   const creator = ready && people.find(person => sameId(person.userId, ready.game.creatorId))
   const participants = ready ? [...ready.game.participants].sort((a, b) => a.startPosition - b.startPosition) : []
-  return <Stack component="section" aria-label="Spieldetails" sx={{ gap: 2, minWidth: 0, overflowWrap: 'anywhere' }}>
+  return <Stack component="section" aria-label="Spieldetails" sx={{ gap: 2, minWidth: 0, overflowWrap: 'break-word' }}>
     <Button component={Link} to={groupUrl(groupId, 'games')} color="secondary" sx={{ alignSelf: 'flex-start' }}>Zur Spielehistorie</Button>
     {notice && <Alert severity="warning" role="status">{notice}</Alert>}
     {state.status === 'missing' && <Typography role="status">Spiel nicht mehr verfügbar</Typography>}
@@ -210,7 +210,7 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
     <Dialog open={confirm && Boolean(allowed)} onClose={() => setConfirm(false)} aria-labelledby="delete-game-title"
       slotProps={{ transition: { onEntered: () => cancel.current?.focus(), onExited: () => { if (cancelled.current) trigger.current?.focus() } } }}>
       <DialogTitle id="delete-game-title">Spiel endgültig löschen?</DialogTitle>
-      <DialogContent><DialogContentText sx={{ overflowWrap: 'anywhere' }}>
+      <DialogContent><DialogContentText sx={{ overflowWrap: 'break-word' }}>
         {ready && <>{gameSummary(ready.game)} · Erfasst am {recordedTime(ready.game)} · Spielkennung {ready.game.id}. </>}
         Die Löschung ist endgültig. Die bisherige Decknutzung wird nicht zurückgesetzt.
       </DialogContentText></DialogContent>
@@ -234,7 +234,7 @@ function InformationIcon({ label, content = label, symbol, color = 'text.seconda
       {trophy ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M7 3h10l-1 8a4 4 0 0 1-8 0L7 3ZM7 5H3v3a4 4 0 0 0 5 4m9-7h4v3a4 4 0 0 1-5 4M12 15v6m-4 0h8" /></svg> : <span aria-hidden="true">{symbol}</span>}
     </IconButton>
     <Popover open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
-      <Box role="dialog" id={id} aria-label={label} sx={{ p: 1.5, maxWidth: 280, overflowWrap: 'anywhere' }}>
+      <Box role="dialog" id={id} aria-label={label} sx={{ p: 1.5, maxWidth: 280, overflowWrap: 'break-word' }}>
         <Typography>{content}</Typography>
         <Button onClick={() => setAnchor(null)}>Schließen</Button>
       </Box>

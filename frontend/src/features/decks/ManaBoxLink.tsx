@@ -10,7 +10,7 @@ export function ManaBoxLink({ url, deckName, compact = false }: { url?: string |
   </IconButton> : null
   return href ? <Button component="a" href={href} target="_blank" rel="noopener noreferrer" color="secondary"
     aria-label={`${deckName}: Deck in ManaBox ansehen (öffnet einen neuen Tab)`}
-    sx={{ minHeight: 48, alignSelf: 'start', whiteSpace: 'normal', overflowWrap: 'anywhere',
+    sx={{ minHeight: 48, alignSelf: 'start', whiteSpace: 'normal', overflowWrap: 'break-word',
       '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
     Deck in ManaBox ansehen
   </Button> : null

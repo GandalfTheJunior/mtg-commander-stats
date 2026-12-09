@@ -211,7 +211,7 @@ button.danger {
 
 .member-id,
 .group-details input {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-family: monospace;
 }
 
@@ -250,7 +250,7 @@ input[readonly], fieldset:disabled, select:disabled {
   border-radius: 0.5rem;
   margin: 1rem 0;
   padding: 1rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .game-player {

@@ -99,7 +99,7 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
   if (props.readOnly) return <ParchmentCard component="li">
     <Box sx={{ display: 'grid', ...responsive('gridTemplateColumns', columnWidth => `${columnWidth}px minmax(0, 1fr)`), gap: 1.5, p: 1.5, alignItems: 'start' }}>
       {artworks()}
-      <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+      <Box sx={{ minWidth: 0, overflowWrap: 'break-word' }}>
         <Typography component="h3" variant="h6" sx={{ fontSize: '1.0625rem', lineHeight: 1.3 }}>
           {deck.commanders.map(commander => <Box key={commander.position} component="span" sx={{ display: 'block' }}>{commander.name}</Box>)}
         </Typography>
@@ -120,7 +120,7 @@ export default function SavedDeckCard(props: EditableProps | ReadOnlyProps) {
   return <ParchmentCard component="li">
     <Box sx={{ display: 'grid', ...responsive('gridTemplateColumns', columnWidth => `${columnWidth}px minmax(0, 1fr)`), gap: 1.5, p: 1.5, alignItems: 'start' }}>
       {artworks(<PencilButton deckName={deck.name} onClick={trigger => onOpenArtwork?.(editable, trigger)} />)}
-      <Box sx={{ position: 'relative', isolation: 'isolate', pointerEvents: 'none', minWidth: 0, pr: 3, overflowWrap: 'anywhere' }}>
+      <Box sx={{ position: 'relative', isolation: 'isolate', pointerEvents: 'none', minWidth: 0, pr: 3, overflowWrap: 'break-word' }}>
         <CardActionArea disableRipple onClick={onOpen} aria-label={`${deck.name} bearbeiten`} aria-describedby={`${id}-description`}
           sx={{ position: 'static', pointerEvents: 'auto', display: 'block', textAlign: 'left', color: 'text.primary', borderRadius: 1,
             // Keep the stretched hit area and its feedback behind all information in this isolated region. The feedback

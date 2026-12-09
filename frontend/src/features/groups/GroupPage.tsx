@@ -296,7 +296,7 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     <Button component={Link} to="/playgroups" color="secondary" sx={{ alignSelf: 'flex-start', color: 'text.primary' }}>Zurück zu Playgroups</Button>
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
     {details && !checkingAccess && <>
-      <Typography component="h2" variant="h4" ref={heading} tabIndex={-1} sx={{ overflowWrap: 'anywhere' }}>{details.name}</Typography>
+      <Typography component="h2" variant="h4" ref={heading} tabIndex={-1} sx={{ overflowWrap: 'break-word' }}>{details.name}</Typography>
       <Tabs value={tab} variant="fullWidth" textColor="secondary" indicatorColor="secondary" aria-label="Playgroup-Bereiche"
         onChange={(_event, value: GroupTab) => { void navigate(groupUrl(groupId, value)) }}
         sx={{ '& .MuiTab-root': { minHeight: 48, minWidth: 0, px: 0.5, fontSize: { xs: '0.75rem', sm: '0.875rem' }, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
@@ -396,7 +396,7 @@ function TransferBanner({ transfer, busy, onInfo, onDecline, onAccept }: {
         <Typography component="h3" id="transfer-banner-title" sx={{ fontWeight: 600, overflowWrap: 'break-word', minWidth: 0 }}>Eigentümerübertragung</Typography>
         <Button size="small" color="secondary" onClick={onInfo} sx={{ ml: 'auto', flexShrink: 0, minHeight: 44, mr: -1, px: 1, fontSize: '0.8125rem' }}>Was bedeutet das?</Button>
       </Box>
-      <Typography sx={{ overflowWrap: 'anywhere' }}>{transfer.requesterUsername} möchte dir die Eigentümerschaft übertragen.</Typography>
+      <Typography sx={{ overflowWrap: 'break-word' }}>{transfer.requesterUsername} möchte dir die Eigentümerschaft übertragen.</Typography>
     </Box>
     <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
       <Button variant="outlined" color="secondary" disabled={busy} onClick={onDecline} sx={{ minHeight: 48 }}>Ablehnen</Button>

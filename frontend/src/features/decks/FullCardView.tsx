@@ -143,7 +143,7 @@ function CardDialog({ card, onClose }: { card: SavedCard; onClose: () => void })
       paper: { sx: { m: { xs: 1, sm: 2 }, width: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 32px)' },
         height: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 32px)' }, maxHeight: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 32px)' } } },
     }}>
-    <DialogTitle id={`${id}-title`} sx={{ pr: 8, pl: { xs: 2, sm: 3 }, overflowWrap: 'anywhere', borderBottom: '1px solid', borderColor: 'divider' }}>
+    <DialogTitle id={`${id}-title`} sx={{ pr: 8, pl: { xs: 2, sm: 3 }, overflowWrap: 'break-word', borderBottom: '1px solid', borderColor: 'divider' }}>
       {card.name}
     </DialogTitle>
     <IconButton ref={close} aria-label="Schließen" onClick={onClose} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}>
@@ -171,7 +171,7 @@ function CardDialog({ card, onClose }: { card: SavedCard; onClose: () => void })
         </Box>
         <Box sx={{ minWidth: 0 }}>
           {/* Only the face text is live; the token section stays outside so expanding it is not re-announced. */}
-          <Box sx={{ overflowWrap: 'anywhere' }} aria-live="polite">
+          <Box sx={{ overflowWrap: 'break-word' }} aria-live="polite">
             <Typography component="h3" variant="h6">{face.name}</Typography>
             <Typography variant="body2" sx={{ mt: 0.5, color: 'text.secondary' }}>{face.typeLine || 'Typzeile nicht gespeichert.'}</Typography>
             <Divider sx={{ my: 2 }} />
@@ -247,7 +247,7 @@ function TokenImage({ token, label }: { token: RelatedToken; label: string }) {
       sx={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '488 / 680', objectFit: 'contain' }} />
     // An image-shaped stand-in (not a live alert) keeps the entry, its name and position in the list.
     : <Alert severity="info" role="img" aria-label={`${label}. ${message}`}>
-      <Typography component="span" sx={{ display: 'block', fontWeight: 700, overflowWrap: 'anywhere' }}>{token.name}</Typography>
+      <Typography component="span" sx={{ display: 'block', fontWeight: 700, overflowWrap: 'break-word' }}>{token.name}</Typography>
       {message}
     </Alert>
 }

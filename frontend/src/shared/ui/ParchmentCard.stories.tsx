@@ -17,7 +17,7 @@ function PlaygroupSheet({ name, suffix, barrel, onOpen }: Props) {
   return <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, display: 'grid', gap: 2, maxWidth: 640 }}>
     <ParchmentCard component="li" barrel={barrel}>
       <CardActionArea disableRipple onClick={onOpen} sx={{ ...parchmentPress, display: 'block', textAlign: 'left', p: 2,
-        pl: barrel ? BARREL_INSET : 2, minHeight: 72, overflowWrap: 'anywhere',
+        pl: barrel ? BARREL_INSET : 2, minHeight: 72, overflowWrap: 'break-word',
         '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -4 } }}>
         <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Typography component="span" variant="h6" sx={{ flex: 1, minWidth: 0 }}>

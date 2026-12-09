@@ -29,7 +29,7 @@ export function DevPhoneQr({ url = window.location.href }: { url?: string }) {
             <path d={path} fill="#000000" />
           </svg>
         </Box>
-        <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center', overflowWrap: 'anywhere' }}>{url}</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center', overflowWrap: 'break-word' }}>{url}</Typography>
         <Button variant="outlined" color="secondary" onClick={() => setOpen(false)}>Close</Button>
       </DialogContent>
     </Dialog>

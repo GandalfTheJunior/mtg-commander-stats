@@ -57,7 +57,7 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
         <CardActionArea component={Link} to={statisticsUrl(groupId, 'players')} state={originState({ kind: 'overview' })} onClick={memory.resetFilter} disableRipple
           sx={{ ...bronzePress, flex: 1, p: 2, display: 'block', textAlign: 'left', color: 'text.primary', textDecoration: 'none',
           '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }}>
-          <Typography component="h4" variant="h6" sx={{ mb: 2, overflowWrap: 'anywhere' }}>Gesamtsiegquote pro Spieler</Typography>
+          <Typography component="h4" variant="h6" sx={{ mb: 2, overflowWrap: 'break-word' }}>Gesamtsiegquote pro Spieler</Typography>
           {statistics.status === 'loading' && <Typography role="status">Statistiken werden geladen…</Typography>}
           {statistics.status === 'error' && <Typography role="alert">Die Spielerstatistik konnte nicht geladen werden.</Typography>}
           {statistics.status === 'ready' && (players.length ? <Stack component="ul" aria-label="Gesamtsiegquoten" sx={{ listStyle: 'none', p: 0, m: 0 }}>
@@ -65,7 +65,7 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
               <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
                 <StatisticsSeal label={sealInitial(player.username)} size={32} />
                 <Stack direction="row" sx={{ flex: 1, minWidth: 0, gap: 2, justifyContent: 'space-between', alignItems: 'baseline' }}>
-                  <Typography sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{publicName(player, players)}</Typography>
+                  <Typography sx={{ minWidth: 0, overflowWrap: 'break-word' }}>{publicName(player, players)}</Typography>
                   <RateFigure value={player.winRatePercent} />
                 </Stack>
               </Stack>

@@ -95,7 +95,7 @@ export function IdentityDisclosure({ id, open, onToggle, label, lines }: {
       sx={{ px: 0.5, width: '100%', justifyContent: 'space-between', fontWeight: 400, color: 'text.secondary' }}>
       Kennung {open ? 'verbergen' : 'anzeigen'}<Box component="span" aria-hidden="true">{open ? '▴' : '▾'}</Box>
     </Button>
-    <Box id={id} hidden={!open} sx={{ overflowWrap: 'anywhere', px: 0.5 }}>
+    <Box id={id} hidden={!open} sx={{ overflowWrap: 'break-word', px: 0.5 }}>
       {open && lines.map(([name, value]) => <Typography key={name} variant="body2">{name}: {value}</Typography>)}
     </Box>
   </Box>
@@ -103,7 +103,7 @@ export function IdentityDisclosure({ id, open, onToggle, label, lines }: {
 
 /** Commander name(s) as the dominant deck title; every Commander wraps on its own line. */
 export function CommanderTitle({ deck, component = 'span' }: { deck: DeckStatistics; component?: 'span' | 'h4' }) {
-  return <Typography component={component} sx={{ fontWeight: 700, fontSize: '1.0625rem', m: 0, minWidth: 0, overflowWrap: 'anywhere' }}>
+  return <Typography component={component} sx={{ fontWeight: 700, fontSize: '1.0625rem', m: 0, minWidth: 0, overflowWrap: 'break-word' }}>
     {deck.commanders.map(commander => <Box component="span" key={commander.position} sx={{ display: 'block' }}>{commander.name}</Box>)}
   </Typography>
 }

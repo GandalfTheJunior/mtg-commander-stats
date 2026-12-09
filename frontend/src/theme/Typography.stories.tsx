@@ -24,7 +24,7 @@ const describe = (style: CSSProperties) => [
 
 function Variants() {
   return <Stack component="ul" sx={{ listStyle: 'none', p: 0, m: 0, gap: 3 }}>
-    {variants.map(([name, style]) => <Box component="li" key={name} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+    {variants.map(([name, style]) => <Box component="li" key={name} sx={{ minWidth: 0, overflowWrap: 'break-word' }}>
       <Typography component="code" sx={{ fontFamily: 'monospace', color: 'secondary.main' }}>{name}</Typography>
       <Typography variant={name as TypographyProps['variant']} component="p">Atraxa · 12 Spiele · 58,33 %</Typography>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>{describe(style)}</Typography>

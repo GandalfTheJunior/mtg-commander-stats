@@ -345,7 +345,7 @@ export default function AuthEntry(props: Props) {
       pr: 'max(16px, env(safe-area-inset-right, 0px))',
       pt: { xs: 'max(32px, env(safe-area-inset-top, 0px))', md: 'max(80px, env(safe-area-inset-top, 0px))' },
       pb: 'calc(32px + env(safe-area-inset-bottom, 0px))',
-      overflowWrap: 'anywhere',
+      overflowWrap: 'break-word',
       // Keep a focused field clear of the software keyboard and the viewport edge.
       '& input': { scrollMarginBlock: '24px' },
       // MUI's default dark autofill uses a blue fill; keep auth on our semantic palette.

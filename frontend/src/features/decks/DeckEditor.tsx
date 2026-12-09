@@ -195,7 +195,7 @@ function CardRow({ label, name, colors, locked, disabled, onChange, onRemove, on
     <Typography component="h3" variant="subtitle1">{label}</Typography>
     <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', p: 2, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,
       bgcolor: locked ? 'action.disabledBackground' : 'background.paper' }}>
-      <Box sx={{ flex: 1, minWidth: 0, display: 'grid', gap: 1, overflowWrap: 'anywhere' }}>
+      <Box sx={{ flex: 1, minWidth: 0, display: 'grid', gap: 1, overflowWrap: 'break-word' }}>
         <Typography>{name}</Typography>
         <ManaSymbols colors={colors} size={22} />
       </Box>

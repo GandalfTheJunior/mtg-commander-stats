@@ -17,14 +17,14 @@ function messageFrom(error: unknown) {
 
 function Feedback({ notice }: { notice: Notice }) {
   return notice && <Alert severity={notice.kind} role={notice.kind === 'error' ? 'alert' : 'status'}
-    sx={{ minWidth: 0, '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}>{notice.message}</Alert>
+    sx={{ minWidth: 0, '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'break-word' } }}>{notice.message}</Alert>
 }
 
 // The playgroup card is a parchment sheet with a rolled edge (#415); the content keeps clear of the roll.
 const cardAction = {
   ...parchmentPress,
   display: 'block', textAlign: 'left', p: 2, pl: BARREL_INSET, minHeight: 72, color: 'text.primary',
-  overflowWrap: 'anywhere',
+  overflowWrap: 'break-word',
   '&.Mui-focusVisible, &:focus-visible': {
     outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -4,
   },
@@ -140,7 +140,7 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
 
   return (
     <Stack component="section" aria-labelledby="groups-heading"
-      sx={{ gap: 3, minWidth: 0, color: 'text.primary', overflowWrap: 'anywhere' }}>
+      sx={{ gap: 3, minWidth: 0, color: 'text.primary', overflowWrap: 'break-word' }}>
       <StoneBackdrop />
       {/* The page heading and its create action share one parchment sheet (#437). */}
       <ParchmentSheet><Stack direction="row" sx={{ gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>
