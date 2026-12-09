@@ -9,6 +9,8 @@ import CompactGameCard from '../games/CompactGameCard'
 import { groupUrl } from './groupNavigation'
 import { playerLabel, sealInitial, spotlightPlayers } from '../statistics/statisticsOrder'
 import { RateChannel, RateFigure, StatisticsSeal } from '../statistics/RateChannel'
+import { BronzePlate } from '../statistics/BronzePlate'
+import { bronzePress, engraved } from '../statistics/bronzeSx'
 import { originState, statisticsUrl, useStatisticsMemory } from '../statistics/statisticsState'
 
 export const archiveEmpty = 'Die Archive erscheinen unvollständig… Absolviert mehr Spiele, um eure Statistiken zu sehen.'
@@ -51,14 +53,15 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
   return <Stack sx={{ gap: 3, minWidth: 0 }}>
     <Box component="section" aria-labelledby="spotlight-heading" sx={{ minWidth: 0 }}>
       <Typography component="h3" variant="h5" id="spotlight-heading" sx={{ mb: 2 }}>Statistik im Fokus</Typography>
-      <Card>
-        <CardActionArea component={Link} to={statisticsUrl(groupId, 'players')} state={originState({ kind: 'overview' })} onClick={memory.resetFilter} sx={{ p: 2, display: 'block', textAlign: 'left', color: 'text.primary', textDecoration: 'none',
+      <BronzePlate seed="spotlight">
+        <CardActionArea component={Link} to={statisticsUrl(groupId, 'players')} state={originState({ kind: 'overview' })} onClick={memory.resetFilter} disableRipple
+          sx={{ ...bronzePress, flex: 1, p: 2, display: 'block', textAlign: 'left', color: 'text.primary', textDecoration: 'none',
           '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }}>
           <Typography component="h4" variant="h6" sx={{ mb: 2, overflowWrap: 'anywhere' }}>Gesamtsiegquote pro Spieler</Typography>
           {statistics.status === 'loading' && <Typography role="status">Statistiken werden geladen…</Typography>}
           {statistics.status === 'error' && <Typography role="alert">Die Spielerstatistik konnte nicht geladen werden.</Typography>}
           {statistics.status === 'ready' && (players.length ? <Stack component="ul" aria-label="Gesamtsiegquoten" sx={{ listStyle: 'none', p: 0, m: 0 }}>
-            {players.map(player => <Box component="li" key={player.userId} sx={{ py: 1.25, borderTop: '1px solid', borderColor: 'divider', minWidth: 0 }}>
+            {players.map(player => <Box component="li" key={player.userId} sx={{ py: 1.25, ...engraved.top, minWidth: 0 }}>
               <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
                 <StatisticsSeal label={sealInitial(player.username)} size={32} />
                 <Stack direction="row" sx={{ flex: 1, minWidth: 0, gap: 2, justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -69,9 +72,9 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
               <Box sx={{ mt: 0.75 }}><RateChannel value={player.winRatePercent} liquid="neutral" seed={player.userId} /></Box>
             </Box>)}
           </Stack> : <Typography>{archiveEmpty}</Typography>)}
-          <Typography sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider', color: 'secondary.main' }}>Alle Spielerstatistiken ansehen ›</Typography>
+          <Typography sx={{ mt: 2, pt: 2, ...engraved.top, color: 'secondary.main' }}>Alle Spielerstatistiken ansehen ›</Typography>
         </CardActionArea>
-      </Card>
+      </BronzePlate>
     </Box>
     <Box component="section" aria-labelledby="recent-games-heading" sx={{ minWidth: 0 }}>
       <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>

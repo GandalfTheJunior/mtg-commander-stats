@@ -37,7 +37,7 @@ export function RateChannel({ value, liquid, seed, fill, bubbles = false }: { va
   return <Box aria-hidden="true" data-rate-channel="" sx={theme => ({
     position: 'relative', height: 14, minWidth: 0, overflow: 'hidden', borderRadius: '7px', border: '1px solid', borderColor: 'statistics.channelEdge',
     background: `linear-gradient(180deg, ${theme.palette.statistics.channelDeep}, ${theme.palette.statistics.channel})`,
-    boxShadow: `inset 0 2px 4px ${theme.palette.statistics.shade}`,
+    boxShadow: `inset 0 2px 4px ${theme.palette.statistics.shade}, 0 1px 0 ${theme.palette.statistics.edgeLight}`,
     '@media (forced-colors: active)': { borderColor: 'CanvasText', background: 'Canvas' },
   })}>
     <Box ref={fill} data-rate-fill="" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} sx={theme => ({
@@ -68,13 +68,13 @@ export function RateFigure({ value, counter, size = '1rem' }: { value: number; c
 /** A decorative round seal with a letter or number, coloured by Mana or neutral brass. */
 export function StatisticsSeal({ label, tone = 'neutral', size = 36 }: { label: string; tone?: ManaColor | 'neutral'; size?: number }) {
   return <Box component="span" aria-hidden="true" data-seal={tone} sx={theme => {
-    const { seal, sealEdge, sealInk, sealInkOnDark, gloss } = theme.palette.statistics
+    const { seal, sealEdge, sealInk, sealInkOnDark, sealNeutralInk, edgeLight, gloss } = theme.palette.statistics
     const color = tone === 'neutral' ? seal : tone === 'B' ? theme.palette.statistics.blackLiquidDeep : theme.palette.mana[tone]
     return {
       display: 'inline-grid', placeItems: 'center', flex: `0 0 ${size}px`, width: size, height: size, borderRadius: '50%',
       border: '2px solid', borderColor: sealEdge, background: `radial-gradient(circle at 35% 25%, ${gloss}, ${color} 65%)`,
-      boxShadow: `inset 0 0 0 2px ${theme.palette.statistics.shade}`,
-      color: tone === 'B' ? sealInkOnDark : sealInk, fontWeight: 700, fontSize: Math.round(size * (label.length > 1 ? 0.4 : 0.5)), lineHeight: 1,
+      boxShadow: `inset 0 0 0 2px ${theme.palette.statistics.shade}, 0 1px 0 ${edgeLight}`,
+      color: tone === 'neutral' ? sealNeutralInk : tone === 'B' ? sealInkOnDark : sealInk, textShadow: 'none', fontWeight: 700, fontSize: Math.round(size * (label.length > 1 ? 0.4 : 0.5)), lineHeight: 1,
       fontVariantNumeric: 'tabular-nums', userSelect: 'none',
       '@media (forced-colors: active)': { borderColor: 'CanvasText', background: 'Canvas', color: 'CanvasText' },
     }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { Box, ButtonBase, Card, Stack, Typography } from '@mui/material'
+import { Box, ButtonBase, Stack, Typography } from '@mui/material'
 import { chooserExpanded, chooserState, originState, reportTitles, statisticsUrl, type ChooserCategory, type StatisticsReport } from './statisticsState'
 import { BackLink } from './StatisticsParts'
+import { BronzePlate } from './BronzePlate'
+import { bronzePress, engraved } from './bronzeSx'
 
 const categories: { id: ChooserCategory; label: string; reports: StatisticsReport[] }[] = [
   { id: 'players', label: 'Spieler', reports: ['players'] },
@@ -30,10 +32,10 @@ export default function StatisticsChooser({ groupId }: { groupId: string }) {
     {categories.map(category => {
       const open = expanded.includes(category.id)
       const panel = `statistics-category-${category.id}`
-      return <Card key={category.id} sx={{ minWidth: 0 }}>
+      return <BronzePlate key={category.id} seed={category.id}>
         <Typography component="h4" variant="h6" sx={{ m: 0 }}>
-          <ButtonBase aria-expanded={open} aria-controls={panel} onClick={() => toggle(category.id)}
-            sx={{ width: '100%', minHeight: 56, px: 2, py: 1.5, justifyContent: 'space-between', font: 'inherit', textAlign: 'left', ...focus }}>
+          <ButtonBase aria-expanded={open} aria-controls={panel} onClick={() => toggle(category.id)} disableRipple
+            sx={{ ...bronzePress, width: '100%', minHeight: 56, px: 2, py: 1.5, justifyContent: 'space-between', font: 'inherit', textAlign: 'left', ...focus }}>
             {category.label}
             <Box component="svg" aria-hidden="true" viewBox="0 0 24 24" sx={{ width: 24, height: 24, fill: 'none', stroke: 'currentColor', strokeWidth: 2, transform: open ? 'rotate(180deg)' : 'none' }}>
               <path d="m6 9 6 6 6-6" />
@@ -41,14 +43,14 @@ export default function StatisticsChooser({ groupId }: { groupId: string }) {
           </ButtonBase>
         </Typography>
         <Box component="ul" id={panel} hidden={!open} aria-label={category.label} sx={{ listStyle: 'none', p: 0, m: 0 }}>
-          {category.reports.map(report => <Box component="li" key={report} sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
-            <ButtonBase component={Link} to={statisticsUrl(groupId, report)} state={originState({ kind: 'chooser', expanded })}
-              sx={{ width: '100%', minHeight: 52, px: 2, justifyContent: 'space-between', textAlign: 'left', color: 'text.primary', ...focus }}>
+          {category.reports.map(report => <Box component="li" key={report} sx={engraved.top}>
+            <ButtonBase component={Link} to={statisticsUrl(groupId, report)} state={originState({ kind: 'chooser', expanded })} disableRipple
+              sx={{ ...bronzePress, width: '100%', minHeight: 52, px: 2, justifyContent: 'space-between', textAlign: 'left', color: 'text.primary', ...focus }}>
               {reportTitles[report]}<Box component="span" aria-hidden="true">›</Box>
             </ButtonBase>
           </Box>)}
         </Box>
-      </Card>
+      </BronzePlate>
     })}
   </Stack>
 }

@@ -79,8 +79,9 @@ far are the scoped exceptions below: parchment player cards, wax-seal action
 buttons, the wood backdrop and flat parchment sheets for date/outcome, headings and
 hints, each for the game editor only, parchment playgroup, game and deck list
 cards, the felt app header and navigation on every page, the parchment app
-notice, and the Mana liquid channels of the statistics reports, which adopt
-presentation only and no material.
+notice, the Mana liquid channels of the statistics reports, which adopt
+presentation only and no material, and the bronze plates of the statistics
+teasers, the overview spotlight and the report chooser.
 
 ## Approved: parchment player cards in the game editor
 
@@ -424,10 +425,54 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
 - **Not approved here:** materials (walnut, parchment) on the statistics pages,
   the report chooser, and the Playground's serif typography for seals. Each
   needs its own PO decision. (The stone wall behind the statistics pages was
-  approved separately, see below; it does not restyle the channels or cards.)
+  approved separately, see below; it does not restyle the channels or cards.
+  The [bronze plates](#approved-bronze-plates-for-the-statistics-cards) give the
+  teasers, the spotlight card and the chooser a material; the four reports keep
+  the channels and cards described here.)
 
 Colors come from the `statistics` palette entry described in the
 [theme guidance](../development/frontend-theme.md#mana-liquid-channels).
+
+## Approved: bronze plates for the statistics cards
+
+On 2026-12-09 the PO requested a matte bronze plate as the surface of the
+statistics cards, with the statistics elements set into it, specified in
+[#446](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/446). The
+PO's photos of brushed and machined bronze, a patinated surface and a cast relief
+plaque are mood references only; the material is drawn in code.
+
+- **Scope:** the three teasers of the statistics landing, the "Statistik im
+  Fokus" card on the playgroup overview and the three category cards of the
+  report chooser (`BronzePlate` in `frontend/src/features/statistics/`). One
+  plate per card.
+- **Material:** matte, finely brushed bronze with subtle cloudy patina, close to
+  machined bronze; only a soft broad highlight and a matte horizontal sheen, no
+  specular gloss and no animated light. The texture phase varies per card.
+- **Plate:** a slightly raised rim (worn light upper left, shaded lower right)
+  frames a shallow recessed field; slightly rounded corners and a short flat
+  shadow onto the stone wall. No rivets, ornaments, emblems or figurative relief.
+- **Engraved text:** all text in the system sans-serif in dark patina ink with a
+  fine light lower edge; dividers and row separators are engraved lines. The
+  overview's "Alle Spielerstatistiken ansehen" uses the same ink.
+- **Inlays:** seals are round bronze settings holding their colour as enamel;
+  channels are dark milled grooves holding the enamel fill. Mana colours, deck
+  identity blends and the Mana-black stand-in keep their colours. Neutral seals
+  (players, seats) are dark patina enamel with light ink; neutral fills are a
+  patina-brown enamel, darker than the plate and lighter than the groove (a fill
+  as dark as the seal would vanish in the groove). Channels stay static here.
+- **Interaction:** hover brightens the bronze of the hovered link or button with
+  a matte sheen; press sinks the field with a deeper inner shadow; keyboard focus
+  is a dark 3px outline inside the plate. No ripple; no transition under reduced
+  motion. Forced colours show `Canvas` with a `CanvasText` border.
+- **Unchanged:** the four statistics reports (cards, tables, seat sections, Mana
+  rows and their channels), headings and buttons outside the cards, the parchment
+  heading sheets, the stone wall, all behavior and wording.
+- **Not approved:** bronze on the reports, on any other page or element (headings,
+  buttons, app shell, dialogs), raised cast lettering, figurative relief,
+  ornaments, animated light or photo textures. Each needs its own PO decision.
+
+Colors come from the `bronze` palette entry and the nested `bronzeTheme`
+described in the [theme guidance](../development/frontend-theme.md#bronze-plates).
 
 ## Approved: stone wall backdrop on the playgroups and group pages
 

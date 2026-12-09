@@ -358,3 +358,77 @@ test(`${mode} shows the final values and order at once, without bubbles`, async 
   expect(new Set(samples.map(sample => sample.width))).toEqual(new Set(['58.33%', '20%']))
   expect(errors).toEqual([])
 })
+
+// #446: bronze plates for the landing teasers, the overview spotlight and the chooser; the reports keep their cards.
+const luminance = ([r, g, b]: number[]) => [r, g, b].map(value => { const v = value / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
+  .reduce((sum, v, index) => sum + v * [0.2126, 0.7152, 0.0722][index], 0)
+const rgb = (css: string) => css.match(/\d+/g)!.slice(0, 3).map(Number)
+const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+/** Darkest and lightest luminance of a plate's bare field (content hidden, shadowed field edges cropped). */
+async function fieldExtremes(page: Page, plate: Locator) {
+  const field = plate.locator('[data-bronze-field]')
+  // Hide the content and fixed overlays (the bottom navigation) so only the bare bronze is captured.
+  const toggle = (hidden: boolean) => field.evaluate((el, hide) => {
+    const fixed = Array.from(document.querySelectorAll<HTMLElement>('body *')).filter(node => getComputedStyle(node).position === 'fixed')
+    for (const node of [...Array.from(el.children) as HTMLElement[], ...fixed]) node.style.visibility = hide ? 'hidden' : ''
+  }, hidden)
+  await toggle(true)
+  const shot = await field.screenshot()
+  await toggle(false)
+  return page.evaluate(async png => {
+    const image = new Image(); image.src = `data:image/png;base64,${png}`; await image.decode()
+    const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height
+    const context = canvas.getContext('2d')!; context.drawImage(image, 0, 0)
+    // Crop the field's shadowed edges, where no text sits.
+    const data = context.getImageData(6, 6, canvas.width - 12, canvas.height - 12).data
+    const linear = (value: number) => { const v = value / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+    let min = 1, max = 0
+    for (let i = 0; i < data.length; i += 4) {
+      const value = 0.2126 * linear(data[i]) + 0.7152 * linear(data[i + 1]) + 0.0722 * linear(data[i + 2])
+      min = Math.min(min, value); max = Math.max(max, value)
+    }
+    return { min, max }
+  }, shot.toString('base64'))
+}
+
+test('bronze plates hold the teasers, the spotlight and the chooser, with AA ink on their darkest point', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = await serve(page)
+  await page.goto(base)
+  const plates = page.locator('[data-bronze-plate]')
+  await expect(plates).toHaveCount(3)
+  const players = plates.first()
+  await expect(players.getByRole('link', { name: 'Gesamtsiegquote pro Spieler' })).toBeVisible()
+  // Engraved ink on every plate, measured against the darkest and lightest pixel of the bare field.
+  const ink = luminance(rgb(await players.getByRole('heading', { level: 4 }).evaluate(el => getComputedStyle(el).color)))
+  const secondary = luminance(rgb(await players.getByText('24 Spiele · 10 Siege').evaluate(el => getComputedStyle(el).color)))
+  for (const plate of await plates.all()) {
+    const { min, max } = await fieldExtremes(page, plate)
+    expect(ratio(min, ink)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(min, secondary)).toBeGreaterThanOrEqual(4.5)
+    expect(max).toBeLessThan(0.6) // Matte: no bright specular highlight.
+  }
+  // Hover brightens the bronze; keyboard focus is a dark outline inside the plate.
+  const link = players.getByRole('link')
+  const rest = await link.evaluate(el => getComputedStyle(el).backgroundColor)
+  await link.hover()
+  await expect.poll(() => link.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(rest)
+  // The hover layer is a light, translucent wash, so it can only raise the contrast of the dark ink.
+  expect(luminance(rgb(await link.evaluate(el => getComputedStyle(el).backgroundColor)))).toBeGreaterThan(0.6)
+  await link.focus()
+  await expect(link).toHaveCSS('outline-style', 'solid')
+  expect(luminance(rgb(await link.evaluate(el => getComputedStyle(el).outlineColor)))).toBeLessThan(0.02)
+
+  await page.getByRole('link', { name: 'Alle Statistiken anzeigen' }).click()
+  await expect(page.getByRole('heading', { name: 'Alle Statistiken' })).toBeVisible()
+  await expect(plates).toHaveCount(3)
+  await page.getByRole('button', { name: 'Gruppe' }).click()
+  await expect(plates.nth(2).getByRole('link')).toHaveCount(2)
+
+  for (const report of ['players', 'decks', 'starting-seats', 'mana-colors']) {
+    await page.goto(`${base}/reports/${report}`)
+    await expect(page.locator('[data-rate-channel]').first()).toBeVisible()
+    await expect(plates).toHaveCount(0) // The reports keep their dark cards.
+  }
+  expect(errors).toEqual([])
+})
