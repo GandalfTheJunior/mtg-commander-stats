@@ -128,7 +128,7 @@ function StoneFirelight({ resting }: { resting: boolean }) {
     if (resting || typeof layers[0].animate !== 'function') return
     const hearth = createHearthLight()
     let time = 0, stopped = false
-    let running: Animation[] = []
+    let running: Animation[] = [], finished: Animation[] = []
     const play = () => {
       const frames: Keyframe[][] = layers.map(() => [])
       for (let i = 0; i <= SEGMENT_FRAMES; i++, time += FRAME_MS) {
@@ -139,7 +139,13 @@ function StoneFirelight({ resting }: { resting: boolean }) {
       }
       // The next segment starts where this one ends.
       time -= FRAME_MS
+      // The finished segment keeps filling with its last light until the next one shows (browsers
+      // remove it only once that one has finished too); then it is cancelled, so a switch to the
+      // resting fire leaves no old light behind.
+      finished = running
       running = layers.map((layer, i) => layer.animate(frames[i], { id: FIRELIGHT_ANIMATION, duration: SEGMENT_FRAMES * FRAME_MS, fill: 'forwards' }))
+      const handedOver = finished
+      running[0].ready.then(() => handedOver.forEach(animation => animation.cancel()), () => {})
       if (document.hidden) running.forEach(animation => animation.pause())
       // A paused segment never finishes, so a hidden page schedules nothing.
       running[0].finished.then(() => { if (!stopped) play() }, () => {})
@@ -150,7 +156,7 @@ function StoneFirelight({ resting }: { resting: boolean }) {
     return () => {
       stopped = true
       document.removeEventListener('visibilitychange', visibility)
-      running.forEach(animation => animation.cancel())
+      ;[...finished, ...running].forEach(animation => animation.cancel())
     }
   }, [resting])
 

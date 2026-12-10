@@ -111,7 +111,7 @@ function stubAnimate() {
     const finished = new Promise<void>(resolve => { finish = resolve })
     const cancel = vi.fn(), pause = vi.fn(), play = vi.fn()
     played.push({ el: this, frames, options, cancel, pause, play, finish })
-    return { finished, cancel, pause, play } as unknown as Animation
+    return { finished, ready: Promise.resolve(), cancel, pause, play } as unknown as Animation
   } })
   return played
 }
@@ -227,6 +227,25 @@ test('with reduced motion the firelight rests, also after a live change of the p
   await waitFor(() => played.forEach(animation => expect(animation.cancel).toHaveBeenCalled()))
   expect(played).toHaveLength(4)
   expect(document.querySelectorAll('[data-firelight-edges]')).toHaveLength(0)
+})
+
+test('a switch to the resting fire after a segment boundary also drops the finished segment (#451)', async () => {
+  setup()
+  const media = mediaPreferences()
+  const played = stubAnimate()
+  renderApp(<App />, '/playgroups')
+  await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+  await waitFor(() => expect(played).toHaveLength(4))
+  played[0].finish()
+  await waitFor(() => expect(played).toHaveLength(8))
+  // Browsers keep a finished forwards-filling segment until its successor has finished too: once
+  // the next segment shows, the finished one is cancelled.
+  await waitFor(() => played.slice(0, 4).forEach(animation => expect(animation.cancel).toHaveBeenCalled()))
+  played.slice(4).forEach(animation => expect(animation.cancel).not.toHaveBeenCalled())
+
+  act(() => media.reduce(true))
+  await waitFor(() => played.forEach(animation => expect(animation.cancel).toHaveBeenCalled()))
+  expect(animatedLayers().map(layer => Number(getComputedStyle(layer).opacity))).toEqual([.42, .34])
 })
 
 test('the fire flickers only on touch screens and rests on devices with a mouse, also after a live change (#451)', async () => {

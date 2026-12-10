@@ -388,6 +388,17 @@ for (const [device, touch, width] of [['touch screen', true, 375], ['desktop', f
       if (touch) {
         await expect.poll(firelight).toBe(4)
         await expect(page.locator('[data-firelight-edges]')).toHaveCount(2)
+        // After a segment boundary the finished segment keeps filling until the next one shows; a
+        // switch to the resting fire must still leave no old light behind.
+        await page.evaluate(() => document.getAnimations()
+          .filter(animation => animation.id === 'stone-firelight').forEach(animation => animation.finish()))
+        await expect.poll(() => page.evaluate(() => document.getAnimations()
+          .filter(animation => animation.id === 'stone-firelight' && animation.playState === 'running').length)).toBe(4)
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await expect(page.locator('[data-firelight-edges]')).toHaveCount(0)
+        await expect.poll(firelight).toBe(0)
+        await expect(glow).toHaveCSS('opacity', '0.42')
+        await expect(page.locator('[data-firelight-glow]').last()).toHaveCSS('opacity', '0.34')
       } else {
         expect(await firelight()).toBe(0)
         await expect(glow).toHaveCSS('opacity', '0.42')

@@ -345,8 +345,12 @@ segment continues where the last one ended, so nothing repeats. Browsers run the
 on the compositor: no script per frame, no style recalculation, layout or repaint
 while the fire flickers, and scrolling never waits for script. A first version that
 set opacities from `requestAnimationFrame` kept the main thread busy and was
-replaced. While the page is hidden the animations are paused, and a paused segment
-never finishes, so no further segment is computed until the page is shown again.
+replaced. A finished segment keeps filling with its last light (`fill: 'forwards'`)
+until the next one shows, and is then cancelled; browsers would remove it only once
+its successor has finished too, and a switch to the resting fire would leave its old
+light on the glows. While the page is hidden the animations are paused, and a paused
+segment never finishes, so no further segment is computed until the page is shown
+again.
 The fire flickers only on touch screens without a mouse, `(hover: none) and
 (pointer: coarse)`, such as phones and tablets. On devices with a mouse or trackpad,
 such as desktop computers, and under reduced motion the fire rests, also after a
