@@ -107,40 +107,52 @@ for (const width of [320, 390, 1280]) {
   })
 }
 
-test('switching tabs keeps the header sheet in place and the scroll position', async ({ page }, info) => {
-  await page.setViewportSize({ width: 390, height: 600 })
-  await page.route('https://cards.scryfall.io/**', route => route.abort())
-  await page.route('**/api/**', async route => {
-    const path = new URL(route.request().url()).pathname
-    if (path === '/api/me') return route.fulfill({ json: { id: id(2), username: 'Demo' } })
-    if (path === `/api/groups/${group.id}`) return route.fulfill({ json: group })
-    if (await fulfillNoOwnershipTransfer(route)) return
-    if (path.endsWith('/history')) return route.fulfill({ json: { games, nextCursor: null } })
-    if (path.endsWith('/statistics')) return route.fulfill({ json: stats })
-    return route.fulfill({ json: [] })
+for (const width of [390, 1280]) {
+  test(`switching tabs keeps the header sheet in place and the scroll position while the next tab loads at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 600 })
+    // Each tab's own reads wait until released, as on a slow connection: the panel is short while it loads.
+    let release = () => {}
+    let held: Promise<void> | null = null
+    await page.route('https://cards.scryfall.io/**', route => route.abort())
+    await page.route('**/api/**', async route => {
+      const path = new URL(route.request().url()).pathname
+      if (path === '/api/me') return route.fulfill({ json: { id: id(2), username: 'Demo' } })
+      if (path === `/api/groups/${group.id}`) return route.fulfill({ json: group })
+      if (await fulfillNoOwnershipTransfer(route)) return
+      if (held) await held
+      if (path.endsWith('/history')) return route.fulfill({ json: { games, nextCursor: null } })
+      if (path.endsWith('/statistics')) return route.fulfill({ json: stats })
+      return route.fulfill({ json: [] })
+    })
+    await page.goto(`/playgroups/${group.id}`)
+    await expect(page.getByRole('list', { name: 'Letzte Spiele' }).getByRole('listitem')).toHaveCount(3)
+    const heading = page.getByRole('heading', { level: 2, name: group.name })
+    // The record action has its own sheet below the header sheet.
+    const header = page.locator('[data-parchment-sheet]').filter({ has: heading })
+    await expect(header.getByRole('link', { name: 'Spiel erfassen', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('tabpanel', { name: 'Overview' }).locator('[data-parchment-sheet]').first()
+      .getByRole('link', { name: 'Spiel erfassen', exact: true })).toBeVisible()
+    await heading.evaluate(element => { element.dataset.probe = 'mounted' })
+    // Scroll as far as the tabs stay reachable: the tab bar sits just below the top of the viewport.
+    const tabs = page.getByRole('tablist', { name: 'Playgroup-Bereiche' })
+    await tabs.evaluate(element => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 8))
+    const scrolled = await page.evaluate(() => window.scrollY)
+    expect(scrolled).toBeGreaterThan(100)
+    const before = (await header.boundingBox())!
+    for (const name of ['Games', 'Statistics', 'Overview', 'Members', 'Games']) {
+      held = new Promise(resolve => { release = resolve })
+      await page.getByRole('tab', { name }).click()
+      await expect(page.getByRole('tab', { name, selected: true })).toBeFocused()
+      // Neither the shell nor the short loading panel moves the page; the same heading node stays mounted.
+      await expect(heading).toHaveAttribute('data-probe', 'mounted')
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+      expect(await header.boundingBox()).toEqual(before)
+      release()
+      held = null
+      await page.waitForLoadState('networkidle')
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+      if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/tab-${name.toLowerCase()}-${width}.png` })
+    }
+    await page.screenshot({ path: info.outputPath(`tabs-${width}.png`), fullPage: true })
   })
-  await page.goto(`/playgroups/${group.id}`)
-  await expect(page.getByRole('list', { name: 'Letzte Spiele' }).getByRole('listitem')).toHaveCount(3)
-  const heading = page.getByRole('heading', { level: 2, name: group.name })
-  // The record action has its own sheet below the header sheet.
-  const header = page.locator('[data-parchment-sheet]').filter({ has: heading })
-  await expect(header.getByRole('link', { name: 'Spiel erfassen', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('tabpanel', { name: 'Overview' }).locator('[data-parchment-sheet]').first()
-    .getByRole('link', { name: 'Spiel erfassen', exact: true })).toBeVisible()
-  await heading.evaluate(element => { element.dataset.probe = 'mounted' })
-  await page.evaluate(() => window.scrollTo(0, 80))
-  const scrolled = await page.evaluate(() => window.scrollY)
-  expect(scrolled).toBeGreaterThan(0)
-  const before = (await header.boundingBox())!
-  for (const name of ['Games', 'Statistics', 'Members', 'Overview']) {
-    const tab = page.getByRole('tab', { name })
-    await tab.click()
-    await expect(page.getByRole('tab', { name, selected: true })).toBeFocused()
-    // Neither the shell nor the page resets: the same heading node stays and the page keeps its offset.
-    await expect(heading).toHaveAttribute('data-probe', 'mounted')
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
-    expect(await header.boundingBox()).toEqual(before)
-    if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/tab-${name.toLowerCase()}.png` })
-  }
-  await page.screenshot({ path: info.outputPath('tabs-overview.png'), fullPage: true })
-})
+}

@@ -19,7 +19,7 @@ import { groupUnavailable, groupUrl, type GroupTab } from './groupNavigation'
 import { forgetHandoff, handoffToken, offerHandoff, readHandoff } from '../games/gameHandoff'
 import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
-import { inPageNavigation } from '../../app/inPageNavigation'
+import { inPageNavigation, isInPageNavigation } from '../../app/inPageNavigation'
 
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const tabs: { value: GroupTab; label: string }[] = [
@@ -79,6 +79,19 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
   const refreshRef = useRef<() => Promise<GroupDetails | null>>(() => Promise.resolve(null))
   const drained = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  const page = useRef<HTMLElement>(null)
+  // While the next tab loads, its panel is shorter than the one it replaces and the browser would pull the page up.
+  // A tab switch reserves just enough height to keep the viewport where it is; it holds on tab-switch entries only.
+  const [reserve, setReserve] = useState<number>()
+  const switchTab = (path: string) => {
+    const section = page.current
+    if (section) {
+      const box = section.getBoundingClientRect()
+      const below = document.documentElement.scrollHeight - (box.bottom + window.scrollY)
+      setReserve(Math.max(0, Math.ceil(window.innerHeight - box.top - below)))
+    }
+    void navigate(path, { state: inPageNavigation })
+  }
   const generation = useRef(0)
   const alive = useRef(false)
   const callbacks = useRef({ onUnauthorized, onNotice, navigate })
@@ -304,7 +317,8 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     }
   }
 
-  return <Stack component="section" aria-label="Group details" sx={{ gap: 2, minWidth: 0 }}>
+  return <Stack component="section" aria-label="Group details" ref={page}
+    sx={{ gap: 2, minWidth: 0, minHeight: isInPageNavigation(location.state) ? reserve : undefined }}>
     {/* Stone wall behind every tab of the group page (#421). */}
     <StoneBackdrop />
     {/* Back link, group name and tabs share one parchment sheet (#437) that stays in place across the tabs.
@@ -316,11 +330,11 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     {details && !checkingAccess && <>
       <Typography component="h2" variant="h4" ref={heading} tabIndex={-1} sx={{ overflowWrap: 'break-word' }}>{details.name}</Typography>
       <Tabs value={tab} variant="fullWidth" textColor="secondary" indicatorColor="secondary" aria-label="Playgroup-Bereiche"
-        onChange={(_event, value: GroupTab) => { void navigate(groupUrl(groupId, value), { state: inPageNavigation }) }}
+        onChange={(_event, value: GroupTab) => switchTab(groupUrl(groupId, value))}
         sx={{ '& .MuiTab-root': { minHeight: 48, minWidth: 0, px: 0.5, fontSize: { xs: '0.75rem', sm: '0.875rem' }, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
         {tabs.map(({ value, label }) => <Tab key={value} value={value} label={label} id={`group-tab-${value}`} aria-controls={`group-panel-${value}`}
           // Deliberately selecting Statistics always lands on its teaser page, even from a report.
-          onClick={value === 'statistics' && tab === 'statistics' && statisticsView !== 'landing' ? () => { void navigate(statisticsUrl(groupId), { state: inPageNavigation }) } : undefined} />)}
+          onClick={value === 'statistics' && tab === 'statistics' && statisticsView !== 'landing' ? () => switchTab(statisticsUrl(groupId)) : undefined} />)}
       </Tabs>
     </>}
     </Stack></ParchmentSheet>
