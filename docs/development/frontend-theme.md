@@ -77,7 +77,7 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 editor's player cards (#382), playgroup, game and deck list cards (#415), the
 member cards on the members page (#429), flat
 date/outcome sheets (#418), the 2026-12-08 extension to the editor header
-and hints, and the notice sheet (#441, `frontend/src/shared/ui/ParchmentNotice.tsx`). See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
+and hints, the notice sheet (#441, `frontend/src/shared/ui/ParchmentNotice.tsx`) and the invitation dialog (#456, `frontend/src/shared/ui/ParchmentDialog.tsx`, which shares the sheet's paint through `parchmentPaper`). See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
 and [sheet rules](../product/visual-design-guidelines.md#approved-parchment-sheets-in-the-game-editor).
 For cards, use the shared `ParchmentCard` (`frontend/src/shared/ui/`) rather
 than rebuilding the sheet: it paints grain, torn edge and, with `barrel`, the rolled
@@ -97,7 +97,7 @@ Its `edge`/`rim` colors paint the torn border, `surface` sits behind the grain
 image. Content on the sheet is wrapped in a nested `ThemeProvider` with
 `parchmentTheme`, which maps the same semantic paths (`text.*`, `primary`,
 `secondary`, `error`, `interaction.*`, `action.*`, `divider`, `background.*`)
-to dark ink values. `createTheme(appTheme, …)` merges these values without
+to dark ink values (#456 adds `success`). `createTheme(appTheme, …)` merges these values without
 recomputing the palette, so every inherited dark-mode value a parchment control
 uses must be overridden explicitly; this includes the `action.hover`,
 `action.focus` and `action.selected` overlays, which otherwise stay white.
@@ -117,6 +117,7 @@ The following player-card values use the WCAG formula against the darkest grain 
 | Accent `secondary.main` (outlined buttons, winner badge) | 5.55 / 4.59:1 |
 | Burgundy `primary.main` | 5.48 / 4.54:1 |
 | Error | 5.59 / 4.63:1 |
+| Success `success.main` (#456, for example "Link kopiert") | 5.57 / 4.61:1 |
 | Focus outline | 6.41 / 5.31:1 |
 | Focus outline on a focused menu item (`action.focus`, `#D3AD66`) | 5.55:1 |
 | Control border `interaction.border` | 4.25 / 3.52:1 |
@@ -216,10 +217,10 @@ with the 2nd-percentile pixel in brackets:
 | `text.primary` over the ink shadow | 5.64:1 (5.83:1) | 5.59:1 (5.79:1) |
 
 The lowest values are under Members, nearest the yellowed right rim. The label
-is measured only once nothing animates on the tabs: a still running touch
-ripple from clicking a tab darkens the background further. A first WebKit CI
-run measured 4.44:1 under Overview while such a ripple ran; the shadow's peak
-was also lowered from 0.3 to 0.24 to keep a margin. Before the
+is measured only once nothing animates on the tabs. A first WebKit CI run
+measured 4.44:1 under Overview while a touch ripple still ran (the tabs have
+had no ripple since #465); the shadow's peak was also lowered from 0.3 to
+0.24 to keep a margin. Before the
 change, the accent label (`#5C3A14`) measured 4.41:1 at the 2nd percentile
 under Members on the yellowed right edge, even without a shadow, so the
 selected label moved to the primary ink. `e2e/group-tabs.pw.ts` repeats this

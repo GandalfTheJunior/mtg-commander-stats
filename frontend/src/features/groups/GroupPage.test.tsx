@@ -86,6 +86,21 @@ test('switching tabs keeps the header sheet in place and re-reads the group only
   expect(screen.getByRole('heading', { name: group.name, level: 2 })).toBe(heading)
 })
 
+test('pressing a tab shows no ripple box over it (#465)', async () => {
+  vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/games') || path.endsWith('/history') ? response([]) : response(group))))
+  show()
+  const tablist = await screen.findByRole('tablist', { name: 'Playgroup-Bereiche' })
+  const members = screen.getByRole('tab', { name: 'Members' })
+  fireEvent.mouseDown(members)
+  fireEvent.touchStart(members, { touches: [{ clientX: 1, clientY: 1 }] })
+  fireEvent.keyDown(members, { key: ' ' })
+  expect(tablist.querySelector('.MuiTouchRipple-root, .MuiTouchRipple-ripple')).toBeNull()
+  fireEvent.mouseUp(members)
+  fireEvent.click(members)
+  expect(await screen.findByRole('tab', { name: 'Members', selected: true })).toBeInTheDocument()
+  expect(tablist.querySelector('.MuiTouchRipple-root, .MuiTouchRipple-ripple')).toBeNull()
+})
+
 test('an ordinary member can load a roster containing an ADMIN without widening permissions', async () => {
   const detail = { ...group, role: 'MEMBER', members: [...group.members, { userId: uid(9), username: 'Admin player', role: 'ADMIN' }] }
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(detail)))

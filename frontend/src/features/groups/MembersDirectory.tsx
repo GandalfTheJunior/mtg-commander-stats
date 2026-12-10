@@ -65,6 +65,8 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
 }) {
   const navigate = useNavigate()
   const invitation = useInvitationCreation(groupId, onAccessError)
+  const [shownInvitation, setShownInvitation] = useState(invitation.state)
+  if (invitation.state !== null && invitation.state !== shownInvitation) setShownInvitation(invitation.state)
   const location = useLocation()
   const [restored] = useState(() => directoryMemory(location.state, currentUser.id, groupId))
   const [filter, setFilter] = useState<MemberFilter>(restored?.filter ?? 'all')
@@ -463,7 +465,9 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
     </Dialog>
     {claimTarget && <ProfileClaimDialog key={claimTarget.userId} groupId={groupId} profile={claimTarget} onClose={() => setClaim(null)}
       onUnauthorized={onAccessError} onTargetLost={error => { setClaim(null); void reconcile(error, 'Die Einladung wurde nicht bestätigt.') }} />}
-    {invitation.state && <InvitationDialog state={invitation.state} busy={invitation.busy} onRetry={invitation.create} onClose={invitation.close} />}
+    {/* #456: the last invitation stays shown while its sheet rolls up after closing. */}
+    {shownInvitation && <InvitationDialog open={invitation.state !== null} state={shownInvitation} busy={invitation.busy}
+      onRetry={invitation.create} onClose={invitation.close} onExited={() => setShownInvitation(null)} />}
   </Stack>
 }
 
