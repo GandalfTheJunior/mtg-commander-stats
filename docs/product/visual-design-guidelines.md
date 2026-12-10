@@ -79,7 +79,7 @@ far are the scoped exceptions below: parchment player cards, wax-seal action
 buttons, the wood backdrop and flat parchment sheets for date/outcome, headings and
 hints, each for the game editor only, parchment playgroup, game and deck list
 cards, the felt app header and navigation on every page, the parchment app
-notice, the Mana liquid channels of the statistics reports, which adopt
+notice, the parchment invitation dialog, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
 teasers, the overview spotlight, the report chooser and the four reports.
 
@@ -167,7 +167,9 @@ in [issue #429](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/4
   pressed tones; pressing it does not press the card. Focus outlines use the
   dark ink focus color and stay inside the list's scroll area.
 - **Unchanged:** the ownership transfer box, alerts, the empty state, the
-  actions menu and all dialogs keep the dark style. The heading, the invite and
+  actions menu and all dialogs keep the dark style, except the invitation
+  dialog, which became the [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot)
+  (#456). The heading, the invite and
   quick-profile buttons, the filters and the search later moved onto
   [page heading sheets](#page-heading-sheets) (#437).
 - **Not approved:** drag and drop for member cards and any other material on
@@ -597,6 +599,32 @@ notices, and the deck editor's locked-field hint.
 - **Scope:** the notice of the signed-in app shell and the snackbars above. The
   sign-in, invitation and claim pages and inline form/editor status texts are
   unchanged. No other surface gains parchment through this approval.
+
+## Approved: parchment dialog with unroll animation (pilot)
+
+On 2026-12-10 the PO decided that pop-up dialogs adopt the parchment sheet with
+the rolled edge and a new opening animation, piloted on **"Spieler einladen"**
+only, specified in
+[#456](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/456).
+The rollout to the other dialogs is a separate decision after the pilot.
+
+- **Material:** the shared parchment paint of `ParchmentCard` (grain, torn edge,
+  rim, shadow) with the rolled-paper barrel on the left edge, overhanging into
+  the gutter as on the player cards. Content uses `parchmentTheme`: dark ink in
+  system sans-serif and the existing parchment ink controls. No wax seals or
+  other materials. The dark backdrop behind the dialog stays.
+- **Opening:** the roll starts at the right edge and travels to its resting
+  place on the left in **450 ms** (ease-out); the sheet and its content become
+  visible behind it. The sheet's layout does not change while it unrolls, and
+  the dialog is focused, named and usable from the start.
+- **Closing:** a short fade-out (195 ms), no roll-up.
+- **Reduced motion:** the dialog appears at rest and leaves at once. Forced
+  colours replace the paper and roll with a system border.
+- **Shared component:** `ParchmentDialog` (`frontend/src/shared/ui/`) wraps the
+  MUI dialog; the global dialog theme is unchanged.
+- **Scope:** the "Spieler einladen" dialog only. All other dialogs, menus,
+  popovers and the artwork gallery keep their current style until their own PO
+  decision.
 
 ## Exploration: not yet binding
 

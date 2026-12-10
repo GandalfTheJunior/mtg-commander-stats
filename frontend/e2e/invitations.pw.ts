@@ -148,7 +148,7 @@ test('without native share, copying is primary and works or falls back truthfull
   } else {
     await expect(dialog.getByRole('textbox', { name: 'Einladungslink' })).toHaveValue(expected)
     await expect(dialog.getByText('Link kopiert')).toHaveCount(0)
-    // The read-only fallback keeps the themed dark surface instead of the legacy light read-only fill.
+    // The read-only fallback keeps the sheet's own surface instead of the legacy light read-only fill.
     expect(await dialog.getByRole('textbox', { name: 'Einladungslink' }).evaluate(input => getComputedStyle(input).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
   }
   await shot(page, info, `invite-01c-copy-${browserName}`)
@@ -167,6 +167,52 @@ test('closing and reopening issues a new invitation; keyboard operation works', 
   await page.keyboard.press('Enter')
   await expect(dialog.getByText('Einladung erstellt')).toBeVisible()
   expect(api.creates).toBe(2)
+})
+
+// #456: the parchment sheet unrolls from the right edge to the left; the roll rests on the left edge.
+async function unrollState(page: Page, at?: number) {
+  return page.locator('.MuiDialog-paper').evaluate((paper, time) => {
+    const animations = paper.getAnimations({ subtree: true })
+    if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
+    const roll = getComputedStyle(paper, '::after')
+    return { count: animations.length, rollLeft: parseFloat(roll.left), width: paper.getBoundingClientRect().width,
+      clipLeft: getComputedStyle(paper).clipPath }
+  }, at)
+}
+
+for (const width of [320, 1280]) {
+  test(`the invitation sheet unrolls from right to left at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 })
+    await mockApi(page)
+    await page.goto(`/playgroups/${groupId}/members`)
+    await page.getByRole('button', { name: /Spieler einladen/ }).click()
+    const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
+    await expect(dialog).toBeAttached()
+    const start = await unrollState(page, 0)
+    expect(start.count).toBe(2)
+    expect(start.rollLeft).toBeGreaterThan(start.width - 20)
+    const middle = await unrollState(page, 225)
+    expect(middle.rollLeft).toBeGreaterThan(-7)
+    expect(middle.rollLeft).toBeLessThan(start.rollLeft)
+    await expect(dialog.getByText('Einladung erstellt')).toBeVisible()
+    await page.screenshot({ path: info.outputPath(`invite-unroll-middle-${width}.png`) })
+    if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/invite-unroll-middle-${width}.png` })
+    await page.locator('.MuiDialog-paper').evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
+    const rest = await unrollState(page)
+    expect(rest).toMatchObject({ count: 0, rollLeft: -7, clipLeft: 'none' })
+    await shot(page, info, `invite-unroll-rest-${width}`)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  })
+}
+
+test('under reduced motion the invitation sheet appears at rest', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page)
+  await page.goto(`/playgroups/${groupId}/members`)
+  await page.getByRole('button', { name: /Spieler einladen/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Spieler einladen' })).toBeAttached()
+  expect(await unrollState(page)).toMatchObject({ count: 0, rollLeft: -7, clipLeft: 'none' })
 })
 
 test('creation failure dialog offers retry and close only', async ({ page }, info) => {

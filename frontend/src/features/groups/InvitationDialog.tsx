@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react'
-import { Box, Button, Dialog, DialogContent, DialogTitle, Divider, IconButton, Stack, TextField, Typography } from '@mui/material'
+import { Box, Button, DialogContent, DialogTitle, Divider, IconButton, Stack, TextField, Typography } from '@mui/material'
+import { ParchmentDialog } from '../../shared/ui/ParchmentDialog'
 import { CloseIcon } from './MembersDirectory'
 import { formatExpiry, invitationUrl, qrGeometry } from './invitationLink'
 
@@ -73,8 +74,9 @@ export default function InvitationDialog({ state, busy, onRetry, onClose }: {
   const copyButton = <Button variant={shareable ? 'outlined' : 'contained'} color={shareable ? 'secondary' : 'primary'}
     onClick={() => { void copyLink() }} sx={{ minHeight: 52, flex: 1 }}>Link kopieren</Button>
 
-  return <Dialog open onClose={onClose} aria-labelledby="invite-title" fullWidth maxWidth="xs" scroll="paper"
-    slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' } } }}>
+  // #456: the pilot of the parchment dialog that unrolls from right to left.
+  return <ParchmentDialog open onClose={onClose} aria-labelledby="invite-title" fullWidth maxWidth="xs" scroll="paper"
+    paperSx={{ m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' }}>
     <DialogTitle id="invite-title" sx={{ pr: 7, fontWeight: 600 }}>Spieler einladen</DialogTitle>
     <IconButton aria-label="Schließen" onClick={onClose} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}><CloseIcon /></IconButton>
     <DialogContent sx={{ display: 'grid', gap: 2, pb: 3 }}>
@@ -111,5 +113,5 @@ export default function InvitationDialog({ state, busy, onRetry, onClose }: {
         <ShareFeedback sharing={sharing} />
       </>}
     </DialogContent>
-  </Dialog>
+  </ParchmentDialog>
 }

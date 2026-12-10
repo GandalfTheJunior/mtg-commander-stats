@@ -74,6 +74,7 @@ export type Parchment = {
   burgundy: string
   burgundyHover: string
   error: string
+  success: string
   border: string
   focus: string
   hover: string
@@ -97,6 +98,7 @@ const parchment: Parchment = {
   burgundy: '#6E2C40',
   burgundyHover: '#561F31',
   error: '#7E1B17',
+  success: '#29491C',
   border: '#6E4B2A',
   focus: '#582C1C',
   hover: '#E0BD78',
@@ -607,6 +609,7 @@ export const parchmentTheme = createTheme(appTheme, {
     primary: { main: parchment.burgundy, light: parchment.burgundy, dark: parchment.accentPressed, contrastText: '#F4EBDF' },
     secondary: { main: parchment.accent, light: parchment.accentHover, dark: parchment.accentPressed, contrastText: '#F4EBDF' },
     error: { main: parchment.error, light: parchment.error, dark: parchment.error, contrastText: '#F4EBDF' },
+    success: { main: parchment.success, light: parchment.success, dark: parchment.success, contrastText: '#F4EBDF' },
     text: { primary: parchment.ink, secondary: parchment.inkSecondary, disabled: parchment.disabled },
     divider: parchment.rim,
     // Overlays are replaced too: the merge does not recompute the dark theme's white `hover`/`focus`/`selected`.
