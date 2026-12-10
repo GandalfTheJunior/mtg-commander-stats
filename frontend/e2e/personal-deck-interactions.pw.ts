@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
+import { expectNoMidWordBreaks } from './wordBreaks.ts'
 
 // Synthetic owner data: exercise the production collection without provider calls or writes.
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -92,6 +93,7 @@ async function expectDetailsPainted(page: Page, deck: Deck) {
 }
 
 async function capture(page: Page, info: TestInfo, name: string) {
+  await expectNoMidWordBreaks(page) // #449: deck names keep their words whole beside the ManaBox link.
   const file = process.env.MTG_SCREENSHOTS
     ? path.join(process.env.MTG_SCREENSHOTS, `${info.project.name}-${name}.png`) : info.outputPath(`${name}.png`)
   await mkdir(path.dirname(file), { recursive: true })

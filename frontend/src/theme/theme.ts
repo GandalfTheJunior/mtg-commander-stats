@@ -475,7 +475,7 @@ export const appTheme = createTheme({
       defaultProps: { scroll: 'body' },
       styleOverrides: {
         paper: ({ theme }) => ({
-          overflowWrap: 'anywhere',
+          overflowWrap: 'break-word',
           '&:focus': { outline: `2px solid ${theme.palette.interaction.focus}`, outlineOffset: 2 },
         }),
       },
@@ -502,7 +502,7 @@ export const appTheme = createTheme({
             minHeight: 48,
             minWidth: 48,
             padding: theme.spacing(1, 2),
-            overflowWrap: 'anywhere',
+            overflowWrap: 'break-word',
             ...(color && {
               border: `1px solid ${contained ? color.light : 'transparent'}`,
               ...(contained ? {

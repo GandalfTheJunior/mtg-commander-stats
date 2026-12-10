@@ -14,7 +14,7 @@ export function ThemeFixture() {
   const [selected, setSelected] = useState(false)
   return (
     <Box sx={{ bgcolor: 'background.default', color: 'text.primary', p: 2, minHeight: '100vh', boxSizing: 'border-box' }}>
-      <Stack sx={{ maxWidth: 720, mx: 'auto', gap: 3, overflowWrap: 'anywhere' }}>
+      <Stack sx={{ maxWidth: 720, mx: 'auto', gap: 3, overflowWrap: 'break-word' }}>
         <Typography component="h1" variant="wordmark">MTG Commander Stats</Typography>
         <Typography sx={{ color: 'text.secondary' }}>Development fixture — use Tab to inspect keyboard focus.</Typography>
         <Card component="section" aria-labelledby="theme-controls" sx={{ p: 2, overflow: 'visible' }}>

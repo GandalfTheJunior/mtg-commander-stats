@@ -52,7 +52,7 @@ const EXPAND_MS = 200
 export function PlayerSeatCard(props: PlayerSeatCardProps) {
   const { seatKey, position, name, busy } = props
   return <ParchmentCard component="section" barrel data-seat-key={seatKey} aria-label={`Spieler ${position}`} sx={theme => ({
-    overflowWrap: 'anywhere',
+    overflowWrap: 'break-word',
     // Outrank the editor's descendant rules, which resolve against the dark theme.
     '&& :focus-visible, && .Mui-focusVisible': { outlineColor: theme.palette.interaction.focus },
     '&& .MuiNativeSelect-select:disabled': { bgcolor: 'action.disabledBackground' },

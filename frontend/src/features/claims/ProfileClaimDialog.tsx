@@ -37,7 +37,7 @@ function ProfileSection({ name }: { name: string }) {
   return <Box sx={{ display: 'grid', gap: 0.5, py: 1.5, borderBlock: '1px solid', borderColor: 'divider' }}>
     <Overline>Schnellprofil</Overline>
     {/* Server-provided name rendered as escaped text only. */}
-    <Typography sx={{ fontSize: '1.25rem', fontWeight: 600, overflowWrap: 'anywhere' }}>{name}</Typography>
+    <Typography sx={{ fontSize: '1.25rem', fontWeight: 600, overflowWrap: 'break-word' }}>{name}</Typography>
   </Box>
 }
 function StatusBox({ active, title, titleRef, children }: { active: boolean; title: string; titleRef?: Ref<HTMLElement>; children?: ReactNode }) {

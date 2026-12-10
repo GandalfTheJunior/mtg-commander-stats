@@ -385,7 +385,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
   const pickerRow = picker ? rows.find(row => row.key === picker.key) : undefined
   const pickerSlot = pickerRow ? rows.indexOf(pickerRow) + 1 : 0
   return <Stack component="form" aria-label={game ? 'Spiel bearbeiten' : 'Spiel erfassen'} onSubmit={submit} noValidate
-    sx={{ gap: 2, minWidth: 0, color: 'text.primary', '& .MuiCard-root': { overflowWrap: 'anywhere' },
+    sx={{ gap: 2, minWidth: 0, color: 'text.primary', '& .MuiCard-root': { overflowWrap: 'break-word' },
       '& :focus-visible, & [tabindex="-1"]:focus': focusOutline,
       '& .MuiNativeSelect-select:disabled': { bgcolor: 'action.disabledBackground', opacity: 1 },
       '& .MuiNativeSelect-select:focus-visible': { outline: 'none' },
@@ -538,7 +538,8 @@ function PickerDialog({ id, title, subtitle, hint, search, onClose, children, ac
   return <Dialog open onClose={() => { if (!locked) onClose() }} aria-labelledby={`${id}-title`} aria-describedby={`${id}-subtitle`} fullWidth maxWidth="xs" scroll="paper" disableRestoreFocus>
     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, p: 2, pb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography component="h2" variant="h6" id={`${id}-title`}>{title}</Typography>
+        {/* #449: on 320px phones Gruppenmitglied must fit the title line beside the close button. */}
+        <Typography component="h2" variant="h6" id={`${id}-title`} sx={{ fontSize: { xs: '1.25rem', sm: undefined } }}>{title}</Typography>
         <Typography id={`${id}-subtitle`} sx={{ color: 'text.secondary' }}>{subtitle}</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>{hint}</Typography>
       </Box>

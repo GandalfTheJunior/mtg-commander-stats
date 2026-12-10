@@ -25,7 +25,8 @@ export function ConfirmDialog({ open, title, children, note, confirm, busy, onCo
 }) {
   return <Dialog open={open} onClose={busy ? undefined : onClose} aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`} fullWidth maxWidth="xs"
     slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)' } } }}>
-    <DialogTitle id={`${id}-title`} sx={{ pr: 7, fontWeight: 600 }}>{title}</DialogTitle>
+    {/* #449: on 320px phones long German compounds (Eigentümerschaft) must fit the title line beside the X. */}
+    <DialogTitle id={`${id}-title`} sx={{ pl: { xs: 2, sm: 3 }, pr: 7, fontWeight: 600, fontSize: { xs: '1.25rem', sm: undefined } }}>{title}</DialogTitle>
     <IconButton aria-label="Schließen" onClick={onClose} disabled={busy} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}>
       <CloseIcon />
     </IconButton>
@@ -364,7 +365,7 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
         sx={{ justifySelf: 'start', minHeight: 44, px: 0, textDecoration: 'underline', textUnderlineOffset: '0.25em' }}>Anfrage zurückziehen</Button>
     </Box>}
     {feedback && <Alert severity="error" role="alert" onClose={() => setFeedback(null)}
-      sx={{ '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}>{feedback}</Alert>}
+      sx={{ '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'break-word' } }}>{feedback}</Alert>}
     {visible.length === 0 ? <EmptyState term={search} filter={filter}
       onReset={() => { setSearch(''); searchInput.current?.focus() }} onAll={() => setFilter('all')} />
       : <Box component="ul" ref={list} aria-label="Aktive Mitglieder"
@@ -393,7 +394,7 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
                   '&:focus-visible': { outline: 'none' },
                   '&.Mui-focusVisible::before, &:focus-visible::before': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }}>
                 <Typography component="span" sx={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden',
-                  fontSize: '1.0625rem', overflowWrap: 'anywhere' }}>
+                  fontSize: '1.0625rem', overflowWrap: 'break-word' }}>
                   {member.username}
                   {suffix && <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}> · ID: {suffix}</Typography>}
                   {isOwnRow(member) && <Typography component="span" sx={{ fontSize: 'inherit' }}> (Du)</Typography>}
@@ -432,7 +433,7 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
       onClose={() => created && finishCreated(created)} onConfirm={() => created && finishCreated(created)}
       cancel={{ label: 'Namen ändern', onClick: () => created && setRename({ member: created, value: '', focused: false, error: null, created: true }) }}>
       <Typography>Dein neues Schnellprofil heißt:</Typography>
-      <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>„{created?.username}“</Typography>
+      <Typography sx={{ fontWeight: 600, overflowWrap: 'break-word' }}>„{created?.username}“</Typography>
       <Typography>Möchtest du den Namen ändern oder direkt übernehmen?</Typography>
     </ConfirmDialog>
     <Dialog open={Boolean(rename)} onClose={closeRename} aria-labelledby="rename-title" fullWidth maxWidth="xs"
@@ -496,7 +497,7 @@ function EmptyState({ term, filter, onReset, onAll }: { term: string; filter: Me
   if (!searching && filter !== 'quick') return null
   return <Stack role="status" sx={{ alignItems: 'center', textAlign: 'center', gap: 1.5, py: 6, px: 2 }}>
     <Typography component="p" variant="h6" sx={{ fontWeight: 600 }}>{searching ? 'Keine Mitglieder gefunden' : 'Keine Schnellprofile vorhanden'}</Typography>
-    <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>
+    <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'break-word' }}>
       {searching ? `Für „${term}“ gibt es keine Treffer.` : 'In dieser Playgroup wurden noch keine Schnellprofile erstellt.'}
     </Typography>
     <Button variant="outlined" color="secondary" onClick={searching ? onReset : onAll} sx={{ mt: 1, minHeight: 48, px: 4 }}>

@@ -283,7 +283,7 @@ function MultiArtworkGallery({ deck, slots, onClose, onUpdated, onReconciled, on
               <Box aria-hidden="true" sx={{ width: 64, height: 48, flexShrink: 0, borderRadius: 0.5, overflow: 'hidden', bgcolor: 'background.raised' }}>
                 <CommanderArtwork key={JSON.stringify([shown.scryfallCardId, shown.artworkFaceIndex])} commander={{ name: slot.card.name, artCropUrl: shown.artCropUrl }} compact />
               </Box>
-              <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <Box sx={{ minWidth: 0, overflowWrap: 'break-word' }}>
                 <Typography component="span" variant="body2" sx={{ display: 'block', color: 'text.secondary' }}>
                   {slot.kind === 'companion' ? 'Companion' : 'Commander'}{choice ? ' · geändert' : ''}
                 </Typography>

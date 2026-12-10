@@ -31,9 +31,10 @@ export default function StatisticsLanding({ groupId, onAccessError }: { groupId:
     {/* Heading, subtitle and the chooser link share one parchment sheet (#437). */}
     <ParchmentSheet>
       <Stack direction="row" sx={{ gap: 1, alignItems: 'center', justifyContent: 'space-between' }}>
-        <Typography component="h3" variant="h5" id="statistics-landing-heading" sx={{ minWidth: 0 }}>Statistiken</Typography>
+        {/* #449: the fixed heading keeps its word whole; the action yields space and wraps between words. */}
+        <Typography component="h3" variant="h5" id="statistics-landing-heading" sx={{ flexShrink: 0 }}>Statistiken</Typography>
         <Button component={Link} to={statisticsUrl(groupId, 'chooser')} variant="outlined" color="secondary" size="small"
-          sx={{ flexShrink: 0, maxWidth: '60%', textAlign: 'center' }}>
+          sx={{ minWidth: 0, maxWidth: '60%', textAlign: 'center' }}>
           Alle Statistiken anzeigen<Box component="span" aria-hidden="true" sx={{ ml: 1 }}>›</Box>
         </Button>
       </Stack>
@@ -59,7 +60,7 @@ function TeaserCard({ teaser, to, onOpen, children }: { teaser: Teaser; to: stri
         '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }}>
       <Typography variant="overline" sx={{ color: 'text.secondary', lineHeight: 1.5 }}>{teaser.category}</Typography>
       <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <Typography component="h4" variant="h6" id={titleId} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{teaser.title}</Typography>
+        <Typography component="h4" variant="h6" id={titleId} sx={{ minWidth: 0, overflowWrap: 'break-word' }}>{teaser.title}</Typography>
         <Box component="span" aria-hidden="true" sx={{ fontSize: '1.25rem' }}>›</Box>
       </Stack>
       <Divider sx={{ my: 1.5, ...engraved.rule }} />
@@ -80,7 +81,7 @@ function PlayerRows({ data }: { data: GroupStatistics }) {
         <StatisticsSeal label={sealInitial(people[index].username)} size={32} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Typography sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{publicName(people[index], people)}</Typography>
+            <Typography sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'break-word' }}>{publicName(people[index], people)}</Typography>
             <RateFigure value={player.winRatePercent} />
           </Stack>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(player.games, player.wins)}</Typography>
@@ -104,7 +105,7 @@ function DeckRows({ data }: { data: GroupStatistics }) {
           {deck.archived && <Chip size="small" label="Archiviert" variant="outlined" sx={{ flexShrink: 0, color: 'text.secondary', borderColor: 'text.secondary' }} />}
         </Stack>
         <Box sx={{ my: 0.5 }}><DeckSeals identity={colorIdentity(deck)} size={22} /></Box>
-        <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>
+        <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'break-word' }}>
           Deck: {deck.name} · {ownerLabel(deck)}{peers.length > 1 && ` (…${distinctSuffix(deck.deckId, peers)})`}
         </Typography>
         <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline', mt: 0.5 }}>

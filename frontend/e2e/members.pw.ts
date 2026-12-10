@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expectNoMidWordBreaks } from './wordBreaks.ts'
 
 // #198 Members directory with synthetic, non-sensitive API responses.
 const id = (value: number) => `bbbbbbbb-bbbb-4bbb-8bbb-${String(value).padStart(12, '0')}`
@@ -38,6 +39,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
     // The stone wall's firelight (#451) never ends; only transitions are awaited.
     .filter(animation => animation.id !== 'stone-firelight').map(animation => animation.finished.catch(() => undefined))))
   const fullPage = await page.getByRole('dialog').or(page.getByRole('menu')).count() === 0
+  await expectNoMidWordBreaks(page) // #449: dialogs, menus, tabs and filters keep their words whole.
   await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage })
   if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/${name}.png`, fullPage })
 }

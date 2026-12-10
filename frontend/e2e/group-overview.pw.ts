@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { fulfillNoOwnershipTransfer } from './ownershipTransfer.ts'
+import { expectNoMidWordBreaks } from './wordBreaks.ts'
 
 const id = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`
 function savedCommander(name: string) {
@@ -49,6 +50,7 @@ for (const width of [320, 390, 1280]) {
     const url = `/playgroups/${group.id}`
     const capture = async (state: string) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await expectNoMidWordBreaks(page) // #449
       await page.screenshot({ path: info.outputPath(`overview-${state}-${width}.png`), fullPage: true })
       if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/overview-${state}-${width}.png`, fullPage: true })
     }

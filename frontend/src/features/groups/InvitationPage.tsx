@@ -42,7 +42,7 @@ function Note({ children }: { children: ReactNode }) {
 function GroupCard({ name, compact = false }: { name: string; compact?: boolean }) {
   return <Card component="section" aria-label="Eingeladene Playgroup" sx={{ p: compact ? 2 : 3, textAlign: 'center', display: 'grid', gap: 0.5, border: '1px solid', borderColor: 'interaction.border' }}>
     {/* Server-provided name rendered as escaped text only. */}
-    <Typography component={compact ? 'p' : 'h2'} variant={compact ? 'h6' : 'h5'} sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{name}</Typography>
+    <Typography component={compact ? 'p' : 'h2'} variant={compact ? 'h6' : 'h5'} sx={{ fontWeight: 700, overflowWrap: 'break-word' }}>{name}</Typography>
     <Typography variant="body2" sx={{ color: 'text.secondary' }}>Playgroup</Typography>
     {!compact && <Typography variant="caption" sx={{ color: 'text.secondary', mt: 1 }}>Nur der Playgroup-Name ist öffentlich</Typography>}
   </Card>
@@ -192,7 +192,7 @@ export default function InvitationPage({ segment, user, checking, notice, onUnau
     m: 0, width: '100%', maxWidth: 'none', '& header': { m: 0 },
     bgcolor: 'background.default', color: 'text.primary', minHeight: '100vh', '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
     boxSizing: 'border-box', pl: 'max(16px, env(safe-area-inset-left, 0px))', pr: 'max(16px, env(safe-area-inset-right, 0px))',
-    pt: 'max(8px, env(safe-area-inset-top, 0px))', pb: 'calc(24px + env(safe-area-inset-bottom, 0px))', overflowWrap: 'anywhere',
+    pt: 'max(8px, env(safe-area-inset-top, 0px))', pb: 'calc(24px + env(safe-area-inset-bottom, 0px))', overflowWrap: 'break-word',
   }}>
     <Box sx={{ maxWidth: 480, mx: 'auto', display: 'grid', gap: 3 }}>
       <Box component="header" sx={{ display: 'grid', gridTemplateColumns: '48px 1fr 48px', alignItems: 'center', borderBottom: '1px solid', borderColor: 'divider', py: 1 }}>
