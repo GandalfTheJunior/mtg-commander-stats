@@ -17,12 +17,17 @@ import { DeckSeals, RateChannel, RateFigure, StatisticsSeal } from './RateChanne
 import { deckIdentity, type Liquid } from './statisticsColors'
 import { createMotionStore, useRateMotion } from './statisticsMotion'
 import { StatisticsMotionScope } from './StatisticsMotionScope'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 
 const subtitles: Record<StatisticsReport, string> = {
   players: 'Alle Spieler mit aufgezeichneten Partien',
   decks: 'Alle Decks mit aufgezeichneten Partien',
   'starting-seats': 'Startplätze je Tischgröße getrennt',
   'mana-colors': 'Farbidentitäten gespielter Decks',
+}
+const chartNotes = {
+  'starting-seats': 'Nur Tischgrößen mit aufgezeichneten Startplätzen',
+  'mana-colors': 'Mehrfarbige Decks zählen je enthaltener Farbe. Spiele = Farbauftritte, nicht eindeutige Partien.',
 }
 const subset = (playerCount?: PlayerCount) => playerCount ? `für ${playerCount}-Spieler-Partien ` : ''
 
@@ -54,12 +59,16 @@ export default function StatisticsReportPage({ groupId, report, onAccessError }:
       : <BackLink to={statisticsUrl(groupId)}>Zurück zu Statistiken</BackLink>
   const { playerCount } = presentation
   return <Stack component="section" aria-labelledby="statistics-report-heading" sx={{ gap: 2, minWidth: 0 }}>
-    {back}
-    <Box>
-      <Typography component="h3" variant="h5" id="statistics-report-heading" sx={{ overflowWrap: 'break-word' }}>{reportTitles[report]}</Typography>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>{subtitles[report]}</Typography>
-    </Box>
-    <PlayerCountControl value={playerCount} onChange={value => { motion.capture(); change({ playerCount: value }) }} />
+    <ParchmentSheet><Stack sx={{ gap: 1.5 }}>
+      {back}
+      <Box>
+        <Typography component="h3" variant="h5" id="statistics-report-heading" sx={{ overflowWrap: 'break-word' }}>{reportTitles[report]}</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>{subtitles[report]}</Typography>
+      </Box>
+      <PlayerCountControl value={playerCount} onChange={value => { motion.capture(); change({ playerCount: value }) }} />
+      {(report === 'starting-seats' || report === 'mana-colors') &&
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>{chartNotes[report]}</Typography>}
+    </Stack></ParchmentSheet>
     <LoadFeedback load={load} onRetry={() => { motion.retire(); retry() }} />
     <StatisticsMotionScope store={motion}>
     {report === 'players' && <PlayerReport groupId={groupId} load={load.status === 'ready' ? load.data.players : null} loading={load.status === 'loading'}
@@ -77,28 +86,28 @@ const numeric = [{ column: 'games', label: 'Spiele', numeric: true }, { column: 
 const playerColumns: Column<PlayerColumn>[] = [{ column: 'name', label: 'Spieler', numeric: false }, ...numeric]
 const deckColumns: Column<DeckColumn>[] = [{ column: 'name', label: 'Deckname', numeric: false }, { column: 'owner', label: 'Besitzer', numeric: false }, ...numeric]
 const selectStyle = {
-  width: '100%', minWidth: 0, minHeight: 48, px: 1.5, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1, font: 'inherit',
-  color: 'text.primary', bgcolor: 'background.paper', colorScheme: 'dark', '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 },
+  width: '100%', minWidth: 0, minHeight: 48, px: 1, border: '1px solid', borderColor: 'text.secondary', borderRadius: 1, font: 'inherit',
+  color: 'text.primary', bgcolor: 'background.paper', colorScheme: 'light', '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 },
 }
 
 /** Mobile sorting: explicit column selector and direction control. */
 function SortControls<Name extends string>({ id, columns, sort, onSort }: { id: string; columns: Column<Name>[]; sort: ReportSort<Name>; onSort: (sort: ReportSort<Name>) => void }) {
-  return <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: 1.5,
+  return <ParchmentSheet><Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5,
     '@media (max-width: 360px)': { gridTemplateColumns: 'minmax(0, 1fr)', gap: 1 } }}>
     <Box sx={{ display: 'grid', gap: 0.5, minWidth: 0 }}>
-      <Typography component="label" htmlFor={`${id}-column`} variant="body2" sx={{ color: 'text.secondary' }}>Sortieren nach</Typography>
+      <Typography component="label" htmlFor={`${id}-column`} variant="body2">Sortieren nach</Typography>
       <Box component="select" id={`${id}-column`} value={sort.column} onChange={event => onSort({ ...sort, column: event.target.value as Name })} sx={selectStyle}>
         {columns.map(column => <option key={column.column} value={column.column}>{column.label}</option>)}
       </Box>
     </Box>
     <Box sx={{ display: 'grid', gap: 0.5, minWidth: 0 }}>
-      <Typography component="label" htmlFor={`${id}-direction`} variant="body2" sx={{ color: 'text.secondary' }}>Reihenfolge</Typography>
+      <Typography component="label" htmlFor={`${id}-direction`} variant="body2">Reihenfolge</Typography>
       <Box component="select" id={`${id}-direction`} value={sort.direction} onChange={event => onSort({ ...sort, direction: event.target.value as SortDirection })} sx={selectStyle}>
         <option value="descending">Absteigend</option>
         <option value="ascending">Aufsteigend</option>
       </Box>
     </Box>
-  </Box>
+  </Box></ParchmentSheet>
 }
 
 /** Desktop sorting: semantic sortable header buttons with aria-sort. */
@@ -259,17 +268,12 @@ function DeckCard({ deck, disclosure }: { deck: DeckStatistics; disclosure: Reac
   </BronzePlate>
 }
 
-function Note({ children }: { children: ReactNode }) {
-  return <Typography variant="body2" sx={{ color: 'text.secondary' }}>{children}</Typography>
-}
-
 type ChartReport = { data: GroupStatistics | null; loading: boolean; playerCount?: PlayerCount }
 
 /** Separate sections per observed table size, seats in natural order; never pooled. */
 function SeatReport({ data, loading, playerCount }: ChartReport) {
   const sections = data ? observedSections(data.startPositions) : []
   return <>
-    <Note>Nur Tischgrößen mit aufgezeichneten Startplätzen</Note>
     {loading && <SkeletonCards count={1} rows={4} />}
     {data && (sections.length === 0 ? <EmptyState>{playerCount ? `Keine Startplatzdaten ${subset(playerCount)}vorhanden.` : 'Noch keine Startplätze aufgezeichnet.'}</EmptyState>
       : <Box sx={{ display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
@@ -291,7 +295,6 @@ const colorNames: Record<ManaStatistics['color'], string> = { W: 'Weiß', U: 'Bl
 function ManaReport({ data, loading, playerCount }: ChartReport) {
   const colors = data ? rankedColors(data.manaColors).filter(row => row.games > 0) : []
   return <>
-    <Note>Mehrfarbige Decks zählen je enthaltener Farbe. Spiele = Farbauftritte, nicht eindeutige Partien.</Note>
     {loading && <SkeletonCards count={6} rows={1} compact />}
     {data && (colors.length === 0 ? <EmptyState>{playerCount ? `Keine Manafarben ${subset(playerCount)}vorhanden.` : 'Noch keine Manafarben aufgezeichnet.'}</EmptyState>
       : <BronzePlate seed={manaPlate}><Stack component="ul" aria-label="Siegrate nach Manafarbe" sx={{ ...cardList, gap: 0 }}>

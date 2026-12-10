@@ -5,6 +5,7 @@ import { chooserExpanded, chooserState, originState, reportTitles, statisticsUrl
 import { BackLink } from './StatisticsParts'
 import { BronzePlate } from './BronzePlate'
 import { bronzePress, engraved } from './bronzeSx'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 
 const categories: { id: ChooserCategory; label: string; reports: StatisticsReport[] }[] = [
   { id: 'players', label: 'Spieler', reports: ['players'] },
@@ -27,8 +28,10 @@ export default function StatisticsChooser({ groupId }: { groupId: string }) {
   const toggle = (category: ChooserCategory) => setExpanded(current =>
     chooserExpanded(chooserState(current.includes(category) ? current.filter(item => item !== category) : [...current, category])))
   return <Stack component="section" aria-labelledby="statistics-chooser-heading" sx={{ gap: 2, minWidth: 0 }}>
-    <BackLink to={statisticsUrl(groupId)}>Zurück zu Statistiken</BackLink>
-    <Typography component="h3" variant="h5" id="statistics-chooser-heading">Alle Statistiken</Typography>
+    <ParchmentSheet><Stack sx={{ gap: 1 }}>
+      <BackLink to={statisticsUrl(groupId)}>Zurück zu Statistiken</BackLink>
+      <Typography component="h3" variant="h5" id="statistics-chooser-heading">Alle Statistiken</Typography>
+    </Stack></ParchmentSheet>
     {categories.map(category => {
       const open = expanded.includes(category.id)
       const panel = `statistics-category-${category.id}`

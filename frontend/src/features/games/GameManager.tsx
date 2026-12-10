@@ -7,6 +7,8 @@ import { Link } from 'react-router'
 import { groupUrl } from '../groups/groupNavigation'
 import CompactGameCard from './CompactGameCard'
 import { EditorLeave } from '../../app/editorGuard'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { AppThemeProvider } from '../../theme/AppThemeProvider'
 
 type Props = {
   group: GroupDetails
@@ -21,6 +23,12 @@ type Props = {
 function message(error: unknown) {
   return error instanceof Error ? error.message : 'The game request failed.'
 }
+
+// Keep the panel's tab stop while drawing its focus indicator inside the first sheet.
+const panelFocus = {
+  p: 1,
+  '#group-panel-games:focus-visible &': { outline: '3px solid', outlineColor: 'text.primary', outlineOffset: -4 },
+} as const
 
 // Route-keyed GroupPage mounts this manager only for Games. Retiring its route,
 // group or session aborts pending history pages; generation checks fence stale
@@ -162,40 +170,49 @@ export default function GameManager({ group, savedPanel, ...handlers }: Props) {
     setRevision((value) => value + 1)
   }
 
+  const games = state.games ?? []
+  const historyStatus = pageStatus === 'loading' ? 'Weitere Spiele werden geladen…'
+    : !state.nextCursor && games.length > 0 ? 'Du hast das Ende der Bibliothek erreicht.' : null
+  const recordGame = <Button component={Link} to={`${groupUrl(group.id, 'games')}/new`} variant="contained"
+    sx={{ alignSelf: 'flex-start', minHeight: 48 }}>Spiel erfassen</Button>
+
   return <>
     {recoveryMessage && access !== 'confirmed' && <Alert severity="error">{recoveryMessage}</Alert>}
-    <div role="tabpanel" id="group-panel-games" aria-labelledby="group-tab-games" tabIndex={0}>
-      <section aria-labelledby={`games-${id}`}>
-        <Button component={Link} to={`${groupUrl(group.id, 'games')}/new`} variant="contained"
-          sx={{ mb: 2, minHeight: 48 }}>Spiel erfassen</Button>
-        {savedPanel}
-        <Typography component="h3" variant="h5" id={`games-${id}`} sx={{ mb: 2 }}>Spielehistorie</Typography>
-        {state.status === 'loading' && <p role="status">Spielehistorie wird geladen…</p>}
-        {state.error && <Alert severity="error">{state.error}</Alert>}
-        {state.status === 'error' && <Button color="secondary" onClick={() => leave(refresh)}>Refresh games</Button>}
+    <Box role="tabpanel" id="group-panel-games" aria-labelledby="group-tab-games" tabIndex={0}
+      sx={{ '&:focus-visible': { outline: 'none' } }}>
+      <Stack component="section" aria-labelledby={`games-${id}`} sx={{ gap: 2 }}>
+        {savedPanel && <>
+          <ParchmentSheet><Box data-games-panel-focus="" sx={panelFocus}>{recordGame}</Box></ParchmentSheet>
+          {savedPanel}
+        </>}
+        <ParchmentSheet><Stack data-games-panel-focus={savedPanel ? undefined : ''}
+          sx={{ gap: 1.5, ...(!savedPanel && panelFocus) }}>
+          {!savedPanel && recordGame}
+          <Typography component="h3" variant="h5" id={`games-${id}`}>Spielehistorie</Typography>
+          {state.status === 'loading' && <Typography role="status">Spielehistorie wird geladen…</Typography>}
+          {state.status === 'ready' && games.length === 0 &&
+            <Typography>Tamiyo hat noch keine Aufzeichnungen angefertigt. Sobald ihr ein paar Runden gespielt habt, seht ihr hier eure Historie.</Typography>}
+          {state.error && <AppThemeProvider><Alert severity="error">{state.error}</Alert></AppThemeProvider>}
+          {state.status === 'error' && <Button color="secondary" sx={{ alignSelf: 'flex-start', color: 'text.primary' }}
+            onClick={() => leave(refresh)}>Refresh games</Button>}
+        </Stack></ParchmentSheet>
         {state.status === 'ready' && <>
-          <GameContent games={state.games!} />
-          {pageStatus === 'loading' && <Typography role="status">Weitere Spiele werden geladen…</Typography>}
+          {games.length > 0 && <Stack component="ol" aria-label="Game history" sx={{ listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 }}>
+            {games.map(game => <Box component="li" key={game.id} sx={{ minWidth: 0 }}><CompactGameCard game={game} /></Box>)}
+          </Stack>}
+          {historyStatus && <ParchmentSheet><Typography role="status">{historyStatus}</Typography></ParchmentSheet>}
           {pageStatus === 'error' && <Alert severity="error">Weitere Spiele konnten nicht geladen werden.
             <Button onClick={() => { void append() }}>Erneut versuchen</Button>
           </Alert>}
-          {state.nextCursor ? <div data-history-sentinel ref={sentinel} aria-hidden="true" style={{ height: 1 }} /> :
-            state.games!.length > 0 && <Typography role="status">Du hast das Ende der Bibliothek erreicht.</Typography>}
+          {state.nextCursor && <div data-history-sentinel ref={sentinel} aria-hidden="true" style={{ height: 1 }} />}
         </>}
-      </section>
-    </div>
-    {access === 'checking' && <p role="status">Checking group access…</p>}
-    {access === 'error' && <div>
-      <Alert severity="error">Group access could not be verified. Refresh games or members to try again.</Alert>
-      <button type="button" onClick={() => leave(refresh)}>Refresh group access</button>
-    </div>}
+      </Stack>
+    </Box>
+    {access === 'checking' && <ParchmentSheet><Typography role="status">Checking group access…</Typography></ParchmentSheet>}
+    {access === 'error' && <ParchmentSheet><Stack sx={{ gap: 1 }}>
+      <AppThemeProvider><Alert severity="error">Group access could not be verified. Refresh games or members to try again.</Alert></AppThemeProvider>
+      <Button color="secondary" sx={{ alignSelf: 'flex-start', color: 'text.primary' }}
+        onClick={() => leave(refresh)}>Refresh group access</Button>
+    </Stack></ParchmentSheet>}
   </>
-}
-
-function GameContent({ games }: { games: GamePreview[] }) {
-  return games.length === 0 ?
-    <Typography>Tamiyo hat noch keine Aufzeichnungen angefertigt. Sobald ihr ein paar Runden gespielt habt, seht ihr hier eure Historie.</Typography> :
-    <Stack component="ol" aria-label="Game history" sx={{ listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 }}>
-      {games.map(game => <Box component="li" key={game.id} sx={{ minWidth: 0 }}><CompactGameCard game={game} /></Box>)}
-    </Stack>
 }

@@ -18,6 +18,7 @@ import type { Notice } from '../../app/App'
 import { groupUnavailable, groupUrl, type GroupTab } from './groupNavigation'
 import { forgetHandoff, handoffToken, offerHandoff, readHandoff } from '../games/gameHandoff'
 import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
+import { AppThemeProvider } from '../../theme/AppThemeProvider'
 
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const tabs: { value: GroupTab; label: string }[] = [
@@ -307,10 +308,10 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
       {tab === 'overview' && <Button component={Link} to={`${groupUrl(groupId, 'games')}/new`} variant="contained" sx={{ width: '100%' }}>Spiel erfassen</Button>}
     </>}
     </Stack></ParchmentSheet>
-    {status === 'error' && <>
-      <Alert severity="error">Die Gruppenberechtigung konnte nicht geprüft werden.</Alert>
-      <Button color="secondary" onClick={recheck}>Gruppe erneut laden</Button>
-    </>}
+    {status === 'error' && <ParchmentSheet><Stack sx={{ gap: 1 }}>
+      <AppThemeProvider><Alert severity="error">Die Gruppenberechtigung konnte nicht geprüft werden.</Alert></AppThemeProvider>
+      <Button color="secondary" sx={{ color: 'text.primary' }} onClick={recheck}>Gruppe erneut laden</Button>
+    </Stack></ParchmentSheet>}
     {details && <>
       {!checkingAccess && <>
       {transfer && details.role === 'ADMIN' && transfer.targetUserId.toLowerCase() === currentUser.id.toLowerCase() &&
@@ -335,9 +336,10 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
       {tab === 'members' && <Box role="tabpanel" id="group-panel-members" aria-labelledby="group-tab-members" sx={{ display: 'grid', gap: 3, minWidth: 0 }}>
         <MembersDirectory groupId={groupId} details={details} currentUser={currentUser} transfer={transfer} transferStale={transferStale} refresh={refresh}
           onAccessError={handleError} onToast={showToast} onTransfer={confirmTransfer} />
-        {canLeave(details) && <Box sx={{ borderTop: '1px solid', borderColor: 'divider', pt: 2 }}>
-          <Button color="secondary" disabled={busy} onClick={() => setConfirmLeave(true)} sx={{ minHeight: 48, px: 0 }}>Playgroup verlassen</Button>
-        </Box>}
+        {canLeave(details) && <ParchmentSheet>
+          <Button color="secondary" disabled={busy} onClick={() => setConfirmLeave(true)}
+            sx={{ minHeight: 48, px: 0, color: 'text.primary' }}>Playgroup verlassen</Button>
+        </ParchmentSheet>}
       </Box>}
       </>}
       {tab === 'games' && <GameManager group={details}

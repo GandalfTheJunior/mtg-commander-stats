@@ -271,27 +271,46 @@ One continuous sheet holds each group of elements:
 
 - **Playgroups (`/playgroups`):** **Meine Playgroups** with its **+** button.
   The former visible **Playgroups** title is removed; **Meine Playgroups** is
-  the page's h2 and labels the section.
+  the page's h2 and labels the section. The explicit list's loading and empty
+  messages join this sheet. Default-entry loading has a short status sheet,
+  and the list failure uses a recovery sheet for the guidance, alert and retry.
 - **Decks (`/decks`):** **Meine Decks** with its **+** button and the search
   field when it is shown.
 - **Playgroup page (every tab):** **Zurück zu Playgroups**, the playgroup name
   and the four tabs; on the Overview tab also **Spiel erfassen**. The
   owner-transfer banner, its alerts and the "joined" notice render directly
-  below this sheet.
+  below this sheet. The group access failure has a recovery sheet around its
+  alert and retry.
+- **Overview:** **Statistik im Fokus** heads the spotlight plate. **Letzte
+  Spiele** shares a sheet with **Alle Spiele anzeigen** and the recent-games
+  loading status. The retry for both reads sits below both sections.
+- **Games:** **Spiel erfassen**, **Spielehistorie** and its initial loading,
+  empty or recovery content share a sheet. The Games panel's keyboard focus is
+  visible inside its first sheet. When the saved-game card is present, it
+  separates the record action from the history sheet. Pagination status
+  appears below the cards, and group recheck feedback uses its own sheet.
 - **Statistics landing:** **Statistiken**, its subtitle and **Alle Statistiken
-  anzeigen**. The chooser and the reports are unchanged.
+  anzeigen**.
+- **Statistics chooser and reports:** The chooser's back link and title share
+  a sheet. Each report's back link, title, subtitle, **Spielerzahl** filter and
+  any chart explanation share a sheet. The mobile sort fields share the sheet
+  below the feedback slot, keeping the error retry ahead of them in keyboard
+  order. The desktop sort actions are on the bronze tables.
 - **Members tab:** **Mitglieder**, **Spieler einladen**, **Schnellprofil
   erstellen** and the three filters. The member search keeps its sticky
   positioning on its own small sheet directly below; the pending
-  owner-transfer box follows it.
+  owner-transfer box follows it. A single empty-state sheet groups the message
+  and action for either an empty search or an empty quick-profile filter.
+  **Playgroup verlassen** has a footer sheet when the viewer can leave.
 
 Text and controls use `parchmentTheme` in dark ink; no hand-drawn ink frames.
 The back link uses the primary ink, because the accent color falls below
 4.5:1 on the sheet's yellowed top-left corner. Text fields on these sheets have
 a secondary-ink outline, and the member filters a secondary-ink border with the
-selected filter underlined like the tabs. Cards, alerts, dialogs, empty states
-and the stone wall keep their look. Parchment on any other page element still
-needs its own PO decision.
+selected filter underlined like the tabs. The stone-backed routes use their
+own surfaces for every text, control, icon and focus indicator
+([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)).
+See the [new sheets' contrast measurements](../design/453/wcag-aa.md).
 
 ## Superseded: marble plaques in the game editor
 
@@ -510,10 +529,9 @@ the implementation; those two tabs may get other backdrops later.
 - **Scrolls with the page:** like the wood table, the wall moves with the
   content and covers any page height, including Safari's bar and overscroll
   areas, without a visible seam or end.
-- **Even glaze:** one even darkening over the whole wall, its strength chosen
-  so that text and controls directly on the stone meet WCAG AA. The Lounge's
-  scene gradient (darker left and top, fading to a floor colour) is **not**
-  adopted.
+- **Even glaze:** one even darkening over the whole wall. All text, controls,
+  icons and focus indicators sit on their own surfaces, so the wall's glaze
+  can be evaluated for its visual effect.
 - **Warm edges at rest:** the warm edge highlights and shadows keep the fixed
   resting level they show in the Lounge without firelight driving them. There
   is no firelight and no animation.
