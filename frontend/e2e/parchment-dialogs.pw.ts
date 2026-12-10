@@ -191,10 +191,12 @@ for (const width of [320, 1280]) {
       await opensSealed(page, info, dialog, [], `dialog-claim-inactive-${width}`)
       await dialog.getByRole('button', { name: 'Einladung erstellen' }).click()
       await expect(dialog.getByText('Neue Einladung erstellt')).toBeVisible()
-      // Seals that appear after the unroll are stamped at once, the copy seal shortly after the share seal.
+      // Seals that appear later wait at most for the rest of the unroll (at once once it has ended), the copy seal
+      // shortly after the share seal.
       const [share, copy] = await stamps(dialog)
-      expect(share[0]).toBe(0)
-      expect(copy[0]).toBeGreaterThan(0)
+      expect(share[0]).toBeGreaterThanOrEqual(0)
+      expect(share[0]).toBeLessThan(450)
+      expect(copy[0]).toBeGreaterThan(share[0])
       await finish(dialog)
       for (const label of ['Teilen', 'Link kopieren']) await expect(dialog.getByRole('button', { name: label }).locator('.wax-seal')).toBeVisible()
       expect(await dialog.locator('button:has(> .wax-seal)').count()).toBe(2)
