@@ -20,6 +20,7 @@ import { forgetHandoff, handoffToken, offerHandoff, readHandoff } from '../games
 import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { inPageNavigation, isInPageNavigation } from '../../app/inPageNavigation'
+import { InkTabIndicator } from './InkTabIndicator'
 
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const tabs: { value: GroupTab; label: string }[] = [
@@ -335,14 +336,20 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
     {details && !checkingAccess && <>
       <Typography component="h2" variant="h4" ref={heading} tabIndex={-1} sx={{ overflowWrap: 'break-word' }}>{details.name}</Typography>
-      <Tabs value={tab} variant="fullWidth" textColor="secondary" indicatorColor="secondary" aria-label="Playgroup-Bereiche"
-        onChange={(_event, value: GroupTab) => switchTab(groupUrl(groupId, value))}
-        sx={{ '& .MuiTab-root': { minHeight: 48, minWidth: 0, px: 0.5, fontSize: { xs: '0.75rem', sm: '0.875rem' }, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
-        {/* No ripple: on the parchment it flashed as a dark box over the pressed tab (#465); focus keeps its own outline. */}
-        {tabs.map(({ value, label }) => <Tab key={value} value={value} label={label} id={`group-tab-${value}`} aria-controls={`group-panel-${value}`} disableRipple
-          // Deliberately selecting Statistics always lands on its teaser page, even from a report.
-          onClick={value === 'statistics' && tab === 'statistics' && statisticsView !== 'landing' ? () => switchTab(statisticsUrl(groupId)) : undefined} />)}
-      </Tabs>
+      {/* The selected tab carries a sliding ink shadow and a drawn quill underline (#461) instead of MUI's indicator. */}
+      <Box sx={{ position: 'relative', isolation: 'isolate' }}>
+        <Tabs value={tab} variant="fullWidth" textColor="secondary" aria-label="Playgroup-Bereiche"
+          onChange={(_event, value: GroupTab) => switchTab(groupUrl(groupId, value))}
+          slotProps={{ indicator: { sx: { display: 'none' } } }}
+          // The selected label uses the primary ink: the accent falls below 4.5:1 on the sheet's yellowed right edge (#461).
+          sx={{ '& .MuiTab-root': { minHeight: 48, minWidth: 0, px: 0.5, fontSize: { xs: '0.75rem', sm: '0.875rem' }, '&.Mui-selected': { color: 'text.primary' }, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
+          {/* No ripple: on the parchment it flashed as a dark box over the pressed tab (#465); focus keeps its own outline. */}
+          {tabs.map(({ value, label }) => <Tab key={value} value={value} label={<span data-ink-label="">{label}</span>} id={`group-tab-${value}`} aria-controls={`group-panel-${value}`} disableRipple
+            // Deliberately selecting Statistics always lands on its teaser page, even from a report.
+            onClick={value === 'statistics' && tab === 'statistics' && statisticsView !== 'landing' ? () => switchTab(statisticsUrl(groupId)) : undefined} />)}
+        </Tabs>
+        <InkTabIndicator value={tab} />
+      </Box>
     </>}
     </Stack></ParchmentSheet>
     {status === 'error' && <ParchmentSheet><Stack sx={{ gap: 1 }}>
