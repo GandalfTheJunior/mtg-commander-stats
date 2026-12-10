@@ -77,7 +77,7 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 editor's player cards (#382), playgroup, game and deck list cards (#415), the
 member cards on the members page (#429), flat
 date/outcome sheets (#418), the 2026-12-08 extension to the editor header
-and hints, the notice sheet (#441, `frontend/src/shared/ui/ParchmentNotice.tsx`) and the invitation dialog (#456, `frontend/src/shared/ui/ParchmentDialog.tsx`, which shares the sheet's paint through `parchmentPaper`). See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
+and hints, the notice sheet (#441, `frontend/src/shared/ui/ParchmentNotice.tsx`) and the invitation dialog (#456, `frontend/src/shared/ui/ParchmentDialog.tsx`, which shares the sheet's paint through `parchmentPaper`), extended in #462 to the game, deck and editor-leave dialogs, whose main actions use its `DialogSeal` and `DialogSealActions`. See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
 and [sheet rules](../product/visual-design-guidelines.md#approved-parchment-sheets-in-the-game-editor).
 For cards, use the shared `ParchmentCard` (`frontend/src/shared/ui/`) rather
 than rebuilding the sheet: it paints grain, torn edge and, with `barrel`, the rolled
@@ -233,7 +233,11 @@ layout changes.
 `palette.wax` holds the burgundy wax colors of `WaxSealButton`
 (`frontend/src/shared/ui/`), approved only for the game editor's add-player and
 save actions (#388, see the
-[visual design guidelines](../product/visual-design-guidelines.md#approved-wax-seal-action-buttons-in-the-game-editor)).
+[visual design guidelines](../product/visual-design-guidelines.md#approved-wax-seal-action-buttons-in-the-game-editor)),
+the invitation dialog's share and copy seals (#456) and the main actions of the
+game, deck and editor-leave dialogs (#462, with the trash can, pencil and archive
+box reliefs; see the
+[dialog rules](../product/visual-design-guidelines.md#approved-parchment-dialogs-with-wax-seal-main-actions-in-the-game-deck-and-editor-leave-areas)).
 The `rim*` entries are gradient stops of the rim and drips, `core*` shade the
 embossed centre and `relief` colors the symbol and the busy arc. These values
 paint a decorative graphic only; the seal carries no text. The button's focus

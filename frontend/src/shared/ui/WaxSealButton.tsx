@@ -6,11 +6,12 @@ import { useTheme } from '@mui/material/styles'
 
 /**
  * Wax-seal button (#387), approved for the game editor's add-player and save actions (#388)
- * and, with a caption and the stamp animation, the invitation dialog's share and copy actions (#456). The look follows the Lounge prototype (#160) without
+ * and, with a caption and the stamp animation, the invitation dialog's share and copy actions (#456) and the main actions of
+ * the game, deck and editor-leave dialogs (#462). The look follows the Lounge prototype (#160) without
  * its visible label or any dependency on Playground code. Colors: `palette.wax`.
  */
 
-export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share'
+export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share' | 'trash' | 'pencil' | 'archive'
 
 export type WaxSealButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'> & {
   symbol: WaxSealSymbol
@@ -56,6 +57,8 @@ export function WaxSealButton({ symbol, label, busy = false, size = 72, caption,
       '&[data-busy] .wax-busy': { display: 'block', animation: `${spin} 1.1s linear infinite` },
       '&[data-busy] .wax-symbol': { opacity: 0.55 },
       '& .wax-caption': { color: 'text.primary', font: 'inherit', fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.3, mt: 0.25, textAlign: 'center' },
+      // #462: a busy caption ("Bitte warten…") stays fully legible; the legacy global disabled-button fade would dim it.
+      ...(caption && { '&[data-busy]': { opacity: 1 } }),
       ...(stampDelay !== undefined && {
         '& > .wax-seal': { animation: `${stamp(wax.dropShadow)} ${STAMP_DURATION}ms cubic-bezier(.55, 0, .7, .4) ${stampDelay}ms backwards` },
         '& > .wax-caption': { animation: `${appear} 120ms ease-out ${stampDelay + STAMP_DURATION * 0.6}ms backwards` },
@@ -129,6 +132,33 @@ function ShareSymbol() {
   </>
 }
 
+/** A trash can: lid with a handle, a tapering body and two ribs (#462). */
+function TrashSymbol() {
+  return <>
+    <path d="M41 42 H79 M53 42 V38 Q53 35 56 35 H64 Q67 35 67 38 V42" />
+    <path d="M46 48 L48.5 79 Q49 82 52 82 H68 Q71 82 71.5 79 L74 48" />
+    <path d="M56 55 V74 M64 55 V74" />
+  </>
+}
+
+/** A pencil lying diagonally, tip at the lower left, with its ferrule line (#462). */
+function PencilSymbol() {
+  return <>
+    <path d="M41 79 L44 67 L69 42 Q73 38 77 42 L79 44 Q83 48 79 52 L54 77 Z" />
+    <path d="M64 47 L74 57 M44 67 L54 77" />
+  </>
+}
+
+/** An archive box: a lid over a box with a handle slot (#462). */
+function ArchiveSymbol() {
+  return <>
+    <path d="M41 37 H79 Q82 37 82 40 V46 Q82 49 79 49 H41 Q38 49 38 46 V40 Q38 37 41 37 Z" />
+    <path d="M42 49 V78 Q42 81 45 81 H75 Q78 81 78 78 V49" />
+    <path d="M53 60 H67" />
+  </>
+}
+
 const symbols: Record<WaxSealSymbol, ReactElement> = {
   addPlayer: <AddPlayerSymbol />, save: <SaveSymbol />, copy: <CopySymbol />, share: <ShareSymbol />,
+  trash: <TrashSymbol />, pencil: <PencilSymbol />, archive: <ArchiveSymbol />,
 }

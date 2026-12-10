@@ -66,3 +66,13 @@ test('the copy and share seals draw distinct reliefs (#456)', () => {
   rerender(<WaxSealButton symbol="share" label="Link teilen" />)
   expect(container.querySelector('.wax-symbol')?.innerHTML).not.toBe(copy)
 })
+
+test('the trash, pencil and archive seals draw distinct reliefs (#462)', () => {
+  const { container, rerender } = render(<WaxSealButton symbol="trash" label="Endgültig löschen" />)
+  const reliefs = [container.querySelector('.wax-symbol')?.innerHTML]
+  for (const symbol of ['pencil', 'archive', 'copy'] as const) {
+    rerender(<WaxSealButton symbol={symbol} label="Seal" />)
+    reliefs.push(container.querySelector('.wax-symbol')?.innerHTML)
+  }
+  expect(new Set(reliefs).size).toBe(4)
+})

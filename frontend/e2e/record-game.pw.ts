@@ -53,7 +53,10 @@ async function choose(page: Page, slot: number, n: number) {
   await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${people[n - 1]} · `) }).click()
   await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: `${commanders[n - 1]} · ${decks[n - 1]}` }).click()
   await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
+  await pickersLeft(page)
 }
+// #462: the pickers roll up before they leave; until then their backdrop still takes raw pointer input.
+const pickersLeft = (page: Page) => expect(page.locator('[data-parchment-dialog]')).toHaveCount(0)
 async function chooseExtra(page: Page, slot: number, n: 6 | 7) {
   const extra = extras.find(candidate => candidate.n === n)!
   if (slot > 4) await page.getByRole('button', { name: 'Spieler hinzufügen' }).click()
@@ -61,6 +64,7 @@ async function chooseExtra(page: Page, slot: number, n: 6 | 7) {
   await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${extra.username} · `) }).click()
   await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: new RegExp(` · ${extra.deck.name}$`) }).click()
   await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
+  await pickersLeft(page)
 }
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 const overlay = (page: Page) => page.locator('[data-seat-overlay]')

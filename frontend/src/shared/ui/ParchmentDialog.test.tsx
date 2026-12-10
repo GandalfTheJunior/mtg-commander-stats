@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import Button from '@mui/material/Button'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
-import { ROLL_UP_DURATION, ParchmentDialog } from './ParchmentDialog'
+import { DialogSeal, DialogSealActions, ROLL_UP_DURATION, ParchmentDialog } from './ParchmentDialog'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { parchmentTheme } from '../../theme/theme'
 
@@ -14,9 +14,10 @@ function reduceMotion() {
   window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes('prefers-reduced-motion') })) as typeof window.matchMedia
 }
 
-function Sample({ open = true, onClose = () => {}, onExited }: { open?: boolean; onClose?: () => void; onExited?: () => void }) {
+function Sample({ open = true, onClose = () => {}, onExited, onEntered }: { open?: boolean; onClose?: () => void; onExited?: () => void; onEntered?: () => void }) {
   return <AppThemeProvider>
-    <ParchmentDialog open={open} onClose={onClose} onExited={onExited} aria-labelledby="sample-title" aria-describedby="sample-body">
+    <main><Button>Page action</Button></main>
+    <ParchmentDialog open={open} onClose={onClose} onExited={onExited} onEntered={onEntered} aria-labelledby="sample-title" aria-describedby="sample-body">
       <DialogTitle id="sample-title">Spieler einladen</DialogTitle>
       <DialogContent><p id="sample-body">Body text</p><Button>Link kopieren</Button></DialogContent>
     </ParchmentDialog>
@@ -61,4 +62,73 @@ test('under reduced motion the dialog leaves at once (#456)', () => {
   rerender(<Sample open={false} />)
   act(() => { vi.advanceTimersByTime(1) })
   expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
+})
+
+test('the owner learns when the dialog has opened, for its initial focus (#462)', () => {
+  vi.useFakeTimers()
+  const onEntered = vi.fn()
+  const { rerender } = render(<Sample open={false} onEntered={onEntered} />)
+  expect(onEntered).not.toHaveBeenCalled()
+  rerender(<Sample onEntered={onEntered} />)
+  act(() => { vi.advanceTimersByTime(1) })
+  expect(onEntered).toHaveBeenCalledOnce()
+})
+
+test('while its sheet rolls up the page is exposed again and the inert sheet ignores further close requests (#462)', () => {
+  vi.useFakeTimers()
+  const onClose = vi.fn()
+  const { rerender } = render(<Sample onClose={onClose} />)
+  expect(screen.queryByRole('button', { name: 'Page action' })).not.toBeInTheDocument()
+  rerender(<Sample open={false} onClose={onClose} />)
+  expect(screen.getByRole('button', { name: 'Page action' })).toBeInTheDocument()
+  const dialog = screen.getByRole('dialog', { hidden: true })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(dialog).toHaveAttribute('inert')
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  const backdrop = document.querySelector('.MuiDialog-container')!
+  fireEvent.mouseDown(backdrop)
+  fireEvent.click(backdrop)
+  expect(onClose).not.toHaveBeenCalled()
+})
+
+function Sealed({ open, busy = false, onConfirm = () => {} }: { open: boolean; busy?: boolean; onConfirm?: () => void }) {
+  return <AppThemeProvider>
+    <ParchmentDialog open={open} aria-labelledby="sealed-title">
+      <DialogTitle id="sealed-title">Spiel endgültig löschen?</DialogTitle>
+      <DialogSealActions seal={<DialogSeal symbol="trash" label={busy ? 'Bitte warten…' : 'Endgültig löschen'} busy={busy} onClick={onConfirm} />}>
+        <Button autoFocus>Abbrechen</Button>
+      </DialogSealActions>
+    </ParchmentDialog>
+  </AppThemeProvider>
+}
+
+test('the main action is a captioned seal above the ink buttons, stamped afresh on every opening (#462)', () => {
+  vi.useFakeTimers()
+  const onConfirm = vi.fn()
+  const { rerender } = render(<Sealed open onConfirm={onConfirm} />)
+  const dialog = screen.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
+  expect(within(dialog).getAllByRole('button').map(button => button.textContent)).toEqual(['Endgültig löschen', 'Abbrechen'])
+  const seal = within(dialog).getByRole('button', { name: 'Endgültig löschen' })
+  expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus()
+  fireEvent.click(seal)
+  expect(onConfirm).toHaveBeenCalledOnce()
+  rerender(<Sealed open={false} onConfirm={onConfirm} />)
+  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 50) })
+  rerender(<Sealed open onConfirm={onConfirm} />)
+  expect(screen.getByRole('button', { name: 'Endgültig löschen' })).not.toBe(seal)
+  // Reopened before it had rolled up: the content, and with it the stamp, starts afresh too.
+  const reopened = screen.getByRole('button', { name: 'Endgültig löschen' })
+  rerender(<Sealed open={false} onConfirm={onConfirm} />)
+  rerender(<Sealed open onConfirm={onConfirm} />)
+  expect(screen.getByRole('button', { name: 'Endgültig löschen' })).not.toBe(reopened)
+})
+
+test('a busy seal shows its busy caption and cannot be activated (#462)', () => {
+  const onConfirm = vi.fn()
+  render(<Sealed open busy onConfirm={onConfirm} />)
+  const seal = screen.getByRole('button', { name: 'Bitte warten…' })
+  expect(seal).toHaveTextContent('Bitte warten…')
+  expect(seal).toHaveAttribute('aria-busy', 'true')
+  fireEvent.click(seal)
+  expect(onConfirm).not.toHaveBeenCalled()
 })
