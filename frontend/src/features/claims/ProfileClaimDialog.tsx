@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
-import { Box, Button, CircularProgress, Dialog, DialogContent, DialogTitle, IconButton, Stack, TextField, Typography } from '@mui/material'
+import { Box, Button, CircularProgress, DialogContent, DialogTitle, IconButton, Stack, TextField, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { createProfileInvitation, getProfileInvitation, revokeProfileInvitation, type ProfileInvitationStatus } from './api'
 import type { GroupMember, Invitation } from '../groups/api'
 import { CloseIcon } from '../groups/MembersDirectory'
 import { InvitationQr, ShareFeedback } from '../groups/InvitationDialog'
+import { DialogSeal, ParchmentDialog } from '../../shared/ui/ParchmentDialog'
+import { STAMP_DURATION } from '../../shared/ui/WaxSealButton'
 import { useLinkSharing } from '../groups/linkSharing'
 import { claimUrl, formatExpiry } from '../groups/invitationLink'
 
@@ -68,7 +70,11 @@ const expiryRecheckMs = (round: number) => Math.min(60_000, 1_000 * 2 ** (round 
  * revoking happen exclusively from deliberate presses, at most one request at a time, and are never retried
  * automatically. Unmounting (close, profile/group/identity change) aborts requests and discards the code.
  */
-export default function ProfileClaimDialog({ groupId, profile, onClose, onUnauthorized, onTargetLost }: {
+export default function ProfileClaimDialog({ open = true, groupId, profile, onClose, onExited, onUnauthorized, onTargetLost }: {
+  /** False while the sheet rolls up after closing (#457); the owner unmounts the dialog in `onExited`. */
+  open?: boolean
+  /** Called once the dialog has left after closing. */
+  onExited?: () => void
   groupId: string
   profile: GroupMember
   onClose: () => void
@@ -154,6 +160,8 @@ export default function ProfileClaimDialog({ groupId, profile, onClose, onUnauth
     })
     return () => controller.abort()
   }, [groupId, profile.userId, escalate])
+  // #457: closing retires every request at once, not only when the dialog unmounts after its roll-up.
+  useEffect(() => { if (!open) life.current?.abort() }, [open])
 
   /**
    * Expiry is server-authoritative (#247 §2, PR #309 review): reaching `expiresAt` on the device clock only triggers a
@@ -344,10 +352,11 @@ export default function ProfileClaimDialog({ groupId, profile, onClose, onUnauth
           onFocus={event => event.target.select()}
           slotProps={{ htmlInput: { readOnly: true, spellCheck: false, style: { textOverflow: 'ellipsis' } } }} />
       </Box>
-      <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', '& > *': { flex: '1 1 120px', minHeight: 48 } }}>
-        {sharing.shareable && <Button variant="contained" onClick={() => { void sharing.share() }}>Teilen</Button>}
-        <Button variant={sharing.shareable ? 'outlined' : 'contained'} color={sharing.shareable ? 'secondary' : 'primary'}
-          onClick={() => { void sharing.copyLink() }}>Link kopieren</Button>
+      {/* #457: share and copy as stamped wax seals, as in the invitation dialog pilot (#456). */}
+      <Box sx={{ display: 'flex', justifyContent: 'center', gap: 4, flexWrap: 'wrap' }}>
+        {sharing.shareable && <DialogSeal symbol="share" label="Teilen" caption="Teilen" onClick={() => { void sharing.share() }} />}
+        <DialogSeal symbol="copy" label="Link kopieren" caption="Link kopieren" stampOffset={sharing.shareable ? STAMP_DURATION / 2 : 0}
+          onClick={() => { void sharing.copyLink() }} />
       </Box>
       <ShareFeedback sharing={sharing} field={false} />
       <Button variant="outlined" color="secondary" aria-expanded={qrOpen} aria-controls={qrOpen ? qrId : undefined} onClick={() => setQrOpen(open => !open)}
@@ -361,8 +370,8 @@ export default function ProfileClaimDialog({ groupId, profile, onClose, onUnauth
   }
 
   return <>
-    <Dialog open onClose={close} aria-labelledby="claim-invite-title" fullWidth maxWidth="xs" scroll="paper"
-      slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' } } }}>
+    <ParchmentDialog open={open} onClose={close} onExited={onExited} aria-labelledby="claim-invite-title" fullWidth maxWidth="xs" scroll="paper"
+      paperSx={{ m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' }}>
       <DialogTitle id="claim-invite-title" sx={{ pr: 7, fontWeight: 600 }}>Profilübernahme einladen</DialogTitle>
       <IconButton aria-label="Schließen" onClick={close} disabled={busy} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}><CloseIcon /></IconButton>
       <DialogContent sx={{ display: 'grid', gap: 2, pb: 3 }}>
@@ -372,7 +381,7 @@ export default function ProfileClaimDialog({ groupId, profile, onClose, onUnauth
         {error && <Typography role="alert" sx={{ color: 'error.main' }}>{error}</Typography>}
         {body}
       </DialogContent>
-    </Dialog>
+    </ParchmentDialog>
     <ManagementConfirmation kind={confirm?.kind ?? null} name={profile.username} busy={busy} verifying={verifying}
       checking={checking} error={error} onCancel={cancelConfirmation}
       onConfirm={() => { if (confirm) void submit(confirm.kind === 'revoke' ? 'revoke' : 'create', confirm.expiresAt) }} />
@@ -389,8 +398,9 @@ function ManagementConfirmation({ kind, name, busy, verifying, checking, error, 
   if (kind && kind !== shown) setShown(kind)
   const showReplace = (kind ?? shown) === 'replace'
   const cancel = busy ? undefined : onCancel
-  return <Dialog open={Boolean(kind)} onClose={cancel} aria-labelledby="claim-confirm-title" aria-describedby="claim-confirm-body" fullWidth maxWidth="xs"
-    slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' } } }}>
+  const confirmLabel = showReplace ? (busy ? 'Neuer Link wird erstellt…' : 'Neuen Link erstellen') : (busy ? 'Einladung wird widerrufen…' : 'Einladung widerrufen')
+  return <ParchmentDialog open={Boolean(kind)} onClose={cancel} aria-labelledby="claim-confirm-title" aria-describedby="claim-confirm-body" fullWidth maxWidth="xs"
+    paperSx={{ m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' }}>
     <DialogTitle id="claim-confirm-title" sx={{ pr: 7, fontWeight: 600 }}>{showReplace ? 'Einladung ersetzen?' : 'Einladung widerrufen?'}</DialogTitle>
     <IconButton aria-label="Schließen" onClick={onCancel} disabled={busy} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}><CloseIcon /></IconButton>
     <DialogContent sx={{ display: 'grid', gap: 2, pb: 3 }}>
@@ -406,10 +416,12 @@ function ManagementConfirmation({ kind, name, busy, verifying, checking, error, 
       </Box>
       {checking && <Typography role="status" sx={{ color: 'text.secondary' }}>Einladungsstatus wird geprüft…</Typography>}
       {error && <Typography role="alert" sx={{ color: 'error.main' }}>{error}</Typography>}
-      {showReplace
-        ? <Button variant="contained" fullWidth disabled={busy} aria-disabled={verifying || undefined} onClick={onConfirm} sx={buttonSx}>{busy ? 'Neuer Link wird erstellt…' : 'Neuen Link erstellen'}</Button>
-        : <Button variant="outlined" color="error" fullWidth disabled={busy} aria-disabled={verifying || undefined} onClick={onConfirm} sx={buttonSx}>{busy ? 'Einladung wird widerrufen…' : 'Einladung widerrufen'}</Button>}
+      {/* #457: the main action as a stamped wax seal, centred above the ink cancel button. */}
+      <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+        <DialogSeal symbol={showReplace ? 'plus' : 'trash'} label={confirmLabel} caption={confirmLabel} busy={busy}
+          aria-disabled={verifying || undefined} onClick={onConfirm} />
+      </Box>
       <Button variant="outlined" color="secondary" fullWidth disabled={busy} onClick={onCancel} sx={buttonSx}>Abbrechen</Button>
     </DialogContent>
-  </Dialog>
+  </ParchmentDialog>
 }

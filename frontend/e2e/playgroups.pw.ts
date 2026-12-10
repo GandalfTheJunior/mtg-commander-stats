@@ -80,11 +80,12 @@ for (const width of [320, 390, 1280]) {
     const create = (await dialog.getByRole('button', { name: 'Erstellen', exact: true }).boundingBox())!
     const dialogBox = (await dialog.boundingBox())!
     expect(label.y + label.height).toBeLessThan(inputBox.y)
-    expect(cancel.y).toBeGreaterThan(inputBox.y + inputBox.height)
-    expect(cancel.x + cancel.width).toBeLessThan(create.x)
-    expect(cancel.y).toBeCloseTo(create.y, 0)
+    // #457: Erstellen is a captioned wax seal centred below the field, Abbrechen an ink button below it.
+    expect(create.y).toBeGreaterThan(inputBox.y + inputBox.height)
+    expect(cancel.y).toBeGreaterThanOrEqual(create.y + create.height)
+    expect(Math.abs(create.x + create.width / 2 - (dialogBox.x + dialogBox.width / 2))).toBeLessThan(12)
     expect(cancel.height).toBeLessThan(60)
-    expect(create.height).toBeLessThan(60)
+    expect(create.height).toBeLessThan(110)
     expect(dialogBox.x).toBeGreaterThanOrEqual(16)
     expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(width - 16)
     await page.screenshot({ path: info.outputPath(`wireframe-dialog-${width}.png`) })
@@ -123,8 +124,13 @@ for (const width of [320, 1280]) {
     const name = dialog.getByRole('textbox', { name: 'Name der Playgroup' })
     await expect(name).toBeFocused()
     await expect(dialog.getByRole('textbox')).toHaveCount(1)
-    await page.keyboard.press('Shift+Tab')
+    // #457: the seal follows the field and Abbrechen comes last; focus stays trapped in the dialog.
+    await page.keyboard.press('Tab')
     await expect(dialog.getByRole('button', { name: 'Erstellen', exact: true })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(name).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(name).toBeFocused()
     await page.screenshot({ path: info.outputPath(`dialog-${width}.png`) })

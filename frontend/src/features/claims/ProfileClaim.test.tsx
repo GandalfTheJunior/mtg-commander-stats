@@ -242,6 +242,13 @@ test('one deliberate create reveals the code once; share, copy and QR use the id
   expect(within(dialog).getByLabelText('Einladungslink')).toHaveValue(link)
   expect(within(dialog).getByText('Einmalig verwendbar · 1 Stunde')).toBeInTheDocument()
   expect(dialog.querySelector('time')).toHaveAttribute('dateTime', api.state.expiresAt)
+  // #457: only Teilen and Link kopieren are wax seals; every other control keeps its form.
+  const seals = [...dialog.querySelectorAll('button:has(> .wax-seal)')].map(seal => seal.getAttribute('aria-label'))
+  expect(seals).toEqual(['Teilen', 'Link kopieren'])
+  expect(within(dialog).getByRole('button', { name: 'Teilen' })).toHaveTextContent('Teilen')
+  for (const name of ['QR-Code anzeigen', 'Schließen']) {
+    for (const button of within(dialog).getAllByRole('button', { name })) expect(button.querySelector('.wax-seal')).toBeNull()
+  }
   fireEvent.click(within(dialog).getByRole('button', { name: 'Teilen' }))
   fireEvent.click(within(dialog).getByRole('button', { name: 'Link kopieren' }))
   expect(await within(dialog).findByText('Link kopiert')).toBeInTheDocument()
@@ -624,9 +631,16 @@ test('only Jetzt übernehmen accepts, once; a confirmed 204 opens fresh Playgrou
   fireEvent.click(await screen.findByRole('button', { name: 'Profil übernehmen' }))
   const confirm = await screen.findByRole('dialog', { name: 'Schnellprofil übernehmen?' })
   const now = within(confirm).getByRole('button', { name: 'Jetzt übernehmen' })
+  // #457: a stamped wax seal with its caption on a parchment dialog.
+  expect(confirm.closest('[data-parchment-dialog]')).not.toBeNull()
+  expect(now.querySelector('.wax-seal')).not.toBeNull()
+  expect(now).toHaveTextContent('Jetzt übernehmen')
   fireEvent.click(now)
   fireEvent.click(now)
-  expect(await within(confirm).findByRole('button', { name: 'Übernahme läuft…' })).toBeDisabled()
+  const busy = await within(confirm).findByRole('button', { name: 'Übernahme läuft…' })
+  expect(busy).toBeDisabled()
+  expect(busy).toHaveAttribute('aria-busy', 'true')
+  expect(busy).toHaveTextContent('Übernahme läuft…')
   expect(within(confirm).getByRole('button', { name: 'Abbrechen' })).toBeDisabled()
   fireEvent.keyDown(confirm, { key: 'Escape' })
   expect(screen.getByRole('dialog', { name: 'Schnellprofil übernehmen?' })).toBeInTheDocument()

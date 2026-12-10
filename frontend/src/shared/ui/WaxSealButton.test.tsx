@@ -47,6 +47,16 @@ test('busy blocks activation and submission and marks the button busy under its 
   expect(onSubmit).not.toHaveBeenCalled()
 })
 
+test('every symbol draws its own relief (#457)', () => {
+  const all = ['addPlayer', 'save', 'copy', 'share', 'plus', 'check', 'leave', 'trash', 'recheck'] as const
+  const { container, rerender } = render(<WaxSealButton symbol="addPlayer" label="Seal" />)
+  const reliefs = all.map(symbol => {
+    rerender(<WaxSealButton symbol={symbol} label="Seal" />)
+    return container.querySelector('.wax-symbol')?.innerHTML
+  })
+  expect(new Set(reliefs).size).toBe(all.length)
+})
+
 test('each symbol draws its own relief', () => {
   const { container, rerender } = render(<WaxSealButton symbol="addPlayer" label="Spieler hinzufügen" />)
   const addPlayer = container.querySelector('.wax-symbol')?.innerHTML

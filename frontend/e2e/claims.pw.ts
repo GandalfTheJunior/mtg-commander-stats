@@ -98,11 +98,15 @@ const withShare = (page: Page) => page.addInitScript(() => {
   Object.defineProperty(Navigator.prototype, 'share', { value: (data: unknown) => { shared.push(data); return Promise.resolve() }, configurable: true })
   Object.defineProperty(Navigator.prototype, 'canShare', { value: () => true, configurable: true })
 })
+/** #457: a closed parchment dialog leaves after its 350ms roll-up (the clock drives MUI's exit timer). */
+const closing = 400
 async function touchTargets(controls: Locator[]) {
   for (const control of controls) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 }
 /** The dialog stays inside the viewport and no content overflows it; text inputs scroll their own value by design. */
 async function fitsWidth(page: Page, dialog: Locator) {
+  // #457: measured at rest; a seal being stamped on is briefly scaled up.
+  await transitionsFinished(page)
   const box = (await dialog.boundingBox())!
   const width = page.viewportSize()!.width
   expect(box.x).toBeGreaterThanOrEqual(0)
@@ -266,7 +270,7 @@ test('expiry overlap: a re-check after Escape preserves restored button focus', 
   await page.getByRole('dialog', { name: 'Einladung ersetzen?' }).getByRole('button', { name: 'Abbrechen' }).focus()
   await page.clock.runFor(8_850)
   await page.keyboard.press('Escape')
-  await page.clock.runFor(300)
+  await page.clock.runFor(closing)
   await reading
   await expect(button).toBeFocused()
   await expect(button).toBeEnabled()
@@ -293,7 +297,7 @@ for (const dismiss of ['Escape', 'Abbrechen', 'Schließen']) {
     if (dismiss === 'Escape') await shot(page, info, 'claim-expiry-confirmation-390')
     if (dismiss === 'Escape') await page.keyboard.press('Escape')
     else await confirm.getByRole('button', { name: dismiss }).click()
-    await page.clock.runFor(300)
+    await page.clock.runFor(closing)
     await expect(confirm).toHaveCount(0)
     await expect(button).toBeFocused()
     release()
@@ -315,7 +319,7 @@ for (const kind of ['replace', 'revoke'] as const) {
     expect(api.creates + api.revokes).toBe(0)
     release()
     await page.clock.resume()
-    await page.clock.runFor(300)
+    await page.clock.runFor(closing)
     await expect(dialog.getByText(kind === 'replace' ? 'Neue Einladung erstellt' : 'Keine aktive Einladung')).toBeVisible()
     expect(api.creates).toBe(kind === 'replace' ? 1 : 0)
     expect(api.revokes).toBe(kind === 'revoke' ? 1 : 0)
@@ -330,10 +334,10 @@ test('expiry overlap: canceled verification never submits a late write', async (
   const confirm = page.getByRole('dialog', { name: 'Einladung ersetzen?' })
   await confirm.getByRole('button', { name: 'Neuen Link erstellen' }).click()
   await page.keyboard.press('Escape')
-  await page.clock.runFor(300)
+  await page.clock.runFor(closing)
   await expect(confirm).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Schließen' }).last().click()
-  await page.clock.runFor(300)
+  await page.clock.runFor(closing)
   await expect(dialog).toHaveCount(0)
   release()
   await page.clock.resume()
@@ -351,7 +355,7 @@ test('expiry overlap: a changed invitation requires renewed confirmation', async
   api.expiresAt = new Date('2030-01-01T13:00:00Z').toISOString()
   release()
   await page.clock.resume()
-  await page.clock.runFor(300)
+  await page.clock.runFor(closing)
   await expect(confirm).toHaveCount(0)
   await expect(dialog.getByRole('status')).toContainText('Der Einladungsstatus hat sich geändert.')
   await shot(page, info, 'claim-expiry-changed-390')

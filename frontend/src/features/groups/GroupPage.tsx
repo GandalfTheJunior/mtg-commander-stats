@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageNotice } from '../../shared/ui/ParchmentNotice'
-import { Alert, Box, Button, Card, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { Alert, Box, Button, Card, DialogActions, DialogContent, DialogTitle, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { acceptOwnership, acknowledgeOwnershipNotice, declineOwnership, getGroup, getOwnershipTransfer, leaveGroup, listOwnershipNotices, type GroupDetails, type OwnershipTransfer } from './api'
 import type { CurrentUser } from '../auth/api'
 import MembersDirectory, { CloseIcon, ConfirmDialog } from './MembersDirectory'
+import { DialogSeal, ParchmentDialog } from '../../shared/ui/ParchmentDialog'
+import { sealActionsSx } from '../../shared/ui/parchmentDialogSx'
+import { useRetained } from '../../shared/ui/useRetained'
 import { directoryMemory } from './membersModel'
 import GameManager from '../games/GameManager'
 import GroupOverview from './GroupOverview'
@@ -323,6 +326,9 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     }
   }
 
+  // #457: the transfer dialogs keep naming the requester while their sheet rolls up after the answer.
+  const shownTransfer = useRetained(transfer)
+
   return <Stack component="section" aria-label="Group details" ref={page}
     sx={{ gap: 2, minWidth: 0, minHeight: isInPageNavigation(location.state) ? reserve : undefined }}>
     {/* Stone wall behind every tab of the group page (#421). */}
@@ -397,29 +403,29 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
         onUnauthorized={() => { setDetails(null); onUnauthorized() }} onAccessLost={accessLost}
         onCheckingAccess={setCheckingAccess} onGroupConfirmed={group => { setDetails(group); setCheckingAccess(false) }} />}
     </>}
-    <ConfirmDialog open={confirmLeave && canLeave(details)} id="leave" title="Playgroup verlassen?" confirm="Gruppe verlassen" busy={busy}
+    <ConfirmDialog open={confirmLeave && canLeave(details)} id="leave" title="Playgroup verlassen?" confirm="Gruppe verlassen" symbol="leave" busy={busy}
       onClose={() => setConfirmLeave(false)} onConfirm={() => { void depart() }}>
       <Typography>Möchtest du diese Playgroup wirklich verlassen?</Typography>
       <Typography>Du verlierst sofort den Zugriff auf die Gruppe. Historische Spiele und Statistiken bleiben erhalten.</Typography>
     </ConfirmDialog>
-    <Dialog open={transferDialog === 'info'} onClose={() => setTransferDialog(null)} aria-labelledby="transfer-info-title" fullWidth maxWidth="xs"
-      slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)' } } }}>
+    <ParchmentDialog open={transferDialog === 'info'} onClose={() => setTransferDialog(null)} aria-labelledby="transfer-info-title" fullWidth maxWidth="xs"
+      paperSx={{ m: 2, width: 'calc(100% - 32px)' }}>
       <DialogTitle id="transfer-info-title" sx={{ pr: 7, fontWeight: 600 }}>Was bedeutet das?</DialogTitle>
       <IconButton aria-label="Schließen" onClick={() => setTransferDialog(null)} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}><CloseIcon /></IconButton>
       <DialogContent sx={{ display: 'grid', gap: 2 }}>
         <Typography>Wenn du annimmst, wirst du neuer Owner dieser Playgroup.</Typography>
-        <Typography>Du erhältst alle Verwaltungsrechte. {transfer?.requesterUsername} wird zu einem normalen Mitglied.</Typography>
+        <Typography>Du erhältst alle Verwaltungsrechte. {shownTransfer?.requesterUsername} wird zu einem normalen Mitglied.</Typography>
         <Typography>Alle Spiele, Decks, Mitglieder und Statistiken bleiben erhalten.</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>Diese Information nimmt das Angebot nicht an.</Typography>
       </DialogContent>
-      <DialogActions sx={{ p: 3, pt: 1 }}>
-        <Button variant="contained" onClick={() => setTransferDialog(null)} sx={{ minHeight: 48, minWidth: '50%' }}>Verstanden</Button>
+      <DialogActions disableSpacing sx={sealActionsSx}>
+        <DialogSeal symbol="check" label="Verstanden" caption="Verstanden" onClick={() => setTransferDialog(null)} />
       </DialogActions>
-    </Dialog>
+    </ParchmentDialog>
     <ConfirmDialog open={transferDialog === 'accept' && Boolean(transfer)} id="transfer-accept" title="Eigentümerschaft übernehmen?" confirm="Übernahme bestätigen"
-      busy={transferBusy} onClose={() => setTransferDialog(null)} onConfirm={() => { void respond('accept') }}>
+      symbol="check" busy={transferBusy} onClose={() => setTransferDialog(null)} onConfirm={() => { void respond('accept') }}>
       <Typography>Du wirst neuer Owner mit vollständigen Verwaltungsrechten.</Typography>
-      <Typography>{transfer?.requesterUsername} wird zu einem normalen Mitglied. Alle Spiele, Decks, Mitglieder und Statistiken bleiben erhalten.</Typography>
+      <Typography>{shownTransfer?.requesterUsername} wird zu einem normalen Mitglied. Alle Spiele, Decks, Mitglieder und Statistiken bleiben erhalten.</Typography>
     </ConfirmDialog>
     {/* #441: the same parchment sheet, place and lifetime as the app notice. */}
     <PageNotice key={currentToast?.key} open={Boolean(currentToast)} kind={currentToast?.shown ? 'info' : 'success'}

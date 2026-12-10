@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Box, Button, Card, CircularProgress, Dialog, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material'
+import { Box, Button, Card, CircularProgress, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { acceptProfileInvitation, previewProfileInvitation, profileClaimAccountMismatch, profileClaimSameGame } from './api'
 import { restoreSession, type CurrentUser } from '../auth/api'
 import { inviteAuthKey, inviteCode, type InviteAuthIntent } from '../groups/invitationLink'
 import { CloseIcon } from '../groups/MembersDirectory'
+import { DialogSeal, ParchmentDialog } from '../../shared/ui/ParchmentDialog'
 import { retryDelay, useRetryWindow } from '../../shared/http/retryWindow'
 import type { Notice } from '../../app/App'
 
@@ -286,8 +287,8 @@ export default function ClaimPage({ segment, user, checking, notice, onUnauthori
 function ClaimConfirmation({ open, busy, groupName, profileName, account, onCancel, onConfirm }: {
   open: boolean; busy: boolean; groupName: string; profileName: string; account: string; onCancel: () => void; onConfirm: () => void
 }) {
-  return <Dialog open={open} onClose={busy ? undefined : onCancel} aria-labelledby="claim-final-title" aria-describedby="claim-final-body" fullWidth maxWidth="xs" scroll="paper"
-    slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' } } }}>
+  return <ParchmentDialog open={open} onClose={busy ? undefined : onCancel} aria-labelledby="claim-final-title" aria-describedby="claim-final-body" fullWidth maxWidth="xs" scroll="paper"
+    paperSx={{ m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' }}>
     <DialogTitle id="claim-final-title" sx={{ pr: 7, fontWeight: 700 }}>Schnellprofil übernehmen?</DialogTitle>
     <IconButton aria-label="Schließen" onClick={onCancel} disabled={busy} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}><CloseIcon /></IconButton>
     <DialogContent sx={{ display: 'grid', gap: 2, pb: 3 }}>
@@ -307,9 +308,12 @@ function ClaimConfirmation({ open, busy, groupName, profileName, account, onCanc
           <Typography>Das Schnellprofil wird dauerhaft entfernt. Die Übernahme kann nicht rückgängig gemacht werden.</Typography>
         </Box>
       </Box>
-      <Button variant="contained" fullWidth disabled={busy} onClick={onConfirm} sx={buttonSx}>{busy ? 'Übernahme läuft…' : 'Jetzt übernehmen'}</Button>
+      {/* #457: the only accepting control is a stamped wax seal, centred above the ink cancel button. */}
+      <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+        <DialogSeal symbol="check" label={busy ? 'Übernahme läuft…' : 'Jetzt übernehmen'} caption={busy ? 'Übernahme läuft…' : 'Jetzt übernehmen'} busy={busy} onClick={onConfirm} />
+      </Box>
       <Button variant="outlined" color="secondary" fullWidth disabled={busy} onClick={onCancel} sx={buttonSx}>Abbrechen</Button>
       {busy && <Typography role="status" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Übernahme läuft…</Typography>}
     </DialogContent>
-  </Dialog>
+  </ParchmentDialog>
 }

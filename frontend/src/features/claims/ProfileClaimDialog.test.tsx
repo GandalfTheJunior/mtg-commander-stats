@@ -4,6 +4,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import ProfileClaimDialog from './ProfileClaimDialog'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { deferred, response, uid } from '../../test/gameFixtures'
+import { ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
+
+/** #457: the dialogs leave after their sheet has rolled up. */
+const closed = ROLL_UP_DURATION + 50
 
 const profile = { userId: uid(5), username: 'Quick profile', role: 'MEMBER' as const, quickProfile: true }
 const code = 'Qr5tUvWxYz0123456789_-'
@@ -91,7 +95,7 @@ for (const kind of ['replace', 'revoke'] as const) {
     else fireEvent.click(within(confirmation(kind)).getByRole('button', { name: dismiss }))
     expect(signal.aborted).toBe(true)
     await api.resolve(pending)
-    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(closed) })
     expect(screen.queryByRole('dialog', { name: kind === 'replace' ? 'Einladung ersetzen?' : 'Einladung widerrufen?' })).not.toBeInTheDocument()
     expect(api.write).not.toHaveBeenCalled()
   })
@@ -119,7 +123,7 @@ for (const kind of ['replace', 'revoke'] as const) {
     expect(confirmation(kind)).toBeInTheDocument()
     await act(async () => mutation.resolve(kind === 'replace'
       ? response({ code, expiresAt: new Date(Date.now() + 3_600_000).toISOString() }, 201) : new Response(null, { status: 204 })))
-    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(closed) })
     expect(within(main()).getByText(kind === 'replace' ? 'Neue Einladung erstellt' : 'Keine aktive Einladung')).toBeInTheDocument()
     expect(api.write).toHaveBeenCalledTimes(1)
   })
@@ -133,7 +137,7 @@ for (const kind of ['replace', 'revoke'] as const) {
     Object.assign(api.status, change === 'inactive' ? { active: false, expiresAt: null }
       : { active: true, expiresAt: new Date(Date.now() + 3_600_000).toISOString() })
     await api.resolve(pending)
-    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(closed) })
     expect(api.write).not.toHaveBeenCalled()
     expect(within(main()).getByRole('status')).toHaveTextContent('Der Einladungsstatus hat sich geändert.')
     if (change === 'replacement') {
@@ -199,10 +203,10 @@ test('a canceled read resolving after a later successful creation cannot overwri
   await api.expire()
   fireEvent.click(commit('replace'))
   fireEvent.click(within(confirmation('replace')).getByRole('button', { name: 'Abbrechen' }))
-  await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+  await act(async () => { await vi.advanceTimersByTimeAsync(closed) })
   fireEvent.click(entry('replace'))
   await act(async () => fireEvent.click(commit('replace')))
-  await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+  await act(async () => { await vi.advanceTimersByTimeAsync(closed) })
   const link = within(main()).getByLabelText('Einladungslink')
   expect(link).toHaveValue(`${window.location.origin}/claim/${code}`)
   await api.resolve(old, { active: false, expiresAt: null })

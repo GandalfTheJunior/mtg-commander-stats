@@ -6,11 +6,11 @@ import { useTheme } from '@mui/material/styles'
 
 /**
  * Wax-seal button (#387), approved for the game editor's add-player and save actions (#388)
- * and, with a caption and the stamp animation, the invitation dialog's share and copy actions (#456). The look follows the Lounge prototype (#160) without
+ * and, with a caption and the stamp animation, the main actions of the parchment dialogs (#456, #457). The look follows the Lounge prototype (#160) without
  * its visible label or any dependency on Playground code. Colors: `palette.wax`.
  */
 
-export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share'
+export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share' | 'plus' | 'check' | 'leave' | 'trash' | 'recheck'
 
 export type WaxSealButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'> & {
   symbol: WaxSealSymbol
@@ -129,6 +129,42 @@ function ShareSymbol() {
   </>
 }
 
+/** A plain "+" (#457: create, new link). */
+function PlusSymbol() {
+  return <path d="M60 38 V80 M39 59 H81" />
+}
+
+/** A check mark (#457: confirm, understood, accept). */
+function CheckSymbol() {
+  return <path d="M40 60 L54 74 L81 45" />
+}
+
+/** A door ajar with an arrow leaving through it (#457: leave the playgroup). */
+function LeaveSymbol() {
+  return <>
+    <path d="M62 40 H46 Q42 40 42 44 V76 Q42 80 46 80 H62" />
+    <path d="M56 60 H82 M74 52 L82 60 L74 68" />
+  </>
+}
+
+/** A trash can with lid, handle and two ribs (#457: remove, delete, revoke). */
+function TrashSymbol() {
+  return <>
+    <path d="M40 45 H80 M53 45 V40 Q53 37 56 37 H64 Q67 37 67 40 V45" />
+    <path d="M45 45 L48 78 Q48.5 81 51.5 81 H68.5 Q71.5 81 72 78 L75 45" />
+    <path d="M55 54 V72 M65 54 V72" />
+  </>
+}
+
+/** A circular arrow (#457: check the state again). */
+function RecheckSymbol() {
+  return <>
+    <path d="M79 52 A20 20 0 1 0 80 64" />
+    <path d="M81 38 V52 H67" />
+  </>
+}
+
 const symbols: Record<WaxSealSymbol, ReactElement> = {
   addPlayer: <AddPlayerSymbol />, save: <SaveSymbol />, copy: <CopySymbol />, share: <ShareSymbol />,
+  plus: <PlusSymbol />, check: <CheckSymbol />, leave: <LeaveSymbol />, trash: <TrashSymbol />, recheck: <RecheckSymbol />,
 }
