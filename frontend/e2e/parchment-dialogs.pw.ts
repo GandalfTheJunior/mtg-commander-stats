@@ -97,11 +97,15 @@ async function opensSealed(page: Page, info: TestInfo, dialog: Locator, seals: s
   expect((await stamps(dialog)).flat()).toEqual([])
 }
 
-/** Closes inside the page and reads the roll-up at fixed points, as the pilot's test does (#456). */
+/**
+ * Closes inside the page and reads the roll-up at fixed points, as the pilot's test does (#456). It reads right after
+ * React has committed the close (a few microtasks), not after a frame: WebKit may deliver the next frame only after
+ * the dialog's 350ms exit timer has removed the sheet.
+ */
 async function rollsUp(dialog: Locator) {
   const rolling = await dialog.evaluate(async paper => {
     paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await new Promise(requestAnimationFrame)
+    for (let i = 0; i < 5; i++) await Promise.resolve()
     const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
     const rollAt = (time: number) => {
       for (const animation of animations) { animation.pause(); animation.currentTime = time }
@@ -247,23 +251,28 @@ test('an error response that clears the claim preview still rolls the confirmati
   await finish(dialog)
   await dialog.getByRole('button', { name: 'Jetzt übernehmen' }).click()
   await expect(dialog.getByRole('button', { name: 'Übernahme läuft…' })).toBeDisabled()
-  // Waits in the page for the roll-up to start, then reads it at fixed points (as the pilot's test does).
-  const rolling = dialog.evaluate(paper => new Promise<{ start: number; middle: number; name: string }>((resolve, reject) => {
-    const deadline = performance.now() + 5000
-    const check = () => {
-      const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
-      if (animations.length === 2) {
+  // Installs a watch on the sheet's closing style (its class changes when it closes) before releasing the response,
+  // then reads the roll-up at fixed points (as the pilot's test does). A frame-based wait could miss it in WebKit
+  // (see `rollsUp`).
+  await dialog.evaluate(paper => {
+    (window as unknown as { rolling: Promise<unknown> }).rolling = new Promise((resolve, reject) => {
+      const check = () => {
+        const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
+        if (animations.length !== 2) return
+        observer.disconnect()
         const rollAt = (time: number) => {
           for (const animation of animations) { animation.pause(); animation.currentTime = time }
           return parseFloat(getComputedStyle(paper, '::after').left)
         }
         resolve({ start: rollAt(0), middle: rollAt(175), name: paper.textContent ?? '' })
-      } else if (performance.now() > deadline) reject(new Error('no roll-up'))
-      else requestAnimationFrame(check)
-    }
-    check()
-  }))
+      }
+      const observer = new MutationObserver(check)
+      observer.observe(paper, { attributes: true, attributeFilter: ['class'] })
+      setTimeout(() => { observer.disconnect(); reject(new Error('no roll-up')) }, 5000)
+    })
+  })
   respond(400)
+  const rolling = page.evaluate(() => (window as unknown as { rolling: Promise<{ start: number; middle: number; name: string }> }).rolling)
   const roll = await rolling
   expect(roll.start).toBe(-7)
   expect(roll.middle).toBeGreaterThan(-7)
