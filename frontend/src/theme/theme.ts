@@ -204,9 +204,9 @@ const stone: Stone = {
   edgeLight: '#F3C080',
   shadow: '#171B21',
   edgeShadow: '#151A21',
-  glaze: '#19171BB3',
-  fireGlow: '#FFAE473D',
-  emberGlow: '#F47B3430',
+  glaze: '#19171B70',
+  fireGlow: '#FFAE478C',
+  emberGlow: '#F47B3466',
 }
 
 /**

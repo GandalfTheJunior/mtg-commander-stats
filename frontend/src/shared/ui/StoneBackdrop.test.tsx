@@ -84,7 +84,7 @@ test.each([
   ['group page', groupUrl(group.id), `/api/groups/${group.id}`, 'Gruppe erneut laden'],
   ['Games tab', groupUrl(group.id, 'games'), `/api/groups/${group.id}/games/history`, 'Refresh games'],
 ])('the %s error retry directly on the stone uses the gold text token (#421)', async (_screen, path, failing, label) => {
-  // primary.light text reaches only about 3.2:1 on the lightest stone; secondary keeps AA (4.56:1).
+  // Chosen for AA on the unlit wall of #421 (secondary 4.56:1, primary.light about 3.2:1); #453 moves these onto parchment.
   setup(failing)
   renderApp(<App />, path)
   expect(await screen.findByRole('button', { name: label })).toHaveStyle({ color: appTheme.palette.secondary.main })
@@ -119,6 +119,7 @@ function motionPreference(reduce: boolean) {
   return (next: boolean) => { reduce = next; listeners.forEach(listener => listener()) }
 }
 const lightLayers = () => [...document.querySelectorAll<HTMLElement>('[data-stone-firelight] > *')]
+const animatedLayers = () => lightLayers().filter(layer => !layer.hasAttribute('data-firelight-joints'))
 const opacities = (played: Played) => played.frames.map(frame => Number(frame.opacity))
 
 test('the stone wall is lit by firelight layers behind the content that leave with the wall (#451)', async () => {
@@ -130,51 +131,58 @@ test('the stone wall is lit by firelight layers behind the content that leave wi
   expect(light).toHaveAttribute('aria-hidden', 'true')
   // Outside the app root, so nothing in the page can be lit or covered by it.
   expect(light.parentElement).toBe(document.body)
-  expect(document.querySelector('[data-firelight-edges]')).not.toBeNull()
-  expect(document.querySelectorAll('[data-firelight-glow]')).toHaveLength(2)
+  const edges = [...document.querySelectorAll<HTMLElement>('[data-firelight-edges]')]
+  const glows = [...document.querySelectorAll<HTMLElement>('[data-firelight-glow]')]
+  const joints = document.querySelector<HTMLElement>('[data-firelight-joints]')!
+  // Two wall regions flicker out of step; the mortar lies above the glows, so the joints stay dark.
+  expect(edges).toHaveLength(2)
+  expect(glows).toHaveLength(2)
+  expect(lightLayers()).toEqual([...edges, ...glows, joints])
   for (const layer of lightLayers()) {
     expect(layer).toBeEmptyDOMElement()
     expect(layer).toHaveStyle({ zIndex: '-1', pointerEvents: 'none' })
   }
-  // The bright wall scrolls with the document; the glows stay where the fireplace is.
-  expect(lightLayers()[0]).toHaveStyle({ position: 'absolute' })
-  expect(lightLayers().slice(1).every(layer => getComputedStyle(layer).position === 'fixed')).toBe(true)
+  // The bright wall and the mortar scroll with the document; the glows stay where the fireplace is.
+  for (const layer of [...edges, joints]) expect(layer).toHaveStyle({ position: 'absolute' })
+  for (const layer of glows) expect(layer).toHaveStyle({ position: 'fixed' })
 
   fireEvent.click(screen.getByRole('link', { name: 'Decks' }))
   await screen.findByRole('heading', { name: 'Meine Decks', level: 2 })
   expect(document.querySelector('[data-stone-firelight]')).toBeNull()
 })
 
-test('the fire flickers as compositor animations of opacity only, continued segment after segment (#451)', async () => {
+test('the fire flickers as compositor animations of opacity and glow drift, continued segment after segment (#451)', async () => {
   setup()
   motionPreference(false)
   const played = stubAnimate()
   const view = renderApp(<App />, '/playgroups')
   await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
-  await waitFor(() => expect(played).toHaveLength(3))
-  expect(played.map(({ el }) => el)).toEqual(lightLayers())
-  for (const animation of played) {
-    expect(animation.frames.every(frame => Object.keys(frame).join() === 'opacity')).toBe(true)
+  await waitFor(() => expect(played).toHaveLength(4))
+  expect(played.map(({ el }) => el)).toEqual(animatedLayers())
+  for (const [i, animation] of played.entries()) {
+    // Only compositor properties: opacity, and for the glows a transform.
+    const keys = i < 2 ? 'opacity' : 'opacity,transform'
+    expect(animation.frames.every(frame => Object.keys(frame).join() === keys)).toBe(true)
     expect(animation.frames.length).toBeGreaterThan(300)
     // Waits for page transitions recognise and skip the never-ending fire by its id.
     expect(animation.options).toMatchObject({ fill: 'forwards', id: 'stone-firelight' })
+    const levels = opacities(animation)
+    expect(Math.min(...levels)).toBeGreaterThanOrEqual(0)
+    expect(Math.max(...levels)).toBeLessThanOrEqual(1)
+    expect(Math.max(...levels) - Math.min(...levels)).toBeGreaterThan(.2)
   }
-  const [edges, glow, ember] = played.map(opacities)
-  // Irregular flicker within the quiet levels; the glows never exceed the peak measured for contrast.
-  expect(Math.max(...edges) - Math.min(...edges)).toBeGreaterThan(.15)
-  expect(Math.min(...edges)).toBeGreaterThanOrEqual(0)
-  expect(Math.max(...edges)).toBeLessThanOrEqual(1)
-  expect(Math.max(...glow)).toBeLessThanOrEqual(.49)
-  expect(Math.max(...ember)).toBeLessThanOrEqual(.365)
-  expect(new Set(glow.map(v => v.toFixed(3))).size).toBeGreaterThan(50)
+  // The two wall regions do not flicker in lockstep.
+  const [left, right] = played.map(opacities)
+  expect(left.filter((level, i) => Math.abs(level - right[i]) > .1).length).toBeGreaterThan(left.length / 10)
+  expect(played[2].frames.some(frame => frame.transform !== 'translate(0.00%, 0.00%)')).toBe(true)
 
   // When a segment ends, the next one continues from its last light level.
   played[0].finish()
-  await waitFor(() => expect(played).toHaveLength(6))
-  played.slice(3).forEach((next, i) => expect(opacities(next)[0]).toBeCloseTo(opacities(played[i]).at(-1)!, 6))
+  await waitFor(() => expect(played).toHaveLength(8))
+  played.slice(4).forEach((next, i) => expect(opacities(next)[0]).toBeCloseTo(opacities(played[i]).at(-1)!, 6))
 
   view.unmount()
-  played.slice(3).forEach(animation => expect(animation.cancel).toHaveBeenCalled())
+  played.slice(4).forEach(animation => expect(animation.cancel).toHaveBeenCalled())
   expect(document.querySelector('[data-stone-firelight]')).toBeNull()
 })
 
@@ -185,14 +193,11 @@ test('with reduced motion the firelight rests, also after a live change of the p
   renderApp(<App />, groupUrl(group.id))
   await screen.findByRole('heading', { name: group.name, level: 2 })
   expect(played).toHaveLength(0)
-  const [edges, glow, ember] = lightLayers()
-  expect(Number(getComputedStyle(edges).opacity)).toBeCloseTo(.383, 3)
-  expect(Number(getComputedStyle(glow).opacity)).toBeCloseTo(.4, 3)
-  expect(Number(getComputedStyle(ember).opacity)).toBeCloseTo(.3, 3)
+  expect(animatedLayers().map(layer => Number(getComputedStyle(layer).opacity))).toEqual([.42, .42, .42, .34])
 
   act(() => prefer(false))
-  await waitFor(() => expect(played).toHaveLength(3))
+  await waitFor(() => expect(played).toHaveLength(4))
   act(() => prefer(true))
   await waitFor(() => played.forEach(animation => expect(animation.cancel).toHaveBeenCalled()))
-  expect(played).toHaveLength(3)
+  expect(played).toHaveLength(4)
 })

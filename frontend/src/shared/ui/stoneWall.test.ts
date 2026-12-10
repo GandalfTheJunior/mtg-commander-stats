@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { appTheme } from '../../theme/theme'
-import { RESTING_FIRE, raisedStoneCount, STONE_TILE_HEIGHT, STONE_TILE_WIDTH, stoneBlockCount, stoneWallImage, stoneWallTile } from './stoneWall'
+import { RESTING_FIRE, raisedStoneCount, STONE_TILE_HEIGHT, STONE_TILE_WIDTH, stoneBlockCount, stoneJointsImage, stoneWallImage, stoneWallTile } from './stoneWall'
 
 const stone = appTheme.palette.stone
 const parse = (markup: string) => new DOMParser().parseFromString(markup, 'image/svg+xml')
@@ -65,4 +65,16 @@ test('the firelight energy changes only the edge highlights and cast edge shadow
   expect(dim.replace(style(dim), '')).toBe(bright.replace(style(bright), ''))
   const opacity = (rule: string) => Number(/(?:stroke-)?opacity:([\d.]+)/.exec(rule)![1])
   for (const selector of changed) expect(opacity(b[selector])).toBeGreaterThan(opacity(d[selector]))
+})
+
+test('the mortar layer is only the joints of the tile, coloured as under the glaze (#451)', () => {
+  const svg = parse(decodeURIComponent(stoneJointsImage(stone).slice('url("data:image/svg+xml,'.length, -2)))
+  expect(svg.querySelector('parsererror')).toBeNull()
+  const paths = svg.querySelectorAll('path')
+  expect(paths).toHaveLength(1)
+  const tile = parse(stoneWallTile(stone))
+  expect(paths[0].getAttribute('d')).toBe(tile.querySelector("path.j")!.getAttribute('d'))
+  expect(paths[0].getAttribute('fill-rule')).toBe('evenodd')
+  // #1B1E22 under 44% of #19171B.
+  expect(paths[0].getAttribute('fill')).toBe('#1a1b1f')
 })

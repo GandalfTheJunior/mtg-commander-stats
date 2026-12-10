@@ -253,10 +253,9 @@ and every tab of a playgroup's page only (#421, see the
 document colour until the wall is painted) and `jointLine` outlines it; `sheen`
 and `shade` light each face from the upper left; `facet` and `crack` draw the
 chipped planes; `rim` and `edgeLight` give the warm resting light on the edges;
-`shadow` and `edgeShadow` the shadows cast to the upper left. `glaze` (70% of the
-page colour since the firelight, #451; 44% before) darkens the whole wall evenly and
-was chosen together with the firelight for the contrast table below. `fireGlow` and
-`emberGlow` colour the two warm glows of the off-screen fireplace.
+`shadow` and `edgeShadow` the shadows cast to the upper left. `glaze` (44% of the
+page colour) darkens the whole wall evenly. `fireGlow` and `emberGlow` colour the
+two warm glows of the off-screen fireplace (#451).
 
 `stoneWallTile` (`frontend/src/shared/ui/stoneWall.ts`) draws the experiment's
 masonry from these tokens as one SVG tile, 1600 × 4780 units: the Lounge's 24
@@ -265,89 +264,82 @@ courses start at the top of the tile and end exactly at its bottom, and the firs
 and last course are drawn again across the opposite edges so their cast shadows
 continue over the seam; the tile therefore repeats downwards without a visible
 seam. The edge highlights and cast edge shadows take the experiment's firelight
-energy (`--card-fire`², 0.09 at rest) as a parameter. `StoneBackdrop`
-(`frontend/src/shared/ui/`) sets the document (`:root`) background to the glaze
-over the tile drawn with the dim energy of the quiet firelight (0.16²) as an SVG
-data URL (about 140 KB, generated once per theme), `max(100vw, 760px)` wide,
-centred and repeated downwards, so the wall scrolls with the page and fills
-Safari's bar and overscroll areas like the wood. It marks the page with
-`data-page-backdrop` and `data-stone-backdrop`.
+energy (`--card-fire`², 0.09 at its resting light) as a parameter;
+`stoneJointsImage` draws only the mortar, already mixed with the glaze.
+`StoneBackdrop` (`frontend/src/shared/ui/`) sets the document (`:root`) background
+to the glaze over the tile drawn with dim edge light (energy 0.03) as an SVG data
+URL (about 140 KB, generated once per theme), `max(100vw, 760px)` wide, centred and
+repeated downwards, so the wall scrolls with the page and fills Safari's bar and
+overscroll areas like the wood. It marks the page with `data-page-backdrop` and
+`data-stone-backdrop`. `GroupManager` and `GroupPage` (all tabs) mount it. Do not
+reuse `stone` on other pages without a PO decision.
 
 ### Firelight on the stone wall
 
-`StoneBackdrop` also lights the wall with the Lounge's quiet firelight (#451),
-portalled into `<body>` behind all page content (`z-index: -1` in the root
-stacking context, `aria-hidden`, no pointer events, hidden in forced colours):
+`StoneBackdrop` lights the wall with an off-screen fireplace (#451). Its layers are
+portalled into `<body>` behind all page content (`z-index: -1` in the root stacking
+context, `aria-hidden`, no pointer events, hidden in forced colours), in this order:
 
-- **Edges:** a second copy of the wall, drawn once with the bright energy (0.44²)
-  and the same glaze, lies on the document (`<html>` is `position: relative`, the
-  copy `position: absolute; inset: 0`), so it scrolls exactly with the wall. Its
-  opacity cross-fades dim into bright edge light; only the edge highlights and cast
-  edge shadows differ between the two drawings.
+- **Edges:** two copies of the wall drawn with bright edge light (energy 1, beyond
+  the Lounge's strong level) and the same glaze lie on the document (`<html>` is
+  `position: relative`, the copies `position: absolute; inset: 0`), so they scroll
+  exactly with the wall. Soft horizontal masks give each copy one half of the
+  wall's width, overlapping in the middle. Their opacities cross-fade dim into
+  bright edge light per region: brighter fire-side (right and bottom) edges and
+  deeper cast shadows on the opposite side. The two halves flicker out of step.
 - **Glows:** two radial gradients in `fireGlow` (lower right) and `emberGlow`
-  (bottom), `position: fixed`, so the fire stays in the room while the wall scrolls.
-- **Signal:** `firelightModel.ts` (moved from the Playground; the approved model of
-  #162 / PR #136) at the quiet levels, plus `createShimmer`: two fast channels
-  (a new level every 60–180ms, ±0.02 signal units) so the edges and the two glows
-  flicker slightly against each other. `stoneWallLight` maps both to the three
-  opacities: edges 0–1, glows at most 0.49 and 0.365.
-- **Compositor only:** the signal is sampled at 30 frames per second into opacity
-  keyframes and played as Web Animations in 20-second segments; each segment
-  continues the signal from the last one, so nothing repeats. Browsers run these
-  opacity animations on the compositor: no script per frame, no style
-  recalculation, layout or repaint while the fire flickers, and scrolling never
-  waits for script. A first version that set the opacities from
-  `requestAnimationFrame` restyled three elements per frame and kept the main
-  thread busy, so it was replaced.
-- **Reduced motion:** no animation; the layers rest at the experiment's resting
-  light (edges 0.383, glows 0.4 and 0.3), also after a live change of the preference.
+  (bottom), `position: fixed` with 6% overhang, so the fire stays in the room while
+  the wall scrolls. Their opacity follows the fire, and they drift by up to 1.5%
+  as the flames move.
+- **Mortar:** the joints once more above the glows, static. The fire lights the
+  stone faces while the joints stay dark, as with the Lounge's `StoneJoints`; this
+  is what makes the relief stand out.
+
+The light comes from `createHearthLight` (`hearthLight.ts`), fitted to the PO's
+reference recordings (2026-12-10). The recordings are not committed. Measured the
+same way on a linear-light scale over 70 seconds:
+
+| | Reference | Model |
+| --- | --- | --- |
+| Room light (glows), spread around the mean | ±20%, brightest/dimmest 3.3 (fire's total light) | ±19.5%, 3.1 |
+| Room light flares per 10s; half rise / half fall | 7.3; ~0.2s / ~0.2s | 6.1; 0.17s / 0.17s |
+| Room light movement at 0.5–2 Hz / 2–5 Hz | 51% / 13% | 52% / 10% |
+| Edge movement at 2–15 Hz | 51–69% (floor reflections) | 38% |
+| Edge flares per 10s; half rise / half fall | 6.5–14; 0.1–0.13s | 10.9; 0.13s |
+| Correlation of fast movement between regions | 0.1–0.5 | 0.13 |
+
+The previous quiet Lounge model reached ±7%, 2.9 flares per 10s and 5% movement
+above 2 Hz. Every channel eases between random levels and flares rise and fall
+smoothly, so nothing strobes.
+
+The light is sampled at 30 frames per second into keyframes (opacity; for the
+glows also a `transform`) and played as Web Animations in 20-second segments. Each
+segment continues where the last one ended, so nothing repeats. Browsers run these
+on the compositor: no script per frame, no style recalculation, layout or repaint
+while the fire flickers, and scrolling never waits for script. A first version that
+set opacities from `requestAnimationFrame` kept the main thread busy and was
+replaced. Under reduced motion the layers rest at a steady fire (edges 0.42, glows
+0.42 and 0.34), also after a live change of the preference.
 
 Measured in headless Chromium without GPU at 1280 × 900px on the Playgroups list:
-while the fire flickers, a four-second trace records no `Paint` and no `Layout`
-event. During six seconds of wheel scrolling the frame intervals are the same with
-and without the firelight (p50 16.7ms, p95 33.4ms and 22–25% of frames above 20ms
-in both; this software-rendered browser drops frames during smooth scrolling even
-without it). WebKit could not be measured in the development container; the PO
-checks smoothness on a real iPhone.
-`GroupManager` and `GroupPage` (all tabs) mount it. Do not reuse `stone` on other pages
-without a PO decision.
+while the fire flickers, a four-second trace records no `Paint`, `Layout`,
+style-recalculation or script event. During six seconds of wheel scrolling the
+frame intervals with and without the firelight lie within the same spread (p50
+16.7ms, p95 33.4ms; 23–29% of frames above 20ms with it and 23–25% without it over
+four runs each; this software-rendered browser drops frames during smooth
+scrolling even without it). The edges and the mortar add three document-tall
+composited layers; their GPU memory on phones is unmeasured. WebKit could not be
+measured in the development container; the PO checks smoothness on a real iPhone.
 
-Content keeps the regular dark-theme tokens. Measured with the WCAG formula over
-every pixel of the rendered page background in Chromium with all content hidden,
-at 320, 375 and 1280px, each across more than one full tile height, **at the
-brightest firelight** (bright edges, glows at their maximum 0.49 and 0.365; lightest
-relative luminance 0.0721 on the warm raised edges under the glow, darkest 0.0093
-in the deepest cast shadows). At rest the lightest pixel is 0.0589. The glaze and
-the glow strengths were tuned together so that the peak stays within these ratios:
-
-| Token on stone | Ratio (lightest / darkest stone) |
-| --- | ---: |
-| `text.primary` (headings, body and status text) | 7.29 / 15.00:1 |
-| `text.secondary` (helper text) | 4.79 / 9.86:1 |
-| `secondary` (gold text buttons, tab labels and indicator) and focus outline `interaction.focus` | 4.59 / 9.46:1 |
-| `success.main` text | 4.97 / 10.23:1 |
-| `error.main` text | 5.06 / 10.43:1 |
-| `interaction.border` (icon-button boundary) | 3.11 / 6.40:1 |
-| Contained primary button border `primary.light` | 3.17 / 6.52:1 |
-| `primary.light` as text (default text buttons) | 3.17 / 6.52:1, below AA |
-| `parchment.surface` (card against the wall) | 5.75 / 11.83:1 |
-| `background.paper` (dark card against the wall) | 1.77 / 1.16:1 |
-
-The dark `background.paper` cards (on these screens; all statistics cards are
-bronze plates since #446, see [Bronze plates](#bronze-plates)) are told apart from the wall by their flat fill
-against the textured masonry, as they were from the plain page (1.17:1 before);
-their titles and chevrons, not their edges, identify them as controls. A contained primary
-button's fill alone does not separate it from the stone (1.20 / 2.48:1, 2.49:1 on
-the plain page); its lighter border does. As text, `primary.light` fails AA on the
-lit stone, so text buttons directly on the wall use `color="secondary"`: the
-retry actions "Playgroups aktualisieren", "Gruppe erneut laden" and "Refresh
-games" in the error states. Default primary text buttons stay fine inside
-dialogs, alerts and on parchment. On the Members tab, the outline of the
-member filter's toggle group uses the decorative `divider` colour (MUI default,
-not themed): 2.19:1 on the plain page and 1.05 / 2.13:1 on the stone (measured
-with the #421 glaze), so it can
-fade over a lit stone edge. The labels and the selected fill identify the
-filter; the outline was already below 3:1 before and is unchanged here.
+**Contrast:** since #451 (PO decision of 2026-12-10), text contrast directly on the
+wall no longer constrains the wall or the firelight. No text is to remain directly
+on the wall; #453 moves the remaining elements onto parchment. Relative luminance
+of the wall with all content hidden, every pixel at 320, 375 and 1280px over more
+than one tile height: lightest 0.18 at rest, 0.33 at the brightest flicker (bright
+edges, glows at 0.88 and 0.71) and 0.11 at the dimmest; darkest 0.008 in the
+deepest shadows. Until #453 lands, text directly on the lit wall falls below AA,
+for example the gold `secondary` text at about 1.5:1 against the brightest pixel.
+Cards, parchment and bronze plates keep their own contrast.
 
 ## Maple inlay text
 

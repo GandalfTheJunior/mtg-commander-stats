@@ -109,6 +109,10 @@ function stoneBlock(block: Block, i: number, dy: number, tones: number) {
     + '</g>'
 }
 
+// The mortar: the tile minus every stone face.
+const mortar = `M0 0H${STONE_TILE_WIDTH}V${STONE_TILE_HEIGHT}H0Z`
+  + blocks.map((block, i) => contourPath(contour(block, i), block.x, block.y)).join('')
+
 /**
  * One seamless tile of the wall as SVG markup (attributes in single quotes, so it can sit in
  * a double-quoted CSS `url()`), coloured from the `stone` theme tokens. The even `glaze` is not
@@ -125,8 +129,6 @@ export function stoneWallTile(stone: Stone, fire = RESTING_FIRE) {
   // The first course again below the tile, so its shadow falls on the last course.
   blocks.forEach((block, i) => { if (block.row === 0) parts.push(stoneBlock(block, i, STONE_TILE_HEIGHT, tones)) })
   const outlines = blocks.map((block, i) => `<path id='b${i}' d='${contourPath(contour(block, i))}'/>`).join('')
-  // Mortar on top: the tile minus every stone face, so cast shadows never tint the joints.
-  const faces = blocks.map((block, i) => contourPath(contour(block, i), block.x, block.y)).join('')
   return `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${STONE_TILE_WIDTH} ${STONE_TILE_HEIGHT}' width='${STONE_TILE_WIDTH}' height='${STONE_TILE_HEIGHT}'>`
     + `<style>${styles(stone, fire)}</style>`
     + `<defs><linearGradient id='face' x1='0%' y1='0%' x2='90%' y2='100%'>`
@@ -134,13 +136,35 @@ export function stoneWallTile(stone: Stone, fire = RESTING_FIRE) {
     + `<stop offset='1' stop-color='${stone.shade}' stop-opacity='.17'/></linearGradient>${outlines}</defs>`
     + `<rect width='${STONE_TILE_WIDTH}' height='${STONE_TILE_HEIGHT}' fill='${stone.joint}'/>`
     + parts.join('')
-    + `<path d='M0 0H${STONE_TILE_WIDTH}V${STONE_TILE_HEIGHT}H0Z${faces}' class='j'/>`
+    // Mortar on top, so cast shadows never tint the joints.
+    + `<path d='${mortar}' class='j'/>`
     + '</svg>'
 }
 
+const encode = (markup: string) =>
+  markup.replace(/%/g, '%25').replace(/#/g, '%23').replace(/</g, '%3C').replace(/>/g, '%3E').replace(/"/g, '%22')
+
 /** The tile as a CSS image value. */
 export function stoneWallImage(stone: Stone, fire = RESTING_FIRE) {
-  const markup = stoneWallTile(stone, fire)
-    .replace(/%/g, '%25').replace(/#/g, '%23').replace(/</g, '%3C').replace(/>/g, '%3E').replace(/"/g, '%22')
-  return `url("data:image/svg+xml,${markup}")`
+  return `url("data:image/svg+xml,${encode(stoneWallTile(stone, fire))}")`
+}
+
+// Mixes `color` with the translucent `glaze` (#RRGGBBAA) laid over it.
+const glazed = (color: string, glaze: string) => {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)
+  const alpha = channel(glaze, 3) / 255
+  return '#' + [0, 1, 2].map(i => Math.round(channel(color, i) * (1 - alpha) + channel(glaze, i) * alpha)
+    .toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * Only the mortar of the tile, already under the wall's glaze, as a CSS image (#451). The
+ * firelight lies beneath it, so the fire lights the stone faces while the joints stay dark, as
+ * the Lounge's `StoneJoints` does.
+ */
+export function stoneJointsImage(stone: Stone) {
+  const markup = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${STONE_TILE_WIDTH} ${STONE_TILE_HEIGHT}' width='${STONE_TILE_WIDTH}' height='${STONE_TILE_HEIGHT}'>`
+    + `<path d='${mortar}' fill='${glazed(stone.joint, stone.glaze)}' fill-rule='evenodd' stroke='${glazed(stone.jointLine, stone.glaze)}' `
+    + `stroke-opacity='.45' stroke-width='3' stroke-linejoin='round'/></svg>`
+  return `url("data:image/svg+xml,${encode(markup)}")`
 }

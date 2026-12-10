@@ -4,8 +4,8 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { Stone } from '../../theme/theme'
-import { createFirelightModel, createShimmer, STONE_FIRE_RANGE, stoneWallLight } from './firelightModel'
-import { stoneWallImage } from './stoneWall'
+import { createHearthLight, EDGE_REGIONS, RESTING_HEARTH, type HearthLight } from './hearthLight'
+import { stoneJointsImage, stoneWallImage } from './stoneWall'
 
 // The stones keep the experiment's scale: the tile is as wide as the window, but never
 // narrower than 760px, so phones show a centered crop of massive blocks.
@@ -17,17 +17,25 @@ const SEGMENT_FRAMES = 600
 /** Id of the never-ending firelight animations, so waits for page transitions can skip them. */
 export const FIRELIGHT_ANIMATION = 'stone-firelight'
 
-let cached: { stone: Stone; dim: string; bright: string } | undefined
+// Firelight energy of the edge highlights and cast edge shadows (the experiment's `--card-fire`²)
+// in the dim and the bright drawing of the wall. The bright one exceeds the Lounge's strong level.
+const DIM_FIRE = .03
+const BRIGHT_FIRE = 1
+
+let cached: { stone: Stone; dim: string; bright: string; joints: string } | undefined
 const wallImages = (stone: Stone) => {
   if (cached?.stone !== stone) {
-    cached = { stone, dim: stoneWallImage(stone, STONE_FIRE_RANGE.low), bright: stoneWallImage(stone, STONE_FIRE_RANGE.high) }
+    cached = { stone, dim: stoneWallImage(stone, DIM_FIRE), bright: stoneWallImage(stone, BRIGHT_FIRE), joints: stoneJointsImage(stone) }
   }
   return cached
 }
+// Soft masks that split the wall into regions across its width; together they cover it once.
+const regionMask = (region: number) => region === 0
+  ? 'linear-gradient(to right, #000 25%, transparent 75%)'
+  : 'linear-gradient(to right, transparent 25%, #000 75%)'
 const wall = (stone: Stone, image: string) =>
   `linear-gradient(${stone.glaze}, ${stone.glaze}), ${image} center top / ${TILE_WIDTH} auto repeat-y ${stone.joint}`
 
-const RESTING = stoneWallLight({ slow: 0, flutter: 0, flare: 0 })
 
 /**
  * Stone wall behind the playgroups list and every tab of a group's page
@@ -54,36 +62,42 @@ export function StoneBackdrop() {
   </>
 }
 
+const shift = ({ shiftX, shiftY }: HearthLight) => `translate(${shiftX.toFixed(2)}%, ${shiftY.toFixed(2)}%)`
+
 /**
  * The firelight on the wall (#451). Everything is drawn once: the document shows the wall with
- * dim edge light, a second copy with bright edge light lies exactly on it and scrolls with it,
- * and two warm glows stay fixed to the window, where the fireplace is. They lie behind all page
- * content (`z-index: -1` in the root stacking context), so cards, sheets, plates and the felt
- * header stay unlit.
+ * dim edge light, and copies drawn with bright edge light lie exactly on it and scroll with it,
+ * one per region across the wall's width, so the regions flicker out of step. Two warm glows stay
+ * fixed to the window, where the fireplace is, and drift slightly as the flames move; the mortar
+ * lies once more above them, so the fire lights the stone faces and the joints stay dark. The layers
+ * lie behind all page content (`z-index: -1` in the root stacking context), so cards, sheets,
+ * plates and the felt header stay unlit.
  *
- * Only the opacity of these three layers changes. The firelight signal is computed ahead as
- * opacity keyframes and played as Web Animations, which the browser runs on its compositor:
- * neither the page nor the wall is restyled, laid out or repainted while the fire flickers,
- * and scrolling never waits for script. Under reduced motion the light rests at the
- * experiment's resting level. Forced colours hide the light.
+ * Only the opacity of the layers and the small drift of the glows change. The light is computed
+ * ahead as keyframes and played as Web Animations, which the browser runs on its compositor:
+ * neither the page nor the wall is restyled, laid out or repainted while the fire flickers, and
+ * scrolling never waits for script. Under reduced motion the light rests at a steady fire.
+ * Forced colours hide the light.
  */
 function StoneFirelight() {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
-  const edges = useRef<HTMLDivElement>(null)
+  const edges = useRef<(HTMLDivElement | null)[]>([])
   const glow = useRef<HTMLDivElement>(null)
   const ember = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const layers = [edges.current!, glow.current!, ember.current!]
+    const layers = [...edges.current, glow.current, ember.current] as HTMLElement[]
     if (reduced || typeof layers[0].animate !== 'function') return
-    const model = createFirelightModel(), shimmer = createShimmer()
+    const hearth = createHearthLight()
     let time = 0, stopped = false
     let running: Animation[] = []
     const play = () => {
-      const frames: Keyframe[][] = [[], [], []]
+      const frames: Keyframe[][] = layers.map(() => [])
       for (let i = 0; i <= SEGMENT_FRAMES; i++, time += FRAME_MS) {
-        const light = stoneWallLight(model.sample(time), shimmer.sample(time))
-        frames[0].push({ opacity: light.edge }); frames[1].push({ opacity: light.a }); frames[2].push({ opacity: light.b })
+        const light = hearth.sample(time)
+        light.edges.forEach((level, r) => frames[r].push({ opacity: level }))
+        frames[EDGE_REGIONS].push({ opacity: light.glow, transform: shift(light) })
+        frames[EDGE_REGIONS + 1].push({ opacity: light.ember, transform: shift(light) })
       }
       // The next segment starts where this one ends.
       time -= FRAME_MS
@@ -95,14 +109,22 @@ function StoneFirelight() {
   }, [reduced])
 
   const layer = { position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', willChange: reduced ? 'auto' : 'opacity' } as const
+  // The glows reach past the window, so their drift never shows an edge.
+  const glowLayer = { ...layer, inset: '-6%', willChange: reduced ? 'auto' : 'opacity, transform' } as const
   return createPortal(
     <Box aria-hidden="true" data-stone-firelight="" sx={{ display: 'contents', '@media (forced-colors: active)': { display: 'none' } }}>
-      <Box ref={edges} data-firelight-edges="" sx={theme => ({ ...layer, position: 'absolute', opacity: RESTING.edge,
-        background: wall(theme.palette.stone, wallImages(theme.palette.stone).bright) })} />
-      <Box ref={glow} data-firelight-glow="" sx={theme => ({ ...layer, opacity: RESTING.a,
-        background: `radial-gradient(ellipse at 100% 85%, ${theme.palette.stone.fireGlow}, transparent 78%)` })} />
-      <Box ref={ember} data-firelight-glow="" sx={theme => ({ ...layer, opacity: RESTING.b,
-        background: `radial-gradient(ellipse at 85% 100%, ${theme.palette.stone.emberGlow}, transparent 85%)` })} />
+      {Array.from({ length: EDGE_REGIONS }, (_, region) =>
+        <Box key={region} ref={(element: HTMLDivElement | null) => { edges.current[region] = element }} data-firelight-edges=""
+          sx={theme => ({ ...layer, position: 'absolute', opacity: RESTING_HEARTH.edges[region],
+            background: wall(theme.palette.stone, wallImages(theme.palette.stone).bright),
+            maskImage: regionMask(region), WebkitMaskImage: regionMask(region) })} />)}
+      <Box ref={glow} data-firelight-glow="" sx={theme => ({ ...glowLayer, opacity: RESTING_HEARTH.glow,
+        background: `radial-gradient(ellipse at 95% 82%, ${theme.palette.stone.fireGlow}, transparent 72%)` })} />
+      <Box ref={ember} data-firelight-glow="" sx={theme => ({ ...glowLayer, opacity: RESTING_HEARTH.ember,
+        background: `radial-gradient(ellipse at 82% 95%, ${theme.palette.stone.emberGlow}, transparent 80%)` })} />
+      {/* The mortar again above the glows: the fire lights the faces, the joints stay dark. */}
+      <Box data-firelight-joints="" sx={theme => ({ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none',
+        background: `${wallImages(theme.palette.stone).joints} center top / ${TILE_WIDTH} auto repeat-y` })} />
     </Box>,
     document.body,
   )

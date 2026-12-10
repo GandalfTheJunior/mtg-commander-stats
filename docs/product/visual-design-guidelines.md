@@ -510,22 +510,25 @@ the implementation; those two tabs may get other backdrops later.
 - **Scrolls with the page:** like the wood table, the wall moves with the
   content and covers any page height, including Safari's bar and overscroll
   areas, without a visible seam or end.
-- **Even glaze:** one even darkening over the whole wall, its strength chosen
-  so that text and controls directly on the stone meet WCAG AA, also at the
-  brightest flicker of the firelight below. The Lounge's
-  scene gradient (darker left and top, fading to a floor colour) is **not**
-  adopted.
-- **Firelight (#451, PO decisions of 2026-12-09):** an off-screen fireplace
-  lights the wall with the Lounge's firelight, as authentic as performance
-  allows. The warm edge highlights and the cast edge shadows of the stones
-  flicker with the fire and scroll with the wall; two warm glows (lower right
-  and bottom) stay fixed to the window, because the fire is in the room, and
-  shimmer slightly against each other. Quiet ("Dezent") level only, no in-app
-  toggle. Only the wall is lit: cards, parchment sheets, bronze plates, the tab
-  bar and the app header receive no firelight. Under reduced motion the light
-  rests at its resting level; in forced colours it is hidden. The firelight
-  replaced the fixed resting edge light of #421 and came with a darker glaze, so
-  the wall is darker away from the fire.
+- **Even glaze:** one even darkening over the whole wall. The Lounge's scene
+  gradient (darker left and top, fading to a floor colour) is **not** adopted.
+- **Firelight (#451, PO decisions of 2026-12-09 and 2026-12-10):** an
+  off-screen fireplace lights the wall, as authentically as performance allows.
+  Its flicker follows the PO's reference recordings: the room light varies
+  strongly with irregular swells, flicker and short flares, and the stone edges
+  flicker faster. The charm is the edge relief: fire-side (right and bottom) edges
+  light up and the opposite side falls into shadow, clearly and strongly, out of
+  step across the wall's width. The edges scroll with the wall. Two warm glows
+  (lower right and bottom) stay fixed to the window, because the fire is in the
+  room, and drift slightly. They light the stone faces while the joints stay
+  dark. There is no in-app toggle. Only the wall is lit: cards, parchment sheets,
+  bronze plates, the tab bar and the app header receive no firelight. Under
+  reduced motion the light rests at a steady fire; in forced colours it is
+  hidden.
+- **No text directly on the wall:** text contrast on the stone no longer
+  constrains the wall or its firelight. The remaining elements directly on the
+  wall move onto parchment
+  ([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)).
 - **Material, not illustration:** as with the wood, the PO treats the stone as
   a surface material; it is a deliberate exception to the redesign's exclusion
   of background illustrations, limited to these screens.
@@ -534,8 +537,7 @@ the implementation; those two tabs may get other backdrops later.
   behavior.
 - **Not approved:** stone or firelight on any other page (for example game
   details, the game and deck editors, Decks, member deck pages, sign-in and
-  invitations), the strong ("Deutlich") firelight, firelight on cards or other
-  surfaces, fireflies, the window or any other Lounge element. Each needs its
+  invitations), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
   own PO decision.
 
 Colors come from the `stone` palette entry described in the
