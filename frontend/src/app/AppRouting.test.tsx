@@ -201,6 +201,34 @@ test('the playgroup page stays mounted across its tabs instead of re-checking ac
   }
 })
 
+test('entering a statistics subview of the mounted group page still re-checks group access', async () => {
+  const api = setup()
+  show(`/playgroups/${group.id}/statistics`)
+  await screen.findByRole('heading', { name: group.name, level: 2 })
+  const chooser = await screen.findByRole('link', { name: /Alle Statistiken anzeigen/ })
+  api.next(`/api/groups/${group.id}`, () => response({}, 403))
+  fireEvent.click(chooser)
+  await waitFor(() => expect(window.location.pathname).toBe('/playgroups'))
+  expect(await screen.findByText('Du hast keinen Zugriff mehr auf diese Playgroup.')).toBeInTheDocument()
+})
+
+test('an ownership outcome that arrives after the group page opened is shown on the next tab switch', async () => {
+  const api = setup()
+  const notices = `/api/groups/${group.id}/ownership-transfer/notices`
+  const declined = { id: uid(72), groupId: group.id, requesterId: owner.id, requesterUsername: owner.username,
+    targetUserId: uid(3), targetUsername: 'Saruman', state: 'DECLINED' }
+  api.next(notices, () => response([]))
+  show(`/playgroups/${group.id}`)
+  await screen.findByRole('heading', { name: group.name, level: 2 })
+  await waitFor(() => expect(api.fetchMock.mock.calls.filter(([url]) => url === notices)).toHaveLength(1))
+  api.next(notices, () => response([declined]))
+  api.next(notices, () => response([]))
+  api.next(`${notices}/${declined.id}/acknowledge`, () => new Response(null, { status: 204 }), 'POST')
+  fireEvent.click(screen.getByRole('tab', { name: 'Members' }))
+  expect(await screen.findByText('Saruman hat dein Angebot zur Eigentümerübertragung abgelehnt. Du bleibst Owner.')).toBeInTheDocument()
+  await waitFor(() => expect(api.fetchMock.mock.calls.filter(([url, init]) => url === `${notices}/${declined.id}/acknowledge` && init?.method === 'POST')).toHaveLength(1))
+})
+
 test('a successful login POST does not expose navigation until rotated CSRF and identity are verified', async () => {
   const api = setup(), csrf = deferred()
   api.state.user = null

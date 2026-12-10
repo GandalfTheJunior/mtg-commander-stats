@@ -77,7 +77,8 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
   /** Set while the leave write is pending or confirmed: no late read may re-show or retire the group. */
   const departing = useRef(false)
   const refreshRef = useRef<() => Promise<GroupDetails | null>>(() => Promise.resolve(null))
-  const drained = useRef(false)
+  /** True while a notices drain runs, so route changes never start a second, overlapping drain. */
+  const draining = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const page = useRef<HTMLElement>(null)
   // While the next tab loads, its panel is shorter than the one it replaces and the browser would pull the page up.
@@ -196,8 +197,9 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
   }, [groupId, handleError])
   useEffect(() => { refreshRef.current = refresh }, [refresh])
 
-  // The page stays mounted across its tabs (the header sheet must not flash). Tab-bound handoffs end with their
-  // tab, and each tab switch re-reads the group in the background as a fresh mount did, keeping the current view.
+  // The page stays mounted across its tabs and statistics views (the header sheet must not flash). Tab-bound
+  // handoffs end with their tab. Every route change within the page re-reads the group in the background and
+  // looks for ownership notices, as a fresh mount did, keeping the current view.
   const [shownTab, setShownTab] = useState(tab)
   if (shownTab !== tab) {
     setShownTab(tab)
@@ -205,20 +207,22 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     setSavedMembers(undefined)
     setCheckingAccess(false)
   }
-  const switchedFrom = useRef(tab)
+  const enteredPath = useRef(location.pathname)
   useEffect(() => {
-    if (switchedFrom.current === tab) return
-    switchedFrom.current = tab
+    if (enteredPath.current === location.pathname) return
+    enteredPath.current = location.pathname
     if (status === 'ready') void refresh()
-  }, [tab, status, refresh])
+  }, [location.pathname, status, refresh])
 
   // The original requester sees each persisted ACCEPTED/DECLINED outcome once, then acknowledges it
   // explicitly; batches of up to 20 are read until drained. GET alone never consumes a notice.
+  // Each route entry within the page checks again; a drain still running covers that entry itself.
+  const noticeEntry = location.pathname
   useEffect(() => {
-    if (status !== 'ready' || drained.current) return
-    drained.current = true
+    if (status !== 'ready' || draining.current) return
     const signal = life.current?.signal
     if (!signal) return
+    draining.current = true
     void (async () => {
       const presented = new Set<string>()
       try {
@@ -238,9 +242,11 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
         if (error.status === 401) handleError(error)
         // 403 means inactive membership: confirm authoritatively and retire the group if so.
         else if (error.status === 403) void refreshRef.current()
+      } finally {
+        draining.current = false
       }
     })()
-  }, [status, groupId, showToast, handleError])
+  }, [status, groupId, showToast, handleError, noticeEntry])
 
   /** A server-confirmed transfer state supersedes every read issued before it. */
   const confirmTransfer = useCallback((value: OwnershipTransfer | null) => {
