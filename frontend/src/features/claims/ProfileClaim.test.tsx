@@ -669,6 +669,23 @@ test('a 400 on accept shows the generic unavailable state and discards the names
   expect(screen.queryByText(/erfolgreich/)).not.toBeInTheDocument()
 })
 
+test('a 400 on accept rolls the confirmation up before it leaves, then discards the names (#457)', async () => {
+  const api = server(visitor)
+  const pending = deferred()
+  api.next(`POST ${acceptPath}`, () => pending.promise)
+  show(`/claim/${code}`)
+  fireEvent.click(await screen.findByRole('button', { name: 'Profil übernehmen' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Jetzt übernehmen' }))
+  await act(async () => pending.resolve(response({}, 400)))
+  // The closing sheet keeps its subject while it rolls up, instead of vanishing with the cleared preview.
+  const closing = screen.getByRole('dialog', { hidden: true })
+  expect(closing).toHaveTextContent(profileName)
+  await waitFor(() => expect(closing).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Einladung nicht verfügbar' })).toHaveFocus())
+  expect(screen.queryByText(groupName)).not.toBeInTheDocument()
+  expect(screen.queryByText(profileName)).not.toBeInTheDocument()
+})
+
 test('a same-game 409 changes nothing; a manual re-check is read-only and a new accept needs a new confirmation', async () => {
   const api = server(visitor)
   api.next(`POST ${acceptPath}`, () => response({ type: 'about:blank', status: 409, code: 'PROFILE_CLAIM_SAME_GAME' }, 409))

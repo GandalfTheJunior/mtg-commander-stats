@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Box, Button, Card, CircularProgress, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
@@ -7,6 +7,7 @@ import { restoreSession, type CurrentUser } from '../auth/api'
 import { inviteAuthKey, inviteCode, type InviteAuthIntent } from '../groups/invitationLink'
 import { CloseIcon } from '../groups/MembersDirectory'
 import { DialogSeal, ParchmentDialog } from '../../shared/ui/ParchmentDialog'
+import { useRetained } from '../../shared/ui/useRetained'
 import { retryDelay, useRetryWindow } from '../../shared/http/retryWindow'
 import type { Notice } from '../../app/App'
 
@@ -254,6 +255,15 @@ export default function ClaimPage({ segment, user, checking, notice, onUnauthori
   }
 
   const ready = preview.status === 'ready' ? preview : null
+  // #457: keep the confirmation's subject while its sheet rolls up after closing; once it has left, a cleared
+  // preview drops the names.
+  const groupName = ready?.groupName, profileName = ready?.profileName, account = user?.username
+  const subject = useMemo(() => groupName !== undefined && profileName !== undefined && account !== undefined
+    ? { groupName, profileName, account } : null, [groupName, profileName, account])
+  const retained = useRetained(subject)
+  const [confirmationLeft, setConfirmationLeft] = useState(false)
+  if (subject && confirmationLeft) setConfirmationLeft(false)
+  const confirmation = subject ?? (confirmationLeft ? null : retained)
   return <Box component="main" sx={{
     // Override the legacy global main/header rules in index.css, like the auth screen does.
     m: 0, width: '100%', maxWidth: 'none', '& header': { m: 0 },
@@ -277,18 +287,20 @@ export default function ClaimPage({ segment, user, checking, notice, onUnauthori
         Öffentliche Einladungsansicht
       </Typography>
     </Box>
-    {ready && user && <ClaimConfirmation open={accept === 'confirming' || accept === 'accepting'} busy={accept === 'accepting'}
-      groupName={ready.groupName} profileName={ready.profileName} account={user.username}
-      onCancel={() => setAccept('idle')} onConfirm={() => { void confirmClaim() }} />}
+    {/* #457: the confirmation stays mounted while its sheet rolls up, also when an error response clears the preview. */}
+    {confirmation && <ClaimConfirmation open={Boolean(ready && user) && (accept === 'confirming' || accept === 'accepting')} busy={accept === 'accepting'}
+      groupName={confirmation.groupName} profileName={confirmation.profileName} account={confirmation.account}
+      onCancel={() => setAccept('idle')} onConfirm={() => { void confirmClaim() }} onExited={() => setConfirmationLeft(true)} />}
   </Box>
 }
 
 /** #247 wireframe 05: the only control that sends the accept POST is “Jetzt übernehmen”. */
-function ClaimConfirmation({ open, busy, groupName, profileName, account, onCancel, onConfirm }: {
+function ClaimConfirmation({ open, busy, groupName, profileName, account, onCancel, onConfirm, onExited }: {
   open: boolean; busy: boolean; groupName: string; profileName: string; account: string; onCancel: () => void; onConfirm: () => void
+  onExited: () => void
 }) {
   const confirmLabel = busy ? 'Übernahme läuft…' : 'Jetzt übernehmen'
-  return <ParchmentDialog open={open} onClose={busy ? undefined : onCancel} aria-labelledby="claim-final-title" aria-describedby="claim-final-body" fullWidth maxWidth="xs" scroll="paper"
+  return <ParchmentDialog open={open} onClose={busy ? undefined : onCancel} onExited={onExited} aria-labelledby="claim-final-title" aria-describedby="claim-final-body" fullWidth maxWidth="xs" scroll="paper"
     paperSx={{ m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' }}>
     <DialogTitle id="claim-final-title" sx={{ pr: 7, fontWeight: 700 }}>Schnellprofil übernehmen?</DialogTitle>
     <IconButton aria-label="Schließen" onClick={onCancel} disabled={busy} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}><CloseIcon /></IconButton>

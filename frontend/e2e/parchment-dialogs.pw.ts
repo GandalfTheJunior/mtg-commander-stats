@@ -17,9 +17,9 @@ const roster: Member[] = [owner, admin, { userId: id(3), username: 'Aragorn', ro
   { userId: profileId, username: 'Flinker Waschbär', role: 'MEMBER', quickProfile: true }]
 const transfer = { id: id(70), groupId, requesterId: owner.userId, requesterUsername: owner.username, targetUserId: admin.userId,
   targetUsername: admin.username, state: 'PENDING', createdAt: '2026-11-01T10:00:00Z', resolvedAt: null }
-type Options = { viewer?: Member; pending?: boolean; active?: boolean; user?: { id: string; username: string } }
+type Options = { viewer?: Member; pending?: boolean; active?: boolean; user?: { id: string; username: string }; accept?: Promise<number> }
 
-async function mockApi(page: Page, { viewer = owner, pending = false, active = false, user }: Options = {}) {
+async function mockApi(page: Page, { viewer = owner, pending = false, active = false, user, accept }: Options = {}) {
   await page.route('**/api/**', async route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
@@ -35,6 +35,7 @@ async function mockApi(page: Page, { viewer = owner, pending = false, active = f
       await route.fulfill({ json: { active, expiresAt: active ? new Date(Date.now() + 45 * 60_000).toISOString() : null } })
     else if (path === invitationPath && method === 'POST')
       await route.fulfill({ status: 201, json: { code, expiresAt: new Date(Date.now() + 60 * 60_000).toISOString() } })
+    else if (path === `/api/profile-invitations/${code}/accept` && accept) await route.fulfill({ status: await accept, json: {} })
     else if (path === `/api/profile-invitations/${code}`) await route.fulfill({ json: { groupName: 'Commander-Runde', profileName: 'Flinker Waschbär' } })
     else await route.fulfill({ json: [] })
   })
@@ -235,6 +236,41 @@ for (const width of [320, 1280]) {
     })
   })
 }
+
+test('an error response that clears the claim preview still rolls the confirmation up', async ({ page }) => {
+  let respond!: (status: number) => void
+  await mockApi(page, { user: { id: id(8), username: 'Frodo' }, accept: new Promise(resolve => { respond = resolve }) })
+  await page.goto(`/claim/${code}`)
+  await page.getByRole('button', { name: 'Profil übernehmen' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Schnellprofil übernehmen?' })
+  await expect(dialog.getByRole('button', { name: 'Jetzt übernehmen' })).toBeVisible()
+  await finish(dialog)
+  await dialog.getByRole('button', { name: 'Jetzt übernehmen' }).click()
+  await expect(dialog.getByRole('button', { name: 'Übernahme läuft…' })).toBeDisabled()
+  // Waits in the page for the roll-up to start, then reads it at fixed points (as the pilot's test does).
+  const rolling = dialog.evaluate(paper => new Promise<{ start: number; middle: number; name: string }>((resolve, reject) => {
+    const deadline = performance.now() + 5000
+    const check = () => {
+      const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
+      if (animations.length === 2) {
+        const rollAt = (time: number) => {
+          for (const animation of animations) { animation.pause(); animation.currentTime = time }
+          return parseFloat(getComputedStyle(paper, '::after').left)
+        }
+        resolve({ start: rollAt(0), middle: rollAt(175), name: paper.textContent ?? '' })
+      } else if (performance.now() > deadline) reject(new Error('no roll-up'))
+      else requestAnimationFrame(check)
+    }
+    check()
+  }))
+  respond(400)
+  const roll = await rolling
+  expect(roll.start).toBe(-7)
+  expect(roll.middle).toBeGreaterThan(-7)
+  expect(roll.name).toContain('Flinker Waschbär')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Einladung nicht verfügbar' })).toBeFocused()
+})
 
 test('under reduced motion the dialogs appear at rest, unstamped, and leave at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
