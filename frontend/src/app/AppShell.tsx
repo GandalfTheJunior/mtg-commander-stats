@@ -75,11 +75,12 @@ export function AppShell({ user, notice, onDismissNotice, onLogout, children }: 
       {/* Burgundy wool felt for the header and the navigation, on every page (#406). */}
       <Box component="header" data-felt-header="" sx={theme => ({ ...feltHeader(theme), m: 0, p: 2 })}>
         <Stack direction="row" useFlexGap sx={{ maxWidth: 1024, mx: 'auto', gap: 2, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Typography component="h1" variant="wordmark" sx={theme => ({ ...embroidered(theme), fontSize: { xs: '1.25rem', sm: '2rem' }, letterSpacing: { xs: '0.01em', sm: '0.02em' }, overflowWrap: 'anywhere' })}>MTG Commander Stats</Typography>
+          <Typography component="h1" variant="wordmark" sx={theme => ({ ...embroidered(theme), fontSize: { xs: '1.25rem', sm: '2rem' }, letterSpacing: { xs: '0.01em', sm: '0.02em' }, overflowWrap: 'break-word' })}>MTG Commander Stats</Typography>
           <Button color="inherit" aria-haspopup="menu" aria-expanded={Boolean(accountMenu)}
             aria-controls={accountMenu ? 'account-menu' : undefined} onClick={event => setAccountMenu(event.currentTarget)}
-            sx={{ ml: 'auto', maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right', minHeight: 48, textShadow: theme => `0 1px 2px ${theme.palette.felt.shadow}`, '&:hover': { bgcolor: 'felt.hover' } }}>
-            {user.username}
+            sx={{ ml: 'auto', maxWidth: '60%', overflowWrap: 'break-word', textAlign: 'right', minHeight: 48, textShadow: theme => `0 1px 2px ${theme.palette.felt.shadow}`, '&:hover': { bgcolor: 'felt.hover' } }}>
+            {/* #449: a flex item of its own may shrink, so an unbroken long username wraps inside the button. */}
+            <Box component="span" sx={{ minWidth: 0 }}>{user.username}</Box>
           </Button>
           <Menu id="account-menu" anchorEl={accountMenu} open={Boolean(accountMenu)} onClose={() => setAccountMenu(null)}>
             <MenuItem onClick={() => { setAccountMenu(null); onLogout() }}>Abmelden</MenuItem>
@@ -109,7 +110,7 @@ export function AppShell({ user, notice, onDismissNotice, onLogout, children }: 
       <Box component="main" id="app-content" ref={content} tabIndex={-1} sx={{
         boxSizing: 'border-box', width: '100%', maxWidth: 1056, mx: 'auto', my: 0, px: 2, pt: 3,
         pb: { xs: focusedEditor ? 'calc(32px + env(safe-area-inset-bottom, 0px))' : 'calc(104px + env(safe-area-inset-bottom, 0px))', sm: 4 },
-        overflowWrap: 'anywhere', '&:focus': { outline: 'none' },
+        overflowWrap: 'break-word', '&:focus': { outline: 'none' },
       }}>
         <AppNotice notice={notice} onDismiss={onDismissNotice} slotRef={setNoticeSlot} />
         <NoticeSlot.Provider value={noticeSlot}>{children}</NoticeSlot.Provider>

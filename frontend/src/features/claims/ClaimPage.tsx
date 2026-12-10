@@ -28,7 +28,7 @@ const overlineSx = { fontWeight: 700, letterSpacing: '0.06em', textTransform: 'u
 function Overline({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'error' }) {
   return <Typography variant="caption" component="p" sx={{ ...overlineSx, color: tone === 'error' ? 'error.main' : 'text.secondary' }}>{children}</Typography>
 }
-const nameSx = { fontWeight: 700, overflowWrap: 'anywhere' } as const
+const nameSx = { fontWeight: 700, overflowWrap: 'break-word' } as const
 const buttonSx = { minHeight: 52 } as const
 const sectionSx = { display: 'grid', gap: 0.75, pb: 2, borderBottom: '1px solid', borderColor: 'divider' } as const
 
@@ -205,7 +205,7 @@ export default function ClaimPage({ segment, user, checking, notice, onUnauthori
       <Box sx={sectionSx}>
         <Overline>Einladung</Overline>
         <Typography component="p" sx={{ ...nameSx, fontSize: '1.25rem' }}>{preview.groupName}</Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>Schnellprofil: {preview.profileName}</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'break-word' }}>Schnellprofil: {preview.profileName}</Typography>
       </Box>
       {title('Übernahme noch nicht möglich', 'error')}
       <Typography role="alert">Dein Konto und dieses Schnellprofil sind bereits im selben Spiel eingetragen.</Typography>
@@ -258,7 +258,7 @@ export default function ClaimPage({ segment, user, checking, notice, onUnauthori
     m: 0, width: '100%', maxWidth: 'none', '& header': { m: 0 },
     bgcolor: 'background.default', color: 'text.primary', minHeight: '100vh', '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
     boxSizing: 'border-box', pl: 'max(16px, env(safe-area-inset-left, 0px))', pr: 'max(16px, env(safe-area-inset-right, 0px))',
-    pt: 'max(24px, env(safe-area-inset-top, 0px))', pb: 'calc(24px + env(safe-area-inset-bottom, 0px))', overflowWrap: 'anywhere',
+    pt: 'max(24px, env(safe-area-inset-top, 0px))', pb: 'calc(24px + env(safe-area-inset-bottom, 0px))', overflowWrap: 'break-word',
   }}>
     <Box sx={{ maxWidth: 480, mx: 'auto', display: 'grid', gap: 3 }}>
       <Box component="header" sx={{ display: 'grid', gap: 1 }}>
@@ -294,7 +294,7 @@ function ClaimConfirmation({ open, busy, groupName, profileName, account, onCanc
       <Box sx={{ ...sectionSx, pt: 1.5, borderTop: '1px solid', borderTopColor: 'divider' }}>
         <Overline>Schnellprofil</Overline>
         <Typography sx={{ ...nameSx, fontSize: '1.25rem' }}>{profileName}</Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>Playgroup: {groupName}</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'break-word' }}>Playgroup: {groupName}</Typography>
       </Box>
       <Box sx={{ display: 'grid', gap: 1 }}>
         <Overline>Angemeldetes Konto</Overline>

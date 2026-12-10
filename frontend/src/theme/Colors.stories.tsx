@@ -26,7 +26,7 @@ function Palette() {
         {tokens(group.name, group.keys).map(([path, color]) => <Box component="li" key={path}
           sx={{ display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr)', gap: 2, alignItems: 'center' }}>
           <Box aria-hidden="true" sx={{ width: 48, height: 48, borderRadius: 1, bgcolor: color, border: '1px solid', borderColor: 'interaction.border' }} />
-          <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+          <Box sx={{ minWidth: 0, overflowWrap: 'break-word' }}>
             <Typography component="code" sx={{ display: 'block', fontFamily: 'monospace' }}>{path}</Typography>
             <Typography variant="numeric" sx={{ color: 'text.secondary' }}>{color}</Typography>
           </Box>

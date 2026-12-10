@@ -172,11 +172,11 @@ export default function MemberDecksPage({ onUnauthorized, onNotice }: { onUnauth
         <Skeleton id="member-decks-heading" variant="text" width="60%" sx={{ fontSize: '2.125rem' }} />
         <Skeleton variant="text" width="45%" />
       </> : <>
-        <Typography component="h2" variant="h4" id="member-decks-heading" sx={{ overflowWrap: 'anywhere', fontSize: { xs: '1.75rem', sm: undefined } }}>
+        <Typography component="h2" variant="h4" id="member-decks-heading" sx={{ overflowWrap: 'break-word', fontSize: { xs: '1.75rem', sm: undefined } }}>
           {ready ? decksHeading(ready.member.username) : 'Mitglieder-Decks'}
           {suffix && <>{' '}<Typography component="span" variant="body1" sx={{ color: 'text.secondary' }}>· ID: {suffix}</Typography></>}
         </Typography>
-        {group && <Typography sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>Playgroup: {group.name}</Typography>}
+        {group && <Typography sx={{ color: 'text.secondary', overflowWrap: 'break-word' }}>Playgroup: {group.name}</Typography>}
       </>}
     </Box>
     <Divider />

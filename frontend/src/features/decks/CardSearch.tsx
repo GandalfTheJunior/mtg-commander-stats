@@ -110,7 +110,7 @@ export function CardSearch<T extends SearchChoice>({ label, name, search, contex
         aria-selected={index === highlight} aria-label={choice.name} aria-describedby={`${optionId(index)}-colors`}
         onMouseDown={event => event.preventDefault()} onClick={() => choose(choice)} onMouseEnter={() => setHighlight(index)}
         sx={{ position: 'relative', minHeight: 56, px: 2, py: 1, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1,
-          cursor: 'pointer', overflowWrap: 'anywhere', bgcolor: index === highlight ? 'interaction.hover' : undefined,
+          cursor: 'pointer', overflowWrap: 'break-word', bgcolor: index === highlight ? 'interaction.hover' : undefined,
           '& + &': { borderTop: '1px solid', borderColor: 'divider' } }}>
         <Typography component="span">{choice.name}</Typography>
         <Box aria-hidden="true" sx={{ flexShrink: 0 }}><ManaSymbols colors={choice.colorIdentity} size={20} /></Box>

@@ -12,6 +12,16 @@ body {
   min-width: 320px;
 }
 
+/*
+ * #449: implicit grid columns may shrink below their content's min-content width. Text uses
+ * overflow-wrap: break-word, which keeps fixed labels whole, so an unbroken long user-provided
+ * name would otherwise widen an auto track past its card and be clipped instead of wrapping.
+ * Grids with explicit grid-template-columns are unaffected.
+ */
+:where(*) {
+  grid-auto-columns: minmax(0, auto);
+}
+
 main {
   max-width: 64rem;
   margin: 3rem auto;
@@ -211,7 +221,7 @@ button.danger {
 
 .member-id,
 .group-details input {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-family: monospace;
 }
 
@@ -250,7 +260,7 @@ input[readonly], fieldset:disabled, select:disabled {
   border-radius: 0.5rem;
   margin: 1rem 0;
   padding: 1rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .game-player {

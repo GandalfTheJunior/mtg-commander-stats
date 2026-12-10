@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import jsQRModule from 'jsqr'
+import { expectNoClippedText, expectNoMidWordBreaks } from './wordBreaks.ts'
 
 // jsqr is CommonJS; its typings describe only the default export it also provides at runtime.
 const jsQR = (jsQRModule as unknown as { default: (data: Uint8ClampedArray, width: number, height: number) => { data: string } | null }).default
@@ -572,4 +573,23 @@ for (const [name, options, heading] of states) {
       expect(api.accepts).toBe(options.accept ? 1 : 0)
     })
   }
+}
+
+// #449: valid, unbroken long names wrap inside the preview cards instead of widening them and being clipped.
+const longName = 'Donnerstagsrunde'.repeat(4) // 64 letters without a break opportunity.
+const longProfile = 'Schnellprofilname'.repeat(3) // 51 letters without a break opportunity.
+for (const user of [null, guest]) for (const width of [320, 390]) {
+  test(`long unbroken names wrap in the ${user ? 'signed-in' : 'signed-out'} preview at ${width}px (#449)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await mockApi(page, { user })
+    // Registered after mockApi, so this route answers the preview read first.
+    await page.route(`**/api/profile-invitations/${code}`, route => route.fulfill({ json: { groupName: longName, profileName: longProfile }, headers: { 'Cache-Control': 'no-store' } }))
+    await page.goto(`/claim/${code}`)
+    const name = page.getByText(longName, { exact: true }).first()
+    await expect(name).toBeVisible()
+    expect((await name.boundingBox())!.height).toBeGreaterThan(40) // Wrapped onto several lines.
+    expect(await noHorizontalOverflow(page)).toBe(true)
+    await expectNoClippedText(page)
+    await expectNoMidWordBreaks(page, [longName, longProfile])
+  })
 }

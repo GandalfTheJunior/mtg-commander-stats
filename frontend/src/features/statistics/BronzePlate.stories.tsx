@@ -34,7 +34,7 @@ function Teaser({ onOpen, loading = false }: { onOpen: () => void; loading?: boo
             <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center' }}>
               {typeof row.seal === 'string' ? <StatisticsSeal label={row.seal} size={32} /> : <DeckSeals identity={row.seal} size={26} />}
               <Stack direction="row" sx={{ flex: 1, minWidth: 0, gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Typography sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{row.name}</Typography>
+                <Typography sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'break-word' }}>{row.name}</Typography>
                 <RateFigure value={row.rate} />
               </Stack>
             </Stack>

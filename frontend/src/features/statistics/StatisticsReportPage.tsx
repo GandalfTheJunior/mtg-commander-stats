@@ -56,7 +56,7 @@ export default function StatisticsReportPage({ groupId, report, onAccessError }:
   return <Stack component="section" aria-labelledby="statistics-report-heading" sx={{ gap: 2, minWidth: 0 }}>
     {back}
     <Box>
-      <Typography component="h3" variant="h5" id="statistics-report-heading" sx={{ overflowWrap: 'anywhere' }}>{reportTitles[report]}</Typography>
+      <Typography component="h3" variant="h5" id="statistics-report-heading" sx={{ overflowWrap: 'break-word' }}>{reportTitles[report]}</Typography>
       <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>{subtitles[report]}</Typography>
     </Box>
     <PlayerCountControl value={playerCount} onChange={value => { motion.capture(); change({ playerCount: value }) }} />
@@ -116,7 +116,7 @@ function SortHeader<Name extends string>({ column, sort, onSort, width }: { colu
 
 // Rows are separated by engraved lines: the dark cell border, and a light edge on top of the next row's cells (#446).
 const tableStyle = {
-  width: '100%', tableLayout: 'fixed', '& th, & td': { px: 1, py: 1.5, verticalAlign: 'top', borderColor: 'divider', overflowWrap: 'anywhere' }, '& td': { fontVariantNumeric: 'tabular-nums' },
+  width: '100%', tableLayout: 'fixed', '& th, & td': { px: 1, py: 1.5, verticalAlign: 'top', borderColor: 'divider', overflowWrap: 'break-word' }, '& td': { fontVariantNumeric: 'tabular-nums' },
   '& tbody tr > *': { boxShadow: (theme: Theme) => `inset 0 1px 0 ${theme.palette.bronze.engraveLight}` }, '& tbody tr:last-of-type > *': { borderBottom: 0 },
 } as const
 const cardList = { listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 } as const
@@ -183,7 +183,7 @@ function PlayerCard({ player, disclosure }: { player: PlayerStatistics; disclosu
     <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center' }}>
       <StatisticsSeal label={sealInitial(label)} />
       <Stack direction="row" sx={{ flex: 1, minWidth: 0, gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <Typography component="h4" variant="h6" sx={{ fontSize: '1.125rem', minWidth: 0, overflowWrap: 'anywhere' }}>{label}</Typography>
+        <Typography component="h4" variant="h6" sx={{ fontSize: '1.125rem', minWidth: 0, overflowWrap: 'break-word' }}>{label}</Typography>
         <RateFigure value={player.winRatePercent} counter={counterRef} size="1.125rem" />
       </Stack>
     </Stack>
@@ -248,8 +248,8 @@ function DeckCard({ deck, disclosure }: { deck: DeckStatistics; disclosure: Reac
     <CommanderTitle deck={deck} component="h4" />
     {/* Own line: up to five seals never squeeze the label or the title on narrow cards. */}
     <Box sx={{ mt: 0.75 }}><DeckSeals identity={identity} /></Box>
-    <Typography sx={{ color: 'text.secondary', mt: 1, overflowWrap: 'anywhere' }}>Deck: {deck.name}</Typography>
-    <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>Besitzer: {ownerLabel(deck)}</Typography>
+    <Typography sx={{ color: 'text.secondary', mt: 1, overflowWrap: 'break-word' }}>Deck: {deck.name}</Typography>
+    <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'break-word' }}>Besitzer: {ownerLabel(deck)}</Typography>
     <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline', mt: 1.5, mb: 0.75 }}>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(deck.games, deck.wins)}</Typography>
       <RateFigure value={deck.winRatePercent} counter={counterRef} size="1.125rem" />
