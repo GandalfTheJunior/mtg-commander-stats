@@ -338,7 +338,8 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
       <Tabs value={tab} variant="fullWidth" textColor="secondary" indicatorColor="secondary" aria-label="Playgroup-Bereiche"
         onChange={(_event, value: GroupTab) => switchTab(groupUrl(groupId, value))}
         sx={{ '& .MuiTab-root': { minHeight: 48, minWidth: 0, px: 0.5, fontSize: { xs: '0.75rem', sm: '0.875rem' }, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
-        {tabs.map(({ value, label }) => <Tab key={value} value={value} label={label} id={`group-tab-${value}`} aria-controls={`group-panel-${value}`}
+        {/* No ripple: on the parchment it flashed as a dark box over the pressed tab (#465); focus keeps its own outline. */}
+        {tabs.map(({ value, label }) => <Tab key={value} value={value} label={label} id={`group-tab-${value}`} aria-controls={`group-panel-${value}`} disableRipple
           // Deliberately selecting Statistics always lands on its teaser page, even from a report.
           onClick={value === 'statistics' && tab === 'statistics' && statisticsView !== 'landing' ? () => switchTab(statisticsUrl(groupId)) : undefined} />)}
       </Tabs>
