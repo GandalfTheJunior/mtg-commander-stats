@@ -57,10 +57,12 @@ const finish = (sheet: Locator) => sheet.evaluate(paper => paper.getAnimations({
 /**
  * Closes the sheet with Escape and reads its roll at fixed points in the page: the dialog leaves on a 350ms timer
  * that does not wait for paused animations, and WebKit does not reliably advance animation time in a headless page.
+ * A zero-delay timer set right after the Escape always fires before that exit timer, whereas a slow animation frame
+ * under load can come after it.
  */
 const rollUp = (sheet: Locator) => sheet.evaluate(async paper => {
   paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-  await new Promise(requestAnimationFrame)
+  await new Promise(resolve => setTimeout(resolve, 0))
   const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
   const rollAt = (time: number) => {
     for (const animation of animations) { animation.pause(); animation.currentTime = time }
