@@ -6,8 +6,6 @@ import inkUnderline from './ink-underline.svg'
 /** The shadow slides as long as MUI's own tab indicator did (`transitions.duration.standard`). */
 export const SLIDE_MS = 300
 export const DRAW_MS = 400
-/** Extra wait before drawing anyway when the slide's end event never arrives. */
-export const LOST_SLIDE_MS = 700
 /** How far the shadow fades out beyond the word on each side, within the tab's own cell. */
 const SHADOW_SPREAD_X = 22
 const SHADOW_SPREAD_Y = 12
@@ -17,9 +15,10 @@ const INK_LABEL = 'data-ink-label'
 const hidden = 'inset(0 100% 0 0)'
 const drawn = 'inset(0 0 0 0)'
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+const ignore = () => undefined
 
 /** Places the shadow around and the underline under the selected tab's word, relative to `root`. */
-function placeIndicator(root: HTMLElement, shade: HTMLElement, stroke: HTMLElement, slide: boolean) {
+function placeIndicator(root: HTMLElement, shade: HTMLElement, stroke: HTMLElement) {
   const tab = root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
   const label = tab?.querySelector<HTMLElement>(`[${INK_LABEL}]`)
   if (!tab || !label) return
@@ -29,7 +28,6 @@ function placeIndicator(root: HTMLElement, shade: HTMLElement, stroke: HTMLEleme
   // The shadow never reaches past its own tab cell, so it stays clear of the neighboring labels.
   const left = Math.max(cell.left, word.left - SHADOW_SPREAD_X)
   const right = Math.min(cell.right, word.right + SHADOW_SPREAD_X)
-  shade.style.transition = slide ? `left ${SLIDE_MS}ms ease-in-out, width ${SLIDE_MS}ms ease-in-out` : 'none'
   Object.assign(shade.style, {
     left: `${left - base.left}px`, width: `${right - left}px`,
     top: `${word.top - base.top - SHADOW_SPREAD_Y}px`, height: `${word.height + 2 * SHADOW_SPREAD_Y}px`,
@@ -42,76 +40,66 @@ function placeIndicator(root: HTMLElement, shade: HTMLElement, stroke: HTMLEleme
  * to the new tab, then a quill underline that draws from left to right under the word. Purely
  * decorative; the tabs keep their own semantics and focus outline. Render it next to the MUI `Tabs`
  * inside a positioned parent that isolates its stacking, and wrap each label's text in a `data-ink-label` span.
+ *
+ * Both motions are Web Animations with explicit keyframes: they start in the first frame after the
+ * new tab has rendered, and the draw follows the slide's `finished`, so neither depends on how a
+ * browser batches style changes or reports CSS transition events.
  */
 export function InkTabIndicator({ value }: { value: string }) {
   const shadow = useRef<HTMLDivElement>(null)
   const line = useRef<HTMLDivElement>(null)
   const shownValue = useRef<string | null>(null)
-  const timers = useRef<number[]>([])
+  const motion = useRef<{ slide?: Animation, draw?: Animation }>({})
 
   useLayoutEffect(() => {
     const shade = shadow.current
     const stroke = line.current
     const root = shade?.parentElement
     if (!root || !shade || !stroke) return
-    const place = (slide: boolean) => placeIndicator(root, shade, stroke, slide)
-    const clear = () => { timers.current.forEach(timer => window.clearTimeout(timer)); timers.current = [] }
     const show = (phase: 'hidden' | 'drawing' | 'drawn') => {
       stroke.dataset.phase = phase
-      stroke.style.transition = phase === 'drawing' ? `clip-path ${DRAW_MS}ms ease-out` : 'none'
       stroke.style.clipPath = phase === 'hidden' ? hidden : drawn
     }
-
     const previous = shownValue.current
     shownValue.current = value
-    clear()
-    let sliding = false
-    let frame = 0
-    const draw = () => {
-      clear()
-      shade.removeEventListener('transitionrun', started)
-      shade.removeEventListener('transitionend', arrived)
-      show('drawing')
-      timers.current.push(window.setTimeout(() => show('drawn'), DRAW_MS))
-    }
-    // The stroke waits for this slide's own end, not a timer: a busy browser can start the slide late.
-    // An end event that belongs to an earlier, retargeted slide arrives before this slide has run, and
-    // Chromium can end a slide early with no time elapsed and then run it again: only a full slide counts.
-    function started(event: TransitionEvent) { if (event.propertyName === 'left') sliding = true }
-    function arrived(event: TransitionEvent) {
-      if (event.propertyName === 'left' && sliding && event.elapsedTime * 1000 >= SLIDE_MS - 1) draw()
-    }
-    if (previous === null || reducedMotion()) {
+    if (previous === value) return
+    // Where the shadow is right now, mid-slide included, before the previous motion stops.
+    const from = getComputedStyle(shade)
+    const start = { left: from.left, width: from.width }
+    motion.current.slide?.cancel()
+    motion.current.draw?.cancel()
+    motion.current = {}
+    placeIndicator(root, shade, stroke)
+    if (previous === null || reducedMotion() || typeof shade.animate !== 'function') {
       // First render and reduced motion: everything in place at once, nothing animates.
-      place(false)
       show('drawn')
-    } else if (previous !== value) {
-      // The old underline goes at once; the shadow slides on from wherever it is, then the new stroke draws.
-      show('hidden')
-      shade.addEventListener('transitionrun', started)
-      shade.addEventListener('transitionend', arrived)
-      // The slide starts in the next frame, after the new tab's own rendering: started within that busy task,
-      // the transition would already be mostly over by the time the page is painted again.
-      frame = window.requestAnimationFrame(() => {
-        place(true)
-        // Fallback when no slide can run, as without a rendered shadow under forced colors, or its end is lost.
-        timers.current.push(window.setTimeout(draw, shade.getClientRects().length === 0 ? SLIDE_MS : SLIDE_MS + LOST_SLIDE_MS))
-      })
+      return
     }
-    return () => {
-      window.cancelAnimationFrame(frame)
-      clear()
-      shade.removeEventListener('transitionrun', started)
-      shade.removeEventListener('transitionend', arrived)
-    }
+    // The old underline goes at once; the shadow slides on from wherever it was, then the new stroke draws.
+    show('hidden')
+    const slide = shade.animate([start, { left: shade.style.left, width: shade.style.width }], { duration: SLIDE_MS, easing: 'ease-in-out' })
+    motion.current.slide = slide
+    // A cancelled slide (a newer tab change) rejects `finished`, so only the latest slide draws.
+    slide.finished.then(() => {
+      show('drawing')
+      const draw = stroke.animate([{ clipPath: hidden }, { clipPath: drawn }], { duration: DRAW_MS, easing: 'ease-out' })
+      motion.current.draw = draw
+      draw.finished.then(() => show('drawn'), ignore)
+    }, ignore)
   }, [value])
 
-  // Layout changes (viewport width, late fonts) move the decoration without replaying the animation.
+  // Unmounting stops any motion still running.
+  useLayoutEffect(() => () => { motion.current.slide?.cancel(); motion.current.draw?.cancel() }, [])
+
+  // Layout changes (viewport width, late fonts) move the decoration without replaying the animation;
+  // a running slide completes at once so that its stale end point does not linger.
   useLayoutEffect(() => {
     const root = shadow.current?.parentElement
     if (!root || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
-      if (shadow.current && line.current) placeIndicator(root, shadow.current, line.current, false)
+      if (!shadow.current || !line.current) return
+      motion.current.slide?.finish()
+      placeIndicator(root, shadow.current, line.current)
     })
     observer.observe(root)
     root.querySelectorAll(`[${INK_LABEL}]`).forEach(label => observer.observe(label))
@@ -123,16 +111,15 @@ export function InkTabIndicator({ value }: { value: string }) {
       position: 'absolute', zIndex: -1, pointerEvents: 'none',
       // Soft, edgeless ink pressed into the paper around the word.
       background: `radial-gradient(closest-side, ${alpha(theme.palette.parchment.ink, 0.24)}, ${alpha(theme.palette.parchment.ink, 0.15)} 45%, ${alpha(theme.palette.parchment.ink, 0.05)} 75%, transparent)`,
-      '@media (prefers-reduced-motion: reduce)': { transition: 'none !important' },
       '@media (forced-colors: active)': { display: 'none' },
     })} />
     <Box ref={line} aria-hidden data-ink-underline="" sx={theme => ({
       position: 'absolute', height: 6, pointerEvents: 'none',
       bgcolor: theme.palette.parchment.ink,
       mask: `url("${inkUnderline}") center / 100% 100% no-repeat`,
-      '@media (prefers-reduced-motion: reduce)': { transition: 'none !important' },
       '@media (forced-colors: active)': {
-        mask: 'none', height: 2, bgcolor: 'CanvasText', clipPath: 'none !important', transition: 'none !important',
+        // An important declaration outranks the draw animation: the system-color line stays solid.
+        mask: 'none', height: 2, bgcolor: 'CanvasText', clipPath: 'none !important',
       },
     })} />
   </>

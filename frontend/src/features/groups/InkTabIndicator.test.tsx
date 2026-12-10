@@ -2,24 +2,33 @@ import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ThemeProvider } from '@mui/material/styles'
 import { parchmentTheme } from '../../theme/theme'
-import { DRAW_MS, InkTabIndicator, LOST_SLIDE_MS, SLIDE_MS } from './InkTabIndicator'
+import { DRAW_MS, InkTabIndicator, SLIDE_MS } from './InkTabIndicator'
 
 // Tab cells are 100px wide; each word is 40px wide, starts 30px into its cell and spans y 10–30.
 const rect = (left: number, top: number, width: number, height: number) =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+
+/** A Web Animation stand-in (jsdom has none) whose end the test decides. */
+type Motion = { target: HTMLElement, keyframes: Keyframe[], options: KeyframeAnimationOptions, end: () => Promise<void>, cancelled: boolean }
+let motions: Motion[] = []
 beforeEach(() => {
+  motions = []
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const index = Number(this.closest('[data-index]')?.getAttribute('data-index'))
     if (this.hasAttribute('data-ink-label')) return rect(index * 100 + 30, 10, 40, 20)
     if (this.getAttribute('role') === 'tab') return rect(index * 100, 0, 100, 48)
     return rect(0, 0, 400, 48)
   })
+  HTMLElement.prototype.animate = function (this: HTMLElement, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
+    let resolve!: () => void
+    let reject!: (error: Error) => void
+    const finished = new Promise<void>((done, fail) => { resolve = done; reject = fail })
+    const motion: Motion = { target: this, keyframes, options, cancelled: false, end: async () => { await act(async () => resolve()) } }
+    motions.push(motion)
+    return { finished, cancel: () => { motion.cancelled = true; reject(new Error('AbortError')) }, finish: () => resolve() } as unknown as Animation
+  } as typeof HTMLElement.prototype.animate
 })
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
-// The slide is placed in the next animation frame.
-const nextFrame = () => act(() => { vi.advanceTimersToNextFrame() })
-const transition = (element: HTMLElement, type: 'transitionrun' | 'transitionend', propertyName = 'left', elapsedTime = SLIDE_MS / 1000) =>
-  act(() => { element.dispatchEvent(Object.assign(new Event(type), { propertyName, elapsedTime })) })
+afterEach(() => { vi.restoreAllMocks(); delete (HTMLElement.prototype as Partial<HTMLElement>).animate })
 
 function Bar({ value }: { value: number }) {
   return <ThemeProvider theme={parchmentTheme}><div>
@@ -40,81 +49,62 @@ test('first render shows the shadow and the complete underline under the selecte
   expect(line).toHaveAttribute('aria-hidden', 'true')
   expect(shadow).toHaveAttribute('aria-hidden', 'true')
   expect(line.dataset.phase).toBe('drawn')
-  expect(line.style).toMatchObject({ left: '130px', width: '40px', top: '31px', clipPath: 'inset(0 0 0 0)', transition: 'none' })
+  expect(line.style).toMatchObject({ left: '130px', width: '40px', top: '31px', clipPath: 'inset(0 0 0 0)' })
   // The shadow fades out beyond the word but stays inside its 100px cell.
-  expect(shadow.style).toMatchObject({ left: '108px', width: '84px', transition: 'none' })
+  expect(shadow.style).toMatchObject({ left: '108px', width: '84px' })
+  expect(motions).toEqual([])
 })
 
-test('the new stroke draws once this slide has ended, however late it started', () => {
-  vi.useFakeTimers()
-  // A rendered shadow: the draw waits for the slide's own end event.
-  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([rect(0, 0, 1, 1)] as unknown as DOMRectList)
-  const { container, rerender } = render(<Bar value={0} />)
-  const { shadow, line } = parts(container)
-  rerender(<Bar value={2} />)
-  nextFrame()
-  // The end of an earlier, retargeted slide does not count.
-  transition(shadow, 'transitionend')
-  act(() => { vi.advanceTimersByTime(SLIDE_MS + 100) })
-  expect(line.dataset.phase).toBe('hidden')
-  transition(shadow, 'transitionrun', 'width')
-  transition(shadow, 'transitionrun')
-  transition(shadow, 'transitionend', 'width')
-  expect(line.dataset.phase).toBe('hidden')
-  // A slide ended early, without time elapsed, and run again does not count as arrived.
-  transition(shadow, 'transitionend', 'left', 0)
-  expect(line.dataset.phase).toBe('hidden')
-  transition(shadow, 'transitionend')
-  expect(line.dataset.phase).toBe('drawing')
-  act(() => { vi.advanceTimersByTime(DRAW_MS) })
-  expect(line.dataset.phase).toBe('drawn')
-})
-
-test('the stroke draws anyway when the slide end never arrives', () => {
-  vi.useFakeTimers()
-  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([rect(0, 0, 1, 1)] as unknown as DOMRectList)
-  const { container, rerender } = render(<Bar value={0} />)
-  const { line } = parts(container)
-  rerender(<Bar value={2} />)
-  nextFrame()
-  act(() => { vi.advanceTimersByTime(SLIDE_MS + LOST_SLIDE_MS - 1) })
-  expect(line.dataset.phase).toBe('hidden')
-  act(() => { vi.advanceTimersByTime(1) })
-  expect(line.dataset.phase).toBe('drawing')
-})
-
-// In these tests the shadow is not rendered (jsdom has no layout), so the stroke follows after the slide time.
-test('a tab change hides the old stroke, slides the shadow, then draws the new stroke', () => {
-  vi.useFakeTimers()
+test('a tab change hides the old stroke, slides the shadow, and draws the new stroke only after the slide', async () => {
   const { container, rerender } = render(<Bar value={0} />)
   const { shadow, line } = parts(container)
   rerender(<Bar value={3} />)
-  nextFrame()
   expect(line.dataset.phase).toBe('hidden')
-  expect(line.style).toMatchObject({ left: '330px', clipPath: 'inset(0 100% 0 0)', transition: 'none' })
-  expect(shadow.style.left).toBe('308px')
-  expect(shadow.style.transition).toContain(`left ${SLIDE_MS}ms`)
-  act(() => { vi.advanceTimersByTime(SLIDE_MS) })
+  expect(line.style).toMatchObject({ left: '330px', clipPath: 'inset(0 100% 0 0)' })
+  expect(shadow.style).toMatchObject({ left: '308px', width: '84px' })
+  const [slide] = motions
+  expect(slide.target).toBe(shadow)
+  expect(slide.keyframes).toEqual([{ left: '8px', width: '84px' }, { left: '308px', width: '84px' }])
+  expect(slide.options.duration).toBe(SLIDE_MS)
+  expect(motions).toHaveLength(1)
+  await slide.end()
   expect(line.dataset.phase).toBe('drawing')
-  expect(line.style).toMatchObject({ clipPath: 'inset(0 0 0 0)', transition: `clip-path ${DRAW_MS}ms ease-out` })
-  act(() => { vi.advanceTimersByTime(DRAW_MS) })
+  const draw = motions[1]
+  expect(draw.target).toBe(line)
+  // Left to right: the clip opens from the right edge.
+  expect(draw.keyframes).toEqual([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }])
+  expect(draw.options.duration).toBe(DRAW_MS)
+  expect(line.style.clipPath).toBe('inset(0 0 0 0)')
+  await draw.end()
   expect(line.dataset.phase).toBe('drawn')
 })
 
-test('a change while drawing restarts towards the latest tab', () => {
-  vi.useFakeTimers()
+test('a change during a slide or a draw restarts towards the latest tab', async () => {
   const { container, rerender } = render(<Bar value={0} />)
   const { line } = parts(container)
   rerender(<Bar value={1} />)
-  nextFrame()
-  act(() => { vi.advanceTimersByTime(SLIDE_MS + DRAW_MS / 2) })
-  expect(line.dataset.phase).toBe('drawing')
   rerender(<Bar value={2} />)
-  nextFrame()
+  // The first slide is stopped and can no longer start a draw.
+  expect(motions[0].cancelled).toBe(true)
+  await act(async () => { await Promise.resolve() })
   expect(line.dataset.phase).toBe('hidden')
-  expect(line.style.left).toBe('230px')
-  act(() => { vi.advanceTimersByTime(SLIDE_MS + DRAW_MS) })
+  await motions[1].end()
+  expect(line.dataset.phase).toBe('drawing')
+  rerender(<Bar value={3} />)
+  // The half-drawn stroke disappears at once.
+  expect(motions[2].cancelled).toBe(true)
+  expect(line.dataset.phase).toBe('hidden')
+  expect(line.style).toMatchObject({ left: '330px', clipPath: 'inset(0 100% 0 0)' })
+  await motions[3].end()
+  await motions[4].end()
   expect(line.dataset.phase).toBe('drawn')
+})
+
+test('selecting the shown tab again changes nothing', () => {
+  const { container, rerender } = render(<Bar value={2} />)
+  rerender(<Bar value={2} />)
+  expect(parts(container).line.dataset.phase).toBe('drawn')
+  expect(motions).toEqual([])
 })
 
 test('under reduced motion the shadow jumps and the complete underline appears at once', () => {
@@ -125,8 +115,9 @@ test('under reduced motion the shadow jumps and the complete underline appears a
     rerender(<Bar value={2} />)
     const { shadow, line } = parts(container)
     expect(line.dataset.phase).toBe('drawn')
-    expect(line.style).toMatchObject({ left: '230px', clipPath: 'inset(0 0 0 0)', transition: 'none' })
-    expect(shadow.style).toMatchObject({ left: '208px', transition: 'none' })
+    expect(line.style).toMatchObject({ left: '230px', clipPath: 'inset(0 0 0 0)' })
+    expect(shadow.style).toMatchObject({ left: '208px' })
+    expect(motions).toEqual([])
   } finally {
     window.matchMedia = matchMedia
   }

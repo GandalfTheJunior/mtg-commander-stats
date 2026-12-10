@@ -22,14 +22,18 @@ async function open(page: Page, width: number, path = '') {
   // after the fact instead of racing a short animation window.
   await page.addInitScript(() => {
     window.inkSteps = []
-    const log = (step: string) => window.inkSteps.push({ step, at: performance.now() })
+    const log = (step: string, at = performance.now()) => window.inkSteps.push({ step, at })
     new MutationObserver(records => records.forEach(record => log((record.target as HTMLElement).dataset.phase ?? '')))
       .observe(document, { subtree: true, attributes: true, attributeFilter: ['data-phase'] })
-    document.addEventListener('transitionrun', event => {
-      const target = event.target as Element
-      if (target.matches('[data-ink-shadow]') && event.propertyName === 'left') log('slide')
-      if (target.matches('[data-ink-underline]') && event.propertyName === 'clip-path') log('draw')
-    })
+    // The slide and the draw are Web Animations: log each at the time it actually started running
+    // (its start time is on the same clock as performance.now()).
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+      const animation = animate.apply(this, args)
+      const step = this.matches('[data-ink-shadow]') ? 'slide' : this.matches('[data-ink-underline]') ? 'draw' : null
+      if (step) animation.ready.then(() => log(step, Number(animation.startTime)), () => undefined)
+      return animation
+    }
   })
   await page.route('https://cards.scryfall.io/**', route => route.abort())
   await page.route('**/api/**', async route => {
@@ -47,10 +51,10 @@ async function open(page: Page, width: number, path = '') {
 
 const underline = (page: Page) => page.locator('[data-ink-underline]')
 const shadow = (page: Page) => page.locator('[data-ink-shadow]')
-/** Running transitions of the decoration (shadow slide, underline draw). */
+/** Running animations of the decoration (shadow slide, underline draw). */
 const decorationAnimations = (page: Page) => page.evaluate(() => document.getAnimations()
   .filter(animation => animation.effect instanceof KeyframeEffect && (animation.effect.target as Element | null)?.matches('[data-ink-shadow], [data-ink-underline]'))
-  .map(animation => (animation as CSSTransition).transitionProperty))
+  .map(animation => ((animation.effect as KeyframeEffect).target as HTMLElement).hasAttribute('data-ink-shadow') ? 'slide' : 'draw'))
 const steps = (page: Page) => page.evaluate(() => window.inkSteps)
 const stepNames = (log: Step[]) => log.map(({ step }) => step)
 const clearSteps = (page: Page) => page.evaluate(() => { window.inkSteps = [] })
@@ -107,9 +111,8 @@ for (const width of [320, 390, 1280]) {
     // The old underline goes at once and the shadow slides; only then does the new stroke draw.
     const log = await steps(page)
     expect(stepNames(log)).toEqual(['hidden', 'slide', 'drawing', 'draw', 'drawn'])
-    // The draw waits for the slide. The `hidden` entry is logged only once the navigation's task ends,
-    // a few milliseconds after the slide began, hence the tolerance.
-    expect(log[2].at - log[0].at).toBeGreaterThanOrEqual(SLIDE_MS - 50)
+    // The draw waits for the whole slide, from the frame the slide started in.
+    expect(log[2].at - log[1].at).toBeGreaterThanOrEqual(SLIDE_MS)
     // The focus outline stays the tab's own, and the page does not overflow.
     await expect(page.getByRole('tab', { name: 'Statistics', selected: true })).toBeFocused()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
