@@ -372,8 +372,8 @@ for (const width of [320, 375, 1280]) {
 }
 
 // #451, PO decision of 2026-12-10 (mobile first): the fire flickers only on touch screens without a
-// mouse. Desktop browsers show the same layers at rest, because compositing them while they change
-// made desktop Chrome stutter.
+// mouse. Desktop browsers show it at rest, drawn into the wall without the bright copies, which made
+// desktop Firefox stutter while scrolling even when they did not change.
 for (const [device, touch, width] of [['touch screen', true, 375], ['desktop', false, 1280]] as const) {
   test.describe(`Firelight on a ${device}`, () => {
     test.use({ viewport: { width, height: 900 }, isMobile: touch, hasTouch: touch })
@@ -385,10 +385,13 @@ for (const [device, touch, width] of [['touch screen', true, 375], ['desktop', f
       const glow = page.locator('[data-firelight-glow]').first()
       // `will-change` follows the same decision that starts the fire, and is set when the layer renders.
       await expect(glow).toHaveCSS('will-change', touch ? 'opacity' : 'auto')
-      if (touch) await expect.poll(firelight).toBe(4)
-      else {
+      if (touch) {
+        await expect.poll(firelight).toBe(4)
+        await expect(page.locator('[data-firelight-edges]')).toHaveCount(2)
+      } else {
         expect(await firelight()).toBe(0)
         await expect(glow).toHaveCSS('opacity', '0.42')
+        await expect(page.locator('[data-firelight-edges]')).toHaveCount(0)
       }
     })
   })

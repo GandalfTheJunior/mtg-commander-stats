@@ -7,6 +7,8 @@ import { gameApi, group, response, uid } from '../../test/gameFixtures'
 import { groupUrl } from '../../features/groups/groupNavigation'
 import { parchmentTheme } from '../../theme/theme'
 import { rasterizeTile } from './rasterTile'
+import { appTheme } from '../../theme/theme'
+import { stoneWallImage } from './stoneWall'
 
 // jsdom cannot rasterize: the bright wall arrives as a ready bitmap.
 vi.mock('./rasterTile', async importActual => ({
@@ -32,7 +34,7 @@ function setup(failing?: string) {
   return api
 }
 afterEach(() => {
-  vi.unstubAllGlobals(); vi.restoreAllMocks()
+  vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.mocked(rasterizeTile).mockClear()
   delete (Element.prototype as Partial<Element>).animate
 })
 
@@ -128,6 +130,10 @@ function mediaPreferences({ reduce = false, touch = true } = {}) {
   return { reduce: (next: boolean) => { reduce = next; notify() }, touch: (next: boolean) => { touch = next; notify() } }
 }
 const motionPreference = (reduce: boolean) => mediaPreferences({ reduce }).reduce
+// The drawing of the wall that the document shows: dim edge light under a flickering fire, the resting fire otherwise.
+const stoneStyles = () => [...document.querySelectorAll('style')].map(style => style.textContent ?? '').join('')
+const showsWall = (fire: Parameters<typeof stoneWallImage>[1]) => stoneStyles().includes(stoneWallImage(appTheme.palette.stone, fire))
+const RESTING_WALL = { dim: .03, bright: 1, blend: .42 }
 const lightLayers = () => [...document.querySelectorAll<HTMLElement>('[data-stone-firelight] > *')]
 const animatedLayers = () => lightLayers().filter(layer => !layer.hasAttribute('data-firelight-joints'))
 const opacities = (played: Played) => played.frames.map(frame => Number(frame.opacity))
@@ -137,6 +143,7 @@ const styleText = (element: Element) => [...document.querySelectorAll('style')].
 
 test('the stone wall is lit by firelight layers behind the content that leave with the wall (#451)', async () => {
   setup()
+  mediaPreferences()
   stubAnimate()
   renderApp(<App />, '/playgroups')
   await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
@@ -208,13 +215,18 @@ test('with reduced motion the firelight rests, also after a live change of the p
   renderApp(<App />, groupUrl(group.id))
   await screen.findByRole('heading', { name: group.name, level: 2 })
   expect(played).toHaveLength(0)
-  expect(animatedLayers().map(layer => Number(getComputedStyle(layer).opacity))).toEqual([.42, .42, .42, .34])
+  // The resting fire is drawn into the wall: the glows rest and there are no bright copies.
+  expect(animatedLayers().map(layer => Number(getComputedStyle(layer).opacity))).toEqual([.42, .34])
+  expect(showsWall(RESTING_WALL)).toBe(true)
+  expect(rasterizeTile).not.toHaveBeenCalled()
 
   act(() => prefer(false))
   await waitFor(() => expect(played).toHaveLength(4))
+  expect(showsWall(.03)).toBe(true)
   act(() => prefer(true))
   await waitFor(() => played.forEach(animation => expect(animation.cancel).toHaveBeenCalled()))
   expect(played).toHaveLength(4)
+  expect(document.querySelectorAll('[data-firelight-edges]')).toHaveLength(0)
 })
 
 test('the fire flickers only on touch screens and rests on devices with a mouse, also after a live change (#451)', async () => {
@@ -223,21 +235,31 @@ test('the fire flickers only on touch screens and rests on devices with a mouse,
   const played = stubAnimate()
   renderApp(<App />, '/playgroups')
   await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
-  // A desktop browser shows the steady fire: the same layers at rest, with nothing scheduled.
+  // A desktop browser shows the steady fire, drawn into the wall: no bright copies, no bitmap and
+  // nothing scheduled. Even unchanging, the large masked copies made desktop Firefox stutter.
   expect(played).toHaveLength(0)
-  expect(animatedLayers().map(layer => Number(getComputedStyle(layer).opacity))).toEqual([.42, .42, .42, .34])
+  expect(document.querySelectorAll('[data-firelight-edges]')).toHaveLength(0)
+  expect(animatedLayers().map(layer => Number(getComputedStyle(layer).opacity))).toEqual([.42, .34])
   for (const layer of animatedLayers()) expect(layer).toHaveStyle({ willChange: 'auto' })
+  expect(showsWall(RESTING_WALL)).toBe(true)
+  expect(rasterizeTile).not.toHaveBeenCalled()
 
   act(() => media.touch(true))
   await waitFor(() => expect(played).toHaveLength(4))
+  expect(document.querySelectorAll('[data-firelight-edges]')).toHaveLength(2)
   for (const layer of animatedLayers()) expect(layer).toHaveStyle({ willChange: 'opacity' })
+  expect(showsWall(.03)).toBe(true)
+  expect(rasterizeTile).toHaveBeenCalledTimes(1)
   act(() => media.touch(false))
   await waitFor(() => played.forEach(animation => expect(animation.cancel).toHaveBeenCalled()))
   expect(played).toHaveLength(4)
+  expect(document.querySelectorAll('[data-firelight-edges]')).toHaveLength(0)
+  expect(showsWall(RESTING_WALL)).toBe(true)
 })
 
 test('the bright wall stays hidden until its bitmap is ready (#451)', async () => {
   setup()
+  mediaPreferences()
   let ready!: (url: string) => void
   vi.mocked(rasterizeTile).mockReturnValueOnce(new Promise(resolve => { ready = resolve }))
   renderApp(<App />, '/playgroups')

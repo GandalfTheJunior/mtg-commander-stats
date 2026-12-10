@@ -78,3 +78,26 @@ test('the mortar layer is only the joints of the tile, coloured as under the gla
   // #1B1E22 under 44% of #19171B.
   expect(paths[0].getAttribute('fill')).toBe('#1a1b1f')
 })
+
+test('a cross-fade of two energies drawn as one tile mixes their edge levels as they render (#451)', () => {
+  const style = (markup: string) => /<style>(.*)<\/style>/.exec(markup)![1]
+  const rules = (markup: string) => Object.fromEntries(style(markup).split('}').filter(Boolean).map(rule => rule.split('{')))
+  const opacity = (rule: string) => Number(/(?:stroke-)?opacity:([\d.]+)/.exec(rule)![1])
+  const levels = (fire: Parameters<typeof stoneWallTile>[1]) => {
+    const r = rules(stoneWallTile(stone, fire))
+    return Object.fromEntries(['.ef', '.er', '.lf', '.lr'].map(selector => [selector, opacity(r[selector])]))
+  }
+  // At the ends of the cross-fade the tile is the dim or the bright drawing, an opacity above 1 shown as 1.
+  expect(stoneWallTile(stone, { dim: .03, bright: 1, blend: 0 })).toBe(stoneWallTile(stone, .03))
+  const dim = levels(.03), bright = levels(1)
+  expect(bright['.lr']).toBeGreaterThan(1)
+  expect(levels({ dim: .03, bright: 1, blend: 1 })).toEqual({ ...bright, '.er': 1, '.lr': 1 })
+  // In between, each level is the mix of the rendered levels (written to three decimals): the backdrop's resting fire.
+  const resting = levels({ dim: .03, bright: 1, blend: .42 })
+  for (const selector of ['.ef', '.er', '.lf', '.lr']) {
+    expect(Math.abs(resting[selector] - (.58 * dim[selector] + .42 * Math.min(1, bright[selector])))).toBeLessThanOrEqual(.0005 + 1e-9)
+  }
+  // The masonry itself is unchanged.
+  const rest = stoneWallTile(stone, { dim: .03, bright: 1, blend: .42 })
+  expect(rest.replace(style(rest), '')).toBe(stoneWallTile(stone).replace(style(stoneWallTile(stone)), ''))
+})

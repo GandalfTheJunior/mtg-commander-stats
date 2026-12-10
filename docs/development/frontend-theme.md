@@ -349,9 +349,16 @@ replaced. While the page is hidden the animations are paused, and a paused segme
 never finishes, so no further segment is computed until the page is shown again.
 The fire flickers only on touch screens without a mouse, `(hover: none) and
 (pointer: coarse)`, such as phones and tablets. On devices with a mouse or trackpad,
-such as desktop computers, and under reduced motion the layers rest at a steady fire
-(edges 0.42, glows 0.42 and 0.34) without `will-change`, and nothing is scheduled,
-also after a live change of either media query.
+such as desktop computers, and under reduced motion the fire rests, also after a
+live change of either media query: the document draws the wall with the resting
+edge light itself (`stoneWallTile` with a `FireBlend`: the bright drawing at 0.42
+over the dim one, each edge level mixed as it renders), the bright copies are left
+out and no bitmap is drawn. Only the glows (0.42 and 0.34, without `will-change`)
+and the mortar remain, and nothing is scheduled. Even unchanging, the two large
+masked copies made desktop Firefox stutter while scrolling, while the wall without
+them stayed smooth. Compared with the copies at rest, the drawn resting wall differs
+by a mean of 0.1–0.3 of 255 per channel in Chromium (99% of pixels within 5), most
+in the copies' overlap band, which no longer dims.
 
 Measured headless without GPU on the Playgroups list (20 playgroups), six seconds
 of wheel scrolling, frames counted with `requestAnimationFrame`. "Main" is the wall
@@ -383,9 +390,10 @@ in software without a GPU. The PO accepted these deviations for all three
 configurations, after checking the look and smoothness on a real iPhone. The PO
 then saw the page stutter visibly in Chrome on a Windows desktop, while the iPhone
 stayed smooth, and decided the same day (mobile first, with a PWA in view) that the
-fire flickers only on touch screens. Desktop browsers now show the resting fire, so
-the "Fire" column applies to them no longer; their cost should be close to the
-"Fire paused" column, which was not measured separately for the resting fire.
+fire flickers only on touch screens. Desktop browsers now show the resting fire,
+drawn into the wall without the bright copies, so the "Fire" column applies to them
+no longer. Their cost was not measured again; it should lie between "Main" and
+"Fire paused", since only the glows and the mortar remain.
 
 **Contrast:** since #451 (PO decision of 2026-12-10), text contrast directly on the
 wall no longer constrains the wall or the firelight; since #453 no text, control

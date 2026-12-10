@@ -36,11 +36,14 @@ const TOUCH_SCREEN = '(hover: none) and (pointer: coarse)'
 // in the dim and the bright drawing of the wall. The bright one exceeds the Lounge's strong level.
 const DIM_FIRE = .03
 const BRIGHT_FIRE = 1
+// A resting fire is drawn into the wall itself: the bright drawing at its resting opacity over the dim one.
+const RESTING_WALL = { dim: DIM_FIRE, bright: BRIGHT_FIRE, blend: RESTING_HEARTH.edges[0] }
 
-let cached: { stone: Stone; dim: string; bright: string; joints: string } | undefined
+let cached: { stone: Stone; dim: string; resting: string; bright: string; joints: string } | undefined
 const wallImages = (stone: Stone) => {
   if (cached?.stone !== stone) {
-    cached = { stone, dim: stoneWallImage(stone, DIM_FIRE), bright: stoneWallSource(stone, BRIGHT_FIRE), joints: stoneJointsImage(stone) }
+    cached = { stone, dim: stoneWallImage(stone, DIM_FIRE), resting: stoneWallImage(stone, RESTING_WALL),
+      bright: stoneWallSource(stone, BRIGHT_FIRE), joints: stoneJointsImage(stone) }
   }
   return cached
 }
@@ -64,20 +67,34 @@ const wall = (stone: Stone, image: string) => tiled(height =>
  * overscroll areas. An even glaze darkens the whole wall. The empty marker element lets the
  * app shell drop its own background while such a page is shown; the styles are removed again
  * when the page unmounts.
+ *
+ * Where the fire flickers, the wall shows dim edge light and the firelight cross-fades bright copies
+ * over it. Where it rests, the wall is drawn with the resting edge light itself and has no copies.
  */
 export function StoneBackdrop() {
+  const resting = useRestingFire()
   return <>
     <GlobalStyles styles={theme => ({
       ':root': {
         backgroundColor: theme.palette.stone.joint,
-        ...wall(theme.palette.stone, wallImages(theme.palette.stone).dim),
-        // The firelight's bright walls span the whole document, so they scroll exactly with this one.
+        ...wall(theme.palette.stone, wallImages(theme.palette.stone)[resting ? 'resting' : 'dim']),
+        // The firelight's bright walls and mortar span the whole document, so they scroll exactly with this one.
         position: 'relative',
       },
     })} />
     <Box aria-hidden="true" data-page-backdrop="" data-stone-backdrop="" sx={{ display: 'none' }} />
-    <StoneFirelight />
+    <StoneFirelight resting={resting} />
   </>
+}
+
+/**
+ * Whether the fire rests: under reduced motion, and on devices with a mouse or trackpad such as
+ * desktop computers. It flickers only on touch screens (PO decision of 2026-12-10, mobile first).
+ */
+function useRestingFire() {
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
+  const touch = useMediaQuery(TOUCH_SCREEN, { noSsr: true })
+  return reduced || !touch
 }
 
 /**
@@ -93,19 +110,18 @@ export function StoneBackdrop() {
  * Only the opacity of the layers changes. The light is computed ahead as keyframes and played as
  * Web Animations, which the browser runs on its compositor: neither the page nor the wall is
  * restyled, laid out or repainted while the fire flickers, and scrolling never waits for script.
- * A hidden page pauses the fire and schedules nothing. Under reduced motion, and on devices with a
- * mouse or trackpad such as desktop computers, the light rests at a steady fire. Forced colours
- * hide the light.
+ * A hidden page pauses the fire and schedules nothing. Forced colours hide the light.
+ *
+ * A resting fire keeps only the glows and the mortar, at rest. The bright copies are left out and
+ * the bitmap is not drawn: even unchanging, the large masked copies made desktop Firefox stutter
+ * while scrolling.
  */
-function StoneFirelight() {
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
-  const touch = useMediaQuery(TOUCH_SCREEN, { noSsr: true })
-  const resting = reduced || !touch
+function StoneFirelight({ resting }: { resting: boolean }) {
   const edges = useRef<(HTMLDivElement | null)[]>([])
   const glow = useRef<HTMLDivElement>(null)
   const ember = useRef<HTMLDivElement>(null)
   const theme = useTheme()
-  const bright = useBrightWall(theme.palette.stone)
+  const bright = useBrightWall(theme.palette.stone, !resting)
 
   useEffect(() => {
     const layers = [...edges.current, glow.current, ember.current] as HTMLElement[]
@@ -141,7 +157,7 @@ function StoneFirelight() {
   const layer = { position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', willChange: resting ? 'auto' : 'opacity' } as const
   return createPortal(
     <Box aria-hidden="true" data-stone-firelight="" sx={{ display: 'contents', '@media (forced-colors: active)': { display: 'none' } }}>
-      {Array.from({ length: EDGE_REGIONS }, (_, region) =>
+      {!resting && Array.from({ length: EDGE_REGIONS }, (_, region) =>
         <Box key={region} ref={(element: HTMLDivElement | null) => { edges.current[region] = element }} data-firelight-edges=""
           sx={theme => ({ ...layer, position: 'absolute', opacity: RESTING_HEARTH.edges[region],
             ...bright ? wall(theme.palette.stone, `url("${bright}")`) : { visibility: 'hidden' },
@@ -158,15 +174,16 @@ function StoneFirelight() {
   )
 }
 
-/** The bitmap of the bright wall, once it is rasterized for this screen. */
-function useBrightWall(stone: Stone) {
+/** The bitmap of the bright wall, once it is rasterized for this screen, while the fire flickers. */
+function useBrightWall(stone: Stone, wanted: boolean) {
   const [bright, setBright] = useState<string>()
   useEffect(() => {
+    if (!wanted) return
     let current = true
     // The tile size as the browser resolves `TILE_WIDTH` and `TILE_HEIGHT`.
     const width = Math.max(window.innerWidth, MIN_TILE_WIDTH)
     rasterizeTile(wallImages(stone).bright, rasterSize(width, Math.round(width * TILE_ASPECT))).then(url => { if (current) setBright(url) }, () => {})
     return () => { current = false }
-  }, [stone])
+  }, [stone, wanted])
   return bright
 }
