@@ -66,6 +66,7 @@ export function InkTabIndicator({ value }: { value: string }) {
     shownValue.current = value
     clear()
     let sliding = false
+    let frame = 0
     const draw = () => {
       clear()
       shade.removeEventListener('transitionrun', started)
@@ -74,9 +75,12 @@ export function InkTabIndicator({ value }: { value: string }) {
       timers.current.push(window.setTimeout(() => show('drawn'), DRAW_MS))
     }
     // The stroke waits for this slide's own end, not a timer: a busy browser can start the slide late.
-    // An end event that belongs to an earlier, retargeted slide arrives before this slide has run.
+    // An end event that belongs to an earlier, retargeted slide arrives before this slide has run, and
+    // Chromium can end a slide early with no time elapsed and then run it again: only a full slide counts.
     function started(event: TransitionEvent) { if (event.propertyName === 'left') sliding = true }
-    function arrived(event: TransitionEvent) { if (event.propertyName === 'left' && sliding) draw() }
+    function arrived(event: TransitionEvent) {
+      if (event.propertyName === 'left' && sliding && event.elapsedTime * 1000 >= SLIDE_MS - 1) draw()
+    }
     if (previous === null || reducedMotion()) {
       // First render and reduced motion: everything in place at once, nothing animates.
       place(false)
@@ -86,11 +90,16 @@ export function InkTabIndicator({ value }: { value: string }) {
       show('hidden')
       shade.addEventListener('transitionrun', started)
       shade.addEventListener('transitionend', arrived)
-      place(true)
-      // Fallback when no slide can run, as without a rendered shadow under forced colors, or its end is lost.
-      timers.current.push(window.setTimeout(draw, shade.getClientRects().length === 0 ? SLIDE_MS : SLIDE_MS + LOST_SLIDE_MS))
+      // The slide starts in the next frame, after the new tab's own rendering: started within that busy task,
+      // the transition would already be mostly over by the time the page is painted again.
+      frame = window.requestAnimationFrame(() => {
+        place(true)
+        // Fallback when no slide can run, as without a rendered shadow under forced colors, or its end is lost.
+        timers.current.push(window.setTimeout(draw, shade.getClientRects().length === 0 ? SLIDE_MS : SLIDE_MS + LOST_SLIDE_MS))
+      })
     }
     return () => {
+      window.cancelAnimationFrame(frame)
       clear()
       shade.removeEventListener('transitionrun', started)
       shade.removeEventListener('transitionend', arrived)

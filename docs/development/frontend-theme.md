@@ -203,8 +203,8 @@ corner gradients, so repeat the measurement when a sheet gains a new
 left-aligned element near a corner.
 
 **Playgroup tab indicator (#461, 2026-12-10, Chromium 158, DPR 1):** each tab
-was selected in turn at 320 and 1280px (× 700px) after the shadow and the
-underline had come to rest. The selected label's computed color was recorded,
+was selected in turn at 320 and 1280px (× 700px) after the shadow, the
+underline and the tab's touch ripple had come to rest. The selected label's computed color was recorded,
 then the label text was made transparent and its box was captured with the
 shadow and the paper beneath it, which is where the shadow is darkest. The
 screenshot is decoded on an offscreen browser canvas. The table gives the
@@ -213,12 +213,13 @@ with the 2nd-percentile pixel in brackets:
 
 | Selected label / foreground | 320px | 1280px |
 | --- | ---: | ---: |
-| `text.primary` over the ink shadow | 5.44:1 (5.83:1) | 5.59:1 (5.79:1) |
+| `text.primary` over the ink shadow | 5.64:1 (5.83:1) | 5.59:1 (5.79:1) |
 
-The lowest values are under Overview and Members, nearest the yellowed rims.
-WebKit renders the paper slightly darker: a first, denser shadow (peak alpha
-0.3) passed in Chromium at 4.84:1 but measured 4.44:1 under Overview in the
-WebKit CI run, so the shadow's peak was lowered to 0.24. Before the
+The lowest values are under Members, nearest the yellowed right rim. The label
+is measured only once nothing animates on the tabs: a still running touch
+ripple from clicking a tab darkens the background further. A first WebKit CI
+run measured 4.44:1 under Overview while such a ripple ran; the shadow's peak
+was also lowered from 0.3 to 0.24 to keep a margin. Before the
 change, the accent label (`#5C3A14`) measured 4.41:1 at the 2nd percentile
 under Members on the yellowed right edge, even without a shadow, so the
 selected label moved to the primary ink. `e2e/group-tabs.pw.ts` repeats this

@@ -200,8 +200,13 @@ for (const width of [320, 1280]) {
     await open(page, width)
     const results: string[] = []
     for (const name of names) {
-      await page.getByRole('tab', { name }).click()
+      // Overview is selected on arrival; clicking it again would only start a touch ripple over the label.
+      if (name !== 'Overview') await page.getByRole('tab', { name }).click()
       await settled(page, name)
+      // The resting state: no tab interaction animation (MUI's touch ripple) may still darken the label's background.
+      await page.getByRole('tablist').evaluate(list => Promise.all(list.getAnimations({ subtree: true })
+        .map(animation => animation.finished.catch(() => undefined))))
+      await expect.poll(() => page.getByRole('tablist').evaluate(list => list.querySelectorAll('.MuiTouchRipple-child').length)).toBe(0)
       const label = page.getByRole('tab', { name, selected: true }).locator('[data-ink-label]')
       const color = await label.evaluate(element => getComputedStyle(element).color)
       await label.evaluate(element => { element.style.color = 'transparent' })

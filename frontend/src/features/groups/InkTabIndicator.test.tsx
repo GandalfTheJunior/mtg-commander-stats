@@ -16,8 +16,10 @@ beforeEach(() => {
   })
 })
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
-const transition = (element: HTMLElement, type: 'transitionrun' | 'transitionend', propertyName = 'left') =>
-  act(() => { element.dispatchEvent(Object.assign(new Event(type), { propertyName })) })
+// The slide is placed in the next animation frame.
+const nextFrame = () => act(() => { vi.advanceTimersToNextFrame() })
+const transition = (element: HTMLElement, type: 'transitionrun' | 'transitionend', propertyName = 'left', elapsedTime = SLIDE_MS / 1000) =>
+  act(() => { element.dispatchEvent(Object.assign(new Event(type), { propertyName, elapsedTime })) })
 
 function Bar({ value }: { value: number }) {
   return <ThemeProvider theme={parchmentTheme}><div>
@@ -50,6 +52,7 @@ test('the new stroke draws once this slide has ended, however late it started', 
   const { container, rerender } = render(<Bar value={0} />)
   const { shadow, line } = parts(container)
   rerender(<Bar value={2} />)
+  nextFrame()
   // The end of an earlier, retargeted slide does not count.
   transition(shadow, 'transitionend')
   act(() => { vi.advanceTimersByTime(SLIDE_MS + 100) })
@@ -57,6 +60,9 @@ test('the new stroke draws once this slide has ended, however late it started', 
   transition(shadow, 'transitionrun', 'width')
   transition(shadow, 'transitionrun')
   transition(shadow, 'transitionend', 'width')
+  expect(line.dataset.phase).toBe('hidden')
+  // A slide ended early, without time elapsed, and run again does not count as arrived.
+  transition(shadow, 'transitionend', 'left', 0)
   expect(line.dataset.phase).toBe('hidden')
   transition(shadow, 'transitionend')
   expect(line.dataset.phase).toBe('drawing')
@@ -70,6 +76,7 @@ test('the stroke draws anyway when the slide end never arrives', () => {
   const { container, rerender } = render(<Bar value={0} />)
   const { line } = parts(container)
   rerender(<Bar value={2} />)
+  nextFrame()
   act(() => { vi.advanceTimersByTime(SLIDE_MS + LOST_SLIDE_MS - 1) })
   expect(line.dataset.phase).toBe('hidden')
   act(() => { vi.advanceTimersByTime(1) })
@@ -82,6 +89,7 @@ test('a tab change hides the old stroke, slides the shadow, then draws the new s
   const { container, rerender } = render(<Bar value={0} />)
   const { shadow, line } = parts(container)
   rerender(<Bar value={3} />)
+  nextFrame()
   expect(line.dataset.phase).toBe('hidden')
   expect(line.style).toMatchObject({ left: '330px', clipPath: 'inset(0 100% 0 0)', transition: 'none' })
   expect(shadow.style.left).toBe('308px')
@@ -98,9 +106,11 @@ test('a change while drawing restarts towards the latest tab', () => {
   const { container, rerender } = render(<Bar value={0} />)
   const { line } = parts(container)
   rerender(<Bar value={1} />)
+  nextFrame()
   act(() => { vi.advanceTimersByTime(SLIDE_MS + DRAW_MS / 2) })
   expect(line.dataset.phase).toBe('drawing')
   rerender(<Bar value={2} />)
+  nextFrame()
   expect(line.dataset.phase).toBe('hidden')
   expect(line.style.left).toBe('230px')
   act(() => { vi.advanceTimersByTime(SLIDE_MS + DRAW_MS) })
