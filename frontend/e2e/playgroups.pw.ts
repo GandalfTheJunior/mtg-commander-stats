@@ -100,9 +100,10 @@ for (const width of [320, 390, 1280]) {
 }
 
 for (const width of [320, 1280]) {
-  test(`collection, keyboard dialog and scoped navigation at ${width}px`, async ({ page }, info) => {
+  // One flow split into three tests so that each stays well inside the 30s test timeout on slow WebKit runners.
+  test(`collection at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 850 })
-    const writes = await setup(page)
+    await setup(page)
     const list = page.getByRole('list', { name: 'Deine Playgroups' })
     await expect(list.getByRole('listitem')).toHaveCount(20)
     for (const [index, group] of groups.entries()) {
@@ -118,6 +119,13 @@ for (const width of [320, 1280]) {
     const box = await plus.boundingBox()
     expect(box!.width).toBeGreaterThanOrEqual(44)
     expect(box!.height).toBeGreaterThanOrEqual(44)
+  })
+
+  test(`keyboard dialog at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 850 })
+    const writes = await setup(page)
+    await expect(page.getByRole('list', { name: 'Deine Playgroups' }).getByRole('listitem')).toHaveCount(20)
+    const plus = page.getByRole('button', { name: 'Playgroup erstellen', exact: true })
     await plus.focus()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Playgroup erstellen' })
@@ -151,6 +159,13 @@ for (const width of [320, 1280]) {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(plus).toBeFocused()
+  })
+
+  test(`scoped navigation at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 })
+    const writes = await setup(page)
+    const list = page.getByRole('list', { name: 'Deine Playgroups' })
+    await expect(list.getByRole('listitem')).toHaveCount(20)
     await list.getByRole('listitem').first().getByRole('link', { name: /Spiel erfassen/ }).click()
     await expect(page).toHaveURL(`/playgroups/${id(0)}/games/new`)
     await page.goto('/playgroups')
@@ -158,6 +173,8 @@ for (const width of [320, 1280]) {
     await expect(page).toHaveURL(`/playgroups/${id(1)}`)
     await page.goto('/playgroups')
     await page.getByRole('button', { name: 'Playgroup erstellen', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Playgroup erstellen' })
+    const name = dialog.getByRole('textbox', { name: 'Name der Playgroup' })
     await name.fill('Alpha')
     await dialog.getByRole('button', { name: 'Erstellen', exact: true }).click()
     await expect(page).toHaveURL(`/playgroups/${id(100)}`)
