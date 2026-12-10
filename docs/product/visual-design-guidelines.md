@@ -305,15 +305,42 @@ One continuous sheet holds each group of elements:
   and action for either an empty search or an empty quick-profile filter.
   **Playgroup verlassen** has a footer sheet when the viewer can leave.
 
-Text and controls use `parchmentTheme` in dark ink; no hand-drawn ink frames.
-The back link uses the primary ink, because the accent color falls below
-4.5:1 on the sheet's yellowed top-left corner. Text fields on these sheets have
-a secondary-ink outline, and the member filters a secondary-ink border with the
-selected filter underlined like the tabs. The stone-backed routes use their
+Text and controls use `parchmentTheme` in dark ink; no hand-drawn ink frames,
+except the playgroup tab indicator below. The back link uses the primary ink,
+because the accent color falls below 4.5:1 on the sheet's yellowed top-left
+corner. Text fields on these sheets have a secondary-ink outline, and the
+member filters a secondary-ink border with the selected filter marked by a
+plain straight underline. The stone-backed routes use their
 own surfaces for every text, control, icon and focus indicator
 ([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)).
 See the [new sheets' contrast measurements](../design/453/wcag-aa.md).
 Parchment on any other page element still needs its own PO decision.
+
+#### Playgroup tab indicator
+
+Scoped exception to "no hand-drawn ink frames", approved by the PO on
+2026-12-10 in [issue #461](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/461)
+for the four playgroup tabs (Overview, Games, Statistics, Members) only:
+
+- **Shadow:** a soft, edgeless ink halo around the selected tab's word, never
+  beyond its own tab cell. It slides to a newly selected tab in the same time
+  as the former MUI indicator (300ms).
+- **Underline:** an original quill stroke (`frontend/src/features/groups/ink-underline.svg`,
+  used as a mask in the parchment ink) under the word only: firm on the left,
+  thinner and slightly frayed to the right, with a barely visible wave and no
+  flourishes. After the shadow has arrived, it draws from left to right in
+  400ms. On a page open it shows complete, without animation; a repeated
+  selection of the active tab does not redraw it.
+- **Label:** the selected label uses the primary ink. The accent color fell
+  below 4.5:1 on the sheet's yellowed right edge
+  ([measurement](../development/frontend-theme.md#parchment-surface)).
+- **Motion and modes:** under reduced motion the shadow jumps and the underline
+  appears complete. Under forced colors there is no shadow and the underline is
+  a plain 2px `CanvasText` line. The decoration is `aria-hidden`; tab
+  semantics and the separate focus outline are unchanged.
+
+The member filters and other underlined controls keep a straight underline;
+aligning them needs a separate decision.
 
 ## Superseded: marble plaques in the game editor
 
