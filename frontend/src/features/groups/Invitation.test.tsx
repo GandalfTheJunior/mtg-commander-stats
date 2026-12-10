@@ -136,7 +136,9 @@ test.each(['OWNER', 'ADMIN', 'MEMBER'] as const)('an active %s creates exactly o
   const pending = deferred()
   api.next(`POST ${base}/invitations`, () => pending.promise)
   show(`/playgroups/${group.id}/members`)
-  const trigger = await screen.findByRole('button', { name: /Spieler einladen/ })
+  // The OWNER case is the file's first full app render: it loads the app module graph cold, which exceeds the
+  // default 1s under the burn-in's CPU contention (#456), as in the deck tests' first renders.
+  const trigger = await screen.findByRole('button', { name: /Spieler einladen/ }, { timeout: 5000 })
   fireEvent.click(trigger)
   fireEvent.click(trigger)
   const dialog = await screen.findByRole('dialog', { name: 'Spieler einladen' })
@@ -151,7 +153,7 @@ test.each(['OWNER', 'ADMIN', 'MEMBER'] as const)('an active %s creates exactly o
   expect(screen.queryByText(code)).not.toBeInTheDocument()
 })
 
-test('without native share, Link kopieren is the primary action and success is reported only after the clipboard confirms', async () => {
+test('without native share, Link kopieren is the only wax seal and success is reported only after the clipboard confirms', async () => {
   server(owner)
   const clipboard = deferred()
   const writeText = vi.fn(() => clipboard.promise.then(() => undefined))
@@ -160,7 +162,9 @@ test('without native share, Link kopieren is the primary action and success is r
   const dialog = await openInvite()
   const copy = await within(dialog).findByRole('button', { name: 'Link kopieren' })
   expect(within(dialog).queryByRole('button', { name: 'Link teilen' })).not.toBeInTheDocument()
-  expect(copy).toHaveClass('MuiButton-contained')
+  // #456: share and copy are wax seals with a caption.
+  expect(copy.querySelector('.wax-seal')).not.toBeNull()
+  expect(copy).toHaveTextContent('Link kopieren')
   fireEvent.click(copy)
   expect(writeText).toHaveBeenCalledWith(url)
   expect(within(dialog).queryByText('Link kopiert')).not.toBeInTheDocument()

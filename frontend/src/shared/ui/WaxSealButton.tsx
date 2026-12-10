@@ -1,16 +1,16 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, ReactElement } from 'react'
 import { useId } from 'react'
 import { keyframes } from '@emotion/react'
 import Box from '@mui/material/Box'
 import { useTheme } from '@mui/material/styles'
 
 /**
- * Icon-only wax-seal button (#387), approved only for the game editor's add-player
- * and save actions (#388). The look follows the Lounge prototype (#160) without
+ * Wax-seal button (#387), approved for the game editor's add-player and save actions (#388)
+ * and, with a caption and the stamp animation, the invitation dialog's share and copy actions (#456). The look follows the Lounge prototype (#160) without
  * its visible label or any dependency on Playground code. Colors: `palette.wax`.
  */
 
-export type WaxSealSymbol = 'addPlayer' | 'save'
+export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share'
 
 export type WaxSealButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'> & {
   symbol: WaxSealSymbol
@@ -20,18 +20,31 @@ export type WaxSealButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, '
   busy?: boolean
   /** Rendered width of the seal graphic in CSS pixels. */
   size?: number
+  /** Short visible caption below the seal (#456); without it the seal is icon-only. */
+  caption?: string
+  /** Presses the seal on like a stamp once, after this many milliseconds (#456); skipped under reduced motion. */
+  stampDelay?: number
 }
 
 const spin = keyframes({ to: { transform: 'rotate(360deg)' } })
+/** #456: the seal comes down larger with a raised shadow, squashes briefly and rests flat. */
+export const STAMP_DURATION = 260
+const stamp = (shadow: string) => keyframes({
+  '0%': { opacity: 0, transform: 'translateY(-14px) scale(1.35)', filter: `drop-shadow(-9px 18px 10px ${shadow})` },
+  '35%': { opacity: 1 },
+  '72%': { transform: 'translateY(1px) scale(.93)', filter: `drop-shadow(-1px 2px 1px ${shadow})` },
+  '100%': { opacity: 1, transform: 'none', filter: `drop-shadow(-3px 5px 3px ${shadow})` },
+})
+const appear = keyframes({ from: { opacity: 0 } })
 
-export function WaxSealButton({ symbol, label, busy = false, size = 72, disabled, type = 'button', ...props }: WaxSealButtonProps) {
+export function WaxSealButton({ symbol, label, busy = false, size = 72, caption, stampDelay, disabled, type = 'button', ...props }: WaxSealButtonProps) {
   const id = useId()
   const { wax } = useTheme().palette
   return <Box component="button" type={type} {...props} aria-label={label} aria-busy={busy || undefined}
     disabled={disabled || busy} data-busy={busy || undefined}
     sx={{
       appearance: 'none', border: 0, bgcolor: 'transparent', color: wax.relief, p: 0.5, m: 0,
-      display: 'inline-grid', placeItems: 'center', minWidth: 44, minHeight: 44, borderRadius: '50%',
+      display: 'inline-grid', placeItems: 'center', minWidth: 44, minHeight: 44, borderRadius: caption ? 2 : '50%',
       cursor: 'pointer', WebkitTapHighlightColor: 'transparent',
       '& .wax-seal': { display: 'block', overflow: 'visible', filter: `drop-shadow(-3px 5px 3px ${wax.dropShadow})`, transition: 'transform 130ms ease-out, filter 130ms ease-out' },
       '&:not(:disabled):hover .wax-seal, &:focus-visible .wax-seal': { filter: `brightness(1.13) drop-shadow(-3px 5px 3px ${wax.dropShadow})` },
@@ -42,7 +55,13 @@ export function WaxSealButton({ symbol, label, busy = false, size = 72, disabled
       '& .wax-busy': { display: 'none', transformOrigin: '60px 59px' },
       '&[data-busy] .wax-busy': { display: 'block', animation: `${spin} 1.1s linear infinite` },
       '&[data-busy] .wax-symbol': { opacity: 0.55 },
+      '& .wax-caption': { color: 'text.primary', font: 'inherit', fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.3, mt: 0.25, textAlign: 'center' },
+      ...(stampDelay !== undefined && {
+        '& > .wax-seal': { animation: `${stamp(wax.dropShadow)} ${STAMP_DURATION}ms cubic-bezier(.55, 0, .7, .4) ${stampDelay}ms backwards` },
+        '& > .wax-caption': { animation: `${appear} 120ms ease-out ${stampDelay + STAMP_DURATION * 0.6}ms backwards` },
+      }),
       '@media (prefers-reduced-motion: reduce)': {
+        '& .wax-seal, & .wax-caption': { animation: 'none' },
         '& .wax-seal': { transition: 'none' },
         '&:not(:disabled):active .wax-seal': { transform: 'none' },
         // Static busy state: a full dotted ring instead of a rotating arc.
@@ -67,11 +86,12 @@ export function WaxSealButton({ symbol, label, busy = false, size = 72, disabled
       <circle cx="60" cy="59" r="37" fill="none" stroke={wax.innerRing} strokeOpacity=".32" />
       <g className="wax-symbol" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"
         style={{ filter: `drop-shadow(0 2px 0 ${wax.reliefShadow})` }}>
-        {symbol === 'addPlayer' ? <AddPlayerSymbol /> : <SaveSymbol />}
+        {symbols[symbol]}
       </g>
       <circle className="wax-busy" cx="60" cy="59" r="43" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"
         strokeDasharray="70 200" />
     </svg>
+    {caption && <span className="wax-caption" aria-hidden="true">{caption}</span>}
   </Box>
 }
 
@@ -91,4 +111,24 @@ function SaveSymbol() {
     <path d="M48 38 V50 H68 V38 M62 42 V46" />
     <path d="M47 80 V64 Q47 62 49 62 H71 Q73 62 73 64 V80" />
   </>
+}
+
+/** Two overlapping sheets: the front one whole, the back one peeking out at the upper left. */
+function CopySymbol() {
+  return <>
+    <path d="M52 47 H74 Q78 47 78 51 V75 Q78 79 74 79 H52 Q48 79 48 75 V51 Q48 47 52 47 Z" />
+    <path d="M40 67 V43 Q40 39 44 39 H66" />
+  </>
+}
+
+/** An open box with an arrow rising out of it. */
+function ShareSymbol() {
+  return <>
+    <path d="M60 64 V34 M50 44 L60 34 L70 44" />
+    <path d="M51 53 H46 Q42 53 42 57 V78 Q42 82 46 82 H74 Q78 82 78 78 V57 Q78 53 74 53 H69" />
+  </>
+}
+
+const symbols: Record<WaxSealSymbol, ReactElement> = {
+  addPlayer: <AddPlayerSymbol />, save: <SaveSymbol />, copy: <CopySymbol />, share: <ShareSymbol />,
 }
