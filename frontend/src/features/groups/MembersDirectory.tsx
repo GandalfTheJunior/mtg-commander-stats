@@ -495,13 +495,14 @@ function EmptyState({ term, filter, onReset, onAll }: { term: string; filter: Me
   // Without a search term only Nur Schnellprofile can be empty: every active group has its registered OWNER.
   const searching = term !== ''
   if (!searching && filter !== 'quick') return null
-  return <Stack role="status" sx={{ alignItems: 'center', textAlign: 'center', gap: 1.5, py: 6, px: 2 }}>
+  return <ParchmentSheet><Stack role="status" sx={{ alignItems: 'center', textAlign: 'center', gap: 1.5, py: 1 }}>
     <Typography component="p" variant="h6" sx={{ fontWeight: 600 }}>{searching ? 'Keine Mitglieder gefunden' : 'Keine Schnellprofile vorhanden'}</Typography>
     <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'break-word' }}>
       {searching ? `Für „${term}“ gibt es keine Treffer.` : 'In dieser Playgroup wurden noch keine Schnellprofile erstellt.'}
     </Typography>
-    <Button variant="outlined" color="secondary" onClick={searching ? onReset : onAll} sx={{ mt: 1, minHeight: 48, px: 4 }}>
+    <Button variant="outlined" color="secondary" onClick={searching ? onReset : onAll}
+      sx={{ mt: 1, minHeight: 48, px: 2, color: 'text.primary', borderColor: 'text.secondary' }}>
       {searching ? 'Suche zurücksetzen' : 'Alle Mitglieder anzeigen'}
     </Button>
-  </Stack>
+  </Stack></ParchmentSheet>
 }

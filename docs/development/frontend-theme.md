@@ -274,6 +274,17 @@ overscroll areas like the wood. It marks the page with `data-page-backdrop` and
 `data-stone-backdrop`. `GroupManager` and `GroupPage` (all tabs) mount it. Do not
 reuse `stone` on other pages without a PO decision.
 
+Since [#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453),
+text, controls, icons and focus indicators on these pages are on separate
+surfaces. The glaze is no longer constrained by the historical wall-contrast
+table. Measure current contrast on each element's own surface, including the
+[parchment sheets](../design/453/wcag-aa.md).
+
+The historical #421 measurements used the WCAG formula over every pixel of the
+rendered page background in Chromium with all content hidden. At 320, 375 and
+1280px, each sample covered more than one full tile height. Relative luminance
+ranged from 0.0105 in the joints to 0.0729 on the warm raised edges.
+
 ### Firelight on the stone wall
 
 `StoneBackdrop` lights the wall with an off-screen fireplace (#451). Its layers are
@@ -359,14 +370,19 @@ their GPU memory on phones is unmeasured, as is smoothness on a real iPhone, whi
 the PO checks.
 
 **Contrast:** since #451 (PO decision of 2026-12-10), text contrast directly on the
-wall no longer constrains the wall or the firelight. No text is to remain directly
-on the wall; #453 moves the remaining elements onto parchment. Relative luminance
+wall no longer constrains the wall or the firelight; since #453 no text, control
+or icon lies directly on the wall. Relative luminance
 of the wall with all content hidden, every pixel at 320, 375 and 1280px over more
 than one tile height: lightest 0.18 at rest, 0.33 at the brightest flicker (bright
 edges, glows at 0.88 and 0.71) and 0.11 at the dimmest; darkest 0.008 in the
-deepest shadows. Until #453 lands, text directly on the lit wall falls below AA,
-for example the gold `secondary` text at about 1.5:1 against the brightest pixel.
-Cards, parchment and bronze plates keep their own contrast.
+deepest shadows. Gold `secondary` text would reach only about 1.5:1 against the
+brightest pixel, so nothing may be placed directly on the wall again. Cards,
+parchment and bronze plates keep their own contrast.
+
+The dark `background.paper` cards are visually distinct from the wall through
+their flat fill and the surrounding masonry texture. Their titles and chevrons
+identify the interactive cards. Statistics results and teasers use
+[Bronze plates](#bronze-plates).
 
 ## Maple inlay text
 

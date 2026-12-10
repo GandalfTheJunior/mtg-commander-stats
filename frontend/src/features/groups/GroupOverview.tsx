@@ -12,6 +12,7 @@ import { RateChannel, RateFigure, StatisticsSeal } from '../statistics/RateChann
 import { BronzePlate } from '../statistics/BronzePlate'
 import { bronzePress, engraved } from '../statistics/bronzeSx'
 import { originState, statisticsUrl, useStatisticsMemory } from '../statistics/statisticsState'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 
 export const archiveEmpty = 'Die Archive erscheinen unvollständig… Absolviert mehr Spiele, um eure Statistiken zu sehen.'
 export const gamesEmpty = 'Tamiyo hat noch keine Aufzeichnungen angefertigt. Sobald ihr ein paar Runden gespielt habt, seht ihr hier eure Historie.'
@@ -51,8 +52,8 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
   const players = statistics.status === 'ready' ? spotlightPlayers(statistics.data.players).map(player => ({ ...player, username: playerLabel(player) })) : []
   const memory = useStatisticsMemory(groupId)
   return <Stack sx={{ gap: 3, minWidth: 0 }}>
-    <Box component="section" aria-labelledby="spotlight-heading" sx={{ minWidth: 0 }}>
-      <Typography component="h3" variant="h5" id="spotlight-heading" sx={{ mb: 2 }}>Statistik im Fokus</Typography>
+    <Stack component="section" aria-labelledby="spotlight-heading" sx={{ minWidth: 0, gap: 2 }}>
+      <ParchmentSheet><Typography component="h3" variant="h5" id="spotlight-heading">Statistik im Fokus</Typography></ParchmentSheet>
       <BronzePlate seed="spotlight">
         <CardActionArea component={Link} to={statisticsUrl(groupId, 'players')} state={originState({ kind: 'overview' })} onClick={memory.resetFilter} disableRipple
           sx={{ ...bronzePress, flex: 1, p: 2, display: 'block', textAlign: 'left', color: 'text.primary', textDecoration: 'none',
@@ -75,18 +76,23 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
           <Typography sx={{ mt: 2, pt: 2, ...engraved.top, color: 'secondary.main' }}>Alle Spielerstatistiken ansehen ›</Typography>
         </CardActionArea>
       </BronzePlate>
-    </Box>
-    <Box component="section" aria-labelledby="recent-games-heading" sx={{ minWidth: 0 }}>
-      <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Typography component="h3" variant="h5" id="recent-games-heading" sx={{ minWidth: 0, fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>Letzte Spiele</Typography>
-        <Button component={Link} to={groupUrl(groupId, 'games')} size="small" color="secondary" sx={{ maxWidth: '50%', flexShrink: 0, textAlign: 'center' }}>Alle Spiele anzeigen</Button>
-      </Stack>
-      {games.status === 'loading' && <Typography role="status">Letzte Spiele werden geladen…</Typography>}
+    </Stack>
+    <Stack component="section" aria-labelledby="recent-games-heading" sx={{ minWidth: 0, gap: 2 }}>
+      <ParchmentSheet><Stack sx={{ gap: 1 }}>
+        <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center' }}>
+          <Typography component="h3" variant="h5" id="recent-games-heading" sx={{ minWidth: 0, fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>Letzte Spiele</Typography>
+          <Button component={Link} to={groupUrl(groupId, 'games')} size="small" color="secondary"
+            sx={{ maxWidth: '50%', flexShrink: 0, textAlign: 'center', color: 'text.primary' }}>Alle Spiele anzeigen</Button>
+        </Stack>
+        {games.status === 'loading' && <Typography role="status">Letzte Spiele werden geladen…</Typography>}
+      </Stack></ParchmentSheet>
       {games.status === 'error' && <Alert severity="error">Die letzten Spiele konnten nicht geladen werden.</Alert>}
       {games.status === 'ready' && (games.data.length ? <Stack component="ol" aria-label="Letzte Spiele" sx={{ listStyle: 'none', p: 0, m: 0, gap: 1, minWidth: 0 }}>
         {games.data.map(game => <Box component="li" key={game.id} sx={{ minWidth: 0 }}><CompactGameCard game={game} /></Box>)}
       </Stack> : <Card sx={{ p: 3 }}><Typography>{gamesEmpty}</Typography></Card>)}
-    </Box>
-    {(games.status === 'error' || statistics.status === 'error') && <Button color="secondary" onClick={retry}>Übersicht erneut laden</Button>}
+    </Stack>
+    {(games.status === 'error' || statistics.status === 'error') && <ParchmentSheet>
+      <Button color="secondary" sx={{ color: 'text.primary' }} onClick={retry}>Übersicht erneut laden</Button>
+    </ParchmentSheet>}
   </Stack>
 }

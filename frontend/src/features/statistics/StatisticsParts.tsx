@@ -12,7 +12,8 @@ const focusRing = { outline: '3px solid', outlineColor: 'interaction.focus', out
 const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', p: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 } as const
 
 export function BackLink({ to, state, children }: { to: string; state?: unknown; children: ReactNode }) {
-  return <Button component={Link} to={to} state={state} color="secondary" sx={{ alignSelf: 'flex-start', px: 0.5 }}>
+  return <Button component={Link} to={to} state={state} color="secondary"
+    sx={{ alignSelf: 'flex-start', px: 0.5, color: 'text.primary' }}>
     <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>‹</Box>{children}
   </Button>
 }
@@ -69,7 +70,7 @@ export function PlayerCountControl({ value, onChange }: { value?: PlayerCount; o
     onPointerDown={() => setKeyboardFocus(false)}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocus(false) }}>
     <Typography component="legend" variant="body2" sx={{ color: 'text.secondary', mb: 0.5, p: 0 }}>Spielerzahl</Typography>
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 0.5, p: 0.5, border: '1px solid', borderColor: 'interaction.border', borderRadius: 2, bgcolor: 'background.paper',
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 0.5, p: 0.5, border: '1px solid', borderColor: 'text.secondary', borderRadius: 2, bgcolor: 'background.paper',
       '@media (max-width: 360px)': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' } }}>
       {playerCounts.map(count => {
         const checked = value === count

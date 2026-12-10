@@ -8,6 +8,7 @@ import { createGroup, listGroups, type GroupSummary } from './api'
 import { Link, useNavigate } from 'react-router'
 import { groupSuffixes } from './groupSuffixes'
 import { Alert, Box, Button, CardActionArea, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, TextField, Typography } from '@mui/material'
+import { AppThemeProvider } from '../../theme/AppThemeProvider'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
 
@@ -134,31 +135,38 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
     }
   }
 
+  const loadingMessage = <Typography role="status">Playgroups werden geladen…</Typography>
   if (onDefaultEntryResolved && (status === 'loading' || (status === 'loaded' && groups.length === 1 && revision === 0))) {
-    return <Stack><StoneBackdrop /><Typography role="status">Playgroups werden geladen…</Typography></Stack>
+    return <Stack><StoneBackdrop /><ParchmentSheet>{loadingMessage}</ParchmentSheet></Stack>
   }
 
   return (
     <Stack component="section" aria-labelledby="groups-heading"
       sx={{ gap: 3, minWidth: 0, color: 'text.primary', overflowWrap: 'break-word' }}>
       <StoneBackdrop />
-      {/* The page heading and its create action share one parchment sheet (#437). */}
-      <ParchmentSheet><Stack direction="row" sx={{ gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography component="h2" variant="h5" id="groups-heading" sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 600 }}>Meine Playgroups</Typography>
-        <IconButton aria-label="Playgroup erstellen" color="secondary" onClick={() => {
-          setGroupName(''); setNameError(false); setCreateError(null); setDialogOpen(true)
-        }} sx={{ minWidth: 44, minHeight: 44, flexShrink: 0, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,
-          '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
-          <Box component="span" aria-hidden="true" sx={{ fontSize: 28, lineHeight: 1 }}>+</Box>
-        </IconButton>
-      </Stack></ParchmentSheet>
-      {status === 'loading' ? <Typography role="status">Playgroups werden geladen…</Typography> : status === 'error' ? (
-        <Stack>
-          <Typography>Playgroups konnten nicht geladen werden. Nutze „Playgroups aktualisieren“, um es erneut zu versuchen.</Typography>
-          <Feedback notice={notice} />
-          <Button color="secondary" onClick={() => { setNotice(null); setGroups([]); setStatus('loading'); setRevision(value => value + 1) }}>Playgroups aktualisieren</Button>
+      {/* Keep the list heading, its action and the immediate list status together. */}
+      <ParchmentSheet><Stack sx={{ gap: 1.5 }}>
+        <Stack direction="row" sx={{ gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>
+          <Typography component="h2" variant="h5" id="groups-heading" sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 600 }}>Meine Playgroups</Typography>
+          <IconButton aria-label="Playgroup erstellen" color="secondary" onClick={() => {
+            setGroupName(''); setNameError(false); setCreateError(null); setDialogOpen(true)
+          }} sx={{ minWidth: 44, minHeight: 44, flexShrink: 0, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,
+            '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
+            <Box component="span" aria-hidden="true" sx={{ fontSize: 28, lineHeight: 1 }}>+</Box>
+          </IconButton>
         </Stack>
-      ) : groups.length === 0 ? <Typography>Du bist noch keiner Playgroup beigetreten. Erstelle eine eigene Playgroup oder öffne einen Einladungslink.</Typography> : (
+        {status === 'loading' && loadingMessage}
+        {status === 'loaded' && groups.length === 0 && <Typography>Du bist noch keiner Playgroup beigetreten. Erstelle eine eigene Playgroup oder öffne einen Einladungslink.</Typography>}
+      </Stack></ParchmentSheet>
+      {status === 'error' && (
+        <ParchmentSheet><Stack sx={{ gap: 1 }}>
+          <Typography>Playgroups konnten nicht geladen werden. Nutze „Playgroups aktualisieren“, um es erneut zu versuchen.</Typography>
+          <AppThemeProvider><Feedback notice={notice} /></AppThemeProvider>
+          <Button color="secondary" sx={{ color: 'text.primary' }}
+            onClick={() => { setNotice(null); setGroups([]); setStatus('loading'); setRevision(value => value + 1) }}>Playgroups aktualisieren</Button>
+        </Stack></ParchmentSheet>
+      )}
+      {status === 'loaded' && groups.length > 0 && (
         <Stack component="ul" aria-label="Deine Playgroups" sx={{ listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 }}>
           {groups.map((group) => (
             <ParchmentCard component="li" key={group.id} barrel>

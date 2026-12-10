@@ -271,27 +271,47 @@ One continuous sheet holds each group of elements:
 
 - **Playgroups (`/playgroups`):** **Meine Playgroups** with its **+** button.
   The former visible **Playgroups** title is removed; **Meine Playgroups** is
-  the page's h2 and labels the section.
+  the page's h2 and labels the section. The explicit list's loading and empty
+  messages join this sheet. Default-entry loading has a short status sheet,
+  and the list failure uses a recovery sheet for the guidance, alert and retry.
 - **Decks (`/decks`):** **Meine Decks** with its **+** button and the search
   field when it is shown.
 - **Playgroup page (every tab):** **Zurück zu Playgroups**, the playgroup name
   and the four tabs; on the Overview tab also **Spiel erfassen**. The
   owner-transfer banner, its alerts and the "joined" notice render directly
-  below this sheet.
+  below this sheet. The group access failure has a recovery sheet around its
+  alert and retry.
+- **Overview:** **Statistik im Fokus** heads the spotlight plate. **Letzte
+  Spiele** shares a sheet with **Alle Spiele anzeigen** and the recent-games
+  loading status. The retry for both reads sits below both sections.
+- **Games:** **Spiel erfassen**, **Spielehistorie** and its initial loading,
+  empty or recovery content share a sheet. The Games panel's keyboard focus is
+  visible inside its first sheet. When the saved-game card is present, it
+  separates the record action from the history sheet. Pagination status
+  appears below the cards, and group recheck feedback uses its own sheet.
 - **Statistics landing:** **Statistiken**, its subtitle and **Alle Statistiken
-  anzeigen**. The chooser and the reports are unchanged.
+  anzeigen**.
+- **Statistics chooser and reports:** The chooser's back link and title share
+  a sheet. Each report's back link, title, subtitle, **Spielerzahl** filter and
+  any chart explanation share a sheet. The mobile sort fields share the sheet
+  below the feedback slot, keeping the error retry ahead of them in keyboard
+  order. The desktop sort actions are on the bronze tables.
 - **Members tab:** **Mitglieder**, **Spieler einladen**, **Schnellprofil
   erstellen** and the three filters. The member search keeps its sticky
   positioning on its own small sheet directly below; the pending
-  owner-transfer box follows it.
+  owner-transfer box follows it. A single empty-state sheet groups the message
+  and action for either an empty search or an empty quick-profile filter.
+  **Playgroup verlassen** has a footer sheet when the viewer can leave.
 
 Text and controls use `parchmentTheme` in dark ink; no hand-drawn ink frames.
 The back link uses the primary ink, because the accent color falls below
 4.5:1 on the sheet's yellowed top-left corner. Text fields on these sheets have
 a secondary-ink outline, and the member filters a secondary-ink border with the
-selected filter underlined like the tabs. Cards, alerts, dialogs, empty states
-and the stone wall keep their look. Parchment on any other page element still
-needs its own PO decision.
+selected filter underlined like the tabs. The stone-backed routes use their
+own surfaces for every text, control, icon and focus indicator
+([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)).
+See the [new sheets' contrast measurements](../design/453/wcag-aa.md).
+Parchment on any other page element still needs its own PO decision.
 
 ## Superseded: marble plaques in the game editor
 
@@ -512,6 +532,9 @@ the implementation; those two tabs may get other backdrops later.
   areas, without a visible seam or end.
 - **Even glaze:** one even darkening over the whole wall. The Lounge's scene
   gradient (darker left and top, fading to a floor colour) is **not** adopted.
+  All text, controls, icons and focus indicators sit on their own surfaces
+  ([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)),
+  so text contrast on the stone no longer constrains the wall or its firelight.
 - **Firelight (#451, PO decisions of 2026-12-09 and 2026-12-10):** an
   off-screen fireplace lights the wall, as authentically as performance allows.
   Its flicker follows the PO's reference recordings: the room light varies
@@ -520,14 +543,10 @@ the implementation; those two tabs may get other backdrops later.
   light up and the opposite side falls into shadow, clearly and strongly, out of
   step across the wall's width. The edges scroll with the wall. Two warm glows
   (lower right and bottom) stay fixed to the window, because the fire is in the
-  room. They light the stone faces while the joints stay dark. There is no in-app toggle. Only the wall is lit: cards, parchment sheets,
-  bronze plates, the tab bar and the app header receive no firelight. Under
-  reduced motion the light rests at a steady fire; in forced colours it is
-  hidden.
-- **No text directly on the wall:** text contrast on the stone no longer
-  constrains the wall or its firelight. The remaining elements directly on the
-  wall move onto parchment
-  ([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)).
+  room. They light the stone faces while the joints stay dark. There is no
+  in-app toggle. Only the wall is lit: cards, parchment sheets, bronze plates,
+  the tab bar and the app header receive no firelight. Under reduced motion the
+  light rests at a steady fire; in forced colours it is hidden.
 - **Material, not illustration:** as with the wood, the PO treats the stone as
   a surface material; it is a deliberate exception to the redesign's exclusion
   of background illustrations, limited to these screens.
