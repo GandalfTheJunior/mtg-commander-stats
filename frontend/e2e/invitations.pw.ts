@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import jsQRModule from 'jsqr'
 import { expectNoClippedText, expectNoMidWordBreaks } from './wordBreaks.ts'
+import { transitionsFinished } from './animations.ts'
 
 // jsqr is CommonJS; its typings describe only the default export it also provides at runtime.
 const jsQR = (jsQRModule as unknown as { default: (data: Uint8ClampedArray, width: number, height: number) => { data: string } | null }).default
@@ -53,9 +54,7 @@ async function mockApi(page: Page, options: Options = {}) {
 }
 
 async function shot(page: Page, info: TestInfo, name: string) {
-  await page.evaluate(() => Promise.all(document.getAnimations()
-    // The stone wall's firelight (#451) never ends; only transitions are awaited.
-    .filter(animation => animation.id !== 'stone-firelight').map(animation => animation.finished.catch(() => undefined))))
+  await transitionsFinished(page)
   const fullPage = await page.getByRole('dialog').count() === 0
   await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage })
   if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/${name}.png`, fullPage })

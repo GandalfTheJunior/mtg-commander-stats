@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { transitionsFinished } from './animations.ts'
 
 // #199 read-only member decks with synthetic, non-sensitive API responses and generated artwork.
 const id = (value: number) => `cccccccc-cccc-4ccc-8ccc-${String(value).padStart(12, '0')}`
@@ -63,9 +64,7 @@ async function mockApi(page: Page, decks: Record<string, DeckReply>, members = r
   })
 }
 async function shot(page: Page, info: TestInfo, name: string) {
-  await page.evaluate(() => Promise.all(document.getAnimations()
-    // The stone wall's firelight (#451) never ends; only transitions are awaited.
-    .filter(animation => animation.id !== 'stone-firelight').map(animation => animation.finished.catch(() => undefined))))
+  await transitionsFinished(page)
   // Wait only for artwork inside the viewport. Lazy images below a scroll region never load, and WebKit's decode()
   // on such an image never settles; load/error events with a bound keep the capture deterministic in both engines.
   await page.evaluate(() => Promise.all([...document.images].filter(image => {

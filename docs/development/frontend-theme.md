@@ -309,8 +309,10 @@ context, `aria-hidden`, no pointer events, hidden in forced colours), in this or
   on every frame while their opacity changes. The tile height is rounded to whole
   pixels (`round()`) for the wall, the copies and the mortar, so the bitmap repeats
   on exactly the rows of the vector wall. Until the bitmap is ready (about 0.1–0.4s
-  in Chromium, up to 2s in software WebKit, once per session and size), the copies
-  are hidden and only the glows flicker.
+  in Chromium, up to 2s in software WebKit, once per size), the copies are hidden
+  and only the glows flicker. Only the most recent bitmap is kept: when a stone
+  screen mounts at another window size, the new bitmap replaces the old one and
+  the old object URL is released once the new one is ready.
 - **Glows:** two radial gradients in `fireGlow` (lower right) and `emberGlow`
   (bottom), `position: fixed`, so the fire stays in the room while the wall
   scrolls. Their opacity follows the fire. They do not move: a moving layer is
@@ -366,8 +368,16 @@ the bitmap copies cover it and scrolling gets faster than without them, while at
 moving glows, WebKit managed 2–4 and 42 frames. In Chromium a four-second trace
 while the fire flickers records no `Paint`, `Layout`, style-recalculation or script
 event. The edges and the mortar are composited layers as tall as the document;
-their GPU memory on phones is unmeasured, as is smoothness on a real iPhone, which
-the PO checks.
+their GPU memory on phones is unmeasured.
+
+**Budget decision (PO, 2026-12-10):** #451 allows about 10% over the static wall's
+p95 frame time. By p95 the firelight exceeds that in three of the four measured
+configurations: Chromium at 1280px (33 → 50ms, and 13% fewer frames), WebKit at
+320px (449 → 609ms, although it renders more frames than without the fire) and
+WebKit at 1280px (77 → 110ms, 45% fewer frames). Only Chromium at 320px stays
+within it. The p95 values snap to whole frame intervals, and all four runs render
+in software without a GPU. The PO accepted these deviations for all three
+configurations, after checking the look and smoothness on a real iPhone.
 
 **Contrast:** since #451 (PO decision of 2026-12-10), text contrast directly on the
 wall no longer constrains the wall or the firelight; since #453 no text, control
