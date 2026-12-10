@@ -136,7 +136,9 @@ test.each(['OWNER', 'ADMIN', 'MEMBER'] as const)('an active %s creates exactly o
   const pending = deferred()
   api.next(`POST ${base}/invitations`, () => pending.promise)
   show(`/playgroups/${group.id}/members`)
-  const trigger = await screen.findByRole('button', { name: /Spieler einladen/ })
+  // The OWNER case is the file's first full app render: it loads the app module graph cold, which exceeds the
+  // default 1s under the burn-in's CPU contention (#456), as in the deck tests' first renders.
+  const trigger = await screen.findByRole('button', { name: /Spieler einladen/ }, { timeout: 5000 })
   fireEvent.click(trigger)
   fireEvent.click(trigger)
   const dialog = await screen.findByRole('dialog', { name: 'Spieler einladen' })

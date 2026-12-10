@@ -172,7 +172,8 @@ test('closing and reopening issues a new invitation; keyboard operation works', 
 // #456: the parchment sheet unrolls from the right edge to the left; the roll rests on the left edge.
 async function unrollState(page: Page, at?: number) {
   return page.locator('.MuiDialog-paper').evaluate((paper, time) => {
-    const animations = paper.getAnimations({ subtree: true })
+    // The sheet's own animations (its clip and its roll); the seals inside are stamped separately.
+    const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
     if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
     const roll = getComputedStyle(paper, '::after')
     return { count: animations.length, rollLeft: parseFloat(roll.left), width: paper.getBoundingClientRect().width,
@@ -241,15 +242,20 @@ test('the seals are stamped once after the sheet has unrolled; closing rolls the
   expect((await sealAnimations(page)).flat()).toEqual([])
   await shot(page, info, 'invite-seals-qr-390')
 
-  await page.keyboard.press('Escape')
-  const paper = page.locator('.MuiDialog-paper')
-  await paper.evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => { animation.pause(); animation.currentTime = 175 }))
-  const rolling = await paper.evaluate(paper => ({ roll: parseFloat(getComputedStyle(paper, '::after').left), width: paper.getBoundingClientRect().width }))
-  expect(rolling.roll).toBeGreaterThan(-7)
-  expect(rolling.roll).toBeLessThan(rolling.width - 11)
-  await page.screenshot({ path: info.outputPath('invite-roll-up-middle.png') })
-  if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/invite-roll-up-middle.png` })
-  await paper.evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.play()))
+  // Close and measure in the page: the dialog leaves on a 350ms timer that does not wait for paused animations,
+  // so a round trip per step could miss the roll-up. A 150ms timer set after closing fires before that exit timer.
+  // The element with the dialog role is the sheet (the MUI paper) itself.
+  const rolling = await page.getByRole('dialog').evaluate(async paper => {
+    paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await new Promise(requestAnimationFrame)
+    const roll = () => parseFloat(getComputedStyle(paper, '::after').left)
+    const early = roll()
+    await new Promise(resolve => setTimeout(resolve, 150))
+    return { early, later: roll(), mounted: paper.isConnected, width: paper.getBoundingClientRect().width }
+  })
+  expect(rolling.mounted).toBe(true)
+  expect(rolling.later).toBeGreaterThan(rolling.early)
+  expect(rolling.later).toBeLessThan(rolling.width - 11)
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Spieler einladen/ })).toBeFocused()
 })
@@ -262,8 +268,14 @@ test('under reduced motion the invitation sheet appears at rest, unstamped, and 
   const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
   await expect(dialog.getByRole('button', { name: 'Link kopieren' })).toBeVisible()
   expect(await unrollState(page)).toMatchObject({ count: 0, rollLeft: -7, clipLeft: 'none' })
-  await page.keyboard.press('Escape')
-  expect(await page.locator('.MuiDialog-paper').evaluate(paper => paper.getAnimations({ subtree: true }).length).catch(() => 0)).toBe(0)
+  // Closing in the page: the sheet starts no roll-up, whether or not it has already left one frame later.
+  const closing = await dialog.evaluate(async paper => {
+    paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await new Promise(requestAnimationFrame)
+    // Keyframe animations only: the button under the pointer may still finish its hover transition.
+    return paper.isConnected ? paper.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSAnimation).length : 0
+  })
+  expect(closing).toBe(0)
   await expect(dialog).toHaveCount(0)
 })
 
