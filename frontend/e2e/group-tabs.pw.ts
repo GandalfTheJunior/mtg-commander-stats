@@ -234,19 +234,22 @@ for (const width of [320, 1280]) {
 }
 
 // Evidence for the PO (MTG_SCREENSHOTS=<dir>): rest states and frames during the slide and the draw.
-test('screenshots of the rest states and mid-animation frames', async ({ page }) => {
-  test.skip(!process.env.MTG_SCREENSHOTS, 'only when screenshots are requested')
-  for (const width of [390, 1280]) {
-    await open(page, width)
-    await settled(page, 'Overview')
-    await capture(page, `tabs-rest-overview-${width}`)
-    await page.getByRole('tab', { name: 'Statistics' }).click()
-    await page.waitForTimeout(SLIDE_MS / 2)
-    await capture(page, `tabs-mid-slide-${width}`)
-    await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-ink-underline]')?.dataset.phase === 'drawing', null, { polling: 'raf' })
-    await page.waitForTimeout(150)
-    await capture(page, `tabs-mid-draw-${width}`)
-    await settled(page, 'Statistics')
-    await capture(page, `tabs-rest-statistics-${width}`)
-  }
+test.describe('PO evidence', () => {
+  test.use({ deviceScaleFactor: 2 })
+  test('screenshots of the rest states and mid-animation frames', async ({ page }) => {
+    test.skip(!process.env.MTG_SCREENSHOTS, 'only when screenshots are requested')
+    for (const width of [390, 1280]) {
+      await open(page, width)
+      await settled(page, 'Overview')
+      await capture(page, `tabs-rest-overview-${width}`)
+      await page.getByRole('tab', { name: 'Statistics' }).click()
+      await page.waitForTimeout(SLIDE_MS / 2)
+      await capture(page, `tabs-mid-slide-${width}`)
+      await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-ink-underline]')?.dataset.phase === 'drawing', null, { polling: 'raf' })
+      await page.waitForTimeout(150)
+      await capture(page, `tabs-mid-draw-${width}`)
+      await settled(page, 'Statistics')
+      await capture(page, `tabs-rest-statistics-${width}`)
+    }
+  })
 })
