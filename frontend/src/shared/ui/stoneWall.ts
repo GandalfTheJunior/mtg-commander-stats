@@ -144,9 +144,14 @@ export function stoneWallTile(stone: Stone, fire = RESTING_FIRE) {
 const encode = (markup: string) =>
   markup.replace(/%/g, '%25').replace(/#/g, '%23').replace(/</g, '%3C').replace(/>/g, '%3E').replace(/"/g, '%22')
 
+/** The tile as a `data:` URL. */
+export function stoneWallSource(stone: Stone, fire = RESTING_FIRE) {
+  return `data:image/svg+xml,${encode(stoneWallTile(stone, fire))}`
+}
+
 /** The tile as a CSS image value. */
 export function stoneWallImage(stone: Stone, fire = RESTING_FIRE) {
-  return `url("data:image/svg+xml,${encode(stoneWallTile(stone, fire))}")`
+  return `url("${stoneWallSource(stone, fire)}")`
 }
 
 // Mixes `color` with the translucent `glaze` (#RRGGBBAA) laid over it.

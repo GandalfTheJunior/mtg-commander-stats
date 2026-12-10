@@ -25,13 +25,10 @@ export type HearthLight = {
   /** Opacities of the warm glow at the lower right and of the ember glow at the bottom. */
   glow: number
   ember: number
-  /** Small drift of the glows, in percent of the window, as the flames move. */
-  shiftX: number
-  shiftY: number
 }
 
 /** The light of a steady fire: no flare, no flicker. Used at rest and under reduced motion. */
-export const RESTING_HEARTH: HearthLight = { edges: Array(EDGE_REGIONS).fill(.42), glow: .42, ember: .34, shiftX: 0, shiftY: 0 }
+export const RESTING_HEARTH: HearthLight = { edges: Array(EDGE_REGIONS).fill(.42), glow: .42, ember: .34 }
 
 type Drift = { from: number; to: number; start: number; duration: number; amplitude: number; min: number; max: number }
 type Flare = { start: number; amplitude: number; attack: number; decay: number }
@@ -83,9 +80,8 @@ export function createHearthLight(rng: () => number = Math.random) {
   // Each edge region: faster flicker and short flares of its own.
   const edgeFlicker = Array.from({ length: EDGE_REGIONS }, () => drift(.24, 50, 150))
   const edgeFlares = Array.from({ length: EDGE_REGIONS }, () => flareSource([700, 2000], [150, 400], [.15, .5], [40, 120], [60, 190]))
-  // Each glow wavers on its own a little, and both drift as the flames move.
+  // Each glow wavers on its own a little.
   const glowFlicker = [drift(.07, 70, 220), drift(.07, 70, 220)]
-  const shift = [drift(1.5, 250, 900), drift(1, 250, 900)]
 
   return {
     sample(time: number): HearthLight {
@@ -97,8 +93,6 @@ export function createHearthLight(rng: () => number = Math.random) {
         edges,
         glow: Math.min(1, RESTING_HEARTH.glow * fire * (1 + value(glowFlicker[0], time))),
         ember: Math.min(1, RESTING_HEARTH.ember * fire * (1 + value(glowFlicker[1], time))),
-        shiftX: value(shift[0], time),
-        shiftY: value(shift[1], time),
       }
     },
   }

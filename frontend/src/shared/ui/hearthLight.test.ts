@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { createHearthLight, EDGE_REGIONS, RESTING_HEARTH } from './hearthLight'
+import { createHearthLight, EDGE_REGIONS, RESTING_HEARTH, type HearthLight } from './hearthLight'
 
 function seeded(seed: number) {
   return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
@@ -33,7 +33,7 @@ function fastShare(values: number[]) {
 }
 
 test('a steady fire rests at the resting light (#451)', () => {
-  expect(RESTING_HEARTH).toEqual({ edges: Array(EDGE_REGIONS).fill(.42), glow: .42, ember: .34, shiftX: 0, shiftY: 0 })
+  expect(RESTING_HEARTH).toEqual({ edges: Array(EDGE_REGIONS).fill(.42), glow: .42, ember: .34 })
 })
 
 test('the sampled light is deterministic with a seed and stays within opacity bounds (#451)', () => {
@@ -44,8 +44,6 @@ test('the sampled light is deterministic with a seed and stays within opacity bo
       expect(level).toBeGreaterThanOrEqual(0)
       expect(level).toBeLessThanOrEqual(1)
     }
-    expect(Math.abs(light.shiftX)).toBeLessThanOrEqual(1.5)
-    expect(Math.abs(light.shiftY)).toBeLessThanOrEqual(1)
   }
 })
 
@@ -76,9 +74,13 @@ test('the edges flicker faster, with more flares, and the regions move out of st
 })
 
 test('flares rise and fall smoothly: no frame jumps like a strobe (#451)', () => {
-  const lights = record(3, 60)
-  for (let i = 1; i < lights.length; i++) {
-    expect(Math.abs(lights[i].glow - lights[i - 1].glow)).toBeLessThan(.15)
-    expect(Math.abs(lights[i].edges[0] - lights[i - 1].edges[0])).toBeLessThan(.35)
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const lights = record(seed)
+    const steps = (pick: (light: HearthLight) => number) => lights.slice(1).map((light, i) => Math.abs(pick(light) - pick(lights[i])))
+    const glow = steps(light => light.glow), edges = steps(light => light.edges[0])
+    expect(Math.max(...glow)).toBeLessThan(.2)
+    // The fastest edge flares rise within about two frames, as in the reference; never on or off at once.
+    expect(Math.max(...edges)).toBeLessThan(.5)
+    expect(edges.filter(step => step > .3).length / edges.length).toBeLessThan(.01)
   }
 })

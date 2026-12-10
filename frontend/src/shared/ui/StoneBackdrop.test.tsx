@@ -6,6 +6,13 @@ import { selectTab } from '../../test/groupEntry'
 import { gameApi, group, response, uid } from '../../test/gameFixtures'
 import { groupUrl } from '../../features/groups/groupNavigation'
 import { appTheme } from '../../theme/theme'
+import { rasterizeTile } from './rasterTile'
+
+// jsdom cannot rasterize: the bright wall arrives as a ready bitmap.
+vi.mock('./rasterTile', async importActual => ({
+  ...await importActual<typeof import('./rasterTile')>(),
+  rasterizeTile: vi.fn(() => Promise.resolve('blob:bright-wall')),
+}))
 
 // The stone wall's mortar colour (`palette.stone.joint`), which the document shows beneath the wall.
 const stoneRoot = 'rgb(27, 30, 34)'
@@ -91,16 +98,16 @@ test.each([
   expect(stone()).not.toBeNull()
 })
 
-type Played = { el: Element; frames: Keyframe[]; options: KeyframeAnimationOptions; cancel: ReturnType<typeof vi.fn>; finish: () => void }
+type Played = { el: Element; frames: Keyframe[]; options: KeyframeAnimationOptions; cancel: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; play: ReturnType<typeof vi.fn>; finish: () => void }
 // jsdom has no Web Animations: record what the firelight hands to the browser.
 function stubAnimate() {
   const played: Played[] = []
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, writable: true, value(this: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
     let finish!: () => void
     const finished = new Promise<void>(resolve => { finish = resolve })
-    const cancel = vi.fn()
-    played.push({ el: this, frames, options, cancel, finish })
-    return { finished, cancel } as unknown as Animation
+    const cancel = vi.fn(), pause = vi.fn(), play = vi.fn()
+    played.push({ el: this, frames, options, cancel, pause, play, finish })
+    return { finished, cancel, pause, play } as unknown as Animation
   } })
   return played
 }
@@ -121,6 +128,9 @@ function motionPreference(reduce: boolean) {
 const lightLayers = () => [...document.querySelectorAll<HTMLElement>('[data-stone-firelight] > *')]
 const animatedLayers = () => lightLayers().filter(layer => !layer.hasAttribute('data-firelight-joints'))
 const opacities = (played: Played) => played.frames.map(frame => Number(frame.opacity))
+// jsdom drops the wall's background shorthand (it cannot parse `round()`): read the emitted style text instead.
+const styleText = (element: Element) => [...document.querySelectorAll('style')].map(style => style.textContent ?? '')
+  .filter(css => [...element.classList].some(name => css.includes(`.${name}{`))).join('')
 
 test('the stone wall is lit by firelight layers behind the content that leave with the wall (#451)', async () => {
   setup()
@@ -145,13 +155,17 @@ test('the stone wall is lit by firelight layers behind the content that leave wi
   // The bright wall and the mortar scroll with the document; the glows stay where the fireplace is.
   for (const layer of [...edges, joints]) expect(layer).toHaveStyle({ position: 'absolute' })
   for (const layer of glows) expect(layer).toHaveStyle({ position: 'fixed' })
+  // The bright wall is a bitmap, rasterized once at the tile's pixel size, and shows once it is ready.
+  await waitFor(() => edges.forEach(edge => expect(getComputedStyle(edge).visibility).not.toBe('hidden')))
+  for (const edge of edges) expect(styleText(edge)).toContain('url("blob:bright-wall")')
+  expect(rasterizeTile).toHaveBeenCalledWith(expect.stringMatching(/^data:image\/svg\+xml,/), { width: 1024, height: 3059 })
 
   fireEvent.click(screen.getByRole('link', { name: 'Decks' }))
   await screen.findByRole('heading', { name: 'Meine Decks', level: 2 })
   expect(document.querySelector('[data-stone-firelight]')).toBeNull()
 })
 
-test('the fire flickers as compositor animations of opacity and glow drift, continued segment after segment (#451)', async () => {
+test('the fire flickers as compositor animations of opacity alone, continued segment after segment (#451)', async () => {
   setup()
   motionPreference(false)
   const played = stubAnimate()
@@ -159,10 +173,9 @@ test('the fire flickers as compositor animations of opacity and glow drift, cont
   await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
   await waitFor(() => expect(played).toHaveLength(4))
   expect(played.map(({ el }) => el)).toEqual(animatedLayers())
-  for (const [i, animation] of played.entries()) {
-    // Only compositor properties: opacity, and for the glows a transform.
-    const keys = i < 2 ? 'opacity' : 'opacity,transform'
-    expect(animation.frames.every(frame => Object.keys(frame).join() === keys)).toBe(true)
+  for (const animation of played) {
+    // Only opacity: software renderers repaint a moving layer, so even the glows stay in place.
+    expect(animation.frames.every(frame => Object.keys(frame).join() === 'opacity')).toBe(true)
     expect(animation.frames.length).toBeGreaterThan(300)
     // Waits for page transitions recognise and skip the never-ending fire by its id.
     expect(animation.options).toMatchObject({ fill: 'forwards', id: 'stone-firelight' })
@@ -174,7 +187,6 @@ test('the fire flickers as compositor animations of opacity and glow drift, cont
   // The two wall regions do not flicker in lockstep.
   const [left, right] = played.map(opacities)
   expect(left.filter((level, i) => Math.abs(level - right[i]) > .1).length).toBeGreaterThan(left.length / 10)
-  expect(played[2].frames.some(frame => frame.transform !== 'translate(0.00%, 0.00%)')).toBe(true)
 
   // When a segment ends, the next one continues from its last light level.
   played[0].finish()
@@ -201,3 +213,46 @@ test('with reduced motion the firelight rests, also after a live change of the p
   await waitFor(() => played.forEach(animation => expect(animation.cancel).toHaveBeenCalled()))
   expect(played).toHaveLength(4)
 })
+
+test('the bright wall stays hidden until its bitmap is ready (#451)', async () => {
+  setup()
+  let ready!: (url: string) => void
+  vi.mocked(rasterizeTile).mockReturnValueOnce(new Promise(resolve => { ready = resolve }))
+  renderApp(<App />, '/playgroups')
+  await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+  const edges = [...document.querySelectorAll<HTMLElement>('[data-firelight-edges]')]
+  for (const edge of edges) expect(getComputedStyle(edge).visibility).toBe('hidden')
+  await act(async () => ready('blob:late-wall'))
+  for (const edge of edges) {
+    expect(getComputedStyle(edge).visibility).not.toBe('hidden')
+    expect(styleText(edge)).toContain('url("blob:late-wall")')
+  }
+})
+
+test('a hidden page pauses the fire and schedules no further segment until it is shown again (#451)', async () => {
+  setup()
+  motionPreference(false)
+  const played = stubAnimate()
+  let hidden = false
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  renderApp(<App />, '/playgroups')
+  await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+  await waitFor(() => expect(played).toHaveLength(4))
+
+  hidden = true
+  act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+  played.forEach(animation => expect(animation.pause).toHaveBeenCalledTimes(1))
+
+  hidden = false
+  act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+  played.forEach(animation => expect(animation.play).toHaveBeenCalledTimes(1))
+  played[0].finish()
+  await waitFor(() => expect(played).toHaveLength(8))
+
+  // A segment that starts while the page is hidden starts paused.
+  hidden = true
+  played[4].finish()
+  await waitFor(() => expect(played).toHaveLength(12))
+  played.slice(8).forEach(animation => expect(animation.pause).toHaveBeenCalledTimes(1))
+})
+

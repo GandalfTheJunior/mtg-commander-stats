@@ -284,13 +284,27 @@ context, `aria-hidden`, no pointer events, hidden in forced colours), in this or
   the Lounge's strong level) and the same glaze lie on the document (`<html>` is
   `position: relative`, the copies `position: absolute; inset: 0`), so they scroll
   exactly with the wall. Soft horizontal masks give each copy one half of the
-  wall's width, overlapping in the middle. Their opacities cross-fade dim into
-  bright edge light per region: brighter fire-side (right and bottom) edges and
-  deeper cast shadows on the opposite side. The two halves flicker out of step.
+  wall's width. Their opacities cross-fade dim into bright edge light per region:
+  brighter fire-side (right and bottom) edges and deeper cast shadows on the
+  opposite side. The two halves flicker out of step. The copies lie over each
+  other rather than adding up, so in the overlap band (40–60% of the width) the
+  bright share is 1 − (1 − m₀a₀)(1 − m₁a₁): at its centre 0.38 instead of 0.42 at
+  rest and 0.75 instead of 1 at the brightest flare; the band is kept narrow.
+- **Bitmap of the bright wall:** the copies show a bitmap that `rasterizeTile`
+  (`rasterTile.ts`) draws once from the vector tile, at the screen's pixel density
+  but at most twice the CSS size and about 8 million pixels (32MB decoded), and
+  shares through an object URL. Painting the vector tile is expensive; browsers
+  that render in software, such as WebKit on the CI runners, paint the copies again
+  on every frame while their opacity changes. The tile height is rounded to whole
+  pixels (`round()`) for the wall, the copies and the mortar, so the bitmap repeats
+  on exactly the rows of the vector wall. Until the bitmap is ready (about 0.1–0.4s
+  in Chromium, up to 2s in software WebKit, once per session and size), the copies
+  are hidden and only the glows flicker.
 - **Glows:** two radial gradients in `fireGlow` (lower right) and `emberGlow`
-  (bottom), `position: fixed` with 6% overhang, so the fire stays in the room while
-  the wall scrolls. Their opacity follows the fire, and they drift by up to 1.5%
-  as the flames move.
+  (bottom), `position: fixed`, so the fire stays in the room while the wall
+  scrolls. Their opacity follows the fire. They do not move: a moving layer is
+  repainted on every frame by software renderers, which halved the scroll frame
+  rate in software WebKit at 1280px.
 - **Mortar:** the joints once more above the glows, static. The fire lights the
   stone faces while the joints stay dark, as with the Lounge's `StoneJoints`; this
   is what makes the relief stand out.
@@ -312,24 +326,37 @@ The previous quiet Lounge model reached ±7%, 2.9 flares per 10s and 5% movement
 above 2 Hz. Every channel eases between random levels and flares rise and fall
 smoothly, so nothing strobes.
 
-The light is sampled at 30 frames per second into keyframes (opacity; for the
-glows also a `transform`) and played as Web Animations in 20-second segments. Each
+The light is sampled at 30 frames per second into opacity keyframes and played as
+Web Animations in 20-second segments. Each
 segment continues where the last one ended, so nothing repeats. Browsers run these
 on the compositor: no script per frame, no style recalculation, layout or repaint
 while the fire flickers, and scrolling never waits for script. A first version that
 set opacities from `requestAnimationFrame` kept the main thread busy and was
-replaced. Under reduced motion the layers rest at a steady fire (edges 0.42, glows
-0.42 and 0.34), also after a live change of the preference.
+replaced. While the page is hidden the animations are paused, and a paused segment
+never finishes, so no further segment is computed until the page is shown again.
+Under reduced motion the layers rest at a steady fire (edges 0.42, glows 0.42 and
+0.34), also after a live change of the preference.
 
-Measured in headless Chromium without GPU at 1280 × 900px on the Playgroups list:
-while the fire flickers, a four-second trace records no `Paint`, `Layout`,
-style-recalculation or script event. During six seconds of wheel scrolling the
-frame intervals with and without the firelight lie within the same spread (p50
-16.7ms, p95 33.4ms; 23–29% of frames above 20ms with it and 23–25% without it over
-four runs each; this software-rendered browser drops frames during smooth
-scrolling even without it). The edges and the mortar add three document-tall
-composited layers; their GPU memory on phones is unmeasured. WebKit could not be
-measured in the development container; the PO checks smoothness on a real iPhone.
+Measured headless without GPU on the Playgroups list (20 playgroups), six seconds
+of wheel scrolling, frames counted with `requestAnimationFrame`. "Main" is the wall
+without firelight:
+
+| | Main | Fire paused | Fire |
+| --- | --- | --- | --- |
+| Chromium, 320 × 844px | 280 frames, p95 33ms | 281, 33ms | 280, 33ms |
+| Chromium, 1280 × 900px | 289 frames, p95 33ms | 264–271, 33ms | 248–251, 50ms |
+| WebKit, 320 × 844px | 22 frames, p95 449ms | 130, 351ms | 64, 609ms |
+| WebKit, 1280 × 900px | 176 frames, p95 77ms | 113, 79ms | 96, 110ms |
+
+These browsers render in software, so their absolute frame rates say little about
+phones. WebKit paints the vector wall again while it scrolls; on the narrow screen
+the bitmap copies cover it and scrolling gets faster than without them, while at
+1280px the extra layers cost about 45% of the frames. Before the bitmap and without
+moving glows, WebKit managed 2–4 and 42 frames. In Chromium a four-second trace
+while the fire flickers records no `Paint`, `Layout`, style-recalculation or script
+event. The edges and the mortar are composited layers as tall as the document;
+their GPU memory on phones is unmeasured, as is smoothness on a real iPhone, which
+the PO checks.
 
 **Contrast:** since #451 (PO decision of 2026-12-10), text contrast directly on the
 wall no longer constrains the wall or the firelight. No text is to remain directly

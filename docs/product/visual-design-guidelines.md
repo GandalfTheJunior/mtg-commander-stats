@@ -520,8 +520,7 @@ the implementation; those two tabs may get other backdrops later.
   light up and the opposite side falls into shadow, clearly and strongly, out of
   step across the wall's width. The edges scroll with the wall. Two warm glows
   (lower right and bottom) stay fixed to the window, because the fire is in the
-  room, and drift slightly. They light the stone faces while the joints stay
-  dark. There is no in-app toggle. Only the wall is lit: cards, parchment sheets,
+  room. They light the stone faces while the joints stay dark. There is no in-app toggle. Only the wall is lit: cards, parchment sheets,
   bronze plates, the tab bar and the app header receive no firelight. Under
   reduced motion the light rests at a steady fire; in forced colours it is
   hidden.
