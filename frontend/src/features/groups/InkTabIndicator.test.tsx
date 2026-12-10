@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ThemeProvider } from '@mui/material/styles'
 import { parchmentTheme } from '../../theme/theme'
-import { DRAW_MS, InkTabIndicator, SLIDE_MS } from './InkTabIndicator'
+import { DRAW_MS, InkTabIndicator, LOST_SLIDE_MS, SLIDE_MS } from './InkTabIndicator'
 
 // Tab cells are 100px wide; each word is 40px wide, starts 30px into its cell and spans y 10–30.
 const rect = (left: number, top: number, width: number, height: number) =>
@@ -16,6 +16,8 @@ beforeEach(() => {
   })
 })
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
+const transition = (element: HTMLElement, type: 'transitionrun' | 'transitionend', propertyName = 'left') =>
+  act(() => { element.dispatchEvent(Object.assign(new Event(type), { propertyName })) })
 
 function Bar({ value }: { value: number }) {
   return <ThemeProvider theme={parchmentTheme}><div>
@@ -41,6 +43,40 @@ test('first render shows the shadow and the complete underline under the selecte
   expect(shadow.style).toMatchObject({ left: '108px', width: '84px', transition: 'none' })
 })
 
+test('the new stroke draws once this slide has ended, however late it started', () => {
+  vi.useFakeTimers()
+  // A rendered shadow: the draw waits for the slide's own end event.
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([rect(0, 0, 1, 1)] as unknown as DOMRectList)
+  const { container, rerender } = render(<Bar value={0} />)
+  const { shadow, line } = parts(container)
+  rerender(<Bar value={2} />)
+  // The end of an earlier, retargeted slide does not count.
+  transition(shadow, 'transitionend')
+  act(() => { vi.advanceTimersByTime(SLIDE_MS + 100) })
+  expect(line.dataset.phase).toBe('hidden')
+  transition(shadow, 'transitionrun', 'width')
+  transition(shadow, 'transitionrun')
+  transition(shadow, 'transitionend', 'width')
+  expect(line.dataset.phase).toBe('hidden')
+  transition(shadow, 'transitionend')
+  expect(line.dataset.phase).toBe('drawing')
+  act(() => { vi.advanceTimersByTime(DRAW_MS) })
+  expect(line.dataset.phase).toBe('drawn')
+})
+
+test('the stroke draws anyway when the slide end never arrives', () => {
+  vi.useFakeTimers()
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([rect(0, 0, 1, 1)] as unknown as DOMRectList)
+  const { container, rerender } = render(<Bar value={0} />)
+  const { line } = parts(container)
+  rerender(<Bar value={2} />)
+  act(() => { vi.advanceTimersByTime(SLIDE_MS + LOST_SLIDE_MS - 1) })
+  expect(line.dataset.phase).toBe('hidden')
+  act(() => { vi.advanceTimersByTime(1) })
+  expect(line.dataset.phase).toBe('drawing')
+})
+
+// In these tests the shadow is not rendered (jsdom has no layout), so the stroke follows after the slide time.
 test('a tab change hides the old stroke, slides the shadow, then draws the new stroke', () => {
   vi.useFakeTimers()
   const { container, rerender } = render(<Bar value={0} />)

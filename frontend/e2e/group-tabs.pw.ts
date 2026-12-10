@@ -230,6 +230,7 @@ for (const width of [320, 1280]) {
       expect(min, name).toBeGreaterThanOrEqual(4.5)
     }
     await info.attach(`contrast-${width}`, { body: results.join('\n') })
+    if (process.env.MTG_PRINT_CONTRAST) console.log(`${info.project.name} ${width}px\n${results.join('\n')}`)
   })
 }
 

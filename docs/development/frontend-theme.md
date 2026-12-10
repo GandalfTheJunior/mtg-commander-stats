@@ -213,14 +213,17 @@ with the 2nd-percentile pixel in brackets:
 
 | Selected label / foreground | 320px | 1280px |
 | --- | ---: | ---: |
-| `text.primary` over the ink shadow | 4.84:1 (5.95:1) | 5.27:1 (5.50:1) |
+| `text.primary` over the ink shadow | 5.44:1 (5.83:1) | 5.59:1 (5.79:1) |
 
-The lowest values are under Overview, nearest the yellowed left rim. Before the
+The lowest values are under Overview and Members, nearest the yellowed rims.
+WebKit renders the paper slightly darker: a first, denser shadow (peak alpha
+0.3) passed in Chromium at 4.84:1 but measured 4.44:1 under Overview in the
+WebKit CI run, so the shadow's peak was lowered to 0.24. Before the
 change, the accent label (`#5C3A14`) measured 4.41:1 at the 2nd percentile
 under Members on the yellowed right edge, even without a shadow, so the
 selected label moved to the primary ink. `e2e/group-tabs.pw.ts` repeats this
-measurement, enforces 4.5:1 at the darkest pixel and attaches the ratios to
-the browser report. Repeat it when the shadow, the sheet's rim or the tab
+measurement in Chromium and WebKit, enforces 4.5:1 at the darkest pixel and
+attaches the ratios to the browser report. Repeat it when the shadow, the sheet's rim or the tab
 layout changes.
 
 ## Wax seal

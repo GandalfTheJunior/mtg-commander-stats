@@ -6,6 +6,8 @@ import inkUnderline from './ink-underline.svg'
 /** The shadow slides as long as MUI's own tab indicator did (`transitions.duration.standard`). */
 export const SLIDE_MS = 300
 export const DRAW_MS = 400
+/** Extra wait before drawing anyway when the slide's end event never arrives. */
+export const LOST_SLIDE_MS = 700
 /** How far the shadow fades out beyond the word on each side, within the tab's own cell. */
 const SHADOW_SPREAD_X = 22
 const SHADOW_SPREAD_Y = 12
@@ -63,6 +65,18 @@ export function InkTabIndicator({ value }: { value: string }) {
     const previous = shownValue.current
     shownValue.current = value
     clear()
+    let sliding = false
+    const draw = () => {
+      clear()
+      shade.removeEventListener('transitionrun', started)
+      shade.removeEventListener('transitionend', arrived)
+      show('drawing')
+      timers.current.push(window.setTimeout(() => show('drawn'), DRAW_MS))
+    }
+    // The stroke waits for this slide's own end, not a timer: a busy browser can start the slide late.
+    // An end event that belongs to an earlier, retargeted slide arrives before this slide has run.
+    function started(event: TransitionEvent) { if (event.propertyName === 'left') sliding = true }
+    function arrived(event: TransitionEvent) { if (event.propertyName === 'left' && sliding) draw() }
     if (previous === null || reducedMotion()) {
       // First render and reduced motion: everything in place at once, nothing animates.
       place(false)
@@ -70,13 +84,17 @@ export function InkTabIndicator({ value }: { value: string }) {
     } else if (previous !== value) {
       // The old underline goes at once; the shadow slides on from wherever it is, then the new stroke draws.
       show('hidden')
+      shade.addEventListener('transitionrun', started)
+      shade.addEventListener('transitionend', arrived)
       place(true)
-      timers.current.push(window.setTimeout(() => {
-        show('drawing')
-        timers.current.push(window.setTimeout(() => show('drawn'), DRAW_MS))
-      }, SLIDE_MS))
+      // Fallback when no slide can run, as without a rendered shadow under forced colors, or its end is lost.
+      timers.current.push(window.setTimeout(draw, shade.getClientRects().length === 0 ? SLIDE_MS : SLIDE_MS + LOST_SLIDE_MS))
     }
-    return clear
+    return () => {
+      clear()
+      shade.removeEventListener('transitionrun', started)
+      shade.removeEventListener('transitionend', arrived)
+    }
   }, [value])
 
   // Layout changes (viewport width, late fonts) move the decoration without replaying the animation.
@@ -95,7 +113,7 @@ export function InkTabIndicator({ value }: { value: string }) {
     <Box ref={shadow} aria-hidden data-ink-shadow="" sx={theme => ({
       position: 'absolute', zIndex: -1, pointerEvents: 'none',
       // Soft, edgeless ink pressed into the paper around the word.
-      background: `radial-gradient(closest-side, ${alpha(theme.palette.parchment.ink, 0.3)}, ${alpha(theme.palette.parchment.ink, 0.18)} 45%, ${alpha(theme.palette.parchment.ink, 0.06)} 75%, transparent)`,
+      background: `radial-gradient(closest-side, ${alpha(theme.palette.parchment.ink, 0.24)}, ${alpha(theme.palette.parchment.ink, 0.15)} 45%, ${alpha(theme.palette.parchment.ink, 0.05)} 75%, transparent)`,
       '@media (prefers-reduced-motion: reduce)': { transition: 'none !important' },
       '@media (forced-colors: active)': { display: 'none' },
     })} />
