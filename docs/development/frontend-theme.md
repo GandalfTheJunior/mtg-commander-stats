@@ -254,8 +254,7 @@ document colour until the wall is painted) and `jointLine` outlines it; `sheen`
 and `shade` light each face from the upper left; `facet` and `crack` draw the
 chipped planes; `rim` and `edgeLight` give the warm resting light on the edges;
 `shadow` and `edgeShadow` the shadows cast to the upper left. `glaze` (44% of the
-page colour) darkens the whole wall evenly and was chosen for the contrast table
-below.
+page colour) darkens the whole wall evenly.
 
 `stoneWallTile` (`frontend/src/shared/ui/stoneWall.ts`) draws the experiment's
 masonry from these tokens as one SVG tile, 1600 × 4780 units: the Lounge's 24
@@ -273,11 +272,16 @@ page with `data-page-backdrop` and `data-stone-backdrop`.
 `GroupManager` and `GroupPage` (all tabs) mount it. Do not reuse `stone` on other pages
 without a PO decision.
 
-Content keeps the regular dark-theme tokens. Measured with the WCAG formula over
-every pixel of the rendered page background in Chromium with all content hidden,
-at 320, 375 and 1280px, each across more than one full tile height (lightest
-relative luminance 0.0729 on the warm raised edges, darkest 0.0105 in the
-joints):
+Since [#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453),
+text, controls, icons and focus indicators on these pages are on separate
+surfaces. The glaze is no longer constrained by the historical wall-contrast
+table. Measure current contrast on each element's own surface, including the
+[parchment sheets](../design/453/wcag-aa.md).
+
+The historical #421 measurements used the WCAG formula over every pixel of the
+rendered page background in Chromium with all content hidden. At 320, 375 and
+1280px, each sample covered more than one full tile height. Relative luminance
+ranged from 0.0105 in the joints to 0.0729 on the warm raised edges.
 
 | Token on stone | Ratio (lightest / darkest stone) |
 | --- | ---: |
@@ -292,20 +296,10 @@ joints):
 | `parchment.surface` (card against the wall) | 5.71 / 11.60:1 |
 | `background.paper` (dark card against the wall) | 1.78 / 1.14:1 |
 
-The dark `background.paper` cards (on these screens; all statistics cards are
-bronze plates since #446, see [Bronze plates](#bronze-plates)) are told apart from the wall by their flat fill
-against the textured masonry, as they were from the plain page (1.17:1 before);
-their titles and chevrons, not their edges, identify them as controls. A contained primary
-button's fill alone does not separate it from the stone (1.20 / 2.43:1, 2.49:1 on
-the plain page); its lighter border does. As text, `primary.light` fails AA on the
-lit stone, so text buttons directly on the wall use `color="secondary"`: the
-retry actions "Playgroups aktualisieren", "Gruppe erneut laden" and "Refresh
-games" in the error states. Default primary text buttons stay fine inside
-dialogs, alerts and on parchment. On the Members tab, the outline of the
-member filter's toggle group uses the decorative `divider` colour (MUI default,
-not themed): 2.19:1 on the plain page and 1.05 / 2.13:1 on the stone, so it can
-fade over a lit stone edge. The labels and the selected fill identify the
-filter; the outline was already below 3:1 before and is unchanged here.
+The dark `background.paper` cards are visually distinct from the wall through
+their flat fill and the surrounding masonry texture. Their titles and chevrons
+identify the interactive cards. Statistics results and teasers use
+[Bronze plates](#bronze-plates).
 
 ## Maple inlay text
 
