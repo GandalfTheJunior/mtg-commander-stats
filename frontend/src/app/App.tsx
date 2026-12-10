@@ -284,6 +284,8 @@ export default function App() {
     return pending && pending.version === sessionVersion && pending.path === location.pathname &&
       pending.token === editorToken ? pending.overview : '/decks'
   }, [sessionVersion, location.pathname, editorToken])
+  // The group page persists across its own tab routes (/playgroups/:groupId/...).
+  const groupSegment = location.pathname.split('/')[2]
   const editor = <DeckEditor key={`editor-${sessionVersion}-${location.pathname}`} onUnauthorized={sessionExpired} getReturnTo={getReturnTo}
     onFinished={(message, destination) => {
       if (sessionVersion !== sessionVersionRef.current) return
@@ -345,12 +347,13 @@ export default function App() {
                   void navigate(`${groupUrl(groupId, 'games')}/${encodeURIComponent(gameId)}/edit`)
                 }} />
             } />
+            {/* One GroupPage instance per group across its tabs and statistics views: the header sheet stays in place. */}
             {(['overview', 'games', 'members'] as const).map(tab => <Route key={tab}
               path={tab === 'overview' ? '/playgroups/:groupId' : `/playgroups/:groupId/${tab}`}
-              element={<GroupPage key={`group-${sessionVersion}-${location.pathname}`} tab={tab} currentUser={currentUser}
+              element={<GroupPage key={`group-${sessionVersion}-${groupSegment}`} tab={tab} currentUser={currentUser}
                 onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />)}
             {statisticsRoutes.map(([path, view]) => <Route key={path} path={`/playgroups/:groupId/statistics${path}`}
-              element={<GroupPage key={`group-${sessionVersion}-${location.pathname}`} tab="statistics" statisticsView={view} currentUser={currentUser}
+              element={<GroupPage key={`group-${sessionVersion}-${groupSegment}`} tab="statistics" statisticsView={view} currentUser={currentUser}
                 onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />)}
             <Route path="/playgroups/:groupId/members/:memberId/decks"
               element={<MemberDecksPage key={`${sessionVersion}-${location.pathname}`} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
