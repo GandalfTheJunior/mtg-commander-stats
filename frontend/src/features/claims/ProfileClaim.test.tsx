@@ -97,7 +97,9 @@ async function signIn() {
   fireEvent.click(form.getByRole('button', { name: 'Anmelden' }))
 }
 
-const rowOf = async (name: string) => (await screen.findByText(name, { selector: 'li span' })).closest('li')!
+// The first full app render of a test loads the app module graph cold, which can exceed the default 1s under CI
+// contention (#457), as in the invitation and deck tests' first renders.
+const rowOf = async (name: string) => (await screen.findByText(name, { selector: 'li span' }, { timeout: 5000 })).closest('li')!
 async function menuOf(name: string) {
   fireEvent.click(within(await rowOf(name)).getByRole('button', { name: new RegExp(`^Aktionen für ${name}`) }))
   return screen.findByRole('menu')
