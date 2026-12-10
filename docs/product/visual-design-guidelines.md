@@ -79,7 +79,7 @@ far are the scoped exceptions below: parchment player cards, wax-seal action
 buttons, the wood backdrop and flat parchment sheets for date/outcome, headings and
 hints, each for the game editor only, parchment playgroup, game and deck list
 cards, the felt app header and navigation on every page, the parchment app
-notice, the parchment invitation dialog, the Mana liquid channels of the statistics reports, which adopt
+notice, the parchment invitation dialog with its share and copy wax seals, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
 teasers, the overview spotlight, the report chooser and the four reports.
 
@@ -195,7 +195,8 @@ adopted in [#388](https://github.com/GandalfTheJunior/mtg-commander-stats/issues
   bar ([approved wireframe](../design/388/README.md)). The bar scrolls with the
   form and is not fixed to the viewport. At six players a short line
   "Maximal 6 Spieler" above the bar explains the disabled add-player seal.
-- **Not approved:** wax seals on any other action, dialog or screen, the
+- **Not approved:** wax seals on any other action, dialog or screen (except the
+  share and copy seals of the [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot), #456), the
   visible-label variant of the prototype, the mini wax-seal toggle on player
   cards and any other Lounge material. Each needs its own PO decision.
 
@@ -611,14 +612,26 @@ The rollout to the other dialogs is a separate decision after the pilot.
 - **Material:** the shared parchment paint of `ParchmentCard` (grain, torn edge,
   rim, shadow) with the rolled-paper barrel on the left edge, overhanging into
   the gutter as on the player cards. Content uses `parchmentTheme`: dark ink in
-  system sans-serif and the existing parchment ink controls. No wax seals or
-  other materials. The dark backdrop behind the dialog stays.
+  system sans-serif and the existing parchment ink controls. No other
+  materials besides the wax seals below. The dark backdrop behind the dialog stays.
 - **Opening:** the roll starts at the right edge and travels to its resting
   place on the left in **450 ms** (ease-out); the sheet and its content become
   visible behind it. The sheet's layout does not change while it unrolls, and
   the dialog is focused, named and usable from the start.
-- **Closing:** a short fade-out (195 ms), no roll-up.
-- **Reduced motion:** the dialog appears at rest and leaves at once. Forced
+- **Closing:** the sheet rolls up again: the roll travels from the left edge
+  back to the right in **350 ms** (ease-in), then the dialog disappears while
+  the backdrop fades out. Every close path (×, "Schließen", Escape, backdrop)
+  does this; the owner keeps the dialog mounted until it has left.
+- **Wax seals:** "Link kopieren" and, where the browser offers native sharing,
+  "Link teilen" are 72px `WaxSealButton`s side by side with a copy / share relief
+  symbol and a short visible caption below ("Link kopieren", "Link teilen").
+  Once the sheet has unrolled, each seal is **stamped** on: it comes down larger
+  with a raised shadow, squashes briefly and rests flat (260 ms; the copy seal
+  follows the share seal by half of that). This happens once per opening, not
+  when the QR code is toggled; seals that appear after the unroll are stamped
+  at once.
+- **Reduced motion:** the dialog appears at rest, the seals are not stamped and
+  the dialog leaves at once. Forced
   colours replace the paper and roll with a system border.
 - **Shared component:** `ParchmentDialog` (`frontend/src/shared/ui/`) wraps the
   MUI dialog; the global dialog theme is unchanged.

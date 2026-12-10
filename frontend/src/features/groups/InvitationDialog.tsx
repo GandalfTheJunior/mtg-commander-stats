@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { Box, Button, DialogContent, DialogTitle, Divider, IconButton, Stack, TextField, Typography } from '@mui/material'
-import { ParchmentDialog } from '../../shared/ui/ParchmentDialog'
+import { ParchmentDialog, UNROLL_DURATION } from '../../shared/ui/ParchmentDialog'
+import { STAMP_DURATION, WaxSealButton } from '../../shared/ui/WaxSealButton'
 import { CloseIcon } from './MembersDirectory'
 import { formatExpiry, invitationUrl, qrGeometry } from './invitationLink'
 
@@ -58,24 +59,38 @@ export function InvitationQr({ url, id }: { url: string; id?: string }) {
   </Box>
 }
 
+/**
+ * #456: share and copy as wax seals, stamped on once the sheet has unrolled. The row stays mounted while the QR
+ * code is toggled, so the seals are stamped only once per opening; seals that appear later are stamped at once.
+ */
+function SealRow({ unrolledAt, shareable, onShare, onCopy }: {
+  unrolledAt: number; shareable: boolean; onShare: () => void; onCopy: () => void
+}) {
+  const [delay] = useState(() => Math.max(0, Math.round(unrolledAt - performance.now())))
+  return <Box sx={{ display: 'flex', justifyContent: 'center', gap: 4, flexWrap: 'wrap' }}>
+    {shareable && <WaxSealButton symbol="share" label="Link teilen" caption="Link teilen" stampDelay={delay} onClick={onShare} />}
+    <WaxSealButton symbol="copy" label="Link kopieren" caption="Link kopieren" stampDelay={shareable ? delay + STAMP_DURATION / 2 : delay} onClick={onCopy} />
+  </Box>
+}
+
 /** #200 wireframes 01a/01b/04d: result, share/copy, collapsible QR, or create failure. */
-export default function InvitationDialog({ state, busy, onRetry, onClose }: {
+export default function InvitationDialog({ open = true, state, busy, onRetry, onClose, onExited }: {
+  /** False while the sheet rolls up after closing (#456); the owner unmounts the dialog in `onExited`. */
+  open?: boolean
   state: State
   busy: boolean
   onRetry: () => void
   onClose: () => void
+  onExited?: () => void
 }) {
   const [qrOpen, setQrOpen] = useState(false)
   const qrId = useId()
+  const [unrolledAt] = useState(() => performance.now() + UNROLL_DURATION)
   const sharing = useLinkSharing(state.status === 'ready' ? invitationUrl(state.invitation.code) : null, 'Playgroup-Einladung')
   const { url, shareable, share, copyLink } = sharing
 
-  const shareButton = shareable && <Button variant="contained" onClick={() => { void share() }} sx={{ minHeight: 52, flex: 1 }}>Link teilen</Button>
-  const copyButton = <Button variant={shareable ? 'outlined' : 'contained'} color={shareable ? 'secondary' : 'primary'}
-    onClick={() => { void copyLink() }} sx={{ minHeight: 52, flex: 1 }}>Link kopieren</Button>
-
-  // #456: the pilot of the parchment dialog that unrolls from right to left.
-  return <ParchmentDialog open onClose={onClose} aria-labelledby="invite-title" fullWidth maxWidth="xs" scroll="paper"
+  // #456: the pilot of the parchment dialog that unrolls from right to left and rolls up again on closing.
+  return <ParchmentDialog open={open} onClose={onClose} onExited={onExited} aria-labelledby="invite-title" fullWidth maxWidth="xs" scroll="paper"
     paperSx={{ m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' }}>
     <DialogTitle id="invite-title" sx={{ pr: 7, fontWeight: 600 }}>Spieler einladen</DialogTitle>
     <IconButton aria-label="Schließen" onClick={onClose} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}><CloseIcon /></IconButton>
@@ -100,12 +115,12 @@ export default function InvitationDialog({ state, busy, onRetry, onClose }: {
             <Typography sx={{ color: 'text.secondary' }}>Einmalig verwendbar</Typography>
           </Box>
         </Stack>
-        {qrOpen ? <>
+        {qrOpen && <>
           <InvitationQr url={url} id={qrId} />
           <Button variant="outlined" color="secondary" aria-expanded aria-controls={qrId} onClick={() => setQrOpen(false)} sx={{ minHeight: 48 }}>QR-Code ausblenden</Button>
-          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', '& > *': { minWidth: 'min(100%, 120px)' } }}>{shareButton}{copyButton}</Box>
-        </> : <>
-          <Stack sx={{ gap: 1.5 }}>{shareButton}{copyButton}</Stack>
+        </>}
+        <SealRow unrolledAt={unrolledAt} shareable={shareable} onShare={() => { void share() }} onCopy={() => { void copyLink() }} />
+        {!qrOpen && <>
           <Divider />
           <Button color="secondary" aria-expanded={false} onClick={() => setQrOpen(true)}
             sx={{ justifyContent: 'flex-start', minHeight: 48, gap: 1.5, px: 1, fontWeight: 600 }}><QrIcon />QR-Code anzeigen</Button>

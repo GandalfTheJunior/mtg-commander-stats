@@ -53,3 +53,16 @@ test('each symbol draws its own relief', () => {
   rerender(<WaxSealButton symbol="save" label="Spiel speichern" />)
   expect(container.querySelector('.wax-symbol')?.innerHTML).not.toBe(addPlayer)
 })
+
+test('a captioned seal keeps its accessible name and shows the caption (#456)', () => {
+  render(<WaxSealButton symbol="copy" label="Link kopieren" caption="Link kopieren" stampDelay={450} />)
+  const button = screen.getByRole('button', { name: 'Link kopieren' })
+  expect(button).toHaveTextContent('Link kopieren')
+})
+
+test('the copy and share seals draw distinct reliefs (#456)', () => {
+  const { container, rerender } = render(<WaxSealButton symbol="copy" label="Link kopieren" />)
+  const copy = container.querySelector('.wax-symbol')?.innerHTML
+  rerender(<WaxSealButton symbol="share" label="Link teilen" />)
+  expect(container.querySelector('.wax-symbol')?.innerHTML).not.toBe(copy)
+})

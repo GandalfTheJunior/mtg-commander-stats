@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import Button from '@mui/material/Button'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
-import { CLOSE_FADE_DURATION, ParchmentDialog } from './ParchmentDialog'
+import { ROLL_UP_DURATION, ParchmentDialog } from './ParchmentDialog'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { parchmentTheme } from '../../theme/theme'
 
@@ -14,9 +14,9 @@ function reduceMotion() {
   window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes('prefers-reduced-motion') })) as typeof window.matchMedia
 }
 
-function Sample({ open = true, onClose = () => {} }: { open?: boolean; onClose?: () => void }) {
+function Sample({ open = true, onClose = () => {}, onExited }: { open?: boolean; onClose?: () => void; onExited?: () => void }) {
   return <AppThemeProvider>
-    <ParchmentDialog open={open} onClose={onClose} aria-labelledby="sample-title" aria-describedby="sample-body">
+    <ParchmentDialog open={open} onClose={onClose} onExited={onExited} aria-labelledby="sample-title" aria-describedby="sample-body">
       <DialogTitle id="sample-title">Spieler einladen</DialogTitle>
       <DialogContent><p id="sample-body">Body text</p><Button>Link kopieren</Button></DialogContent>
     </ParchmentDialog>
@@ -41,14 +41,17 @@ test('Escape and the backdrop close the dialog (#456)', () => {
   expect(onClose.mock.calls.map(call => call[1])).toEqual(['escapeKeyDown', 'backdropClick'])
 })
 
-test('closing fades the dialog out (#456)', () => {
+test('the dialog stays while its sheet rolls up and then reports that it has left (#456)', () => {
   vi.useFakeTimers()
-  const { rerender } = render(<Sample />)
-  rerender(<Sample open={false} />)
-  act(() => { vi.advanceTimersByTime(CLOSE_FADE_DURATION - 50) })
+  const onExited = vi.fn()
+  const { rerender } = render(<Sample onExited={onExited} />)
+  rerender(<Sample open={false} onExited={onExited} />)
+  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION - 50) })
   expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument()
+  expect(onExited).not.toHaveBeenCalled()
   act(() => { vi.advanceTimersByTime(100) })
   expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
+  expect(onExited).toHaveBeenCalledOnce()
 })
 
 test('under reduced motion the dialog leaves at once (#456)', () => {

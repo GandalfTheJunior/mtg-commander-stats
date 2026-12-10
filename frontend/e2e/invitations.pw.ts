@@ -206,13 +206,65 @@ for (const width of [320, 1280]) {
   })
 }
 
-test('under reduced motion the invitation sheet appears at rest', async ({ page }) => {
+// #456: share and copy seals are stamped on once the sheet has unrolled, and only once per opening.
+const sealAnimations = (page: Page) => page.getByRole('dialog').evaluate(dialog =>
+  Array.from(dialog.querySelectorAll('.wax-seal')).map(seal => seal.getAnimations().map(animation => ({
+    delay: animation.effect!.getTiming().delay as number, state: animation.playState }))))
+
+test('the seals are stamped once after the sheet has unrolled; closing rolls the sheet up', async ({ page }, info) => {
+  await withShare(page)
+  await mockApi(page)
+  await page.goto(`/playgroups/${groupId}/members`)
+  await page.getByRole('button', { name: /Spieler einladen/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
+  const share = dialog.getByRole('button', { name: 'Link teilen' })
+  const copy = dialog.getByRole('button', { name: 'Link kopieren' })
+  await expect(copy).toBeAttached()
+  const [shareStamp, copyStamp] = await sealAnimations(page)
+  expect(shareStamp).toHaveLength(1)
+  // Stamped after the 450ms unroll (less the time the invitation took), the copy seal shortly after the share seal.
+  expect(shareStamp[0].delay).toBeLessThanOrEqual(450)
+  expect(copyStamp[0].delay).toBeGreaterThan(shareStamp[0].delay)
+  await page.getByRole('dialog').evaluate(dialog => dialog.getAnimations({ subtree: true }).forEach(animation => {
+    animation.pause(); animation.currentTime = 450 + 150
+  }))
+  await page.screenshot({ path: info.outputPath('invite-stamp-middle.png') })
+  if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/invite-stamp-middle.png` })
+  await page.getByRole('dialog').evaluate(dialog => dialog.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
+  await expect(dialog.getByText('Link teilen')).toBeVisible()
+  await expect(dialog.getByText('Link kopieren')).toBeVisible()
+  for (const seal of [share, copy]) expect((await seal.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+  await shot(page, info, 'invite-seals-390')
+  // Showing the QR code keeps the seals mounted: no second stamp.
+  await dialog.getByRole('button', { name: 'QR-Code anzeigen' }).click()
+  await expect(dialog.getByRole('img', { name: 'QR-Code mit dem Einladungslink' })).toBeVisible()
+  expect((await sealAnimations(page)).flat()).toEqual([])
+  await shot(page, info, 'invite-seals-qr-390')
+
+  await page.keyboard.press('Escape')
+  const paper = page.locator('.MuiDialog-paper')
+  await paper.evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => { animation.pause(); animation.currentTime = 175 }))
+  const rolling = await paper.evaluate(paper => ({ roll: parseFloat(getComputedStyle(paper, '::after').left), width: paper.getBoundingClientRect().width }))
+  expect(rolling.roll).toBeGreaterThan(-7)
+  expect(rolling.roll).toBeLessThan(rolling.width - 11)
+  await page.screenshot({ path: info.outputPath('invite-roll-up-middle.png') })
+  if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/invite-roll-up-middle.png` })
+  await paper.evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.play()))
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Spieler einladen/ })).toBeFocused()
+})
+
+test('under reduced motion the invitation sheet appears at rest, unstamped, and leaves at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockApi(page)
   await page.goto(`/playgroups/${groupId}/members`)
   await page.getByRole('button', { name: /Spieler einladen/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Spieler einladen' })).toBeAttached()
+  const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
+  await expect(dialog.getByRole('button', { name: 'Link kopieren' })).toBeVisible()
   expect(await unrollState(page)).toMatchObject({ count: 0, rollLeft: -7, clipLeft: 'none' })
+  await page.keyboard.press('Escape')
+  expect(await page.locator('.MuiDialog-paper').evaluate(paper => paper.getAnimations({ subtree: true }).length).catch(() => 0)).toBe(0)
+  await expect(dialog).toHaveCount(0)
 })
 
 test('creation failure dialog offers retry and close only', async ({ page }, info) => {
