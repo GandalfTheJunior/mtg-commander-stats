@@ -243,19 +243,24 @@ test('the seals are stamped once after the sheet has unrolled; closing rolls the
   await shot(page, info, 'invite-seals-qr-390')
 
   // Close and measure in the page: the dialog leaves on a 350ms timer that does not wait for paused animations,
-  // so a round trip per step could miss the roll-up. A 150ms timer set after closing fires before that exit timer.
+  // so a round trip per step could miss the roll-up. WebKit does not reliably advance animation time in a headless
+  // page, so the roll-up is sought to fixed points (as the unroll test does) instead of waiting for frames.
   // The element with the dialog role is the sheet (the MUI paper) itself.
   const rolling = await page.getByRole('dialog').evaluate(async paper => {
     paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await new Promise(requestAnimationFrame)
-    const roll = () => parseFloat(getComputedStyle(paper, '::after').left)
-    const early = roll()
-    await new Promise(resolve => setTimeout(resolve, 150))
-    return { early, later: roll(), mounted: paper.isConnected, width: paper.getBoundingClientRect().width }
+    const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
+    const rollAt = (time: number) => {
+      for (const animation of animations) { animation.pause(); animation.currentTime = time }
+      return parseFloat(getComputedStyle(paper, '::after').left)
+    }
+    return { count: animations.length, start: rollAt(0), middle: rollAt(175), end: rollAt(349), mounted: paper.isConnected,
+      width: paper.getBoundingClientRect().width }
   })
-  expect(rolling.mounted).toBe(true)
-  expect(rolling.later).toBeGreaterThan(rolling.early)
-  expect(rolling.later).toBeLessThan(rolling.width - 11)
+  expect(rolling).toMatchObject({ count: 2, start: -7, mounted: true })
+  expect(rolling.middle).toBeGreaterThan(-7)
+  expect(rolling.end).toBeGreaterThan(rolling.middle)
+  expect(rolling.end).toBeLessThanOrEqual(rolling.width - 11)
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Spieler einladen/ })).toBeFocused()
 })
