@@ -5,7 +5,7 @@ import { renderApp } from '../../test/renderApp'
 import { selectTab } from '../../test/groupEntry'
 import { gameApi, group, response, uid } from '../../test/gameFixtures'
 import { groupUrl } from '../../features/groups/groupNavigation'
-import { appTheme } from '../../theme/theme'
+import { parchmentTheme } from '../../theme/theme'
 
 // The stone wall's mortar colour (`palette.stone.joint`), which the document shows beneath the wall.
 const stoneRoot = 'rgb(27, 30, 34)'
@@ -80,10 +80,12 @@ test.each([
   ['Playgroups list', '/playgroups', '/api/groups', 'Playgroups aktualisieren'],
   ['group page', groupUrl(group.id), `/api/groups/${group.id}`, 'Gruppe erneut laden'],
   ['Games tab', groupUrl(group.id, 'games'), `/api/groups/${group.id}/games/history`, 'Refresh games'],
-])('the %s error retry directly on the stone uses the gold text token (#421)', async (_screen, path, failing, label) => {
-  // primary.light text reaches only about 3.2:1 on the lightest stone; secondary keeps AA (4.56:1).
+])('the %s error retry sits on a parchment sheet in parchment ink, not directly on the stone (#453)', async (_screen, path, failing, label) => {
+  // #421 painted these retries in gold directly on the wall; #453 moves every wall-exposed control onto parchment.
   setup(failing)
   renderApp(<App />, path)
-  expect(await screen.findByRole('button', { name: label })).toHaveStyle({ color: appTheme.palette.secondary.main })
+  const retry = await screen.findByRole('button', { name: label })
+  expect(retry.closest('[data-parchment-sheet]')).not.toBeNull()
+  expect(retry).toHaveStyle({ color: parchmentTheme.palette.text.primary })
   expect(stone()).not.toBeNull()
 })
