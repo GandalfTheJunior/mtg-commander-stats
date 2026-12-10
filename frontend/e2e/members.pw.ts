@@ -319,9 +319,10 @@ for (const viewport of [{ width: 320, height: 360 }, { width: 1280, height: 400 
     await page.keyboard.press('End')
     const last = menu.getByRole('menuitem', { name: 'Zur Profilübernahme einladen' })
     await expect(last).toBeFocused()
-    await expect(last).toBeInViewport({ ratio: 1 })
+    // Fully shown, up to subpixel rounding (WebKit reports a ratio of 0.9996 for a fully scrolled-in option).
+    await expect(last).toBeInViewport({ ratio: 0.99 })
     const item = (await last.boundingBox())!
-    expect(item.y + item.height).toBeLessThanOrEqual(sheet.y + sheet.height)
+    expect(item.y + item.height).toBeLessThanOrEqual(sheet.y + sheet.height + 0.5)
     await shot(page, info, `members-05c-menu-edge-${viewport.width}x${viewport.height}`)
   })
 }
