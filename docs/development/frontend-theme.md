@@ -254,7 +254,8 @@ document colour until the wall is painted) and `jointLine` outlines it; `sheen`
 and `shade` light each face from the upper left; `facet` and `crack` draw the
 chipped planes; `rim` and `edgeLight` give the warm resting light on the edges;
 `shadow` and `edgeShadow` the shadows cast to the upper left. `glaze` (44% of the
-page colour) darkens the whole wall evenly.
+page colour) darkens the whole wall evenly. `fireGlow` and `emberGlow` colour the
+two warm glows of the off-screen fireplace (#451).
 
 `stoneWallTile` (`frontend/src/shared/ui/stoneWall.ts`) draws the experiment's
 masonry from these tokens as one SVG tile, 1600 × 4780 units: the Lounge's 24
@@ -262,15 +263,16 @@ courses, 156 blocks and 16 raised accents, built once with no randomness. The
 courses start at the top of the tile and end exactly at its bottom, and the first
 and last course are drawn again across the opposite edges so their cast shadows
 continue over the seam; the tile therefore repeats downwards without a visible
-seam. The firelight's edge and shadow opacities are fixed at their resting values
-(`--card-fire` 0.3 in the experiment). `StoneBackdrop`
-(`frontend/src/shared/ui/`) sets the document (`:root`) background to the glaze
-over the tile as an SVG data URL (about 140 KB, generated once per theme),
-`max(100vw, 760px)` wide, centred and repeated downwards, so the wall scrolls with
-the page and fills Safari's bar and overscroll areas like the wood. It marks the
-page with `data-page-backdrop` and `data-stone-backdrop`.
-`GroupManager` and `GroupPage` (all tabs) mount it. Do not reuse `stone` on other pages
-without a PO decision.
+seam. The edge highlights and cast edge shadows take the experiment's firelight
+energy (`--card-fire`², 0.09 at its resting light) as a parameter;
+`stoneJointsImage` draws only the mortar, already mixed with the glaze.
+`StoneBackdrop` (`frontend/src/shared/ui/`) sets the document (`:root`) background
+to the glaze over the tile drawn with dim edge light (energy 0.03) as an SVG data
+URL (about 140 KB, generated once per theme), `max(100vw, 760px)` wide, centred and
+repeated downwards, so the wall scrolls with the page and fills Safari's bar and
+overscroll areas like the wood. It marks the page with `data-page-backdrop` and
+`data-stone-backdrop`. `GroupManager` and `GroupPage` (all tabs) mount it. Do not
+reuse `stone` on other pages without a PO decision.
 
 Since [#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453),
 text, controls, icons and focus indicators on these pages are on separate
@@ -283,18 +285,129 @@ rendered page background in Chromium with all content hidden. At 320, 375 and
 1280px, each sample covered more than one full tile height. Relative luminance
 ranged from 0.0105 in the joints to 0.0729 on the warm raised edges.
 
-| Token on stone | Ratio (lightest / darkest stone) |
-| --- | ---: |
-| `text.primary` (headings, body and status text) | 7.24 / 14.71:1 |
-| `text.secondary` (helper text) | 4.76 / 9.67:1 |
-| `secondary` (gold text buttons, tab labels and indicator) and focus outline `interaction.focus` | 4.56 / 9.27:1 |
-| `success.main` text | 4.94 / 10.03:1 |
-| `error.main` text | 5.03 / 10.22:1 |
-| `interaction.border` (icon-button boundary) | 3.09 / 6.27:1 |
-| Contained primary button border `primary.light` | 3.15 / 6.39:1 |
-| `primary.light` as text (default text buttons) | 3.15 / 6.39:1, below AA |
-| `parchment.surface` (card against the wall) | 5.71 / 11.60:1 |
-| `background.paper` (dark card against the wall) | 1.78 / 1.14:1 |
+### Firelight on the stone wall
+
+`StoneBackdrop` lights the wall with an off-screen fireplace (#451). Its layers are
+portalled into `<body>` behind all page content (`z-index: -1` in the root stacking
+context, `aria-hidden`, no pointer events, hidden in forced colours), in this order:
+
+- **Edges:** two copies of the wall drawn with bright edge light (energy 1, beyond
+  the Lounge's strong level) and the same glaze lie on the document (`<html>` is
+  `position: relative`, the copies `position: absolute; inset: 0`), so they scroll
+  exactly with the wall. Soft horizontal masks give each copy one half of the
+  wall's width. Their opacities cross-fade dim into bright edge light per region:
+  brighter fire-side (right and bottom) edges and deeper cast shadows on the
+  opposite side. The two halves flicker out of step. The copies lie over each
+  other rather than adding up, so in the overlap band (40–60% of the width) the
+  bright share is 1 − (1 − m₀a₀)(1 − m₁a₁): at its centre 0.38 instead of 0.42 at
+  rest and 0.75 instead of 1 at the brightest flare; the band is kept narrow.
+- **Bitmap of the bright wall:** the copies show a bitmap that `rasterizeTile`
+  (`rasterTile.ts`) draws once from the vector tile, at the screen's pixel density
+  but at most twice the CSS size and about 8 million pixels (32MB decoded), and
+  shares through an object URL. Painting the vector tile is expensive; browsers
+  that render in software, such as WebKit on the CI runners, paint the copies again
+  on every frame while their opacity changes. The tile height is rounded to whole
+  pixels (`round()`) for the wall, the copies and the mortar, so the bitmap repeats
+  on exactly the rows of the vector wall. Until the bitmap is ready (about 0.1–0.4s
+  in Chromium, up to 2s in software WebKit, once per size), the copies are hidden
+  and only the glows flicker. Only the most recent bitmap is kept: when a stone
+  screen mounts at another window size, the new bitmap replaces the old one and
+  the old object URL is released once the new one is ready.
+- **Glows:** two radial gradients in `fireGlow` (lower right) and `emberGlow`
+  (bottom), `position: fixed`, so the fire stays in the room while the wall
+  scrolls. Their opacity follows the fire. They do not move: a moving layer is
+  repainted on every frame by software renderers, which halved the scroll frame
+  rate in software WebKit at 1280px.
+- **Mortar:** the joints once more above the glows, static. The fire lights the
+  stone faces while the joints stay dark, as with the Lounge's `StoneJoints`; this
+  is what makes the relief stand out.
+
+The light comes from `createHearthLight` (`hearthLight.ts`), fitted to the PO's
+reference recordings (2026-12-10). The recordings are not committed. Measured the
+same way on a linear-light scale over 70 seconds:
+
+| | Reference | Model |
+| --- | --- | --- |
+| Room light (glows), spread around the mean | ±20%, brightest/dimmest 3.3 (fire's total light) | ±19.5%, 3.1 |
+| Room light flares per 10s; half rise / half fall | 7.3; ~0.2s / ~0.2s | 6.1; 0.17s / 0.17s |
+| Room light movement at 0.5–2 Hz / 2–5 Hz | 51% / 13% | 52% / 10% |
+| Edge movement at 2–15 Hz | 51–69% (floor reflections) | 38% |
+| Edge flares per 10s; half rise / half fall | 6.5–14; 0.1–0.13s | 10.9; 0.13s |
+| Correlation of fast movement between regions | 0.1–0.5 | 0.13 |
+
+The previous quiet Lounge model reached ±7%, 2.9 flares per 10s and 5% movement
+above 2 Hz. Every channel eases between random levels and flares rise and fall
+smoothly, so nothing strobes.
+
+The light is sampled at 30 frames per second into opacity keyframes and played as
+Web Animations in 20-second segments. Each
+segment continues where the last one ended, so nothing repeats. Browsers run these
+on the compositor: no script per frame, no style recalculation, layout or repaint
+while the fire flickers, and scrolling never waits for script. A first version that
+set opacities from `requestAnimationFrame` kept the main thread busy and was
+replaced. A finished segment keeps filling with its last light (`fill: 'forwards'`)
+until the next one shows, and is then cancelled; browsers would remove it only once
+its successor has finished too, and a switch to the resting fire would leave its old
+light on the glows. While the page is hidden the animations are paused, and a paused
+segment never finishes, so no further segment is computed until the page is shown
+again.
+The fire flickers only on touch screens without a mouse, `(hover: none) and
+(pointer: coarse)`, such as phones and tablets. On devices with a mouse or trackpad,
+such as desktop computers, and under reduced motion the fire rests, also after a
+live change of either media query: the document draws the wall with the resting
+edge light itself (`stoneWallTile` with a `FireBlend`: the bright drawing at 0.42
+over the dim one, each edge level mixed as it renders), the bright copies are left
+out and no bitmap is drawn. Only the glows (0.42 and 0.34, without `will-change`)
+and the mortar remain, and nothing is scheduled. Even unchanging, the two large
+masked copies made desktop Firefox stutter while scrolling, while the wall without
+them stayed smooth. Compared with the copies at rest, the drawn resting wall differs
+by a mean of 0.1–0.3 of 255 per channel in Chromium (99% of pixels within 5), most
+in the copies' overlap band, which no longer dims.
+
+Measured headless without GPU on the Playgroups list (20 playgroups), six seconds
+of wheel scrolling, frames counted with `requestAnimationFrame`. "Main" is the wall
+without firelight:
+
+| | Main | Fire paused | Fire |
+| --- | --- | --- | --- |
+| Chromium, 320 × 844px | 280 frames, p95 33ms | 281, 33ms | 280, 33ms |
+| Chromium, 1280 × 900px | 289 frames, p95 33ms | 264–271, 33ms | 248–251, 50ms |
+| WebKit, 320 × 844px | 22 frames, p95 449ms | 130, 351ms | 64, 609ms |
+| WebKit, 1280 × 900px | 176 frames, p95 77ms | 113, 79ms | 96, 110ms |
+
+These browsers render in software, so their absolute frame rates say little about
+phones. WebKit paints the vector wall again while it scrolls; on the narrow screen
+the bitmap copies cover it and scrolling gets faster than without them, while at
+1280px the extra layers cost about 45% of the frames. Before the bitmap and without
+moving glows, WebKit managed 2–4 and 42 frames. In Chromium a four-second trace
+while the fire flickers records no `Paint`, `Layout`, style-recalculation or script
+event. The edges and the mortar are composited layers as tall as the document;
+their GPU memory on phones is unmeasured.
+
+**Budget decision (PO, 2026-12-10):** #451 allows about 10% over the static wall's
+p95 frame time. By p95 the firelight exceeds that in three of the four measured
+configurations: Chromium at 1280px (33 → 50ms, and 13% fewer frames), WebKit at
+320px (449 → 609ms, although it renders more frames than without the fire) and
+WebKit at 1280px (77 → 110ms, 45% fewer frames). Only Chromium at 320px stays
+within it. The p95 values snap to whole frame intervals, and all four runs render
+in software without a GPU. The PO accepted these deviations for all three
+configurations, after checking the look and smoothness on a real iPhone. The PO
+then saw the page stutter visibly in Chrome on a Windows desktop, while the iPhone
+stayed smooth, and decided the same day (mobile first, with a PWA in view) that the
+fire flickers only on touch screens. Desktop browsers now show the resting fire,
+drawn into the wall without the bright copies, so the "Fire" column applies to them
+no longer. Their cost was not measured again; it should lie between "Main" and
+"Fire paused", since only the glows and the mortar remain.
+
+**Contrast:** since #451 (PO decision of 2026-12-10), text contrast directly on the
+wall no longer constrains the wall or the firelight; since #453 no text, control
+or icon lies directly on the wall. Relative luminance
+of the wall with all content hidden, every pixel at 320, 375 and 1280px over more
+than one tile height: lightest 0.18 at rest, 0.33 at the brightest flicker (bright
+edges, glows at 0.88 and 0.71) and 0.11 at the dimmest; darkest 0.008 in the
+deepest shadows. Gold `secondary` text would reach only about 1.5:1 against the
+brightest pixel, so nothing may be placed directly on the wall again. Cards,
+parchment and bronze plates keep their own contrast.
 
 The dark `background.paper` cards are visually distinct from the wall through
 their flat fill and the surrounding masonry texture. Their titles and chevrons

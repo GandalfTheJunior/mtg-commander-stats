@@ -11,8 +11,10 @@ import type { Stone } from '../../theme/theme'
  * drawn again below the tile and the last course again above it; the tile's edges cut both
  * copies, and the shadow that crosses an edge reappears on the other side of the seam.
  *
- * The firelight of the Lounge is not adopted: the warm edges keep the fixed resting light
- * they have there without a fire (`--card-fire` at its default 0.3).
+ * The warm edge highlights and the shadows cast to the upper left follow the firelight (#451):
+ * `fire` is the experiment's energy (`--card-fire`², 0.09 at its resting light). The tile is
+ * drawn once per energy; the backdrop cross-fades a dim and a bright drawing instead of
+ * redrawing the wall while the fire flickers.
  */
 export const STONE_TILE_WIDTH = 1600
 
@@ -23,11 +25,26 @@ export const STONE_TILE_HEIGHT = courses.reduce((sum, height) => sum + height, 0
 // Art-directed accents of the experiment: 16 of 156 blocks, with unequal gaps.
 const raisedStones = new Set([2, 11, 17, 25, 30, 43, 51, 61, 70, 82, 94, 103, 115, 127, 140, 152])
 
-// Resting firelight of the experiment's CSS: energy = 0.3², edge = 0.1 + energy·0.9 and
-// shadow = 0.06 + energy·0.85; raised blocks 0.04 + energy·1.3 and 0.04 + energy·1.25.
-const restingEnergy = 0.3 * 0.3
-const fireEdge = { flat: 0.1 + restingEnergy * 0.9, raised: 0.04 + restingEnergy * 1.3 }
-const fireShadow = { flat: 0.06 + restingEnergy * 0.85, raised: 0.04 + restingEnergy * 1.25 }
+/** The experiment's firelight energy at rest (`--card-fire` 0.3, squared). */
+export const RESTING_FIRE = 0.3 * 0.3
+
+/**
+ * The wall as it shows where a drawing at energy `bright` lies over one at energy `dim` with
+ * opacity `blend`, as the firelight cross-fades them. Drawn as one tile, it shows a resting fire
+ * without the layers of the cross-fade.
+ */
+export type FireBlend = { dim: number; bright: number; blend: number }
+
+// The experiment's CSS: edge = 0.1 + energy·0.9 and shadow = 0.06 + energy·0.85; raised
+// blocks 0.04 + energy·1.3 and 0.04 + energy·1.25. A cross-fade mixes the two drawings' levels
+// as they render, where an opacity above 1 shows as 1.
+const level = (fire: number | FireBlend, at: (energy: number) => number) => typeof fire === 'number'
+  ? at(fire)
+  : (1 - fire.blend) * Math.min(1, at(fire.dim)) + fire.blend * Math.min(1, at(fire.bright))
+const fireEdge = (fire: number | FireBlend) =>
+  ({ flat: level(fire, e => 0.1 + e * 0.9), raised: level(fire, e => 0.04 + e * 1.3) })
+const fireShadow = (fire: number | FireBlend) =>
+  ({ flat: level(fire, e => 0.06 + e * 0.85), raised: level(fire, e => 0.04 + e * 1.25) })
 
 type Block = { x: number; y: number; w: number; h: number; row: number }
 
@@ -66,16 +83,17 @@ const contourPath = (points: number[][], x = 0, y = 0) =>
   `M${points.map(([px, py]) => `${n(px + x)} ${n(py + y)}`).join('L')}Z`
 
 // Shared paint of the experiment, per block kind: f = flat block, r = raised accent.
-const styles = (stone: Stone) => {
+const styles = (stone: Stone, fire: number | FireBlend) => {
+  const lit = fireEdge(fire), shadowed = fireShadow(fire)
   const kinds = { f: { depth: 5, shadow: .22, rim: .09, edge: 4 }, r: { depth: 34, shadow: .75, rim: .3, edge: 16 } } as const
   const round = 'stroke-linejoin:round'
   return Object.entries(kinds).map(([k, { depth, shadow, rim, edge }]) => {
     const kind = k === 'r' ? 'raised' : 'flat'
     return `.s${k}{fill:${stone.shadow};opacity:${shadow}}`
-      + `.e${k}{fill:none;stroke:${stone.edgeShadow};stroke-opacity:${fireShadow[kind].toFixed(3)};stroke-width:${depth + 7}px;${round};stroke-linecap:round}`
+      + `.e${k}{fill:none;stroke:${stone.edgeShadow};stroke-opacity:${shadowed[kind].toFixed(3)};stroke-width:${depth + 7}px;${round};stroke-linecap:round}`
       + `.o${k}{fill:none;stroke:${stone.joint};stroke-opacity:.42;stroke-width:${depth}px;${round}}`
       + `.r${k}{fill:none;stroke:${stone.rim};stroke-opacity:${rim};stroke-width:${depth * .7}px;${round}}`
-      + `.l${k}{fill:none;stroke:${stone.edgeLight};opacity:${fireEdge[kind].toFixed(3)};stroke-width:${edge}px;${round};stroke-linecap:round}`
+      + `.l${k}{fill:none;stroke:${stone.edgeLight};opacity:${lit[kind].toFixed(3)};stroke-width:${edge}px;${round};stroke-linecap:round}`
   }).join('')
     + stone.tones.map((tone, t) => `.t${t}{fill:${tone};stroke:${stone.joint};stroke-width:3px;${round}}`).join('')
     + [0, 1, 2, 3].map(f => `.f${f}{fill:${stone.facet};opacity:${(.025 + f * .009).toFixed(3)}}`).join('')
@@ -104,12 +122,17 @@ function stoneBlock(block: Block, i: number, dy: number, tones: number) {
     + '</g>'
 }
 
+// The mortar: the tile minus every stone face.
+const mortar = `M0 0H${STONE_TILE_WIDTH}V${STONE_TILE_HEIGHT}H0Z`
+  + blocks.map((block, i) => contourPath(contour(block, i), block.x, block.y)).join('')
+
 /**
  * One seamless tile of the wall as SVG markup (attributes in single quotes, so it can sit in
  * a double-quoted CSS `url()`), coloured from the `stone` theme tokens. The even `glaze` is not
- * part of the tile; the backdrop lays it over the whole wall.
+ * part of the tile; the backdrop lays it over the whole wall. `fire` sets the firelight energy of
+ * the edge highlights and cast edge shadows, or the cross-fade of two energies.
  */
-export function stoneWallTile(stone: Stone) {
+export function stoneWallTile(stone: Stone, fire: number | FireBlend = RESTING_FIRE) {
   const last = courses.length - 1
   const tones = stone.tones.length
   const parts: string[] = []
@@ -119,22 +142,47 @@ export function stoneWallTile(stone: Stone) {
   // The first course again below the tile, so its shadow falls on the last course.
   blocks.forEach((block, i) => { if (block.row === 0) parts.push(stoneBlock(block, i, STONE_TILE_HEIGHT, tones)) })
   const outlines = blocks.map((block, i) => `<path id='b${i}' d='${contourPath(contour(block, i))}'/>`).join('')
-  // Mortar on top: the tile minus every stone face, so cast shadows never tint the joints.
-  const faces = blocks.map((block, i) => contourPath(contour(block, i), block.x, block.y)).join('')
   return `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${STONE_TILE_WIDTH} ${STONE_TILE_HEIGHT}' width='${STONE_TILE_WIDTH}' height='${STONE_TILE_HEIGHT}'>`
-    + `<style>${styles(stone)}</style>`
+    + `<style>${styles(stone, fire)}</style>`
     + `<defs><linearGradient id='face' x1='0%' y1='0%' x2='90%' y2='100%'>`
     + `<stop stop-color='${stone.sheen}' stop-opacity='.07'/><stop offset='.5' stop-color='${stone.sheen}' stop-opacity='0'/>`
     + `<stop offset='1' stop-color='${stone.shade}' stop-opacity='.17'/></linearGradient>${outlines}</defs>`
     + `<rect width='${STONE_TILE_WIDTH}' height='${STONE_TILE_HEIGHT}' fill='${stone.joint}'/>`
     + parts.join('')
-    + `<path d='M0 0H${STONE_TILE_WIDTH}V${STONE_TILE_HEIGHT}H0Z${faces}' class='j'/>`
+    // Mortar on top, so cast shadows never tint the joints.
+    + `<path d='${mortar}' class='j'/>`
     + '</svg>'
 }
 
+const encode = (markup: string) =>
+  markup.replace(/%/g, '%25').replace(/#/g, '%23').replace(/</g, '%3C').replace(/>/g, '%3E').replace(/"/g, '%22')
+
+/** The tile as a `data:` URL. */
+export function stoneWallSource(stone: Stone, fire: number | FireBlend = RESTING_FIRE) {
+  return `data:image/svg+xml,${encode(stoneWallTile(stone, fire))}`
+}
+
 /** The tile as a CSS image value. */
-export function stoneWallImage(stone: Stone) {
-  const markup = stoneWallTile(stone)
-    .replace(/%/g, '%25').replace(/#/g, '%23').replace(/</g, '%3C').replace(/>/g, '%3E').replace(/"/g, '%22')
-  return `url("data:image/svg+xml,${markup}")`
+export function stoneWallImage(stone: Stone, fire: number | FireBlend = RESTING_FIRE) {
+  return `url("${stoneWallSource(stone, fire)}")`
+}
+
+// Mixes `color` with the translucent `glaze` (#RRGGBBAA) laid over it.
+const glazed = (color: string, glaze: string) => {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)
+  const alpha = channel(glaze, 3) / 255
+  return '#' + [0, 1, 2].map(i => Math.round(channel(color, i) * (1 - alpha) + channel(glaze, i) * alpha)
+    .toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * Only the mortar of the tile, already under the wall's glaze, as a CSS image (#451). The
+ * firelight lies beneath it, so the fire lights the stone faces while the joints stay dark, as
+ * the Lounge's `StoneJoints` does.
+ */
+export function stoneJointsImage(stone: Stone) {
+  const markup = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${STONE_TILE_WIDTH} ${STONE_TILE_HEIGHT}' width='${STONE_TILE_WIDTH}' height='${STONE_TILE_HEIGHT}'>`
+    + `<path d='${mortar}' fill='${glazed(stone.joint, stone.glaze)}' fill-rule='evenodd' stroke='${glazed(stone.jointLine, stone.glaze)}' `
+    + `stroke-opacity='.45' stroke-width='3' stroke-linejoin='round'/></svg>`
+  return `url("data:image/svg+xml,${encode(markup)}")`
 }

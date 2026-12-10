@@ -120,7 +120,7 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
   parchment on surfaces or screens beyond the player cards and the separately
   approved editor sheets and list cards. Each further use needs its own PO decision.
   (The wood backdrop, editor sheets, list cards and the stone wall on the
-  playgroups list and group pages were approved later, see below.)
+  playgroups list and group pages, with its firelight, were approved later, see below.)
 
 Colors come from the `parchment` palette entry and the nested `parchmentTheme`
 described in the [theme guidance](../development/frontend-theme.md#parchment-surface).
@@ -225,7 +225,7 @@ the parchment player cards visibly lie and move on a table.
 - **Not approved:** wood on any other page, a wood "table top" panel,
   wood-specific drag shadows, stone (later approved for other screens,
   see [the stone wall](#approved-stone-wall-backdrop-on-the-playgroups-and-group-pages)),
-  firelight, the window or any other Lounge material. Each needs its own PO
+  firelight (later approved on the stone wall only), the window or any other Lounge material. Each needs its own PO
   decision.
 
 Colors come from the `wood` palette entry described in the
@@ -530,21 +530,35 @@ the implementation; those two tabs may get other backdrops later.
 - **Scrolls with the page:** like the wood table, the wall moves with the
   content and covers any page height, including Safari's bar and overscroll
   areas, without a visible seam or end.
-- **Even glaze:** one even darkening over the whole wall. All text, controls,
-  icons and focus indicators sit on their own surfaces, so the wall's glaze
-  can be evaluated for its visual effect.
-- **Warm edges at rest:** the warm edge highlights and shadows keep the fixed
-  resting level they show in the Lounge without firelight driving them. There
-  is no firelight and no animation.
+- **Even glaze:** one even darkening over the whole wall. The Lounge's scene
+  gradient (darker left and top, fading to a floor colour) is **not** adopted.
+  All text, controls, icons and focus indicators sit on their own surfaces
+  ([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)),
+  so text contrast on the stone no longer constrains the wall or its firelight.
+- **Firelight (#451, PO decisions of 2026-12-09 and 2026-12-10):** an
+  off-screen fireplace lights the wall, as authentically as performance allows.
+  Its flicker follows the PO's reference recordings: the room light varies
+  strongly with irregular swells, flicker and short flares, and the stone edges
+  flicker faster. The charm is the edge relief: fire-side (right and bottom) edges
+  light up and the opposite side falls into shadow, clearly and strongly, out of
+  step across the wall's width. The edges scroll with the wall. Two warm glows
+  (lower right and bottom) stay fixed to the window, because the fire is in the
+  room. They light the stone faces while the joints stay dark. There is no
+  in-app toggle. Only the wall is lit: cards, parchment sheets, bronze plates,
+  the tab bar and the app header receive no firelight. The fire flickers only on
+  touch screens without a mouse, such as phones and tablets (PO decision of
+  2026-12-10, mobile first). On devices with a mouse or trackpad, such as desktop
+  computers, and under reduced motion the light rests at a steady fire, with the
+  same edge relief and glows. In forced colours it is hidden.
 - **Material, not illustration:** as with the wood, the PO treats the stone as
   a surface material; it is a deliberate exception to the redesign's exclusion
   of background illustrations, limited to these screens.
 - **Unchanged:** app header and navigation, cards (parchment and dark),
   statistics channels and seals, alerts, dialogs, the tab bar and all
   behavior.
-- **Not approved:** stone on any other page (for example game details, the
-  game and deck editors, Decks, member deck pages, sign-in and invitations),
-  firelight, fireflies, the window or any other Lounge element. Each needs its
+- **Not approved:** stone or firelight on any other page (for example game
+  details, the game and deck editors, Decks, member deck pages, sign-in and
+  invitations), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
   own PO decision.
 
 Colors come from the `stone` palette entry described in the

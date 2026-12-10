@@ -370,3 +370,40 @@ for (const width of [320, 375, 1280]) {
     }
   })
 }
+
+// #451, PO decision of 2026-12-10 (mobile first): the fire flickers only on touch screens without a
+// mouse. Desktop browsers show it at rest, drawn into the wall without the bright copies, which made
+// desktop Firefox stutter while scrolling even when they did not change.
+for (const [device, touch, width] of [['touch screen', true, 375], ['desktop', false, 1280]] as const) {
+  test.describe(`Firelight on a ${device}`, () => {
+    test.use({ viewport: { width, height: 900 }, isMobile: touch, hasTouch: touch })
+
+    test(touch ? 'the fire flickers' : 'the fire rests', async ({ page }) => {
+      const view = await stonePage(page)
+      await view.open('/playgroups', {}, page.getByRole('list', { name: 'Deine Playgroups' }))
+      const firelight = () => page.evaluate(() => document.getAnimations().filter(animation => animation.id === 'stone-firelight').length)
+      const glow = page.locator('[data-firelight-glow]').first()
+      // `will-change` follows the same decision that starts the fire, and is set when the layer renders.
+      await expect(glow).toHaveCSS('will-change', touch ? 'opacity' : 'auto')
+      if (touch) {
+        await expect.poll(firelight).toBe(4)
+        await expect(page.locator('[data-firelight-edges]')).toHaveCount(2)
+        // After a segment boundary the finished segment keeps filling until the next one shows; a
+        // switch to the resting fire must still leave no old light behind.
+        await page.evaluate(() => document.getAnimations()
+          .filter(animation => animation.id === 'stone-firelight').forEach(animation => animation.finish()))
+        await expect.poll(() => page.evaluate(() => document.getAnimations()
+          .filter(animation => animation.id === 'stone-firelight' && animation.playState === 'running').length)).toBe(4)
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await expect(page.locator('[data-firelight-edges]')).toHaveCount(0)
+        await expect.poll(firelight).toBe(0)
+        await expect(glow).toHaveCSS('opacity', '0.42')
+        await expect(page.locator('[data-firelight-glow]').last()).toHaveCSS('opacity', '0.34')
+      } else {
+        expect(await firelight()).toBe(0)
+        await expect(glow).toHaveCSS('opacity', '0.42')
+        await expect(page.locator('[data-firelight-edges]')).toHaveCount(0)
+      }
+    })
+  })
+}

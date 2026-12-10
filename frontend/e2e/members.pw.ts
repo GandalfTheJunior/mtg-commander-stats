@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { expectNoMidWordBreaks } from './wordBreaks.ts'
+import { transitionsFinished } from './animations.ts'
 
 // #198 Members directory with synthetic, non-sensitive API responses.
 const id = (value: number) => `bbbbbbbb-bbbb-4bbb-8bbb-${String(value).padStart(12, '0')}`
@@ -35,7 +36,7 @@ async function mockApi(page: Page, viewer: Member, members: Member[], pending: t
 }
 async function shot(page: Page, info: TestInfo, name: string) {
   // Overlays are captured in the viewport after their transitions, so the fixed bottom bar stays in place.
-  await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined))))
+  await transitionsFinished(page)
   const fullPage = await page.getByRole('dialog').or(page.getByRole('menu')).count() === 0
   await expectNoMidWordBreaks(page) // #449: dialogs, menus, tabs and filters keep their words whole.
   await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage })
