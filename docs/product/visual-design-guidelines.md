@@ -311,6 +311,7 @@ selected filter underlined like the tabs. The stone-backed routes use their
 own surfaces for every text, control, icon and focus indicator
 ([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)).
 See the [new sheets' contrast measurements](../design/453/wcag-aa.md).
+Parchment on any other page element still needs its own PO decision.
 
 ## Superseded: marble plaques in the game editor
 
