@@ -168,11 +168,13 @@ in [issue #429](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/4
   actions button is an ink-outlined control with the parchment hover and
   pressed tones; pressing it does not press the card. Focus outlines use the
   dark ink focus color and stay inside the list's scroll area.
-- **Unchanged:** the ownership transfer box, alerts, the empty state, the
-  actions menu and all dialogs keep the dark style, except the invitation
-  dialog, which became the [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot)
+- **Unchanged:** the ownership transfer box, alerts, the empty state and all
+  dialogs keep the dark style, except the invitation dialog, which became the
+  [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot)
   (#456), and the members page's other dialogs, which followed in the
-  [playgroup and profile-claim rollout](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas) (#457). The heading, the invite and
+  [playgroup and profile-claim rollout](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas) (#457).
+  The actions menu kept the dark style until the PO moved it onto a
+  [parchment scroll](#approved-parchment-scroll-for-the-member-actions-menu) (#468). The heading, the invite and
   quick-profile buttons, the filters and the search later moved onto
   [page heading sheets](#page-heading-sheets) (#437).
 - **Not approved:** drag and drop for member cards and any other material on
@@ -312,15 +314,43 @@ One continuous sheet holds each group of elements:
   and action for either an empty search or an empty quick-profile filter.
   **Playgroup verlassen** has a footer sheet when the viewer can leave.
 
-Text and controls use `parchmentTheme` in dark ink; no hand-drawn ink frames.
-The back link uses the primary ink, because the accent color falls below
-4.5:1 on the sheet's yellowed top-left corner. Text fields on these sheets have
-a secondary-ink outline, and the member filters a secondary-ink border with the
-selected filter underlined like the tabs. The stone-backed routes use their
+Text and controls use `parchmentTheme` in dark ink; no hand-drawn ink frames,
+except the playgroup tab indicator below. The back link uses the primary ink,
+because the accent color falls below 4.5:1 on the sheet's yellowed top-left
+corner. Text fields on these sheets have a secondary-ink outline, and the
+member filters a secondary-ink border with the selected filter marked by a
+plain straight underline. The stone-backed routes use their
 own surfaces for every text, control, icon and focus indicator
 ([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)).
 See the [new sheets' contrast measurements](../design/453/wcag-aa.md).
 Parchment on any other page element still needs its own PO decision.
+
+#### Playgroup tab indicator
+
+Scoped exception to "no hand-drawn ink frames", approved by the PO on
+2026-12-10 in [issue #461](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/461)
+for the four playgroup tabs (Overview, Games, Statistics, Members) only:
+
+- **Shadow:** a soft, edgeless ink halo around the selected tab's word, never
+  beyond its own tab cell. It slides to a newly selected tab in the same time
+  as the former MUI indicator (300ms).
+- **Underline:** an original quill stroke (`frontend/src/features/groups/ink-underline.svg`,
+  used as a mask in the parchment ink) under the word only: firm on the left,
+  thinner and slightly frayed to the right, with a barely visible wave and no
+  flourishes. After the shadow has arrived, it draws from left to right in
+  400ms. On a page open it shows complete, without animation; a repeated
+  selection of the active tab does not redraw it.
+- **Label:** the selected label uses the primary ink (PO decision,
+  2026-12-10). The accent color fell
+  below 4.5:1 on the sheet's yellowed right edge
+  ([measurement](../development/frontend-theme.md#parchment-surface)).
+- **Motion and modes:** under reduced motion the shadow jumps and the underline
+  appears complete. Under forced colors there is no shadow and the underline is
+  a plain 2px `CanvasText` line. The decoration is `aria-hidden`; tab
+  semantics and the separate focus outline are unchanged.
+
+The member filters and other underlined controls keep a straight underline;
+aligning them needs a separate decision.
 
 ## Superseded: marble plaques in the game editor
 
@@ -644,7 +674,8 @@ The rollout to the other dialogs is a separate decision after the pilot.
 - **Scope:** the "Spieler einladen" dialog only. All other dialogs, menus,
   popovers and the artwork gallery keep their current style until their own PO
   decision. The [playgroup and profile-claim dialogs](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas)
-  followed in #457.
+  followed in #457; the member actions menu has since received its
+  [own approval](#approved-parchment-scroll-for-the-member-actions-menu) (#468).
 
 ## Approved: parchment dialogs in the playgroup and profile-claim areas
 
@@ -687,6 +718,36 @@ every close path, reduced motion, forced colours, `ParchmentDialog`) applies.
 - **Not approved:** game, deck and editor dialogs (a separate issue), the
   artwork gallery, the full card view, menus, popovers and notices; seals for
   any other action and other wax colours.
+
+## Approved: parchment scroll for the member actions menu
+
+On 2026-12-10 the PO decided that the three-dot actions menu of the member
+cards on a playgroup's members page opens as a parchment scroll, specified in
+[#468](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/468). This
+supersedes the #429 rule that kept this menu dark.
+
+- **Material:** the shared parchment paint of the dialog pilot (grain, torn
+  edge, rim, shadow) with the same rolled-paper barrel, laid **horizontally**
+  along the top edge and overhanging it like the dialog's roll on the left.
+  Content uses `parchmentTheme`: the existing heading (name · role) and
+  options in dark ink and system sans-serif. Options use the parchment ink
+  control tones (hover wash, darker pressed wash) and the dark ink focus
+  outline inside the sheet. No other material or typography.
+- **Opening:** the roll starts at the bottom edge and travels to its resting
+  place along the top in **450 ms** (ease-out), the dialog's rhythm; the sheet
+  and options become visible behind it. Nothing scales or stretches, and the
+  menu is focused, named and operable from the start. Every opening unrolls
+  afresh, also when reopened quickly on another member.
+- **Closing:** unchanged quiet exit, a short fade (150 ms) without a roll-up.
+- **Placement:** the menu stays anchored to its button with the existing
+  viewport collision handling. The sheet does not scroll; when the space is
+  short only its options scroll, so the roll and edge stay in place.
+- **Reduced motion:** the menu appears at rest and leaves at once. Forced
+  colours replace the paper and roll with a system border.
+- **Shared component:** `ParchmentMenu` (`frontend/src/shared/ui/`) wraps the
+  MUI menu; the global menu theme is unchanged.
+- **Scope:** the member actions menu only. Other menus and popovers keep their
+  current style until their own PO decision.
 
 ## Exploration: not yet binding
 

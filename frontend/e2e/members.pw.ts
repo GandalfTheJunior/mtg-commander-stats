@@ -231,3 +231,116 @@ for (const width of [320, 390]) test(`ownership transfer: OWNER pending status a
   await expect(page.getByRole('dialog', { name: 'Playgroup verlassen?' })).toBeVisible()
   await shot(page, info, `members-07c-leave-${width}`)
 })
+
+// #468: the actions unroll on a parchment scroll; the roll travels from the bottom edge to its resting place on top.
+const menuPaper = (page: Page) => page.locator('.MuiMenu-paper')
+async function scrollState(page: Page, at?: number) {
+  return menuPaper(page).evaluate((paper, time) => {
+    const roll = paper.querySelector<HTMLElement>('[data-parchment-roll]')!
+    const animations = paper.getAnimations({ subtree: true }).filter(animation => [paper, roll].includes((animation.effect as KeyframeEffect).target as HTMLElement))
+    if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
+    const sheet = paper.getBoundingClientRect(), barrel = roll.getBoundingClientRect(), item = paper.querySelector('[role="menuitem"]')!.getBoundingClientRect()
+    return { count: animations.length, rollTop: parseFloat(getComputedStyle(roll).top), rollHeight: barrel.height, rollWidth: barrel.width, width: sheet.width,
+      height: sheet.height, clip: getComputedStyle(paper).clipPath, transform: getComputedStyle(paper).transform, itemHeight: item.height, itemWidth: item.width }
+  }, at)
+}
+const finishScroll = (page: Page) => menuPaper(page).evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
+
+for (const width of [320, 1280]) {
+  test(`the actions menu unrolls from the bottom to the top at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 })
+    await mockApi(page, owner, roster)
+    await page.goto(`/playgroups/${groupId}/members`)
+    const trigger = page.getByRole('button', { name: 'Aktionen für Flinker Waschbär' })
+    await trigger.click()
+    const menu = page.getByRole('menu', { name: 'Aktionen für Flinker Waschbär' })
+    // Usable from the start: the first option has focus before the sheet has unrolled.
+    await expect(menu.getByRole('menuitem').first()).toBeFocused()
+    const start = await scrollState(page, 0)
+    expect(start.count).toBe(2)
+    expect(start.rollTop).toBeGreaterThan(start.height - 20)
+    expect(start.clip).toContain('inset(')
+    const middle = await scrollState(page, 225)
+    expect(middle.rollTop).toBeGreaterThan(-7)
+    expect(middle.rollTop).toBeLessThan(start.rollTop)
+    await page.screenshot({ path: info.outputPath(`members-05a-menu-unroll-middle-${width}.png`) })
+    if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/members-05a-menu-unroll-middle-${width}.png` })
+    await finishScroll(page)
+    const rest = await scrollState(page)
+    expect(rest).toMatchObject({ count: 0, rollTop: -7, rollHeight: 18, clip: 'none', transform: 'none' })
+    // 3px beyond the sheet's padding box on either side, like the dialog roll's caps.
+    expect(rest.rollWidth).toBeCloseTo(rest.width - 2 + 6, 0)
+    // The sheet only clips; the options keep their size throughout (no scaling or stretching).
+    expect(start).toMatchObject({ transform: 'none', itemHeight: rest.itemHeight, itemWidth: rest.itemWidth, height: rest.height })
+    await shot(page, info, `members-05b-menu-rest-${width}`)
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+  })
+}
+
+test('closing during the unroll and quickly reopening on another member shows a fresh, usable menu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockApi(page, owner, roster)
+  await page.goto(`/playgroups/${groupId}/members`)
+  await page.getByRole('button', { name: 'Aktionen für Saruman' }).click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  const frodo = page.getByRole('button', { name: 'Aktionen für Frodo' })
+  await frodo.click()
+  await expect(page.getByRole('menu')).toHaveCount(1)
+  await expect(page.getByRole('menu', { name: 'Aktionen für Frodo' }).getByRole('menuitem')).toHaveText(['Zum Admin ernennen', 'Aus Gruppe entfernen'])
+  expect((await scrollState(page)).count).toBe(2)
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Aus Gruppe entfernen' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(frodo).toBeFocused()
+  await expect(page).toHaveURL(new RegExp(`/playgroups/${groupId}/members$`))
+})
+
+for (const viewport of [{ width: 320, height: 360 }, { width: 1280, height: 400 }]) {
+  test(`the actions menu stays reachable near viewport edges at ${viewport.width}×${viewport.height}`, async ({ page }, info) => {
+    await page.setViewportSize(viewport)
+    await mockApi(page, owner, [...longRoster.slice(0, 6), { userId: id(90), username: 'Schnellprofil mit einem außergewöhnlich langen Namen', role: 'MEMBER', quickProfile: true }])
+    await page.goto(`/playgroups/${groupId}/members`)
+    const trigger = page.getByRole('button', { name: /^Aktionen für Schnellprofil mit/ })
+    await trigger.scrollIntoViewIfNeeded()
+    await trigger.click()
+    const menu = page.getByRole('menu')
+    await expect(menu.getByRole('menuitem')).toHaveCount(4)
+    await finishScroll(page)
+    const sheet = (await menuPaper(page).boundingBox())!
+    expect(sheet.x).toBeGreaterThanOrEqual(0)
+    expect(sheet.x + sheet.width).toBeLessThanOrEqual(viewport.width)
+    expect(sheet.y).toBeGreaterThanOrEqual(0)
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(viewport.height)
+    expect(await noHorizontalOverflow(page)).toBe(true)
+    // A short viewport makes the options scroll inside the sheet; the last one is reached by keyboard.
+    if (viewport.height < 400) expect(await menu.evaluate(list => list.scrollHeight > list.clientHeight)).toBe(true)
+    await page.keyboard.press('End')
+    const last = menu.getByRole('menuitem', { name: 'Zur Profilübernahme einladen' })
+    await expect(last).toBeFocused()
+    // Fully shown, up to subpixel rounding (WebKit reports a ratio of 0.9996 for a fully scrolled-in option).
+    await expect(last).toBeInViewport({ ratio: 0.99 })
+    const item = (await last.boundingBox())!
+    expect(item.y + item.height).toBeLessThanOrEqual(sheet.y + sheet.height + 0.5)
+    await shot(page, info, `members-05c-menu-edge-${viewport.width}x${viewport.height}`)
+  })
+}
+
+test('under reduced motion the actions menu opens at rest; forced colours keep a plain bordered menu', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page, owner, roster)
+  await page.goto(`/playgroups/${groupId}/members`)
+  await page.getByRole('button', { name: 'Aktionen für Frodo' }).click()
+  expect(await scrollState(page)).toMatchObject({ count: 0, rollTop: -7, clip: 'none' })
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' })
+  await page.getByRole('button', { name: 'Aktionen für Frodo' }).click()
+  const forced = await menuPaper(page).evaluate(paper => ({ roll: getComputedStyle(paper.querySelector('[data-parchment-roll]')!).display,
+    grain: getComputedStyle(paper, '::before').display, border: getComputedStyle(paper).borderTopWidth }))
+  expect(forced).toEqual({ roll: 'none', grain: 'none', border: '1px' })
+  await expect(page.getByRole('menuitem', { name: 'Zum Admin ernennen' })).toBeFocused()
+  await shot(page, info, 'members-05d-menu-forced-colors-390')
+})

@@ -26,7 +26,8 @@ const rollUpSheet = keyframes({
   to: { clipPath: `inset(-24px -24px -24px ${rollStart})` },
 })
 const rollUpBarrel = keyframes({ from: { left: '-7px' }, to: { left: rollStart } })
-const easing = 'cubic-bezier(.2, .7, .3, 1)'
+/** Ease-out of the unroll, shared with the parchment menu (#468). */
+export const UNROLL_EASING = 'cubic-bezier(.2, .7, .3, 1)'
 const closingEasing = 'cubic-bezier(.5, 0, .75, .4)'
 
 const paperSx = (open: boolean) => (theme: Theme) => {
@@ -39,9 +40,9 @@ const paperSx = (open: boolean) => (theme: Theme) => {
     '&::after': {
       content: '""', position: 'absolute', left: -7, top: -3, bottom: -3, width: 18, zIndex: 2, pointerEvents: 'none',
       background: barrelLayers,
-      animation: open ? `${unrollBarrel} ${UNROLL_DURATION}ms ${easing}` : `${rollUpBarrel} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
+      animation: open ? `${unrollBarrel} ${UNROLL_DURATION}ms ${UNROLL_EASING}` : `${rollUpBarrel} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
     },
-    animation: open ? `${unrollSheet} ${UNROLL_DURATION}ms ${easing}` : `${rollUpSheet} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
+    animation: open ? `${unrollSheet} ${UNROLL_DURATION}ms ${UNROLL_EASING}` : `${rollUpSheet} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
     '@media (prefers-reduced-motion: reduce)': { animation: 'none', '&::after': { animation: 'none' } },
     '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, &::after': { display: 'none' } },
   } as const
