@@ -287,6 +287,7 @@ export default function ClaimPage({ segment, user, checking, notice, onUnauthori
 function ClaimConfirmation({ open, busy, groupName, profileName, account, onCancel, onConfirm }: {
   open: boolean; busy: boolean; groupName: string; profileName: string; account: string; onCancel: () => void; onConfirm: () => void
 }) {
+  const confirmLabel = busy ? 'Übernahme läuft…' : 'Jetzt übernehmen'
   return <ParchmentDialog open={open} onClose={busy ? undefined : onCancel} aria-labelledby="claim-final-title" aria-describedby="claim-final-body" fullWidth maxWidth="xs" scroll="paper"
     paperSx={{ m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' }}>
     <DialogTitle id="claim-final-title" sx={{ pr: 7, fontWeight: 700 }}>Schnellprofil übernehmen?</DialogTitle>
@@ -310,7 +311,7 @@ function ClaimConfirmation({ open, busy, groupName, profileName, account, onCanc
       </Box>
       {/* #457: the only accepting control is a stamped wax seal, centred above the ink cancel button. */}
       <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-        <DialogSeal symbol="check" label={busy ? 'Übernahme läuft…' : 'Jetzt übernehmen'} caption={busy ? 'Übernahme läuft…' : 'Jetzt übernehmen'} busy={busy} onClick={onConfirm} />
+        <DialogSeal symbol="check" label={confirmLabel} caption={confirmLabel} busy={busy} onClick={onConfirm} />
       </Box>
       <Button variant="outlined" color="secondary" fullWidth disabled={busy} onClick={onCancel} sx={buttonSx}>Abbrechen</Button>
       {busy && <Typography role="status" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Übernahme läuft…</Typography>}

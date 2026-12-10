@@ -76,7 +76,6 @@ export function DialogSeal({ stampOffset = 0, ...props }: Omit<WaxSealButtonProp
   return <WaxSealButton {...props} stampDelay={delay} />
 }
 
-
 /**
  * A dialog on a parchment sheet with the rolled edge on the left (#456). On opening the roll unrolls from the
  * right edge to the left and reveals the sheet; on closing it rolls up again from left to right before the
