@@ -28,6 +28,9 @@ const FRAME_MS = 1000 / 30
 const SEGMENT_FRAMES = 600
 /** Id of the never-ending firelight animations, so waits for page transitions can skip them. */
 export const FIRELIGHT_ANIMATION = 'stone-firelight'
+// The fire flickers only on touch screens without a mouse, such as phones and tablets (PO decision
+// of 2026-12-10, mobile first): desktop browsers composite the large light layers at a visible cost.
+const TOUCH_SCREEN = '(hover: none) and (pointer: coarse)'
 
 // Firelight energy of the edge highlights and cast edge shadows (the experiment's `--card-fire`²)
 // in the dim and the bright drawing of the wall. The bright one exceeds the Lounge's strong level.
@@ -90,11 +93,14 @@ export function StoneBackdrop() {
  * Only the opacity of the layers changes. The light is computed ahead as keyframes and played as
  * Web Animations, which the browser runs on its compositor: neither the page nor the wall is
  * restyled, laid out or repainted while the fire flickers, and scrolling never waits for script.
- * A hidden page pauses the fire and schedules nothing. Under reduced motion the light rests at a
- * steady fire. Forced colours hide the light.
+ * A hidden page pauses the fire and schedules nothing. Under reduced motion, and on devices with a
+ * mouse or trackpad such as desktop computers, the light rests at a steady fire. Forced colours
+ * hide the light.
  */
 function StoneFirelight() {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
+  const touch = useMediaQuery(TOUCH_SCREEN, { noSsr: true })
+  const resting = reduced || !touch
   const edges = useRef<(HTMLDivElement | null)[]>([])
   const glow = useRef<HTMLDivElement>(null)
   const ember = useRef<HTMLDivElement>(null)
@@ -103,7 +109,7 @@ function StoneFirelight() {
 
   useEffect(() => {
     const layers = [...edges.current, glow.current, ember.current] as HTMLElement[]
-    if (reduced || typeof layers[0].animate !== 'function') return
+    if (resting || typeof layers[0].animate !== 'function') return
     const hearth = createHearthLight()
     let time = 0, stopped = false
     let running: Animation[] = []
@@ -130,9 +136,9 @@ function StoneFirelight() {
       document.removeEventListener('visibilitychange', visibility)
       running.forEach(animation => animation.cancel())
     }
-  }, [reduced])
+  }, [resting])
 
-  const layer = { position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', willChange: reduced ? 'auto' : 'opacity' } as const
+  const layer = { position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', willChange: resting ? 'auto' : 'opacity' } as const
   return createPortal(
     <Box aria-hidden="true" data-stone-firelight="" sx={{ display: 'contents', '@media (forced-colors: active)': { display: 'none' } }}>
       {Array.from({ length: EDGE_REGIONS }, (_, region) =>

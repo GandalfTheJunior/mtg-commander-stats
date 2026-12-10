@@ -113,20 +113,21 @@ function stubAnimate() {
   } })
   return played
 }
-// A controllable reduced-motion preference with real change notifications.
-function motionPreference(reduce: boolean) {
+// Controllable reduced-motion and touch-screen preferences with real change notifications. The
+// fire flickers only on touch screens, so the media default to a phone that allows motion.
+function mediaPreferences({ reduce = false, touch = true } = {}) {
   const listeners = new Set<() => void>()
-  const lists: { matches: boolean }[] = []
-  vi.stubGlobal('matchMedia', (query: string) => {
-    const list = { get matches() { return query.includes('reduce') ? reduce : query.includes('min-width') }, media: query, onchange: null,
-      addListener: (l: () => void) => listeners.add(l), removeListener: (l: () => void) => listeners.delete(l),
-      addEventListener: (_: string, l: () => void) => listeners.add(l), removeEventListener: (_: string, l: () => void) => listeners.delete(l),
-      dispatchEvent: () => true }
-    lists.push(list)
-    return list
-  })
-  return (next: boolean) => { reduce = next; listeners.forEach(listener => listener()) }
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() { return query.includes('reduce') ? reduce : query.includes('pointer: coarse') ? touch : query.includes('min-width') },
+    media: query, onchange: null,
+    addListener: (l: () => void) => listeners.add(l), removeListener: (l: () => void) => listeners.delete(l),
+    addEventListener: (_: string, l: () => void) => listeners.add(l), removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+    dispatchEvent: () => true,
+  }))
+  const notify = () => listeners.forEach(listener => listener())
+  return { reduce: (next: boolean) => { reduce = next; notify() }, touch: (next: boolean) => { touch = next; notify() } }
 }
+const motionPreference = (reduce: boolean) => mediaPreferences({ reduce }).reduce
 const lightLayers = () => [...document.querySelectorAll<HTMLElement>('[data-stone-firelight] > *')]
 const animatedLayers = () => lightLayers().filter(layer => !layer.hasAttribute('data-firelight-joints'))
 const opacities = (played: Played) => played.frames.map(frame => Number(frame.opacity))
@@ -212,6 +213,25 @@ test('with reduced motion the firelight rests, also after a live change of the p
   act(() => prefer(false))
   await waitFor(() => expect(played).toHaveLength(4))
   act(() => prefer(true))
+  await waitFor(() => played.forEach(animation => expect(animation.cancel).toHaveBeenCalled()))
+  expect(played).toHaveLength(4)
+})
+
+test('the fire flickers only on touch screens and rests on devices with a mouse, also after a live change (#451)', async () => {
+  setup()
+  const media = mediaPreferences({ touch: false })
+  const played = stubAnimate()
+  renderApp(<App />, '/playgroups')
+  await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+  // A desktop browser shows the steady fire: the same layers at rest, with nothing scheduled.
+  expect(played).toHaveLength(0)
+  expect(animatedLayers().map(layer => Number(getComputedStyle(layer).opacity))).toEqual([.42, .42, .42, .34])
+  for (const layer of animatedLayers()) expect(layer).toHaveStyle({ willChange: 'auto' })
+
+  act(() => media.touch(true))
+  await waitFor(() => expect(played).toHaveLength(4))
+  for (const layer of animatedLayers()) expect(layer).toHaveStyle({ willChange: 'opacity' })
+  act(() => media.touch(false))
   await waitFor(() => played.forEach(animation => expect(animation.cancel).toHaveBeenCalled()))
   expect(played).toHaveLength(4)
 })

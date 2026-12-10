@@ -545,8 +545,11 @@ the implementation; those two tabs may get other backdrops later.
   (lower right and bottom) stay fixed to the window, because the fire is in the
   room. They light the stone faces while the joints stay dark. There is no
   in-app toggle. Only the wall is lit: cards, parchment sheets, bronze plates,
-  the tab bar and the app header receive no firelight. Under reduced motion the
-  light rests at a steady fire; in forced colours it is hidden.
+  the tab bar and the app header receive no firelight. The fire flickers only on
+  touch screens without a mouse, such as phones and tablets (PO decision of
+  2026-12-10, mobile first). On devices with a mouse or trackpad, such as desktop
+  computers, and under reduced motion the light rests at a steady fire, with the
+  same edge relief and glows. In forced colours it is hidden.
 - **Material, not illustration:** as with the wood, the PO treats the stone as
   a surface material; it is a deliberate exception to the redesign's exclusion
   of background illustrations, limited to these screens.

@@ -347,8 +347,11 @@ while the fire flickers, and scrolling never waits for script. A first version t
 set opacities from `requestAnimationFrame` kept the main thread busy and was
 replaced. While the page is hidden the animations are paused, and a paused segment
 never finishes, so no further segment is computed until the page is shown again.
-Under reduced motion the layers rest at a steady fire (edges 0.42, glows 0.42 and
-0.34), also after a live change of the preference.
+The fire flickers only on touch screens without a mouse, `(hover: none) and
+(pointer: coarse)`, such as phones and tablets. On devices with a mouse or trackpad,
+such as desktop computers, and under reduced motion the layers rest at a steady fire
+(edges 0.42, glows 0.42 and 0.34) without `will-change`, and nothing is scheduled,
+also after a live change of either media query.
 
 Measured headless without GPU on the Playgroups list (20 playgroups), six seconds
 of wheel scrolling, frames counted with `requestAnimationFrame`. "Main" is the wall
@@ -377,7 +380,12 @@ configurations: Chromium at 1280px (33 → 50ms, and 13% fewer frames), WebKit a
 WebKit at 1280px (77 → 110ms, 45% fewer frames). Only Chromium at 320px stays
 within it. The p95 values snap to whole frame intervals, and all four runs render
 in software without a GPU. The PO accepted these deviations for all three
-configurations, after checking the look and smoothness on a real iPhone.
+configurations, after checking the look and smoothness on a real iPhone. The PO
+then saw the page stutter visibly in Chrome on a Windows desktop, while the iPhone
+stayed smooth, and decided the same day (mobile first, with a PWA in view) that the
+fire flickers only on touch screens. Desktop browsers now show the resting fire, so
+the "Fire" column applies to them no longer; their cost should be close to the
+"Fire paused" column, which was not measured separately for the resting fire.
 
 **Contrast:** since #451 (PO decision of 2026-12-10), text contrast directly on the
 wall no longer constrains the wall or the firelight; since #453 no text, control
