@@ -166,10 +166,11 @@ in [issue #429](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/4
   actions button is an ink-outlined control with the parchment hover and
   pressed tones; pressing it does not press the card. Focus outlines use the
   dark ink focus color and stay inside the list's scroll area.
-- **Unchanged:** the ownership transfer box, alerts, the empty state, the
-  actions menu and all dialogs keep the dark style, except the invitation
-  dialog, which became the [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot)
-  (#456). The heading, the invite and
+- **Unchanged:** the ownership transfer box, alerts, the empty state and all
+  dialogs keep the dark style, except the invitation dialog, which became the
+  [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot)
+  (#456). The actions menu kept the dark style until the PO moved it onto a
+  [parchment scroll](#approved-parchment-scroll-for-the-member-actions-menu) (#468). The heading, the invite and
   quick-profile buttons, the filters and the search later moved onto
   [page heading sheets](#page-heading-sheets) (#437).
 - **Not approved:** drag and drop for member cards and any other material on
@@ -639,7 +640,38 @@ The rollout to the other dialogs is a separate decision after the pilot.
   MUI dialog; the global dialog theme is unchanged.
 - **Scope:** the "Spieler einladen" dialog only. All other dialogs, menus,
   popovers and the artwork gallery keep their current style until their own PO
-  decision.
+  decision; the member actions menu has since received its
+  [own approval](#approved-parchment-scroll-for-the-member-actions-menu) (#468).
+
+## Approved: parchment scroll for the member actions menu
+
+On 2026-12-10 the PO decided that the three-dot actions menu of the member
+cards on a playgroup's members page opens as a parchment scroll, specified in
+[#468](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/468). This
+supersedes the #429 rule that kept this menu dark.
+
+- **Material:** the shared parchment paint of the dialog pilot (grain, torn
+  edge, rim, shadow) with the same rolled-paper barrel, laid **horizontally**
+  along the top edge and overhanging it like the dialog's roll on the left.
+  Content uses `parchmentTheme`: the existing heading (name · role) and
+  options in dark ink and system sans-serif. Options use the parchment ink
+  control tones (hover wash, darker pressed wash) and the dark ink focus
+  outline inside the sheet. No other material or typography.
+- **Opening:** the roll starts at the bottom edge and travels to its resting
+  place along the top in **450 ms** (ease-out), the dialog's rhythm; the sheet
+  and options become visible behind it. Nothing scales or stretches, and the
+  menu is focused, named and operable from the start. Every opening unrolls
+  afresh, also when reopened quickly on another member.
+- **Closing:** unchanged quiet exit, a short fade (150 ms) without a roll-up.
+- **Placement:** the menu stays anchored to its button with the existing
+  viewport collision handling. The sheet does not scroll; when the space is
+  short only its options scroll, so the roll and edge stay in place.
+- **Reduced motion:** the menu appears at rest and leaves at once. Forced
+  colours replace the paper and roll with a system border.
+- **Shared component:** `ParchmentMenu` (`frontend/src/shared/ui/`) wraps the
+  MUI menu; the global menu theme is unchanged.
+- **Scope:** the member actions menu only. Other menus and popovers keep their
+  current style until their own PO decision.
 
 ## Exploration: not yet binding
 

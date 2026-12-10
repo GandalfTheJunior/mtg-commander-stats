@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListSubheader, Menu, MenuItem,
+import { Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListSubheader, MenuItem,
   Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { changeMemberRole, createQuickProfile, deleteQuickProfile, offerOwnership, removeMember, renameQuickProfile, withdrawOwnership, type GroupDetails, type GroupMember, type OwnershipTransfer } from './api'
 import type { CurrentUser } from '../auth/api'
 import { groupUrl } from './groupNavigation'
 import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { ParchmentMenu } from '../../shared/ui/ParchmentMenu'
 import InvitationDialog from './InvitationDialog'
 import ProfileClaimDialog from '../claims/ProfileClaimDialog'
 import { useInvitationCreation } from './useInvitationCreation'
@@ -421,11 +422,12 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
           </ParchmentCard>
         })}
       </Box>}
-    <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(null)}
+    {/* #468: the actions unroll on a parchment scroll from the bottom to the top. */}
+    <ParchmentMenu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(null)}
       slotProps={{ list: { 'aria-label': menu ? `Aktionen für ${menu.member.username}` : undefined } }}>
       {menu && <ListSubheader sx={{ lineHeight: 2.5, fontWeight: 600 }}>{menu.member.username} · {roleLabel(menu.member)}</ListSubheader>}
       {menuActions.map(action => <MenuItem key={action} sx={{ minHeight: 48 }} onClick={() => menu && choose(action, menu.member)}>{actionLabels[action]}</MenuItem>)}
-    </Menu>
+    </ParchmentMenu>
     {confirmCopy && <ConfirmDialog open id="member-confirm" title={confirmCopy.title} note={confirmCopy.note} confirm={confirmCopy.confirm} busy={busy}
       onClose={() => setConfirm(null)} onConfirm={() => { void confirmAction() }}>
       {confirmCopy.body.map(text => <Typography key={text}>{text}</Typography>)}
