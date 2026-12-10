@@ -47,20 +47,43 @@ test('intentional tabs use canonical paths and the fixed collection back destina
   expect(screen.getByRole('link', { name: 'Zurück zu Playgroups' })).toHaveAttribute('href', '/playgroups')
 })
 
-test('back link, name, tabs and the overview record action share one parchment sheet (#437)', async () => {
+test('back link, name and tabs share one parchment sheet; the overview record action has its own sheet below', async () => {
   vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/games') || path.endsWith('/history') ? response([]) : response(group))))
   show()
   const sheet = (await screen.findByRole('heading', { name: group.name, level: 2 })).closest('[data-parchment-sheet]')
   expect(sheet).not.toBeNull()
   expect(sheet).toContainElement(screen.getByRole('link', { name: 'Zurück zu Playgroups' }))
   expect(sheet).toContainElement(screen.getByRole('tablist', { name: 'Playgroup-Bereiche' }))
-  expect(sheet).toContainElement(screen.getByRole('link', { name: 'Spiel erfassen' }))
   expect(sheet).not.toContainElement(screen.getByRole('tabpanel'))
-  // Other tabs keep their own content; the header sheet carries no record action there.
+  // The record action sits on a sheet of its own inside the Overview panel, so the header sheet has the same height on every tab.
+  const record = screen.getByRole('link', { name: 'Spiel erfassen' })
+  expect(sheet).not.toContainElement(record)
+  expect(screen.getByRole('tabpanel')).toContainElement(record)
+  expect(record.closest('[data-parchment-sheet]')).not.toBe(sheet)
+  expect(record.closest('[data-parchment-sheet]')).not.toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Games' }))
   expect(await screen.findByRole('tab', { name: 'Games' })).toHaveAttribute('aria-selected', 'true')
-  const games = screen.getByRole('heading', { name: group.name, level: 2 }).closest('[data-parchment-sheet]')!
-  expect(within(games as HTMLElement).queryByRole('link', { name: 'Spiel erfassen' })).not.toBeInTheDocument()
+  expect(within(sheet as HTMLElement).queryByRole('link', { name: 'Spiel erfassen' })).not.toBeInTheDocument()
+})
+
+test('switching tabs keeps the header sheet in place and re-reads the group only in the background', async () => {
+  const fetch = vi.fn((path: string) => Promise.resolve(path.endsWith('/games') || path.endsWith('/history') ? response([]) : response(group)))
+  vi.stubGlobal('fetch', fetch)
+  show()
+  const heading = await screen.findByRole('heading', { name: group.name, level: 2 })
+  const sheet = heading.closest('[data-parchment-sheet]')
+  const groupReads = () => fetch.mock.calls.filter(([path]) => String(path).endsWith(`/groups/${group.id}`)).length
+  const initialReads = groupReads()
+  for (const name of ['Games', 'Statistics', 'Members', 'Overview']) {
+    fireEvent.click(screen.getByRole('tab', { name }))
+    // The same nodes stay mounted: no access-check status replaces the name and tabs while the next tab loads.
+    expect(screen.queryByText('Gruppenberechtigung wird geprüft…')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: group.name, level: 2 })).toBe(heading)
+    expect(heading.closest('[data-parchment-sheet]')).toBe(sheet)
+    expect(await screen.findByRole('tab', { name, selected: true })).toBeInTheDocument()
+  }
+  await vi.waitFor(() => expect(groupReads()).toBe(initialReads + 4))
+  expect(screen.getByRole('heading', { name: group.name, level: 2 })).toBe(heading)
 })
 
 test('an ordinary member can load a roster containing an ADMIN without widening permissions', async () => {

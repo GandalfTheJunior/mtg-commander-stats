@@ -12,6 +12,7 @@ import type { Notice } from './App'
 import { AppNotice } from './AppNotice'
 import { NoticeSlot } from '../shared/ui/noticeSlot'
 import { embroidered, feltDestination, feltHeader, feltNavigation } from './feltSx'
+import { isInPageNavigation } from './inPageNavigation'
 
 const destinations = [
   { path: '/playgroups', label: 'Playgroups', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm9 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM1 21v-3c0-4 16-4 16 0v3zm18 0v-3c0-2-1-3-3-4 4 0 7 1 7 4v3z' },
@@ -34,13 +35,15 @@ export function AppShell({ user, notice, onDismissNotice, onLogout, children }: 
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
   const [noticeSlot, setNoticeSlot] = useState<HTMLDivElement | null>(null)
+  // A switch between views of one page (the playgroup tabs) keeps its scroll position and focus.
+  const inPage = isInPageNavigation(location.state)
   useEffect(() => {
     // The create form now mounts immediately and owns its initial heading focus.
-    if (location.pathname !== '/decks/new') content.current?.focus()
-  }, [location.pathname])
+    if (location.pathname !== '/decks/new' && !inPage) content.current?.focus()
+  }, [location.pathname, inPage])
   useEffect(() => {
-    if (navigationType === 'PUSH' && window.scrollY > 0) window.scrollTo(0, 0)
-  }, [location.key, navigationType])
+    if (navigationType === 'PUSH' && !inPage && window.scrollY > 0) window.scrollTo(0, 0)
+  }, [location.key, navigationType, inPage])
   // #441: a notice commits together with the navigation that raises it (App raises notices in the router's
   // transition). Any later route change (link, Back/Forward or a replacing navigation) retires it.
   const committed = useRef({ key: location.key, notice })

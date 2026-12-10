@@ -19,6 +19,7 @@ import { groupUnavailable, groupUrl, type GroupTab } from './groupNavigation'
 import { forgetHandoff, handoffToken, offerHandoff, readHandoff } from '../games/gameHandoff'
 import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
+import { inPageNavigation } from '../../app/inPageNavigation'
 
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const tabs: { value: GroupTab; label: string }[] = [
@@ -182,6 +183,22 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
   }, [groupId, handleError])
   useEffect(() => { refreshRef.current = refresh }, [refresh])
 
+  // The page stays mounted across its tabs (the header sheet must not flash). Tab-bound handoffs end with their
+  // tab, and each tab switch re-reads the group in the background as a fresh mount did, keeping the current view.
+  const [shownTab, setShownTab] = useState(tab)
+  if (shownTab !== tab) {
+    setShownTab(tab)
+    setJoined(false)
+    setSavedMembers(undefined)
+    setCheckingAccess(false)
+  }
+  const switchedFrom = useRef(tab)
+  useEffect(() => {
+    if (switchedFrom.current === tab) return
+    switchedFrom.current = tab
+    if (status === 'ready') void refresh()
+  }, [tab, status, refresh])
+
   // The original requester sees each persisted ACCEPTED/DECLINED outcome once, then acknowledges it
   // explicitly; batches of up to 20 are read until drained. GET alone never consumes a notice.
   useEffect(() => {
@@ -290,7 +307,7 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
   return <Stack component="section" aria-label="Group details" sx={{ gap: 2, minWidth: 0 }}>
     {/* Stone wall behind every tab of the group page (#421). */}
     <StoneBackdrop />
-    {/* Back link, group name, tabs and (on the overview) the record action share one parchment sheet (#437).
+    {/* Back link, group name and tabs share one parchment sheet (#437) that stays in place across the tabs.
         Banners and alerts render directly below it so the sheet stays continuous. */}
     <ParchmentSheet><Stack sx={{ gap: 2 }}>
     {/* Dark ink: the accent colour falls below 4.5:1 on the yellowed top-left corner of the sheet (#437). */}
@@ -299,13 +316,12 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     {details && !checkingAccess && <>
       <Typography component="h2" variant="h4" ref={heading} tabIndex={-1} sx={{ overflowWrap: 'break-word' }}>{details.name}</Typography>
       <Tabs value={tab} variant="fullWidth" textColor="secondary" indicatorColor="secondary" aria-label="Playgroup-Bereiche"
-        onChange={(_event, value: GroupTab) => { void navigate(groupUrl(groupId, value)) }}
+        onChange={(_event, value: GroupTab) => { void navigate(groupUrl(groupId, value), { state: inPageNavigation }) }}
         sx={{ '& .MuiTab-root': { minHeight: 48, minWidth: 0, px: 0.5, fontSize: { xs: '0.75rem', sm: '0.875rem' }, '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
         {tabs.map(({ value, label }) => <Tab key={value} value={value} label={label} id={`group-tab-${value}`} aria-controls={`group-panel-${value}`}
           // Deliberately selecting Statistics always lands on its teaser page, even from a report.
-          onClick={value === 'statistics' && tab === 'statistics' && statisticsView !== 'landing' ? () => { void navigate(statisticsUrl(groupId)) } : undefined} />)}
+          onClick={value === 'statistics' && tab === 'statistics' && statisticsView !== 'landing' ? () => { void navigate(statisticsUrl(groupId), { state: inPageNavigation }) } : undefined} />)}
       </Tabs>
-      {tab === 'overview' && <Button component={Link} to={`${groupUrl(groupId, 'games')}/new`} variant="contained" sx={{ width: '100%' }}>Spiel erfassen</Button>}
     </>}
     </Stack></ParchmentSheet>
     {status === 'error' && <ParchmentSheet><Stack sx={{ gap: 1 }}>
@@ -322,10 +338,14 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
         action={<Button color="inherit" size="small" onClick={() => { void refresh() }} sx={{ minHeight: 44 }}>Erneut versuchen</Button>}>
         Der Status der Eigentümerübertragung konnte nicht geprüft werden.
       </Alert>}
-      {tab === 'overview' && <Box role="tabpanel" id="group-panel-overview" aria-labelledby="group-tab-overview">
+      {tab === 'overview' && <Box role="tabpanel" id="group-panel-overview" aria-labelledby="group-tab-overview" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
         {joined && <Alert severity="success" role="status" onClose={() => setJoined(false)}
           slotProps={{ closeButton: { 'aria-label': 'Hinweis schließen', sx: { width: 44, height: 44 } } }}
-          sx={{ mb: 2, alignItems: 'center', fontWeight: 600 }}>Du bist der Playgroup beigetreten.</Alert>}
+          sx={{ alignItems: 'center', fontWeight: 600 }}>Du bist der Playgroup beigetreten.</Alert>}
+        {/* The record action has its own sheet, so the header sheet keeps the same height on every tab. */}
+        <ParchmentSheet>
+          <Button component={Link} to={`${groupUrl(groupId, 'games')}/new`} variant="contained" sx={{ width: '100%' }}>Spiel erfassen</Button>
+        </ParchmentSheet>
         <GroupOverview groupId={groupId} onAccessError={handleError} />
       </Box>}
       {tab === 'statistics' && <Box role="tabpanel" id="group-panel-statistics" aria-labelledby="group-tab-statistics" sx={{ minWidth: 0 }}>

@@ -277,11 +277,13 @@ One continuous sheet holds each group of elements:
 - **Decks (`/decks`):** **Meine Decks** with its **+** button and the search
   field when it is shown.
 - **Playgroup page (every tab):** **Zurück zu Playgroups**, the playgroup name
-  and the four tabs; on the Overview tab also **Spiel erfassen**. The
-  owner-transfer banner, its alerts and the "joined" notice render directly
-  below this sheet. The group access failure has a recovery sheet around its
-  alert and retry.
-- **Overview:** **Statistik im Fokus** heads the spotlight plate. **Letzte
+  and the four tabs. The sheet is identical on every tab and stays in place
+  when switching tabs: no reload state, no height change and no scroll reset
+  (PO decision, 2026-12-10). The owner-transfer banner, its alerts and the
+  "joined" notice render directly below this sheet. The group access failure
+  has a recovery sheet around its alert and retry.
+- **Overview:** **Spiel erfassen** has its own sheet at the top of the panel
+  (PO decision, 2026-12-10). **Statistik im Fokus** heads the spotlight plate. **Letzte
   Spiele** shares a sheet with **Alle Spiele anzeigen** and the recent-games
   loading status. The retry for both reads sits below both sections.
 - **Games:** **Spiel erfassen**, **Spielehistorie** and its initial loading,

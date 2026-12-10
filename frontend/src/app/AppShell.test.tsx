@@ -4,6 +4,7 @@ import { MemoryRouter, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Notice } from './App'
 import { AppShell } from './AppShell'
+import { inPageNavigation } from './inPageNavigation'
 import { NOTICE_DURATION, PageNotice } from '../shared/ui/ParchmentNotice'
 import { AppThemeProvider } from '../theme/AppThemeProvider'
 
@@ -23,6 +24,34 @@ test('the felt header and navigation keep the wordmark, account menu and current
   expect(within(navigation).getAllByRole('link').map(link => link.textContent)).toEqual(['Playgroups', 'Decks'])
   expect(within(navigation).getByRole('link', { name: 'Playgroups' })).toHaveAttribute('aria-current', 'page')
   expect(within(navigation).getByRole('link', { name: 'Decks' })).not.toHaveAttribute('aria-current')
+})
+
+function TabHarness() {
+  const navigate = useNavigate()
+  return <AppShell user={{ id: 'u1', username: 'gandalf' }} notice={null} onDismissNotice={() => {}} onLogout={() => {}}>
+    <button onClick={() => { void navigate('/playgroups/g1/games', { state: inPageNavigation }) }}>Reiter</button>
+    <button onClick={() => { void navigate('/playgroups/g1/members') }}>Seite</button>
+  </AppShell>
+}
+
+test('a switch between views of one page keeps the scroll position and focus; other navigation resets both', () => {
+  const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 600 })
+  try {
+    render(<AppThemeProvider><MemoryRouter initialEntries={['/playgroups/g1']}><TabHarness /></MemoryRouter></AppThemeProvider>)
+    const tab = screen.getByRole('button', { name: 'Reiter' })
+    tab.focus()
+    scrollTo.mockClear()
+    fireEvent.click(tab)
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(tab).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Seite' }))
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
+    expect(screen.getByRole('main')).toHaveFocus()
+  } finally {
+    scrollTo.mockRestore()
+    Reflect.deleteProperty(window, 'scrollY')
+  }
 })
 
 function NoticeHarness({ initial }: { initial: Notice }) {

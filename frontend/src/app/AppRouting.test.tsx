@@ -189,6 +189,18 @@ test('Playgroup entries require fresh authorization and returning refetches the 
   expect(api.fetchMock.mock.calls.some(([, init]) => init?.method && init.method !== 'GET')).toBe(false)
 })
 
+test('the playgroup page stays mounted across its tabs instead of re-checking access on each switch', async () => {
+  setup()
+  show(`/playgroups/${group.id}`)
+  const heading = await screen.findByRole('heading', { name: group.name, level: 2 })
+  for (const name of ['Games', 'Members', 'Overview']) {
+    fireEvent.click(screen.getByRole('tab', { name }))
+    expect(screen.queryByText('Gruppenberechtigung wird geprüft…')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: group.name, level: 2 })).toBe(heading)
+    expect(await screen.findByRole('tab', { name, selected: true })).toBeInTheDocument()
+  }
+})
+
 test('a successful login POST does not expose navigation until rotated CSRF and identity are verified', async () => {
   const api = setup(), csrf = deferred()
   api.state.user = null
