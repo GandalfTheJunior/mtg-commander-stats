@@ -97,7 +97,9 @@ async function signIn() {
   fireEvent.click(form.getByRole('button', { name: 'Anmelden' }))
 }
 
-const rowOf = async (name: string) => (await screen.findByText(name, { selector: 'li span' })).closest('li')!
+// The first full app render of a test loads the app module graph cold, which can exceed the default 1s under CI
+// contention (#457), as in the invitation and deck tests' first renders.
+const rowOf = async (name: string) => (await screen.findByText(name, { selector: 'li span' }, { timeout: 5000 })).closest('li')!
 async function menuOf(name: string) {
   fireEvent.click(within(await rowOf(name)).getByRole('button', { name: new RegExp(`^Aktionen für ${name}`) }))
   return screen.findByRole('menu')
@@ -242,6 +244,13 @@ test('one deliberate create reveals the code once; share, copy and QR use the id
   expect(within(dialog).getByLabelText('Einladungslink')).toHaveValue(link)
   expect(within(dialog).getByText('Einmalig verwendbar · 1 Stunde')).toBeInTheDocument()
   expect(dialog.querySelector('time')).toHaveAttribute('dateTime', api.state.expiresAt)
+  // #457: only Teilen and Link kopieren are wax seals; every other control keeps its form.
+  const seals = [...dialog.querySelectorAll('button:has(> .wax-seal)')].map(seal => seal.getAttribute('aria-label'))
+  expect(seals).toEqual(['Teilen', 'Link kopieren'])
+  expect(within(dialog).getByRole('button', { name: 'Teilen' })).toHaveTextContent('Teilen')
+  for (const name of ['QR-Code anzeigen', 'Schließen']) {
+    for (const button of within(dialog).getAllByRole('button', { name })) expect(button.querySelector('.wax-seal')).toBeNull()
+  }
   fireEvent.click(within(dialog).getByRole('button', { name: 'Teilen' }))
   fireEvent.click(within(dialog).getByRole('button', { name: 'Link kopieren' }))
   expect(await within(dialog).findByText('Link kopiert')).toBeInTheDocument()
@@ -624,9 +633,16 @@ test('only Jetzt übernehmen accepts, once; a confirmed 204 opens fresh Playgrou
   fireEvent.click(await screen.findByRole('button', { name: 'Profil übernehmen' }))
   const confirm = await screen.findByRole('dialog', { name: 'Schnellprofil übernehmen?' })
   const now = within(confirm).getByRole('button', { name: 'Jetzt übernehmen' })
+  // #457: a stamped wax seal with its caption on a parchment dialog.
+  expect(confirm.closest('[data-parchment-dialog]')).not.toBeNull()
+  expect(now.querySelector('.wax-seal')).not.toBeNull()
+  expect(now).toHaveTextContent('Jetzt übernehmen')
   fireEvent.click(now)
   fireEvent.click(now)
-  expect(await within(confirm).findByRole('button', { name: 'Übernahme läuft…' })).toBeDisabled()
+  const busy = await within(confirm).findByRole('button', { name: 'Übernahme läuft…' })
+  expect(busy).toBeDisabled()
+  expect(busy).toHaveAttribute('aria-busy', 'true')
+  expect(busy).toHaveTextContent('Übernahme läuft…')
   expect(within(confirm).getByRole('button', { name: 'Abbrechen' })).toBeDisabled()
   fireEvent.keyDown(confirm, { key: 'Escape' })
   expect(screen.getByRole('dialog', { name: 'Schnellprofil übernehmen?' })).toBeInTheDocument()
@@ -649,10 +665,29 @@ test('a 400 on accept shows the generic unavailable state and discards the names
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Jetzt übernehmen' }))
   // The element can render before its passive focus effect runs.
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Einladung nicht verfügbar' })).toHaveFocus())
+  // #462: the confirmation rolls up non-modally, so the page's state can show before the inert sheet has left.
+  await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument())
   expect(screen.queryByText(groupName)).not.toBeInTheDocument()
   expect(screen.queryByText(profileName)).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.queryByText(/erfolgreich/)).not.toBeInTheDocument()
+})
+
+test('a 400 on accept rolls the confirmation up before it leaves, then discards the names (#457)', async () => {
+  const api = server(visitor)
+  const pending = deferred()
+  api.next(`POST ${acceptPath}`, () => pending.promise)
+  show(`/claim/${code}`)
+  fireEvent.click(await screen.findByRole('button', { name: 'Profil übernehmen' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Jetzt übernehmen' }))
+  await act(async () => pending.resolve(response({}, 400)))
+  // The closing sheet keeps its subject while it rolls up, instead of vanishing with the cleared preview.
+  const closing = screen.getByRole('dialog', { hidden: true })
+  expect(closing).toHaveTextContent(profileName)
+  await waitFor(() => expect(closing).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Einladung nicht verfügbar' })).toHaveFocus())
+  expect(screen.queryByText(groupName)).not.toBeInTheDocument()
+  expect(screen.queryByText(profileName)).not.toBeInTheDocument()
 })
 
 test('a same-game 409 changes nothing; a manual re-check is read-only and a new accept needs a new confirmation', async () => {
@@ -723,6 +758,8 @@ test('a definite 403 on accept (e.g. CSRF) reports no change and does not end th
   fireEvent.click(await screen.findByRole('button', { name: 'Profil übernehmen' }))
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Jetzt übernehmen' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Die Übernahme wurde nicht ausgeführt. Es wurde nichts verändert.')
+  // #462: the confirmation rolls up non-modally, so the page's state can show before the inert sheet has left.
+  await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument())
   expect(screen.getByText(visitor.username)).toBeInTheDocument()
   expect(screen.queryByText('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.')).not.toBeInTheDocument()
   expect(accepts(api)).toHaveLength(1)
@@ -893,6 +930,8 @@ test('a failed identity re-check before the accept sends nothing', async () => {
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Jetzt übernehmen' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Die Übernahme wurde nicht ausgeführt. Es wurde nichts verändert.')
   expect(accepts(api)).toHaveLength(0)
+  // #462: the confirmation rolls up non-modally, so the page's state can show before the inert sheet has left.
+  await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument())
   expect(screen.getByText(visitor.username)).toBeInTheDocument()
 })
 

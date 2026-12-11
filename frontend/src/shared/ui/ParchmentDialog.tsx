@@ -6,6 +6,7 @@ import { ThemeProvider, type SxProps, type Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
 import { barrelLayers, parchmentPaper } from './parchmentPaper'
+import { sealActionsSx } from './parchmentDialogSx'
 import { WaxSealButton, type WaxSealButtonProps } from './WaxSealButton'
 
 /** #456: the roll travels from the right edge to its resting place on the left in this time. */
@@ -92,26 +93,29 @@ export function ParchmentDialog({ paperSx: extra, onExited, onEntered, onClose, 
   </ThemeProvider>
 }
 
-const UnrolledAt = createContext(0)
+/** The moment (`performance.now()`) the current opening's sheet has unrolled (#457, #462). */
+const UnrolledAt = createContext<number | null>(null)
+
+/** Mounts with each opening's content (keyed per opening), so it starts a new clock for each opening. */
 function Opening({ children }: { children: ReactNode }) {
   const [unrolledAt] = useState(() => performance.now() + UNROLL_DURATION)
   return <UnrolledAt.Provider value={unrolledAt}>{children}</UnrolledAt.Provider>
 }
 
 /**
- * #462: a dialog's main action as a captioned wax seal, stamped on once per opening after the sheet has unrolled; a
- * seal that appears later is stamped at once. The caption defaults to the accessible name.
+ * A wax seal for a parchment dialog's main action (#457, #462): stamped on once per opening after the sheet has
+ * unrolled; a seal that appears later is stamped at once. `stampOffset` staggers a second seal. The caption defaults
+ * to the accessible name. Outside a parchment dialog it is not stamped.
  */
-export function DialogSeal({ caption, ...props }: Omit<WaxSealButtonProps, 'stampDelay' | 'caption'> & { caption?: string }) {
+export function DialogSeal({ caption, stampOffset = 0, ...props }: Omit<WaxSealButtonProps, 'stampDelay' | 'caption'> & { caption?: string; stampOffset?: number }) {
   const unrolledAt = useContext(UnrolledAt)
-  const [delay] = useState(() => Math.max(0, Math.round(unrolledAt - performance.now())))
+  const [delay] = useState(() => unrolledAt === null ? undefined : Math.max(0, Math.round(unrolledAt - performance.now())) + stampOffset)
   return <WaxSealButton {...props} caption={caption ?? props.label} stampDelay={delay} />
 }
 
-/** #462: the centred seal with the dialog's secondary actions as ink buttons below it. */
+/** #462: the centred seal with the dialog's secondary actions as full-width ink buttons below it (#457 layout). */
 export function DialogSealActions({ seal, children }: { seal: ReactNode; children: ReactNode }) {
-  return <DialogActions sx={{ flexDirection: 'column', alignItems: 'center', gap: 1, px: 3, pb: 3, '& > :not(style) ~ :not(style)': { ml: 0 },
-    '& > .MuiButton-root': { alignSelf: 'stretch', minHeight: 48 } }}>
+  return <DialogActions disableSpacing sx={sealActionsSx}>
     {seal}
     {children}
   </DialogActions>

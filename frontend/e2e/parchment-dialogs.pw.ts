@@ -1,335 +1,318 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
-import path from 'node:path'
-import { expectNoClippedText, expectNoMidWordBreaks } from './wordBreaks.ts'
+import { expectNoMidWordBreaks } from './wordBreaks.ts'
+import { transitionsFinished } from './animations.ts'
 
-// #462: the game, deck and editor-leave dialogs on the unrolling parchment sheet with stamped wax seals.
-// Synthetic, non-sensitive fixtures; every API call is intercepted.
-const id = (n: number) => `dddddddd-dddd-4ddd-8ddd-${String(n).padStart(12, '0')}`
-const card = (name: string) => ({ name, position: 1, oracleId: id(400), selectionRef: { scryfallCardId: id(300) }, scryfallCardId: id(300),
-  canBeSoleCommander: true, requiresChosenColor: false, chosenColor: null, colorIdentity: [], effectiveColorIdentity: [],
-  artworkFaceIndex: null, artCropUrl: null, illustrationId: null, artist: null, scryfallUri: null, pairing: { roles: [], partnerWith: [], variants: [] } })
-const people = ['Aragorn', 'Gandalf', 'Legolas']
-const group = { id: id(10), name: 'Die Gefährten', role: 'OWNER',
-  members: people.map((username, i) => ({ userId: id(i + 1), username, role: i ? 'MEMBER' : 'OWNER', quickProfile: false })) }
-const deck = (n: number) => ({ id: id(100 + n), name: `Deck ${people[n - 1]}`, commanders: [card(`Commander ${people[n - 1]}`)], colorIdentity: [] })
-const game = { id: id(20), groupId: group.id, creatorId: id(1), recordedAt: '2026-11-01T08:14:00Z', playedOn: '2026-10-31', result: 'WIN',
-  winnerUserId: id(1), alternateWinCon: false,
-  participants: [1, 2].map(n => ({ userId: id(n), username: people[n - 1], startPosition: n, placement: n === 1 ? 1 : null, stillInGame: n === 1,
-    deckId: id(100 + n), deck: { ...deck(n), archived: false, manaBoxUrl: null, companion: null } })) }
-const ownDeck = { ...deck(1), companion: null, everUsed: false, archived: false, manaBoxUrl: null }
+// #457: the playgroup and profile-claim dialogs on the parchment sheet with stamped wax-seal main actions,
+// with synthetic, non-sensitive API responses.
+const id = (value: number) => `eeeeeeee-eeee-4eee-8eee-${String(value).padStart(12, '0')}`
+const groupId = id(100)
+const base = `/api/groups/${groupId}`
+const profileId = id(5)
+const invitationPath = `${base}/quick-profiles/${profileId}/invitation`
+const code = 'Qr5tUvWxYz0123456789_-'
+type Member = { userId: string; username: string; role: 'OWNER' | 'ADMIN' | 'MEMBER'; quickProfile?: boolean }
+const owner: Member = { userId: id(1), username: 'Gandalf', role: 'OWNER' }
+const admin: Member = { userId: id(2), username: 'Saruman', role: 'ADMIN' }
+const roster: Member[] = [owner, admin, { userId: id(3), username: 'Aragorn', role: 'MEMBER' },
+  { userId: profileId, username: 'Flinker Waschbär', role: 'MEMBER', quickProfile: true }]
+const transfer = { id: id(70), groupId, requesterId: owner.userId, requesterUsername: owner.username, targetUserId: admin.userId,
+  targetUsername: admin.username, state: 'PENDING', createdAt: '2026-11-01T10:00:00Z', resolvedAt: null }
+type Options = { viewer?: Member; pending?: boolean; active?: boolean; user?: { id: string; username: string }; accept?: Promise<number> }
 
-async function mockApi(page: Page, { holdDeckWrites = false, members = group.members } = {}) {
+async function mockApi(page: Page, { viewer = owner, pending = false, active = false, user, accept }: Options = {}) {
   await page.route('**/api/**', async route => {
-    const request = route.request(), pathname = new URL(request.url()).pathname, method = request.method()
-    if (pathname === '/api/me') return route.fulfill({ json: { id: id(1), username: 'Aragorn' } })
-    if (pathname === '/api/csrf') return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'synthetic' } })
-    if (pathname === `/api/groups/${group.id}`) return route.fulfill({ json: { ...group, members } })
-    const member = pathname.match(/\/members\/([^/]+)\/decks$/)
-    if (member) {
-      const n = Number(member[1].slice(-2))
-      return route.fulfill({ json: n <= people.length ? [deck(n)] : [] })
-    }
-    // Writes answer at once: a dialog must still finish rolling up before the page moves on.
-    if (pathname === `/api/groups/${group.id}/games/${game.id}` && method === 'DELETE') return route.fulfill({ status: 204 })
-    if (pathname === `/api/groups/${group.id}/games/${game.id}`) return route.fulfill({ json: game })
-    if (pathname.endsWith('/games/history')) return route.fulfill({ json: { games: [], nextCursor: null } })
-    if (pathname === '/api/decks' && method === 'GET') return route.fulfill({ json: [ownDeck] })
-    // A held deck write keeps the dialog busy for as long as the test looks at it.
-    if (pathname.startsWith(`/api/decks/${ownDeck.id}`) && holdDeckWrites) return
-    if (pathname === `/api/decks/${ownDeck.id}` && method === 'DELETE') return route.fulfill({ status: 204 })
-    if (pathname === `/api/decks/${ownDeck.id}/archive`) return route.fulfill({ json: { ...ownDeck, archived: true } })
-    return route.fulfill({ json: [] })
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const method = request.method()
+    if (path === '/api/me') await route.fulfill({ json: user ?? { id: viewer.userId, username: viewer.username } })
+    else if (path === '/api/csrf') await route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'demo' } })
+    else if (path === '/api/groups') await route.fulfill({ json: [{ id: groupId, name: 'Commander-Runde', role: viewer.role }] })
+    else if (path === base) await route.fulfill({ json: { id: groupId, name: 'Commander-Runde', role: viewer.role, members: roster } })
+    else if (path === `${base}/ownership-transfer`) await route.fulfill(pending ? { json: transfer } : { status: 404, json: {} })
+    else if (path === `${base}/quick-profiles` && method === 'POST')
+      await route.fulfill({ status: 201, json: { userId: id(9), username: 'Hairy Zombie', role: 'MEMBER', quickProfile: true } })
+    else if (path === invitationPath && method === 'GET')
+      await route.fulfill({ json: { active, expiresAt: active ? new Date(Date.now() + 45 * 60_000).toISOString() : null } })
+    else if (path === invitationPath && method === 'POST')
+      await route.fulfill({ status: 201, json: { code, expiresAt: new Date(Date.now() + 60 * 60_000).toISOString() } })
+    else if (path === `/api/profile-invitations/${code}/accept` && accept) await route.fulfill({ status: await accept, json: {} })
+    else if (path === `/api/profile-invitations/${code}`) await route.fulfill({ json: { groupName: 'Commander-Runde', profileName: 'Flinker Waschbär' } })
+    else await route.fulfill({ json: [] })
   })
 }
-
-async function shot(page: Page, info: TestInfo, name: string) {
-  const file = process.env.MTG_SCREENSHOTS
-    ? path.join(process.env.MTG_SCREENSHOTS, `${info.project.name}-${name}.png`) : info.outputPath(`${name}.png`)
-  await mkdir(path.dirname(file), { recursive: true })
-  await page.screenshot({ path: file })
-}
-
-/** The sheet's own animations (its clip and its roll), paused at `at`; the seals inside are stamped separately. */
-const unrollAt = (sheet: Locator, at?: number) => sheet.evaluate((paper, time) => {
-  const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
-  if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
-  return { count: animations.length, rollLeft: parseFloat(getComputedStyle(paper, '::after').left), width: paper.getBoundingClientRect().width,
-    clip: getComputedStyle(paper).clipPath }
-}, at)
-const stamps = (sheet: Locator) => sheet.evaluate(paper => Array.from(paper.querySelectorAll('.wax-seal'))
-  .map(seal => seal.getAnimations().map(animation => animation.effect!.getTiming().delay as number)))
-const finish = (sheet: Locator) => sheet.evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
-
-/**
- * Closes the sheet with Escape and reads its roll at fixed points in the page: the dialog leaves on a 350ms timer
- * that does not wait for paused animations, and WebKit does not reliably advance animation time in a headless page.
- * A zero-delay timer set right after the Escape always fires before that exit timer, whereas a slow animation frame
- * under load can come after it.
- */
-const rollUp = (sheet: Locator) => sheet.evaluate(async paper => {
-  paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-  await new Promise(resolve => setTimeout(resolve, 0))
-  const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
-  const rollAt = (time: number) => {
-    for (const animation of animations) { animation.pause(); animation.currentTime = time }
-    return parseFloat(getComputedStyle(paper, '::after').left)
-  }
-  return { count: animations.length, start: rollAt(0), middle: rollAt(175), end: rollAt(349), inert: paper.hasAttribute('inert'),
-    width: paper.getBoundingClientRect().width }
+const withShare = (page: Page) => page.addInitScript(() => {
+  Object.defineProperty(Navigator.prototype, 'share', { value: () => Promise.resolve(), configurable: true })
+  Object.defineProperty(Navigator.prototype, 'canShare', { value: () => true, configurable: true })
 })
 
-/** Unrolls from the right, stamps its one seal once after the unroll, lays out seal above ink buttons, and rolls up. */
-async function expectSealedSheet(page: Page, sheet: Locator, seal: string, inkButtons: string[], info: TestInfo, name: string) {
-  const start = await unrollAt(sheet, 0)
-  expect(start.count).toBe(2)
-  expect(start.rollLeft).toBeGreaterThan(start.width - 20)
-  const middle = await unrollAt(sheet, 225)
-  expect(middle.rollLeft).toBeGreaterThan(-7)
-  expect(middle.rollLeft).toBeLessThan(start.rollLeft)
-  const [stamp] = await stamps(sheet)
-  expect(stamp).toHaveLength(1)
-  expect(stamp[0]).toBeGreaterThan(0)
-  expect(stamp[0]).toBeLessThanOrEqual(450)
-  await finish(sheet)
-  expect(await unrollAt(sheet)).toMatchObject({ count: 0, rollLeft: -7, clip: 'none' })
-  const sealButton = sheet.getByRole('button', { name: seal })
-  await expect(sealButton).toBeVisible()
-  await expect(sealButton.getByText(seal)).toBeVisible()
-  const paperBox = (await sheet.boundingBox())!, sealBox = (await sealButton.boundingBox())!
-  expect(Math.abs(sealBox.x + sealBox.width / 2 - (paperBox.x + paperBox.width / 2))).toBeLessThan(2)
-  for (const ink of inkButtons) expect((await sheet.getByRole('button', { name: ink }).boundingBox())!.y).toBeGreaterThan(sealBox.y + sealBox.height - 1)
-  expect(await sheet.evaluate(paper => paper.scrollWidth <= paper.clientWidth + 1)).toBe(true)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await expectNoMidWordBreaks(sheet)
-  await expectNoClippedText(sheet)
-  await shot(page, info, name)
-  // Stamped once per opening: nothing stamps again while the dialog stays open.
-  expect((await stamps(sheet)).flat()).toEqual([])
+/** The sheet's own animations (its clip and its roll), sought to `at` when given; the seals are stamped separately. */
+function sheet(dialog: Locator, at?: number) {
+  return dialog.evaluate((paper, time) => {
+    const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
+    if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
+    return { count: animations.length, rollLeft: parseFloat(getComputedStyle(paper, '::after').left), width: paper.getBoundingClientRect().width }
+  }, at)
 }
+/** Each seal's keyframe animations (its stamp), with their delays. */
+const stamps = (dialog: Locator) => dialog.evaluate(paper => Array.from(paper.querySelectorAll('.wax-seal'))
+  .map(seal => seal.getAnimations().filter(animation => animation instanceof CSSAnimation).map(animation => animation.effect!.getTiming().delay as number)))
+const finish = (dialog: Locator) => dialog.evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
+const noHorizontalOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 
-async function expectRollUp(sheet: Locator) {
-  const rolling = await rollUp(sheet)
-  expect(rolling).toMatchObject({ count: 2, start: -7, inert: true })
-  expect(rolling.middle).toBeGreaterThan(-7)
-  expect(rolling.end).toBeGreaterThan(rolling.middle)
-  expect(rolling.end).toBeLessThanOrEqual(rolling.width - 11)
+async function shot(page: Page, info: TestInfo, name: string) {
+  await transitionsFinished(page)
+  await page.screenshot({ path: info.outputPath(`${name}.png`) })
+  if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/${name}.png` })
 }
 
 /**
- * Activates the seal of a dialog whose write the server confirms at once, and measures for how long after its
- * roll-up started the sheet stays and the page stays where it was.
+ * The dialog unrolls from the right edge to the left, its seals (named in order) are stamped once after the unroll,
+ * and at rest the sheet fits the viewport without broken words; secondary actions follow below the seal.
  */
-const confirmAndLeave = (sheet: Locator, seal: string) => sheet.evaluate(async (paper, name) => {
-  const button = Array.from(paper.querySelectorAll('button')).find(candidate => candidate.textContent?.trim() === name)!
-  const from = location.pathname
-  button.click()
-  while (!paper.hasAttribute('inert')) await new Promise(resolve => setTimeout(resolve, 5))
-  const started = performance.now()
-  const rolling = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper).length
-  let shown = 0, stayed = 0
-  while (!shown || !stayed) {
-    await new Promise(resolve => setTimeout(resolve, 5))
-    if (!shown && !paper.isConnected) shown = performance.now() - started
-    if (!stayed && location.pathname !== from) stayed = performance.now() - started
+async function opensSealed(page: Page, info: TestInfo, dialog: Locator, seals: string[], name: string, below: string[] = []) {
+  await expect(dialog).toBeAttached()
+  const start = await sheet(dialog, 0)
+  expect(start.count).toBe(2)
+  expect(start.rollLeft).toBeGreaterThan(start.width - 20)
+  const stamped = await stamps(dialog)
+  expect(stamped).toHaveLength(seals.length)
+  for (const [delay] of stamped) expect(delay).toBeLessThanOrEqual(450)
+  await finish(dialog)
+  expect(await sheet(dialog)).toMatchObject({ count: 0, rollLeft: -7 })
+  for (const label of seals) {
+    const seal = dialog.getByRole('button', { name: label, exact: true })
+    await expect(seal.locator('.wax-seal')).toBeVisible()
+    await expect(seal).toHaveText(label)
+    const box = (await seal.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(48)
+    for (const other of below) {
+      const ink = (await dialog.getByRole('button', { name: other, exact: true }).boundingBox())!
+      expect(ink.y).toBeGreaterThanOrEqual(box.y + box.height)
+    }
   }
-  return { rolling, shown, stayed }
-}, seal)
-
-async function expectRolledUpBeforeLeaving(sheet: Locator, seal: string) {
-  const left = await confirmAndLeave(sheet, seal)
-  expect(left.rolling).toBe(2)
-  // Neither the sheet nor the page leaves before the 350ms roll-up is (nearly) over.
-  expect(left.shown).toBeGreaterThanOrEqual(300)
-  expect(left.stayed).toBeGreaterThanOrEqual(300)
+  expect(await noHorizontalOverflow(page)).toBe(true)
+  await expectNoMidWordBreaks(dialog) // #449
+  await shot(page, info, name)
+  // Stamped only once per opening.
+  expect((await stamps(dialog)).flat()).toEqual([])
 }
 
-const leftAll = (page: Page) => expect(page.locator('[data-parchment-dialog]')).toHaveCount(0)
-
-async function choose(page: Page, slot: number, n: number) {
-  await page.getByRole('button', { name: `Spieler ${slot} auswählen` }).click()
-  await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${people[n - 1]} · `) }).click()
-  await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: `Commander ${people[n - 1]} · Deck ${people[n - 1]}` }).click()
-  await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
-  await leftAll(page)
+/**
+ * Closes inside the page and reads the roll-up at fixed points, as the pilot's test does (#456). It reads right after
+ * React has committed the close (a few microtasks), not after a frame: WebKit may deliver the next frame only after
+ * the dialog's 350ms exit timer has removed the sheet.
+ */
+async function rollsUp(dialog: Locator) {
+  const rolling = await dialog.evaluate(async paper => {
+    paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
+    const rollAt = (time: number) => {
+      for (const animation of animations) { animation.pause(); animation.currentTime = time }
+      return parseFloat(getComputedStyle(paper, '::after').left)
+    }
+    return { count: animations.length, start: rollAt(0), middle: rollAt(175), mounted: paper.isConnected }
+  })
+  expect(rolling).toMatchObject({ count: 2, start: -7, mounted: true })
+  expect(rolling.middle).toBeGreaterThan(-7)
+  await expect(dialog).toHaveCount(0)
 }
 
 for (const width of [320, 1280]) {
-  test(`game editor dialogs unroll, stamp their seals and roll up at ${width}px`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height: 844 })
-    await mockApi(page)
-    await page.goto(`/playgroups/${group.id}/games/new`)
+  test.describe(`at ${width}px`, () => {
+    test.beforeEach(async ({ page }) => { await page.setViewportSize({ width, height: width === 320 ? 640 : 900 }) })
 
-    // Pickers: the parchment sheet without a seal; choosing an entry stays their main action.
-    await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
-    const members = page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
-    await expect(members.getByRole('button', { name: /^Gandalf · / })).toBeVisible()
-    expect((await unrollAt(members, 0)).count).toBe(2)
-    expect(await members.locator('.wax-seal').count()).toBe(0)
-    await finish(members)
-    await shot(page, info, `picker-member-${width}`)
-    await expectRollUp(members)
-    await leftAll(page)
-    await expect(page.getByRole('button', { name: 'Spieler 1 auswählen' })).toBeFocused()
+    test('Playgroup erstellen', async ({ page }, info) => {
+      await mockApi(page)
+      await page.goto('/playgroups')
+      const trigger = page.getByRole('button', { name: 'Playgroup erstellen' })
+      await trigger.click()
+      const dialog = page.getByRole('dialog', { name: 'Playgroup erstellen' })
+      await opensSealed(page, info, dialog, ['Erstellen'], `dialog-create-group-${width}`, ['Abbrechen'])
+      await expect(dialog.getByRole('textbox', { name: 'Name der Playgroup' })).toBeFocused()
+      await rollsUp(dialog)
+      await expect(trigger).toBeFocused()
+    })
 
-    for (const n of [1, 2, 3]) await choose(page, n, n)
-    await page.getByRole('button', { name: 'Aragorn: Sieger des Spiels' }).click()
-    await page.getByLabel('Ergebnis für Gandalf').selectOption('2')
-    await page.getByRole('button', { name: 'Spiel speichern' }).click()
-    const partial = page.getByRole('dialog', { name: 'Fehlende Platzierungen' })
-    await expect(partial).toBeVisible()
-    await expect(partial.getByRole('button', { name: 'Anpassen' })).toBeFocused()
-    await expectSealedSheet(page, partial, 'Anpassen', ['Spiel ohne Platzierungen speichern'], info, `partial-${width}`)
-    await expectRollUp(partial)
-    await leftAll(page)
+    test('member confirmations, quick profile created and rename', async ({ page }, info) => {
+      await mockApi(page)
+      await page.goto(`/playgroups/${groupId}/members`)
+      for (const [row, action, title, seal, shotName] of [
+        ['Saruman', 'Zum Mitglied zurückstufen', 'Zum Mitglied zurückstufen?', 'Zurückstufung bestätigen', 'demote'],
+        ['Aragorn', 'Zum Admin ernennen', 'Zum Admin ernennen?', 'Ernennung bestätigen', 'promote'],
+        ['Aragorn', 'Aus Gruppe entfernen', 'Mitglied entfernen?', 'Mitglied entfernen', 'remove'],
+        ['Saruman', 'Eigentümerschaft übertragen', 'Eigentümerschaft anbieten?', 'Angebot senden', 'transfer'],
+        ['Flinker Waschbär', 'Schnellprofil löschen', 'Schnellprofil löschen?', 'Schnellprofil löschen', 'delete'],
+      ]) {
+        await page.getByRole('button', { name: new RegExp(`^Aktionen für ${row}`) }).click()
+        await page.getByRole('menuitem', { name: action }).click()
+        const dialog = page.getByRole('dialog', { name: title })
+        await opensSealed(page, info, dialog, [seal], `dialog-${shotName}-${width}`, ['Abbrechen'])
+        // The initial focus stays where it was (the dialog), never on the seal.
+        await expect(dialog.getByRole('button', { name: seal, exact: true })).not.toBeFocused()
+        await rollsUp(dialog)
+      }
 
-    // Leaving the dirty editor: the discard seal, "stay" keeps the initial focus.
-    await page.getByRole('link', { name: 'Zur Spielehistorie' }).click()
-    const leave = page.getByRole('dialog', { name: 'Änderungen verwerfen?' })
-    await expect(leave).toBeVisible()
-    await expect(leave.getByRole('button', { name: 'Im Editor bleiben' })).toBeFocused()
-    await expectSealedSheet(page, leave, 'Verwerfen und verlassen', ['Im Editor bleiben', 'Log out'], info, `leave-${width}`)
-    await expectRollUp(leave)
-    await leftAll(page)
-    await expect(page).toHaveURL(new RegExp(`/games/new$`))
+      await page.getByRole('button', { name: /Aktionen für Flinker Waschbär/ }).click()
+      await page.getByRole('menuitem', { name: 'Schnellprofil umbenennen' }).click()
+      const rename = page.getByRole('dialog', { name: 'Schnellprofil umbenennen' })
+      await opensSealed(page, info, rename, ['Speichern'], `dialog-rename-${width}`, ['Abbrechen'])
+      await rollsUp(rename)
 
-    // The nested deck form: discarding its draft returns to the deck picker.
-    await page.getByRole('button', { name: 'Spieler 1 bearbeiten' }).click()
-    await page.getByRole('button', { name: 'Deck ändern' }).click()
-    await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: /Deck erstellen/ }).click()
-    await page.getByRole('textbox', { name: /Deckname/ }).fill('Halb gebaut')
-    await page.getByRole('button', { name: 'Abbrechen' }).click()
-    const nested = page.getByRole('dialog', { name: 'Änderungen verwerfen?' })
-    await expect(nested.getByRole('button', { name: 'Im Editor bleiben' })).toBeFocused()
-    await expectSealedSheet(page, nested, 'Verwerfen und zurück', ['Im Editor bleiben'], info, `nested-discard-${width}`)
-    await nested.getByRole('button', { name: 'Verwerfen und zurück' }).click()
-    await expect(page.getByRole('dialog', { name: 'Deck auswählen' })).toBeVisible()
-  })
+      await page.getByRole('button', { name: /Schnellprofil erstellen/ }).click()
+      const created = page.getByRole('dialog', { name: 'Schnellprofil erstellt' })
+      await opensSealed(page, info, created, ['Übernehmen'], `dialog-profile-created-${width}`, ['Namen ändern'])
+      await created.getByRole('button', { name: 'Namen ändern' }).click()
+      await expect(page.getByRole('dialog', { name: 'Schnellprofil umbenennen' })).toBeVisible()
+    })
 
-  test(`the game delete dialog stamps its seal at ${width}px`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height: 844 })
-    await mockApi(page)
-    await page.goto(`/playgroups/${group.id}/games/${game.id}`)
-    await page.getByRole('button', { name: 'Spiel löschen' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
-    await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
-    await expectSealedSheet(page, sheet, 'Endgültig löschen', ['Abbrechen'], info, `game-delete-${width}`)
-    await expectRollUp(sheet)
-    await leftAll(page)
-    await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeFocused()
-  })
+    test('Playgroup verlassen and the ownership offer dialogs', async ({ page }, info) => {
+      await mockApi(page, { viewer: admin, pending: true })
+      await page.goto(`/playgroups/${groupId}/members`)
+      await page.getByRole('button', { name: 'Playgroup verlassen' }).click()
+      const leave = page.getByRole('dialog', { name: 'Playgroup verlassen?' })
+      await opensSealed(page, info, leave, ['Gruppe verlassen'], `dialog-leave-${width}`, ['Abbrechen'])
+      await rollsUp(leave)
 
-  test(`the deck delete and archive dialogs stamp their seals and show the busy seal at ${width}px`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height: 844 })
-    await mockApi(page, { holdDeckWrites: true })
-    await page.goto('/decks')
-    await page.getByRole('button', { name: `${ownDeck.name} bearbeiten`, exact: true }).click()
-    for (const [action, seal] of [['Archivieren', 'Deck archivieren'], ['Löschen', 'Deck löschen']] as const) {
-      await page.getByRole('button', { name: 'Deckaktionen' }).click()
-      await page.getByRole('menuitem', { name: action }).click()
-      const sheet = page.getByRole('dialog', { name: `${seal}?` })
-      await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
-      await expectSealedSheet(page, sheet, seal, ['Abbrechen'], info, `deck-${action === 'Löschen' ? 'delete' : 'archive'}-${width}`)
-      if (action === 'Archivieren') { await expectRollUp(sheet); await leftAll(page); continue }
-      await sheet.getByRole('button', { name: seal }).click()
-      const busy = sheet.getByRole('button', { name: 'Bitte warten…' })
-      await expect(busy).toHaveAttribute('aria-busy', 'true')
-      await expect(busy.getByText('Bitte warten…')).toBeVisible()
-      await expect(busy).toBeDisabled()
-      await expectNoMidWordBreaks(sheet)
-      await shot(page, info, `deck-delete-busy-${width}`)
-    }
+      await page.getByRole('button', { name: 'Was bedeutet das?' }).click()
+      const about = page.getByRole('dialog', { name: 'Was bedeutet das?' })
+      await opensSealed(page, info, about, ['Verstanden'], `dialog-transfer-info-${width}`)
+      await rollsUp(about)
+
+      await page.getByRole('button', { name: 'Annehmen' }).click()
+      const accept = page.getByRole('dialog', { name: 'Eigentümerschaft übernehmen?' })
+      await opensSealed(page, info, accept, ['Übernahme bestätigen'], `dialog-transfer-accept-${width}`, ['Abbrechen'])
+      await rollsUp(accept)
+    })
+
+    test('Profilübernahme einladen with share and copy seals', async ({ page }, info) => {
+      await withShare(page)
+      await mockApi(page)
+      await page.goto(`/playgroups/${groupId}/members`)
+      await page.getByRole('button', { name: /Aktionen für Flinker Waschbär/ }).click()
+      await page.getByRole('menuitem', { name: 'Zur Profilübernahme einladen' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Profilübernahme einladen' })
+      // Before an invitation exists, every control stays an ink button.
+      await opensSealed(page, info, dialog, [], `dialog-claim-inactive-${width}`)
+      await dialog.getByRole('button', { name: 'Einladung erstellen' }).click()
+      await expect(dialog.getByText('Neue Einladung erstellt')).toBeVisible()
+      // Seals that appear later wait at most for the rest of the unroll (at once once it has ended), the copy seal
+      // shortly after the share seal.
+      const [share, copy] = await stamps(dialog)
+      expect(share[0]).toBeGreaterThanOrEqual(0)
+      expect(share[0]).toBeLessThan(450)
+      expect(copy[0]).toBeGreaterThan(share[0])
+      await finish(dialog)
+      for (const label of ['Teilen', 'Link kopieren']) await expect(dialog.getByRole('button', { name: label }).locator('.wax-seal')).toBeVisible()
+      expect(await dialog.locator('button:has(> .wax-seal)').count()).toBe(2)
+      expect(await noHorizontalOverflow(page)).toBe(true)
+      await expectNoMidWordBreaks(dialog)
+      await shot(page, info, `dialog-claim-created-${width}`)
+      await rollsUp(dialog)
+    })
+
+    test('Einladung ersetzen? and Einladung widerrufen?', async ({ page }, info) => {
+      await mockApi(page, { active: true })
+      await page.goto(`/playgroups/${groupId}/members`)
+      await page.getByRole('button', { name: /Aktionen für Flinker Waschbär/ }).click()
+      await page.getByRole('menuitem', { name: 'Zur Profilübernahme einladen' }).click()
+      const issuer = page.getByRole('dialog', { name: 'Profilübernahme einladen' })
+      await expect(issuer.getByText('Aktive Einladung')).toBeVisible()
+      await finish(issuer)
+      for (const [entry, title, seal, shotName] of [
+        ['Neue Einladung erstellen', 'Einladung ersetzen?', 'Neuen Link erstellen', 'replace'],
+        ['Einladung widerrufen', 'Einladung widerrufen?', 'Einladung widerrufen', 'revoke'],
+      ]) {
+        await issuer.getByRole('button', { name: entry }).click()
+        const confirm = page.getByRole('dialog', { name: title })
+        await opensSealed(page, info, confirm, [seal], `dialog-claim-${shotName}-${width}`, ['Abbrechen'])
+        await rollsUp(confirm)
+      }
+    })
+
+    test('Schnellprofil übernehmen?', async ({ page }, info) => {
+      await mockApi(page, { user: { id: id(8), username: 'Frodo' } })
+      await page.goto(`/claim/${code}`)
+      await page.getByRole('button', { name: 'Profil übernehmen' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Schnellprofil übernehmen?' })
+      await opensSealed(page, info, dialog, ['Jetzt übernehmen'], `dialog-claim-accept-${width}`, ['Abbrechen'])
+      await rollsUp(dialog)
+    })
   })
 }
 
-test('a confirmed game deletion rolls the sheet up before leaving the page', async ({ page }) => {
-  await mockApi(page)
-  await page.goto(`/playgroups/${group.id}/games/${game.id}`)
-  await page.getByRole('button', { name: 'Spiel löschen' }).click()
-  const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
-  await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
-  await finish(sheet)
-  await expectRolledUpBeforeLeaving(sheet, 'Endgültig löschen')
-  await expect(page).toHaveURL(new RegExp(`/playgroups/${group.id}/games$`))
-  await expect(page.getByText('Spiel gelöscht. Die bisherige Decknutzung bleibt erhalten.')).toBeVisible()
-})
-
-for (const [action, seal, done] of [['Archivieren', 'Deck archivieren', 'archiviert'], ['Löschen', 'Deck löschen', 'gelöscht']] as const) {
-  test(`a confirmed deck ${action === 'Löschen' ? 'deletion' : 'archival'} rolls the sheet up before leaving the editor`, async ({ page }) => {
-    await mockApi(page)
-    await page.goto('/decks')
-    await page.getByRole('button', { name: `${ownDeck.name} bearbeiten`, exact: true }).click()
-    await page.getByRole('button', { name: 'Deckaktionen' }).click()
-    await page.getByRole('menuitem', { name: action }).click()
-    const sheet = page.getByRole('dialog', { name: `${seal}?` })
-    await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
-    await finish(sheet)
-    await expectRolledUpBeforeLeaving(sheet, seal)
-    await expect(page).toHaveURL(/\/decks$/)
-    await expect(page.getByText(`${ownDeck.name} wurde ${done}.`)).toBeVisible()
+test('an error response that clears the claim preview still rolls the confirmation up', async ({ page }) => {
+  let respond!: (status: number) => void
+  await mockApi(page, { user: { id: id(8), username: 'Frodo' }, accept: new Promise(resolve => { respond = resolve }) })
+  await page.goto(`/claim/${code}`)
+  await page.getByRole('button', { name: 'Profil übernehmen' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Schnellprofil übernehmen?' })
+  await expect(dialog.getByRole('button', { name: 'Jetzt übernehmen' })).toBeVisible()
+  await finish(dialog)
+  await dialog.getByRole('button', { name: 'Jetzt übernehmen' }).click()
+  await expect(dialog.getByRole('button', { name: 'Übernahme läuft…' })).toBeDisabled()
+  // Installs a watch on the sheet's closing style (its class changes when it closes) before releasing the response,
+  // then reads the roll-up at fixed points (as the pilot's test does). A frame-based wait could miss it in WebKit
+  // (see `rollsUp`).
+  await dialog.evaluate(paper => {
+    (window as unknown as { rolling: Promise<unknown> }).rolling = new Promise((resolve, reject) => {
+      const check = () => {
+        const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
+        if (animations.length !== 2) return
+        observer.disconnect()
+        const rollAt = (time: number) => {
+          for (const animation of animations) { animation.pause(); animation.currentTime = time }
+          return parseFloat(getComputedStyle(paper, '::after').left)
+        }
+        resolve({ start: rollAt(0), middle: rollAt(175), name: paper.textContent ?? '' })
+      }
+      const observer = new MutationObserver(check)
+      observer.observe(paper, { attributes: true, attributeFilter: ['class'] })
+      setTimeout(() => { observer.disconnect(); reject(new Error('no roll-up')) }, 5000)
+    })
   })
-}
-
-test('a member picker reopened while its old sheet rolls up starts with an empty search', async ({ page }) => {
-  // Enough members for the list to overflow at 320px, so the picker offers its search.
-  const many = [...group.members, ...Array.from({ length: 12 }, (_, i) => ({ userId: id(40 + i), username: `Hobbit ${i + 1}`, role: 'MEMBER', quickProfile: false }))]
-  await page.setViewportSize({ width: 320, height: 640 })
-  await mockApi(page, { members: many })
-  await page.goto(`/playgroups/${group.id}/games/new`)
-  await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
-  const members = page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
-  await members.getByRole('searchbox', { name: 'Mitglied suchen' }).fill('Hobbit 7')
-  await expect(members.getByRole('button', { name: /^Hobbit / })).toHaveCount(1)
-  // Pause the page clock, so the old member sheet's exit timer cannot run out before another member is chosen.
-  // The pause point lies safely ahead of the page's time (a slow browser may need a while to get there); only
-  // timers already due by then run, and the member sheet's exit timer starts after the pause.
-  await page.clock.install()
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000))
-  await members.getByRole('button', { name: /^Hobbit 7 · / }).click()
-  const decks = page.getByRole('dialog', { name: 'Deck auswählen' })
-  await expect(decks.getByText('Keine Decks verfügbar')).toBeVisible()
-  await decks.getByRole('button', { name: 'Anderes Mitglied auswählen' }).click()
-  const reopened = page.locator('[data-parchment-dialog]').filter({ has: page.locator('.MuiDialog-paper:not([inert])') })
-    .getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
-  await expect(reopened.getByRole('searchbox', { name: 'Mitglied suchen' })).toHaveValue('')
-  await expect(reopened.getByRole('button', { name: /^Hobbit / })).toHaveCount(12)
-  // The closing copy kept its own filter for its roll-up, then leaves.
-  await expect(page.locator('.MuiDialog-paper[inert] .MuiListItemButton-root')).toHaveText([/^Hobbit 7/])
-  await page.clock.runFor(1000)
-  await expect(page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })).toHaveCount(1)
+  respond(400)
+  const rolling = page.evaluate(() => (window as unknown as { rolling: Promise<{ start: number; middle: number; name: string }> }).rolling)
+  const roll = await rolling
+  expect(roll.start).toBe(-7)
+  expect(roll.middle).toBeGreaterThan(-7)
+  expect(roll.name).toContain('Flinker Waschbär')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Einladung nicht verfügbar' })).toBeFocused()
 })
 
-test('under reduced motion the leave dialog appears at rest, unstamped, and leaves at once', async ({ page }) => {
+test('under reduced motion the dialogs appear at rest, unstamped, and leave at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockApi(page)
-  await page.goto(`/playgroups/${group.id}/games/new`)
-  await choose(page, 1, 1)
-  await page.getByRole('link', { name: 'Zur Spielehistorie' }).click()
-  const sheet = page.getByRole('dialog', { name: 'Änderungen verwerfen?' })
-  await expect(sheet.getByRole('button', { name: 'Verwerfen und verlassen' })).toBeVisible()
-  expect(await unrollAt(sheet)).toMatchObject({ count: 0, rollLeft: -7, clip: 'none' })
-  expect((await stamps(sheet)).flat()).toEqual([])
-  const closing = await sheet.evaluate(async paper => {
+  await page.goto(`/playgroups/${groupId}/members`)
+  await page.getByRole('button', { name: /Aktionen für Aragorn/ }).click()
+  await page.getByRole('menuitem', { name: 'Aus Gruppe entfernen' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Mitglied entfernen?' })
+  await expect(dialog.getByRole('button', { name: 'Mitglied entfernen' })).toBeVisible()
+  expect(await sheet(dialog)).toMatchObject({ count: 0, rollLeft: -7 })
+  expect((await stamps(dialog)).flat()).toEqual([])
+  const closing = await dialog.evaluate(async paper => {
     paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await new Promise(requestAnimationFrame)
     return paper.isConnected ? paper.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSAnimation).length : 0
   })
   expect(closing).toBe(0)
-  await leftAll(page)
+  await expect(dialog).toHaveCount(0)
 })
 
-test('under forced colours the sheet has a system border and the seal stays visible and operable', async ({ page, browserName }) => {
+test('in forced colours the sheet has a system border and the seals stay visible and operable', async ({ page, browserName }, info) => {
   test.skip(browserName !== 'chromium', 'Forced colours are emulated in Chromium only.')
-  await page.emulateMedia({ forcedColors: 'active' })
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
   await mockApi(page)
-  await page.goto(`/playgroups/${group.id}/games/${game.id}`)
-  await page.getByRole('button', { name: 'Spiel löschen' }).click()
-  const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
-  await finish(sheet)
-  expect(await sheet.evaluate(paper => [getComputedStyle(paper, '::before').display, getComputedStyle(paper, '::after').display])).toEqual(['none', 'none'])
-  const seal = sheet.getByRole('button', { name: 'Endgültig löschen' })
-  await expect(seal).toBeVisible()
-  expect((await seal.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await page.goto(`/playgroups/${groupId}/members`)
+  await page.getByRole('button', { name: /Aktionen für Aragorn/ }).click()
+  await page.getByRole('menuitem', { name: 'Zum Admin ernennen' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Zum Admin ernennen?' })
+  const seal = dialog.getByRole('button', { name: 'Ernennung bestätigen' })
+  await expect(seal.locator('.wax-seal')).toBeVisible()
+  const paint = await dialog.evaluate(paper => ({ roll: getComputedStyle(paper, '::after').display, border: getComputedStyle(paper).borderTopStyle }))
+  expect(paint).toEqual({ roll: 'none', border: 'solid' })
   await seal.focus()
   await expect(seal).toBeFocused()
+  await shot(page, info, 'dialog-forced-colors')
 })

@@ -374,6 +374,9 @@ test('recipient ADMIN gets the banner below the group header sheet on every tab;
   const info = screen.getByRole('dialog', { name: 'Was bedeutet das?' })
   expect(info).toHaveTextContent('Diese Information nimmt das Angebot nicht an.')
   expect(within(info).queryByRole('button', { name: /Annehmen|Ablehnen/ })).not.toBeInTheDocument()
+  // #457: the only action is a wax seal.
+  expect(within(info).getByRole('button', { name: 'Verstanden' }).querySelector('.wax-seal')).not.toBeNull()
+  expect(within(info).getAllByRole('button').filter(button => button.querySelector('.wax-seal'))).toHaveLength(1)
   fireEvent.click(within(info).getByRole('button', { name: 'Verstanden' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(server.fetchMock.mock.calls.some(([path]) => String(path).endsWith('/accept') || String(path).endsWith('/decline'))).toBe(false)
@@ -507,7 +510,8 @@ test('review: a late initial transfer read cannot overwrite a later confirmed of
   expect(await screen.findByText('Eigentümerübertragung angefragt')).toBeInTheDocument()
   await act(async () => releaseInitial())
   expect(screen.getByText('Eigentümerübertragung angefragt')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Anfrage zurückziehen' })).toBeInTheDocument()
+  // #457: the page is reachable again once the confirmation's sheet has rolled up.
+  expect(await screen.findByRole('button', { name: 'Anfrage zurückziehen' })).toBeInTheDocument()
 })
 
 test('review: an ambiguous rename blocks retries until reconciliation confirms the current state', async () => {
