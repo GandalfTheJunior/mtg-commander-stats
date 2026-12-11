@@ -6,7 +6,7 @@ import inkUnderline from './ink-underline.svg'
 /** The shadow slides as long as MUI's own tab indicator did (`transitions.duration.standard`). */
 export const SLIDE_MS = 300
 export const DRAW_MS = 400
-/** How far the shadow fades out beyond the word on each side, within the tab's own cell. */
+/** How far the shadow fades out beyond the word on each side, within the item's own cell. */
 const SHADOW_SPREAD_X = 22
 const SHADOW_SPREAD_Y = 12
 /** Marks the label text inside each item, so shadow and underline follow the word rather than the cell. */
@@ -31,12 +31,14 @@ function placeIndicator(root: HTMLElement, shade: HTMLElement, stroke: HTMLEleme
   const base = root.getBoundingClientRect()
   const cell = item.getBoundingClientRect()
   const word = label.getBoundingClientRect()
-  // The shadow never reaches past its own cell, so it stays clear of the neighboring labels.
+  // The shadow never reaches past its own cell, on any side, so it stays clear of the neighboring labels.
   const left = Math.max(cell.left, word.left - SHADOW_SPREAD_X)
   const right = Math.min(cell.right, word.right + SHADOW_SPREAD_X)
+  const top = Math.max(cell.top, word.top - SHADOW_SPREAD_Y)
+  const bottom = Math.min(cell.bottom, word.bottom + SHADOW_SPREAD_Y)
   Object.assign(shade.style, {
     left: `${left - base.left}px`, width: `${right - left}px`,
-    top: `${word.top - base.top - SHADOW_SPREAD_Y}px`, height: `${word.height + 2 * SHADOW_SPREAD_Y}px`,
+    top: `${top - base.top}px`, height: `${bottom - top}px`,
   })
   Object.assign(stroke.style, { left: `${word.left - base.left}px`, width: `${word.width}px`, top: `${word.bottom - base.top + 1}px` })
 }

@@ -50,8 +50,8 @@ test('first render shows the shadow and the complete underline under the selecte
   expect(shadow).toHaveAttribute('aria-hidden', 'true')
   expect(line.dataset.phase).toBe('drawn')
   expect(line.style).toMatchObject({ left: '130px', width: '40px', top: '31px', clipPath: 'inset(0 0 0 0)' })
-  // The shadow fades out beyond the word but stays inside its 100px cell.
-  expect(shadow.style).toMatchObject({ left: '108px', width: '84px' })
+  // The shadow fades out beyond the word but stays inside its 100px × 48px cell.
+  expect(shadow.style).toMatchObject({ left: '108px', width: '84px', top: '0px', height: '42px' })
   expect(motions).toEqual([])
 })
 
@@ -147,9 +147,9 @@ test('with a custom selector the decoration follows the pressed toggle, and a wr
   expect(line.style).toMatchObject({ left: '30px', width: '40px', top: '31px' })
   expect(motions).toEqual([])
   rerender(<Filters value={1} />)
-  // Under the last line, as wide as the widest; the shadow covers both lines but stays inside the cell.
+  // Under the last line, as wide as the widest; the shadow covers both lines but stays inside the cell on every side.
   expect(line.style).toMatchObject({ left: '120px', width: '60px', top: '41px' })
-  expect(shadow.style).toMatchObject({ left: '100px', width: '100px', top: '-8px', height: '60px' })
+  expect(shadow.style).toMatchObject({ left: '100px', width: '100px', top: '0px', height: '48px' })
   expect(motions[0].target).toBe(shadow)
   await motions[0].end()
   await motions[1].end()

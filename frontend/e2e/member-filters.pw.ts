@@ -50,6 +50,8 @@ async function expectUnder(page: Page, name: string, { withShadow = true } = {})
   const shade = (await shadow(page).boundingBox())!
   expect(shade.x).toBeGreaterThanOrEqual(cell.x - 0.5)
   expect(shade.x + shade.width).toBeLessThanOrEqual(cell.x + cell.width + 0.5)
+  expect(shade.y).toBeGreaterThanOrEqual(cell.y - 0.5)
+  expect(shade.y + shade.height).toBeLessThanOrEqual(cell.y + cell.height + 0.5)
   expect(shade.x).toBeLessThanOrEqual(word.x)
   expect(shade.x + shade.width).toBeGreaterThanOrEqual(word.x + word.width)
   // Neither part reaches a neighboring label.
@@ -115,21 +117,27 @@ for (const width of [320, 390, 1280]) {
   })
 }
 
-test('on a narrow screen the long labels wrap and the indicator follows the wrapped text', async ({ page }) => {
-  await open(page, 320)
-  for (const name of ['Nur registrierte Nutzer', 'Nur Schnellprofile']) {
-    await filter(page, name).click()
-    await settled(page, name)
-    const label = filter(page, name).locator('[data-ink-label]')
-    const { height, lineHeight } = await label.evaluate(element => ({ height: element.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(element).lineHeight) }))
-    expect(height, `${name} wraps`).toBeGreaterThan(lineHeight * 1.5)
-    // The shadow covers all lines; the underline runs under the last one, inside the cell (checked in settled()).
-    const word = (await label.boundingBox())!
-    const shade = (await shadow(page).boundingBox())!
-    expect(shade.y).toBeLessThanOrEqual(word.y)
-    expect(shade.y + shade.height).toBeGreaterThanOrEqual(word.y + word.height)
-  }
-})
+for (const width of [320, 390]) {
+  test(`on a narrow screen both long labels wrap to exactly two lines and the indicator follows them at ${width}px`, async ({ page }) => {
+    await open(page, width)
+    for (const name of ['Nur registrierte Nutzer', 'Nur Schnellprofile']) {
+      await filter(page, name).click()
+      await settled(page, name)
+      const label = filter(page, name).locator('[data-ink-label]')
+      // An inline element has one client rect per line it occupies.
+      const lines = await label.evaluate(element => new Set([...element.getClientRects()].map(rect => Math.round(rect.top))).size)
+      expect(lines, `${name} lines`).toBe(2)
+      // The shadow covers both lines and stays inside the cell vertically too; the underline runs under the last line (settled()).
+      const word = (await label.boundingBox())!
+      const cell = (await filter(page, name).boundingBox())!
+      const shade = (await shadow(page).boundingBox())!
+      expect(shade.y).toBeLessThanOrEqual(word.y)
+      expect(shade.y + shade.height).toBeGreaterThanOrEqual(word.y + word.height)
+      expect(shade.y).toBeGreaterThanOrEqual(cell.y - 0.5)
+      expect(shade.y + shade.height).toBeLessThanOrEqual(cell.y + cell.height + 0.5)
+    }
+  })
+}
 
 test('keyboard activation runs the same sequence and keeps the focus outline separate from the shadow', async ({ page }) => {
   await open(page, 1280)

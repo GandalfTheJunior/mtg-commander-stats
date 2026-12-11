@@ -231,12 +231,11 @@ layout changes.
 **Member filters with the tab indicator (#466, 2026-12-11, Chromium 158, DPR 1):**
 the same method, for each of the three filters selected in turn at 320 and
 1280px (× 800px) on the members sheet. At 320px **Nur registrierte Nutzer**
-wraps to three lines and **Nur Schnellprofile** to two; their label box covers
-all lines.
+and **Nur Schnellprofile** wrap to two lines; their label box covers both.
 
 | Selected filter label / foreground | 320px | 1280px |
 | --- | ---: | ---: |
-| `text.primary` over the ink shadow | 6.15:1 (6.38:1) | 5.86:1 (6.15:1) |
+| `text.primary` over the ink shadow | 5.92:1 (6.22:1) | 5.85:1 (6.13:1) |
 
 The lowest values are under **Nur Schnellprofile**, nearest the yellowed right
 rim. `e2e/member-filters.pw.ts` repeats this measurement in Chromium and

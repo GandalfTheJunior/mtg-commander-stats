@@ -355,7 +355,7 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
           '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
         {/* The inner span stays inline, so a wrapped label is measured line by line (shadow and underline follow the text). */}
         {filters.map(option => <ToggleButton key={option.value} value={option.value} disableRipple>
-          <Box component="span" sx={{ textAlign: 'center' }}><span data-ink-label="">{option.label}</span></Box>
+          <Box component="span" sx={{ textAlign: 'center' }}><span data-ink-label=""><FilterLabel text={option.label} /></span></Box>
         </ToggleButton>)}
       </ToggleButtonGroup>
       <InkTabIndicator value={filter} selected='[aria-pressed="true"]' />
@@ -506,6 +506,16 @@ function dialogCopy({ action, member }: Pending): { title: string; body: string[
       `${name} muss das Angebot ausdrücklich annehmen. Bis dahin bleibst du Owner.`],
     note: 'Solange das Angebot aussteht, kannst du es zurückziehen.' }
   }
+}
+
+/**
+ * A filter label breaks only before its last word, so a long label takes at most two lines on a narrow
+ * screen and its cell never gets narrower than the words kept together (#466).
+ */
+function FilterLabel({ text }: { text: string }) {
+  const last = text.lastIndexOf(' ')
+  if (last < 0) return text
+  return <><Box component="span" sx={{ whiteSpace: 'nowrap' }}>{text.slice(0, last)}</Box>{text.slice(last)}</>
 }
 
 function EmptyState({ term, filter, onReset, onAll }: { term: string; filter: MemberFilter; onReset: () => void; onAll: () => void }) {
