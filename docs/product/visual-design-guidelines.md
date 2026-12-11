@@ -315,11 +315,10 @@ One continuous sheet holds each group of elements:
   **Playgroup verlassen** has a footer sheet when the viewer can leave.
 
 Text and controls use `parchmentTheme` in dark ink; no hand-drawn ink frames,
-except the playgroup tab indicator below. The back link uses the primary ink,
-because the accent color falls below 4.5:1 on the sheet's yellowed top-left
-corner. Text fields on these sheets have a secondary-ink outline, and the
-member filters a secondary-ink border with the selected filter marked by a
-plain straight underline. The stone-backed routes use their
+except the playgroup tab indicator below, which the member filters share. The
+back link uses the primary ink, because the accent color falls below 4.5:1 on
+the sheet's yellowed top-left corner. Text fields on these sheets have a
+secondary-ink outline. The stone-backed routes use their
 own surfaces for every text, control, icon and focus indicator
 ([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)).
 See the [new sheets' contrast measurements](../design/453/wcag-aa.md).
@@ -329,7 +328,10 @@ Parchment on any other page element still needs its own PO decision.
 
 Scoped exception to "no hand-drawn ink frames", approved by the PO on
 2026-12-10 in [issue #461](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/461)
-for the four playgroup tabs (Overview, Games, Statistics, Members) only:
+for the four playgroup tabs (Overview, Games, Statistics, Members), and
+extended in [issue #466](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/466)
+to the three Members filters (**Alle**, **Nur registrierte Nutzer**, **Nur
+Schnellprofile**). Both use the same indicator (`InkTabIndicator`):
 
 - **Shadow:** a soft, edgeless ink halo around the selected tab's word, never
   beyond its own tab cell. It slides to a newly selected tab in the same time
@@ -349,8 +351,20 @@ for the four playgroup tabs (Overview, Games, Statistics, Members) only:
   a plain 2px `CanvasText` line. The decoration is `aria-hidden`; tab
   semantics and the separate focus outline are unchanged.
 
-The member filters and other underlined controls keep a straight underline;
-aligning them needs a separate decision.
+**Member filters:** the filters read as a row of labels on the parchment like
+the tabs: no segment borders, no selected or hover fill and no ripple, with the
+tabs' typography and ink colors. They stay an exclusive filter group (toggle
+semantics, the group's own keyboard behavior, no routing); a repeated selection
+of the active filter does not redraw. When **Nur registrierte Nutzer** or **Nur
+Schnellprofile** wraps on a narrow screen, it breaks only before its last word,
+so it takes at most two lines (both take two at 320px). The shadow covers all
+its lines and, like
+the underline under the last line (as wide as the widest line), stays inside
+the filter's own cell on every side. A filter restored on returning from a member's decks
+shows its indicator complete, without animation.
+
+Other underlined or segmented controls keep their own styling; aligning them
+needs a separate decision.
 
 ## Superseded: marble plaques in the game editor
 

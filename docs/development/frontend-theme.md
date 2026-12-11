@@ -192,7 +192,7 @@ single crease strokes do not dominate, with the absolute minimum in brackets:
 | Back link `text.primary` on the yellowed top-left corner | 5.51:1 (5.35:1) |
 | Large headings `text.primary` | 5.23:1 (3.25:1) |
 | Text field outline `text.secondary` (`sheetFieldOutline`) | 4.20:1 (3.32:1) |
-| Member filter border `text.secondary` | 4.48:1 (2.79:1) |
+| Member filter border `text.secondary` (removed in #466) | 4.48:1 (2.79:1) |
 | **+** icon buttons `interaction.border` | 3.49:1 (2.40:1) |
 
 The bracketed minima are isolated crease strokes and the dark corners of the
@@ -227,6 +227,20 @@ selected label moved to the primary ink. `e2e/group-tabs.pw.ts` repeats this
 measurement in Chromium and WebKit, enforces 4.5:1 at the darkest pixel and
 attaches the ratios to the browser report. Repeat it when the shadow, the sheet's rim or the tab
 layout changes.
+
+**Member filters with the tab indicator (#466, 2026-12-11, Chromium 158, DPR 1):**
+the same method, for each of the three filters selected in turn at 320 and
+1280px (× 800px) on the members sheet. At 320px **Nur registrierte Nutzer**
+and **Nur Schnellprofile** wrap to two lines; their label box covers both.
+
+| Selected filter label / foreground | 320px | 1280px |
+| --- | ---: | ---: |
+| `text.primary` over the ink shadow | 5.92:1 (6.22:1) | 5.85:1 (6.13:1) |
+
+The lowest values are under **Nur Schnellprofile**, nearest the yellowed right
+rim. `e2e/member-filters.pw.ts` repeats this measurement in Chromium and
+WebKit, enforces 4.5:1 at the darkest pixel and attaches the ratios to the
+browser report.
 
 ## Wax seal
 

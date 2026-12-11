@@ -343,7 +343,7 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     {details && !checkingAccess && <>
       <Typography component="h2" variant="h4" ref={heading} tabIndex={-1} sx={{ overflowWrap: 'break-word' }}>{details.name}</Typography>
       {/* The selected tab carries a sliding ink shadow and a drawn quill underline (#461) instead of MUI's indicator. */}
-      <Box sx={{ position: 'relative', isolation: 'isolate' }}>
+      <Box data-ink-indicator="tabs" sx={{ position: 'relative', isolation: 'isolate' }}>
         <Tabs value={tab} variant="fullWidth" textColor="secondary" aria-label="Playgroup-Bereiche"
           onChange={(_event, value: GroupTab) => switchTab(groupUrl(groupId, value))}
           slotProps={{ indicator: { sx: { display: 'none' } } }}

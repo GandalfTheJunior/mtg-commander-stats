@@ -6,46 +6,56 @@ import inkUnderline from './ink-underline.svg'
 /** The shadow slides as long as MUI's own tab indicator did (`transitions.duration.standard`). */
 export const SLIDE_MS = 300
 export const DRAW_MS = 400
-/** How far the shadow fades out beyond the word on each side, within the tab's own cell. */
+/** How far the shadow fades out beyond the word on each side, within the item's own cell. */
 const SHADOW_SPREAD_X = 22
 const SHADOW_SPREAD_Y = 12
-/** Marks the label text inside each tab, so shadow and underline follow the word rather than the cell. */
+/** Marks the label text inside each item, so shadow and underline follow the word rather than the cell. */
 const INK_LABEL = 'data-ink-label'
+/** The playgroup tabs mark their selection with `aria-selected`. */
+const SELECTED_TAB = '[role="tab"][aria-selected="true"]'
 
 const hidden = 'inset(0 100% 0 0)'
 const drawn = 'inset(0 0 0 0)'
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 const ignore = () => undefined
 
-/** Places the shadow around and the underline under the selected tab's word, relative to `root`. */
-function placeIndicator(root: HTMLElement, shade: HTMLElement, stroke: HTMLElement) {
-  const tab = root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-  const label = tab?.querySelector<HTMLElement>(`[${INK_LABEL}]`)
-  if (!tab || !label) return
+/**
+ * Places the shadow around and the underline under the selected item's word, relative to `root`.
+ * A label that wraps is measured as one inline box: the shadow covers all its lines and the underline
+ * runs under the last line, as wide as the widest one.
+ */
+function placeIndicator(root: HTMLElement, shade: HTMLElement, stroke: HTMLElement, selected: string) {
+  const item = root.querySelector<HTMLElement>(selected)
+  const label = item?.querySelector<HTMLElement>(`[${INK_LABEL}]`)
+  if (!item || !label) return
   const base = root.getBoundingClientRect()
-  const cell = tab.getBoundingClientRect()
+  const cell = item.getBoundingClientRect()
   const word = label.getBoundingClientRect()
-  // The shadow never reaches past its own tab cell, so it stays clear of the neighboring labels.
+  // The shadow never reaches past its own cell, on any side, so it stays clear of the neighboring labels.
   const left = Math.max(cell.left, word.left - SHADOW_SPREAD_X)
   const right = Math.min(cell.right, word.right + SHADOW_SPREAD_X)
+  const top = Math.max(cell.top, word.top - SHADOW_SPREAD_Y)
+  const bottom = Math.min(cell.bottom, word.bottom + SHADOW_SPREAD_Y)
   Object.assign(shade.style, {
     left: `${left - base.left}px`, width: `${right - left}px`,
-    top: `${word.top - base.top - SHADOW_SPREAD_Y}px`, height: `${word.height + 2 * SHADOW_SPREAD_Y}px`,
+    top: `${top - base.top}px`, height: `${bottom - top}px`,
   })
   Object.assign(stroke.style, { left: `${word.left - base.left}px`, width: `${word.width}px`, top: `${word.bottom - base.top + 1}px` })
 }
 
 /**
- * Selected-tab decoration of the playgroup tabs (#461): a soft ink shadow around the word that slides
- * to the new tab, then a quill underline that draws from left to right under the word. Purely
- * decorative; the tabs keep their own semantics and focus outline. Render it next to the MUI `Tabs`
- * inside a positioned parent that isolates its stacking, and wrap each label's text in a `data-ink-label` span.
+ * Selection decoration of the playgroup tabs (#461) and the member filters (#466): a soft ink shadow
+ * around the word that slides to the new selection, then a quill underline that draws from left to
+ * right under the word. Purely decorative; the controls keep their own semantics and focus outline.
+ * Render it next to the controls inside a positioned parent that isolates its stacking, and wrap each
+ * label's text in a `data-ink-label` span. `value` names the current selection and `selected` is the
+ * selector of the selected item, by default a selected tab.
  *
  * Both motions are Web Animations with explicit keyframes: they start in the first frame after the
  * new tab has rendered, and the draw follows the slide's `finished`, so neither depends on how a
  * browser batches style changes or reports CSS transition events.
  */
-export function InkTabIndicator({ value }: { value: string }) {
+export function InkTabIndicator({ value, selected = SELECTED_TAB }: { value: string, selected?: string }) {
   const shadow = useRef<HTMLDivElement>(null)
   const line = useRef<HTMLDivElement>(null)
   const shownValue = useRef<string | null>(null)
@@ -69,7 +79,7 @@ export function InkTabIndicator({ value }: { value: string }) {
     motion.current.slide?.cancel()
     motion.current.draw?.cancel()
     motion.current = {}
-    placeIndicator(root, shade, stroke)
+    placeIndicator(root, shade, stroke, selected)
     if (previous === null || reducedMotion() || typeof shade.animate !== 'function') {
       // First render and reduced motion: everything in place at once, nothing animates.
       show('drawn')
@@ -86,7 +96,7 @@ export function InkTabIndicator({ value }: { value: string }) {
       motion.current.draw = draw
       draw.finished.then(() => show('drawn'), ignore)
     }, ignore)
-  }, [value])
+  }, [value, selected])
 
   // Unmounting stops any motion still running.
   useLayoutEffect(() => () => { motion.current.slide?.cancel(); motion.current.draw?.cancel() }, [])
@@ -99,12 +109,16 @@ export function InkTabIndicator({ value }: { value: string }) {
     const observer = new ResizeObserver(() => {
       if (!shadow.current || !line.current) return
       motion.current.slide?.finish()
-      placeIndicator(root, shadow.current, line.current)
+      placeIndicator(root, shadow.current, line.current, selected)
     })
     observer.observe(root)
-    root.querySelectorAll(`[${INK_LABEL}]`).forEach(label => observer.observe(label))
+    // An inline label reports no size of its own, so its cell is observed as well.
+    root.querySelectorAll(`[${INK_LABEL}]`).forEach(label => {
+      observer.observe(label)
+      if (label.parentElement && label.parentElement !== root) observer.observe(label.parentElement)
+    })
     return () => observer.disconnect()
-  }, [])
+  }, [selected])
 
   return <>
     <Box ref={shadow} aria-hidden data-ink-shadow="" sx={theme => ({
