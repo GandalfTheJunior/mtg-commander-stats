@@ -104,7 +104,9 @@ for (const width of [320, 390, 1280]) {
     const shot = (name: string) => page.screenshot({ path: `${directory}/record-${width}-${name}.png`, fullPage: true })
     const writes = await mockApi(page)
     await page.goto(`/playgroups/${group.id}/games/new`)
-    await expect(page.getByRole('heading', { name: `Spiel erfassen: ${group.name}`, exact: true })).toBeVisible()
+    // This can be the first test in a freshly started browser (burn-in); CI WebKit's cold first render can take
+    // more than 5s (see parchment-controls and wood-inlay), so the bootstrap gets its own budget.
+    await expect(page.getByRole('heading', { name: `Spiel erfassen: ${group.name}`, exact: true })).toBeVisible({ timeout: 15_000 })
     await expect(page.getByRole('region', { name: /^Spieler \d$/ })).toHaveCount(4)
     expect(await noOverflow(page)).toBe(true)
     await shot('empty')
@@ -574,7 +576,11 @@ test.describe('entry at the player cards (#469)', () => {
           if (!(node instanceof Element)) continue
           for (const card of [node, ...node.querySelectorAll('*')].filter(element => element.hasAttribute('data-parchment-unroll'))) {
             frozen.unrolls++
-            for (const animation of card.getAnimations()) { animation.pause(); animation.currentTime = 0 }
+            // The roll's `::after` animation counts too; WebKit can create it a frame later, so freeze again then.
+            const freeze = () => card.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === card)
+              .forEach(animation => { animation.pause(); animation.currentTime = 0 })
+            freeze()
+            requestAnimationFrame(freeze)
           }
         }
       }
