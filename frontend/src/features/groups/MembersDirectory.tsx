@@ -349,7 +349,8 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
         onChange={(_event, value: MemberFilter | null) => { if (value) setFilter(value) }}
         sx={{ '& .MuiToggleButton-root.MuiToggleButtonGroup-grouped': { minHeight: 48, px: 0.5, textTransform: 'none', lineHeight: 1.25, fontSize: { xs: '0.75rem', sm: '0.875rem' },
           // The tabs' line height, no borders or fills; the selected label uses the primary ink like the selected tab (#461).
-          m: 0, border: 0, borderRadius: 0, color: 'text.secondary', bgcolor: 'transparent',
+          // The label sits 4px above center, so the underline under a wrapped second line stays inside the cell.
+          pt: 0.5, pb: 1.5, m: 0, border: 0, borderRadius: 0, color: 'text.secondary', bgcolor: 'transparent',
           '&:hover, &.Mui-selected, &.Mui-selected:hover': { bgcolor: 'transparent' }, '&.Mui-selected': { color: 'text.primary' },
           '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
         {/* The inner span stays inline, so a wrapped label is measured line by line (shadow and underline follow the text). */}

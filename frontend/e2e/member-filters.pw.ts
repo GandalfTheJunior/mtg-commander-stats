@@ -122,8 +122,8 @@ test('on a narrow screen the long labels wrap and the indicator follows the wrap
     await settled(page, name)
     const label = filter(page, name).locator('[data-ink-label]')
     const { height, lineHeight } = await label.evaluate(element => ({ height: element.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(element).lineHeight) }))
-    expect(height, `${name} wraps to two lines`).toBeGreaterThan(lineHeight * 1.5)
-    // The shadow covers both lines; the underline runs under the last one (checked in settled()).
+    expect(height, `${name} wraps`).toBeGreaterThan(lineHeight * 1.5)
+    // The shadow covers all lines; the underline runs under the last one, inside the cell (checked in settled()).
     const word = (await label.boundingBox())!
     const shade = (await shadow(page).boundingBox())!
     expect(shade.y).toBeLessThanOrEqual(word.y)

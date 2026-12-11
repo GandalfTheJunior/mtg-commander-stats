@@ -351,9 +351,9 @@ the tabs: no segment borders, no selected or hover fill and no ripple, with the
 tabs' typography and ink colors. They stay an exclusive filter group (toggle
 semantics, the group's own keyboard behavior, no routing); a repeated selection
 of the active filter does not redraw. When **Nur registrierte Nutzer** or **Nur
-Schnellprofile** wraps to two lines on a narrow screen, the shadow covers both
-lines within the filter's own cell and the underline runs under the last line,
-as wide as the widest line. A filter restored on returning from a member's decks
+Schnellprofile** wraps onto several lines on a narrow screen, the shadow covers
+all lines within the filter's own cell and the underline runs under the last
+line, as wide as the widest line, still inside the cell. A filter restored on returning from a member's decks
 shows its indicator complete, without animation.
 
 Other underlined or segmented controls keep their own styling; aligning them
