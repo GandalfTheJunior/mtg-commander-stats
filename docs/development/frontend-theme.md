@@ -235,7 +235,7 @@ and **Nur Schnellprofile** wrap to two lines; their label box covers both.
 
 | Selected filter label / foreground | 320px | 1280px |
 | --- | ---: | ---: |
-| `text.primary` over the ink shadow | 6.04:1 (6.25:1) | 5.84:1 (6.05:1) |
+| `text.primary` over the ink shadow | 5.98:1 (6.27:1) | 5.84:1 (6.00:1) |
 
 The lowest values are under **Nur Schnellprofile**, nearest the yellowed right
 rim. `e2e/member-filters.pw.ts` repeats this measurement in Chromium and
