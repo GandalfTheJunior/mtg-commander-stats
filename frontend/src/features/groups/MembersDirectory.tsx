@@ -9,6 +9,7 @@ import { groupUrl } from './groupNavigation'
 import { ParchmentCard } from '../../shared/ui/ParchmentCard'
 import { ParchmentMenu } from '../../shared/ui/ParchmentMenu'
 import InvitationDialog from './InvitationDialog'
+import { InkTabIndicator } from './InkTabIndicator'
 import ProfileClaimDialog from '../claims/ProfileClaimDialog'
 import { useInvitationCreation } from './useInvitationCreation'
 import { displaySuffixes } from './groupSuffixes'
@@ -342,13 +343,22 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
         <Box component="span" aria-hidden="true" sx={{ mr: 0.5 }}>+</Box>Schnellprofil erstellen
       </Button>
     </Box>
-    <ToggleButtonGroup exclusive fullWidth size="small" value={filter} aria-label="Mitglieder filtern"
-      onChange={(_event, value: MemberFilter | null) => { if (value) setFilter(value) }}
-      sx={{ '& .MuiToggleButton-root': { minHeight: 48, px: 0.5, textTransform: 'none', lineHeight: 1.2, fontSize: { xs: '0.75rem', sm: '0.875rem' },
-        // On parchment the default divider boundary is too weak (#437): secondary ink border, and the selection is underlined like the tabs.
-        borderColor: 'text.secondary', '&.Mui-selected': { boxShadow: theme => `inset 0 -3px 0 ${theme.palette.secondary.main}` } } }}>
-      {filters.map(option => <ToggleButton key={option.value} value={option.value}>{option.label}</ToggleButton>)}
-    </ToggleButtonGroup>
+    {/* The filters read as labels on the parchment like the playgroup tabs, with the same ink indicator (#466). */}
+    <Box data-ink-indicator="member-filters" sx={{ position: 'relative', isolation: 'isolate' }}>
+      <ToggleButtonGroup exclusive fullWidth size="small" value={filter} aria-label="Mitglieder filtern"
+        onChange={(_event, value: MemberFilter | null) => { if (value) setFilter(value) }}
+        sx={{ '& .MuiToggleButton-root.MuiToggleButtonGroup-grouped': { minHeight: 48, px: 0.5, textTransform: 'none', lineHeight: 1.25, fontSize: { xs: '0.75rem', sm: '0.875rem' },
+          // The tabs' line height, no borders or fills; the selected label uses the primary ink like the selected tab (#461).
+          m: 0, border: 0, borderRadius: 0, color: 'text.secondary', bgcolor: 'transparent',
+          '&:hover, &.Mui-selected, &.Mui-selected:hover': { bgcolor: 'transparent' }, '&.Mui-selected': { color: 'text.primary' },
+          '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
+        {/* The inner span stays inline, so a wrapped label is measured line by line (shadow and underline follow the text). */}
+        {filters.map(option => <ToggleButton key={option.value} value={option.value} disableRipple>
+          <Box component="span" sx={{ textAlign: 'center' }}><span data-ink-label="">{option.label}</span></Box>
+        </ToggleButton>)}
+      </ToggleButtonGroup>
+      <InkTabIndicator value={filter} selected='[aria-pressed="true"]' />
+    </Box>
     </Stack></ParchmentSheet>
     {/* The search keeps sticking while the list scrolls, on its own parchment strip (#437). */}
     {showSearch && <Box sx={{ position: 'sticky', top: 0, zIndex: 1 }}>

@@ -122,3 +122,36 @@ test('under reduced motion the shadow jumps and the complete underline appears a
     window.matchMedia = matchMedia
   }
 })
+
+/** Toggle buttons (the member filters, #466): selection by `aria-pressed`, and label 1 wraps to two lines. */
+function Filters({ value }: { value: number }) {
+  return <ThemeProvider theme={parchmentTheme}><div>
+    {[0, 1, 2].map(index => <button key={index} data-index={index} aria-pressed={index === value} data-wrapped={index === 1 || undefined}>
+      <span data-ink-label="">Filter {index}</span>
+    </button>)}
+    <InkTabIndicator value={String(value)} selected='[aria-pressed="true"]' />
+  </div></ThemeProvider>
+}
+
+test('with a custom selector the decoration follows the pressed toggle, and a wrapped label as a whole', async () => {
+  vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
+    const index = Number(this.closest('[data-index]')?.getAttribute('data-index'))
+    // The wrapped label's inline box spans both lines: 60px wide at its widest, y 4–40.
+    if (this.hasAttribute('data-ink-label')) return this.closest('[data-wrapped]') ? rect(index * 100 + 20, 4, 60, 36) : rect(index * 100 + 30, 10, 40, 20)
+    if (this.hasAttribute('aria-pressed')) return rect(index * 100, 0, 100, 48)
+    return rect(0, 0, 300, 48)
+  })
+  const { container, rerender } = render(<Filters value={0} />)
+  const { shadow, line } = parts(container)
+  expect(line.dataset.phase).toBe('drawn')
+  expect(line.style).toMatchObject({ left: '30px', width: '40px', top: '31px' })
+  expect(motions).toEqual([])
+  rerender(<Filters value={1} />)
+  // Under the last line, as wide as the widest; the shadow covers both lines but stays inside the cell.
+  expect(line.style).toMatchObject({ left: '120px', width: '60px', top: '41px' })
+  expect(shadow.style).toMatchObject({ left: '100px', width: '100px', top: '-8px', height: '60px' })
+  expect(motions[0].target).toBe(shadow)
+  await motions[0].end()
+  await motions[1].end()
+  expect(line.dataset.phase).toBe('drawn')
+})
