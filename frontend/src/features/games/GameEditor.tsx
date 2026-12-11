@@ -84,18 +84,21 @@ const staticSheets = '(prefers-reduced-motion: reduce), (forced-colors: active)'
 const ENTRY_MARGIN = 16
 
 /**
- * Brings the player section and its first card into the usable viewport at once (#469), without a long smooth
- * scroll. Nothing moves when both are already visible. Only a fixed navigation bar narrows the viewport; the app
- * header scrolls with the page.
+ * Brings the player section and all initial cards (the four default seats) into the usable viewport at once (#469,
+ * PO review), without a long smooth scroll. Nothing moves when they are already visible. When they do not all fit,
+ * the cards win over the section heading: the heading is shown as far as the last card allows, and the first card
+ * never moves above the top. Only a fixed navigation bar narrows the viewport; the app header scrolls with the page.
  */
-function showPlayers(section: Element, firstCard: Element | null) {
+function showPlayers(section: Element, cards: Element[]) {
   const top = section.getBoundingClientRect().top
-  const bottom = (firstCard ?? section).getBoundingClientRect().bottom
+  const firstTop = cards.length ? cards[0].getBoundingClientRect().top : top
+  const bottom = (cards.at(-1) ?? section).getBoundingClientRect().bottom
   const navigation = document.querySelector('[data-felt-navigation]')
   const fixed = navigation && getComputedStyle(navigation).position === 'fixed' && getComputedStyle(navigation).display !== 'none'
   const usableBottom = fixed ? navigation.getBoundingClientRect().top : window.innerHeight
   if (top >= 0 && bottom <= usableBottom) return
-  window.scrollTo({ top: window.scrollY + top - ENTRY_MARGIN, behavior: 'instant' })
+  const offset = Math.min(firstTop - ENTRY_MARGIN, Math.max(top - ENTRY_MARGIN, bottom + ENTRY_MARGIN - usableBottom))
+  window.scrollTo({ top: window.scrollY + offset, behavior: 'instant' })
 }
 
 function initialRows(game: Game | null, initialMembers: string[] | undefined, members: GroupMember[]): Assignment[] {
@@ -138,7 +141,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     const heading = playersHeading.current
     if (!entry || entered.current || !heading) return
     entered.current = true
-    showPlayers(heading.closest('[data-parchment-sheet]') ?? heading, heading.closest('form')?.querySelector('[data-seat-key]') ?? null)
+    showPlayers(heading.closest('[data-parchment-sheet]') ?? heading, [...heading.closest('form')?.querySelectorAll('[data-seat-key]') ?? []])
     heading.focus({ preventScroll: true })
   }, [entry])
   const focusNext = useRef<string | null>(null)

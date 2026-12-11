@@ -587,11 +587,20 @@ test.describe('entry at the player cards (#469)', () => {
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-parchment-unroll'] })
   })
   const unrolls = (page: Page) => page.evaluate(() => (window as unknown as { unrolls: number }).unrolls)
+  // PO review: the "Spieler" sheet and all four default cards; the heading may only give way when they do not fit.
   const placement = (page: Page) => page.evaluate(() => {
     const section = document.getElementById('game-players-heading')!.closest('[data-parchment-sheet]')!.getBoundingClientRect()
-    const card = document.querySelector('[data-seat-key]')!.getBoundingClientRect()
-    return { scrollY, sectionTop: section.top, cardBottom: card.bottom, viewport: innerHeight }
+    const cards = [...document.querySelectorAll('[data-seat-key]')].map(card => card.getBoundingClientRect())
+    return { scrollY, sectionTop: section.top, cardCount: cards.length, firstTop: cards[0].top, lastBottom: cards.at(-1)!.bottom, viewport: innerHeight }
   })
+  async function expectPlayersInView(page: Page) {
+    const placed = await placement(page)
+    expect(placed.cardCount).toBe(4)
+    expect(placed.firstTop).toBeGreaterThanOrEqual(0)
+    expect(placed.lastBottom).toBeLessThanOrEqual(placed.viewport)
+    if (placed.lastBottom - placed.sectionTop + 32 <= placed.viewport) expect(placed.sectionTop).toBeGreaterThanOrEqual(0)
+    return placed
+  }
   const unrollState = (page: Page, slot: number, at?: number) => seat(page, slot).evaluate((card, time) => {
     const animations = card.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === card)
     if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
@@ -606,8 +615,8 @@ test.describe('entry at the player cards (#469)', () => {
     if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/${name}-${info.project.name}.png` })
   }
 
-  for (const [width, height] of [[320, 568], [390, 600], [1280, 800]]) {
-    test(`lands at the player section and unrolls the cards from right to left at ${width}px`, async ({ page }, info) => {
+  for (const [width, height] of [[320, 568], [390, 600], [390, 844], [1280, 800]]) {
+    test(`lands at the player section and unrolls the cards from right to left at ${width}×${height}px`, async ({ page }, info) => {
       await page.setViewportSize({ width, height })
       await freezeUnrolls(page)
       await mockApi(page)
@@ -616,10 +625,7 @@ test.describe('entry at the player cards (#469)', () => {
       await page.getByRole('link', { name: 'Spiel erfassen' }).first().click()
       await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      const placed = await placement(page)
-      expect(placed.sectionTop).toBeGreaterThanOrEqual(0)
-      expect(placed.cardBottom).toBeLessThanOrEqual(placed.viewport)
-      if (width < 600) expect(placed.scrollY).toBeGreaterThan(0)
+      await expectPlayersInView(page)
       expect(await noOverflow(page)).toBe(true)
 
       expect(await unrolls(page)).toBe(4)
@@ -629,14 +635,14 @@ test.describe('entry at the player cards (#469)', () => {
       const middle = await unrollState(page, 1, 225)
       expect(middle.rollLeft).toBeGreaterThan(-7)
       expect(middle.rollLeft).toBeLessThan(start.rollLeft)
-      await capture(page, info, `record-entry-unroll-middle-${width}`)
+      await capture(page, info, `record-entry-unroll-middle-${width}x${height}`)
       await finishUnrolls(page)
       await expect(page.locator('[data-parchment-unroll]')).toHaveCount(0)
       const rest = await unrollState(page, 1)
       expect(rest).toMatchObject({ count: 0, rollLeft: -7, clip: 'none', unrolling: false })
       // The cards kept their final layout space throughout: neither their size nor their place changed.
       expect(rest).toMatchObject({ width: start.width, height: start.height, top: start.top })
-      await capture(page, info, `record-entry-rest-${width}`)
+      await capture(page, info, `record-entry-rest-${width}x${height}`)
 
       // Keyboard users continue straight into the first card.
       await page.keyboard.press('Tab')
@@ -663,10 +669,7 @@ test.describe('entry at the player cards (#469)', () => {
     expect(await page.evaluate(() => scrollY)).toBe(0)
     release()
     await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
-    const placed = await placement(page)
-    expect(placed.sectionTop).toBeGreaterThanOrEqual(0)
-    expect(placed.cardBottom).toBeLessThanOrEqual(placed.viewport)
-    expect(placed.scrollY).toBeGreaterThan(0)
+    expect((await expectPlayersInView(page)).scrollY).toBeGreaterThan(0)
   })
 
   test('reduced motion lands without animation and shows the cards fully opened', async ({ page }, info) => {
@@ -676,9 +679,7 @@ test.describe('entry at the player cards (#469)', () => {
     await mockApi(page)
     await page.goto(`/playgroups/${group.id}/games/new`)
     await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
-    const placed = await placement(page)
-    expect(placed.sectionTop).toBeGreaterThanOrEqual(0)
-    expect(placed.cardBottom).toBeLessThanOrEqual(placed.viewport)
+    await expectPlayersInView(page)
     expect(await unrolls(page)).toBe(0)
     expect(await unrollState(page, 1)).toMatchObject({ count: 0, rollLeft: -7, clip: 'none' })
     await capture(page, info, 'record-entry-reduced-motion-390')

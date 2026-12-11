@@ -711,8 +711,12 @@ adopt the [dialog's](#approved-parchment-dialog-with-unroll-animation-pilot)
 opening motion. No new layout or material.
 
 - **Entry position:** once the editor and its initial cards are rendered, the
-  page jumps (no long smooth scroll) so the "Spieler" sheet and the first card
-  are in the usable viewport; nothing moves when they are already visible.
+  page jumps (no long smooth scroll) so the "Spieler" sheet and **all initial
+  cards** (the four default seats; PO review decision on
+  [#476](https://github.com/GandalfTheJunior/mtg-commander-stats/pull/476)) are
+  in the usable viewport; nothing moves when they are already visible. When
+  they do not all fit, the cards take priority over the sheet's heading, and
+  the first card stays in view.
   The "Spieler" heading receives focus without opening a picker. Positioning
   happens once per entry; loading and error screens are not positioned, and
   the ready editor after a successful retry is positioned once. Editing an

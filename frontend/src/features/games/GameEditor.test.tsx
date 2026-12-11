@@ -1,5 +1,5 @@
 import { EditorGuard } from '../../app/editorGuard'
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import GameEditor from './GameEditor'
 import { renderApp } from '../../test/renderApp'
@@ -773,13 +773,19 @@ describe('entry into the new-game editor (#469)', () => {
   afterEach(() => { window.matchMedia = original })
   // jsdom has no AnimationEvent, so React listens for the prefixed name there; both names cover either case.
   const animationEnd = (node: Element) => act(() => { for (const type of ['animationend', 'webkitAnimationEnd']) node.dispatchEvent(new Event(type, { bubbles: true })) })
-  function enter(below: boolean) {
+  // Layout before the jump (jsdom's viewport is 768px high): the "Spieler" sheet and the four default cards.
+  type Layout = { section: number; firstCard: number; cardHeight: number; gap: number }
+  const visible: Layout = { section: 100, firstCard: 220, cardHeight: 100, gap: 16 }
+  const belowFold: Layout = { section: 1200, firstCard: 1320, cardHeight: 100, gap: 16 }
+  function enter(layout: Layout) {
     const scrollTo = vi.fn()
     vi.stubGlobal('scrollTo', scrollTo)
-    // Before the jump the player section lies below the fold, or within the viewport.
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const section = this.matches('[data-parchment-sheet]:has(#game-players-heading), [data-seat-key]')
-      return DOMRect.fromRect({ y: section && below && scrollTo.mock.calls.length === 0 ? 1200 : section ? 300 : 0, height: section ? 100 : 0 })
+      const shift = scrollTo.mock.calls.length ? (scrollTo.mock.calls[0][0] as ScrollToOptions).top! : 0
+      if (this.matches('[data-parchment-sheet]:has(#game-players-heading)')) return DOMRect.fromRect({ y: layout.section - shift, height: 100 })
+      const seat = this.getAttribute('data-seat-key')
+      if (seat === null) return DOMRect.fromRect({ y: 0, height: 0 })
+      return DOMRect.fromRect({ y: layout.firstCard + Number(seat) * (layout.cardHeight + layout.gap) - shift, height: layout.cardHeight })
     })
     gameApi()
     const onSubmit = vi.fn()
@@ -788,7 +794,7 @@ describe('entry into the new-game editor (#469)', () => {
   }
 
   test('jumps to the player section once and focuses its heading without opening a picker', async () => {
-    const scrollTo = enter(true)
+    const scrollTo = enter(belowFold)
     expect(scrollTo).toHaveBeenCalledTimes(1)
     expect(scrollTo).toHaveBeenCalledWith({ top: 1184, behavior: 'instant' })
     expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).toHaveFocus()
@@ -801,14 +807,32 @@ describe('entry into the new-game editor (#469)', () => {
     expect(scrollTo).toHaveBeenCalledTimes(1)
   })
 
-  test('does not move a player section that is already visible', () => {
-    const scrollTo = enter(false)
+  test('does not move a player section whose four default cards are already visible', () => {
+    const scrollTo = enter(visible)
     expect(scrollTo).not.toHaveBeenCalled()
     expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).toHaveFocus()
   })
 
+  // PO review: a visible heading and first card are not enough; all four default cards must be in view.
+  test('moves on until all four default cards are visible, with the heading at the top', () => {
+    const scrollTo = enter({ section: 300, firstCard: 420, cardHeight: 100, gap: 16 })
+    // The fourth card ends at 420 + 3 × 116 + 100 = 868px, below the 768px viewport.
+    expect(scrollTo).toHaveBeenCalledWith({ top: 284, behavior: 'instant' })
+  })
+
+  test('when the cards do not all fit, they win over the heading but the first card stays in view', () => {
+    // Heading and cards span 1000–1768px, more than the 768px viewport: the fourth card is aligned to the bottom
+    // edge (1768 + 16 − 768) and the heading is cut at the top instead.
+    const partly = enter({ section: 1000, firstCard: 1120, cardHeight: 150, gap: 16 })
+    expect(partly).toHaveBeenCalledWith({ top: 1016, behavior: 'instant' })
+    vi.restoreAllMocks(); cleanup()
+    // Even the cards alone are taller than the viewport: the first card is aligned to the top edge.
+    const tall = enter({ section: 1000, firstCard: 1120, cardHeight: 240, gap: 16 })
+    expect(tall).toHaveBeenCalledWith({ top: 1104, behavior: 'instant' })
+  })
+
   test('the initial cards unroll once; added cards and later updates never replay it', async () => {
-    enter(true)
+    enter(belowFold)
     expect(unrolling()).toEqual(['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'])
     const first = screen.getByRole('region', { name: 'Spieler 1' })
     // The roll's own end and animations inside the card do not count; the sheet's clip ending does.
@@ -826,14 +850,14 @@ describe('entry into the new-game editor (#469)', () => {
   })
 
   test('cards that never report the end of their unroll come to rest anyway', async () => {
-    enter(true)
+    enter(belowFold)
     expect(unrolling()).toHaveLength(4)
     await waitFor(() => expect(unrolling()).toEqual([]), { timeout: 2000 })
   })
 
   test('reduced motion shows the cards at rest at once', () => {
     window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes('prefers-reduced-motion') })) as typeof window.matchMedia
-    enter(true)
+    enter(belowFold)
     expect(unrolling()).toEqual([])
     expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).toHaveFocus()
   })
