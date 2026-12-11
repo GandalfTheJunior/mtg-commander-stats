@@ -175,6 +175,25 @@ test('quick-profile filter has its own empty state; search appears for long rost
   expect(rows().map(row => row.dataset.member)).toEqual([uid(33)])
 })
 
+test('the filters read as labels with the playgroup tab ink indicator under the selected one (#466)', async () => {
+  api(reads('OWNER'))
+  show()
+  await screen.findByRole('list', { name: 'Aktive Mitglieder' })
+  const group = screen.getByRole('group', { name: 'Mitglieder filtern' })
+  const indicator = group.closest<HTMLElement>('[data-ink-indicator="member-filters"]')!
+  const line = indicator.querySelector<HTMLElement>('[data-ink-underline]')!
+  // First render: the complete underline, decorative only; no ripple layer on any filter.
+  expect(line).toHaveAttribute('aria-hidden', 'true')
+  expect(indicator.querySelector('[data-ink-shadow]')).toHaveAttribute('aria-hidden', 'true')
+  expect(line.dataset.phase).toBe('drawn')
+  expect(group.querySelectorAll('.MuiTouchRipple-root')).toHaveLength(0)
+  for (const name of ['Alle', 'Nur registrierte Nutzer', 'Nur Schnellprofile'])
+    expect(within(group).getByRole('button', { name }).querySelector('[data-ink-label]')).toHaveTextContent(name)
+  fireEvent.click(screen.getByRole('button', { name: 'Nur registrierte Nutzer' }))
+  expect(screen.getByRole('button', { name: 'Nur registrierte Nutzer' })).toHaveAttribute('aria-pressed', 'true')
+  expect(group.querySelectorAll('.MuiTouchRipple-root')).toHaveLength(0)
+})
+
 test('Back restores the remembered filter and search from the Members history entry', async () => {
   api(reads('OWNER'))
   const token = offerDirectoryMemory(owner.userId, groupId, { filter: 'quick', search: 'flink', listScroll: 0, pageScroll: 0 })
@@ -182,6 +201,8 @@ test('Back restores the remembered filter and search from the Members history en
   await screen.findByRole('list', { name: 'Aktive Mitglieder' })
   expect(screen.getByRole('button', { name: 'Nur Schnellprofile' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('searchbox', { name: 'Mitglieder suchen' })).toHaveValue('flink')
+  // The restored filter shows its complete underline at once, without animation (#466).
+  expect(document.querySelector<HTMLElement>('[data-ink-indicator="member-filters"] [data-ink-underline]')!.dataset.phase).toBe('drawn')
   expect(rows().map(row => row.dataset.member)).toEqual([quick.userId])
 })
 
@@ -374,6 +395,9 @@ test('recipient ADMIN gets the banner below the group header sheet on every tab;
   const info = screen.getByRole('dialog', { name: 'Was bedeutet das?' })
   expect(info).toHaveTextContent('Diese Information nimmt das Angebot nicht an.')
   expect(within(info).queryByRole('button', { name: /Annehmen|Ablehnen/ })).not.toBeInTheDocument()
+  // #457: the only action is a wax seal.
+  expect(within(info).getByRole('button', { name: 'Verstanden' }).querySelector('.wax-seal')).not.toBeNull()
+  expect(within(info).getAllByRole('button').filter(button => button.querySelector('.wax-seal'))).toHaveLength(1)
   fireEvent.click(within(info).getByRole('button', { name: 'Verstanden' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(server.fetchMock.mock.calls.some(([path]) => String(path).endsWith('/accept') || String(path).endsWith('/decline'))).toBe(false)
@@ -507,7 +531,8 @@ test('review: a late initial transfer read cannot overwrite a later confirmed of
   expect(await screen.findByText('Eigentümerübertragung angefragt')).toBeInTheDocument()
   await act(async () => releaseInitial())
   expect(screen.getByText('Eigentümerübertragung angefragt')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Anfrage zurückziehen' })).toBeInTheDocument()
+  // #457: the page is reachable again once the confirmation's sheet has rolled up.
+  expect(await screen.findByRole('button', { name: 'Anfrage zurückziehen' })).toBeInTheDocument()
 })
 
 test('review: an ambiguous rename blocks retries until reconciliation confirms the current state', async () => {

@@ -1,3 +1,4 @@
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import { keyframes } from '@emotion/react'
 import Dialog, { type DialogProps } from '@mui/material/Dialog'
 import { ThemeProvider, type SxProps, type Theme } from '@mui/material/styles'
@@ -5,6 +6,7 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
 import { barrelLayers, parchmentPaper } from './parchmentPaper'
 import { rollStart, unrollBarrel, unrollSheet } from './parchmentUnroll'
+import { WaxSealButton, type WaxSealButtonProps } from './WaxSealButton'
 
 /** #456: the roll travels from the right edge to its resting place on the left in this time. */
 export const UNROLL_DURATION = 450
@@ -44,6 +46,28 @@ export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDu
   paperSx?: SxProps<Theme>
   /** Called once the dialog has fully left after closing, so the owner can unmount it. */
   onExited?: () => void
+  /** Called once the dialog has entered (immediately after opening, as the sheet appears at once). */
+  onEntered?: () => void
+}
+
+/** The moment (`performance.now()`) the current opening's sheet has unrolled (#457). */
+const UnrolledAt = createContext<number | null>(null)
+
+/** Mounts with the dialog's content, so it starts a new clock for each opening. */
+function OpeningClock({ children }: { children: ReactNode }) {
+  const [unrolledAt] = useState(() => performance.now() + UNROLL_DURATION)
+  return <UnrolledAt.Provider value={unrolledAt}>{children}</UnrolledAt.Provider>
+}
+
+/**
+ * A wax seal for a parchment dialog's main action (#457): stamped on once per opening after the sheet has unrolled;
+ * a seal that appears later is stamped at once. `stampOffset` staggers a second seal. Outside a parchment dialog it
+ * is not stamped.
+ */
+export function DialogSeal({ stampOffset = 0, ...props }: Omit<WaxSealButtonProps, 'stampDelay'> & { stampOffset?: number }) {
+  const unrolledAt = useContext(UnrolledAt)
+  const [delay] = useState(() => unrolledAt === null ? undefined : Math.max(0, Math.round(unrolledAt - performance.now())) + stampOffset)
+  return <WaxSealButton {...props} stampDelay={delay} />
 }
 
 /**
@@ -53,7 +77,7 @@ export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDu
  * leaves at once. Content uses `parchmentTheme` (dark ink). Focus handling, Escape and backdrop closing are the MUI
  * dialog's own; the animation only clips the visible area, so the dialog is usable and named from the start.
  */
-export function ParchmentDialog({ paperSx: extra, onExited, children, ...props }: ParchmentDialogProps) {
+export function ParchmentDialog({ paperSx: extra, onExited, onEntered, children, ...props }: ParchmentDialogProps) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   return <ThemeProvider theme={parchmentTheme}>
     <Dialog {...props} data-parchment-dialog=""
@@ -61,11 +85,11 @@ export function ParchmentDialog({ paperSx: extra, onExited, children, ...props }
       // rolls up (a step at the very end) and the backdrop fades out alongside.
       transitionDuration={reducedMotion ? 0 : { enter: 0, exit: ROLL_UP_DURATION }}
       slotProps={{
-        transition: { easing: { exit: 'step-end' }, onExited },
+        transition: { easing: { exit: 'step-end' }, onExited, onEntered },
         backdrop: { transitionDuration: reducedMotion ? 0 : { enter: 225, exit: ROLL_UP_DURATION } },
         paper: { sx: [paperSx(props.open), ...(Array.isArray(extra) ? extra : [extra])] },
       }}>
-      {children}
+      <OpeningClock>{children}</OpeningClock>
     </Dialog>
   </ThemeProvider>
 }

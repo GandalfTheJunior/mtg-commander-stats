@@ -80,11 +80,12 @@ for (const width of [320, 390, 1280]) {
     const create = (await dialog.getByRole('button', { name: 'Erstellen', exact: true }).boundingBox())!
     const dialogBox = (await dialog.boundingBox())!
     expect(label.y + label.height).toBeLessThan(inputBox.y)
-    expect(cancel.y).toBeGreaterThan(inputBox.y + inputBox.height)
-    expect(cancel.x + cancel.width).toBeLessThan(create.x)
-    expect(cancel.y).toBeCloseTo(create.y, 0)
+    // #457: Erstellen is a captioned wax seal centred below the field, Abbrechen an ink button below it.
+    expect(create.y).toBeGreaterThan(inputBox.y + inputBox.height)
+    expect(cancel.y).toBeGreaterThanOrEqual(create.y + create.height)
+    expect(Math.abs(create.x + create.width / 2 - (dialogBox.x + dialogBox.width / 2))).toBeLessThan(12)
     expect(cancel.height).toBeLessThan(60)
-    expect(create.height).toBeLessThan(60)
+    expect(create.height).toBeLessThan(110)
     expect(dialogBox.x).toBeGreaterThanOrEqual(16)
     expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(width - 16)
     await page.screenshot({ path: info.outputPath(`wireframe-dialog-${width}.png`) })
@@ -99,9 +100,10 @@ for (const width of [320, 390, 1280]) {
 }
 
 for (const width of [320, 1280]) {
-  test(`collection, keyboard dialog and scoped navigation at ${width}px`, async ({ page }, info) => {
+  // One flow split into three tests so that each stays well inside the 30s test timeout on slow WebKit runners.
+  test(`collection at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 850 })
-    const writes = await setup(page)
+    await setup(page)
     const list = page.getByRole('list', { name: 'Deine Playgroups' })
     await expect(list.getByRole('listitem')).toHaveCount(20)
     for (const [index, group] of groups.entries()) {
@@ -117,14 +119,26 @@ for (const width of [320, 1280]) {
     const box = await plus.boundingBox()
     expect(box!.width).toBeGreaterThanOrEqual(44)
     expect(box!.height).toBeGreaterThanOrEqual(44)
+  })
+
+  test(`keyboard dialog at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 850 })
+    const writes = await setup(page)
+    await expect(page.getByRole('list', { name: 'Deine Playgroups' }).getByRole('listitem')).toHaveCount(20)
+    const plus = page.getByRole('button', { name: 'Playgroup erstellen', exact: true })
     await plus.focus()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Playgroup erstellen' })
     const name = dialog.getByRole('textbox', { name: 'Name der Playgroup' })
     await expect(name).toBeFocused()
     await expect(dialog.getByRole('textbox')).toHaveCount(1)
-    await page.keyboard.press('Shift+Tab')
+    // #457: the seal follows the field and Abbrechen comes last; focus stays trapped in the dialog.
+    await page.keyboard.press('Tab')
     await expect(dialog.getByRole('button', { name: 'Erstellen', exact: true })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(name).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(name).toBeFocused()
     await page.screenshot({ path: info.outputPath(`dialog-${width}.png`) })
@@ -145,6 +159,13 @@ for (const width of [320, 1280]) {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(plus).toBeFocused()
+  })
+
+  test(`scoped navigation at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 })
+    const writes = await setup(page)
+    const list = page.getByRole('list', { name: 'Deine Playgroups' })
+    await expect(list.getByRole('listitem')).toHaveCount(20)
     await list.getByRole('listitem').first().getByRole('link', { name: /Spiel erfassen/ }).click()
     await expect(page).toHaveURL(`/playgroups/${id(0)}/games/new`)
     await page.goto('/playgroups')
@@ -152,6 +173,8 @@ for (const width of [320, 1280]) {
     await expect(page).toHaveURL(`/playgroups/${id(1)}`)
     await page.goto('/playgroups')
     await page.getByRole('button', { name: 'Playgroup erstellen', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Playgroup erstellen' })
+    const name = dialog.getByRole('textbox', { name: 'Name der Playgroup' })
     await name.fill('Alpha')
     await dialog.getByRole('button', { name: 'Erstellen', exact: true }).click()
     await expect(page).toHaveURL(`/playgroups/${id(100)}`)

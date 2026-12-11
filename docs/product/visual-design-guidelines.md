@@ -79,7 +79,9 @@ far are the scoped exceptions below: parchment player cards, wax-seal action
 buttons, the wood backdrop and flat parchment sheets for date/outcome, headings and
 hints, each for the game editor only, parchment playgroup, game and deck list
 cards, the felt app header and navigation on every page, the parchment app
-notice, the parchment invitation dialog with its share and copy wax seals, the Mana liquid channels of the statistics reports, which adopt
+notice, the parchment invitation dialog with its share and copy wax seals, the
+parchment dialogs of the playgroup and profile-claim areas with their wax-seal
+main actions, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
 teasers, the overview spotlight, the report chooser and the four reports.
 
@@ -169,7 +171,9 @@ in [issue #429](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/4
 - **Unchanged:** the ownership transfer box, alerts, the empty state and all
   dialogs keep the dark style, except the invitation dialog, which became the
   [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot)
-  (#456). The actions menu kept the dark style until the PO moved it onto a
+  (#456), and the members page's other dialogs, which followed in the
+  [playgroup and profile-claim rollout](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas) (#457).
+  The actions menu kept the dark style until the PO moved it onto a
   [parchment scroll](#approved-parchment-scroll-for-the-member-actions-menu) (#468). The heading, the invite and
   quick-profile buttons, the filters and the search later moved onto
   [page heading sheets](#page-heading-sheets) (#437).
@@ -197,7 +201,8 @@ adopted in [#388](https://github.com/GandalfTheJunior/mtg-commander-stats/issues
   form and is not fixed to the viewport. At six players a short line
   "Maximal 6 Spieler" above the bar explains the disabled add-player seal.
 - **Not approved:** wax seals on any other action, dialog or screen (except the
-  share and copy seals of the [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot), #456), the
+  share and copy seals of the [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot), #456,
+  and the main actions of the [playgroup and profile-claim dialogs](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas), #457), the
   visible-label variant of the prototype, the mini wax-seal toggle on player
   cards and any other Lounge material. Each needs its own PO decision.
 
@@ -310,11 +315,10 @@ One continuous sheet holds each group of elements:
   **Playgroup verlassen** has a footer sheet when the viewer can leave.
 
 Text and controls use `parchmentTheme` in dark ink; no hand-drawn ink frames,
-except the playgroup tab indicator below. The back link uses the primary ink,
-because the accent color falls below 4.5:1 on the sheet's yellowed top-left
-corner. Text fields on these sheets have a secondary-ink outline, and the
-member filters a secondary-ink border with the selected filter marked by a
-plain straight underline. The stone-backed routes use their
+except the playgroup tab indicator below, which the member filters share. The
+back link uses the primary ink, because the accent color falls below 4.5:1 on
+the sheet's yellowed top-left corner. Text fields on these sheets have a
+secondary-ink outline. The stone-backed routes use their
 own surfaces for every text, control, icon and focus indicator
 ([#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453)).
 See the [new sheets' contrast measurements](../design/453/wcag-aa.md).
@@ -324,7 +328,10 @@ Parchment on any other page element still needs its own PO decision.
 
 Scoped exception to "no hand-drawn ink frames", approved by the PO on
 2026-12-10 in [issue #461](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/461)
-for the four playgroup tabs (Overview, Games, Statistics, Members) only:
+for the four playgroup tabs (Overview, Games, Statistics, Members), and
+extended in [issue #466](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/466)
+to the three Members filters (**Alle**, **Nur registrierte Nutzer**, **Nur
+Schnellprofile**). Both use the same indicator (`InkTabIndicator`):
 
 - **Shadow:** a soft, edgeless ink halo around the selected tab's word, never
   beyond its own tab cell. It slides to a newly selected tab in the same time
@@ -344,8 +351,20 @@ for the four playgroup tabs (Overview, Games, Statistics, Members) only:
   a plain 2px `CanvasText` line. The decoration is `aria-hidden`; tab
   semantics and the separate focus outline are unchanged.
 
-The member filters and other underlined controls keep a straight underline;
-aligning them needs a separate decision.
+**Member filters:** the filters read as a row of labels on the parchment like
+the tabs: no segment borders, no selected or hover fill and no ripple, with the
+tabs' typography and ink colors. They stay an exclusive filter group (toggle
+semantics, the group's own keyboard behavior, no routing); a repeated selection
+of the active filter does not redraw. When **Nur registrierte Nutzer** or **Nur
+Schnellprofile** wraps on a narrow screen, it breaks only before its last word,
+so it takes at most two lines (both take two at 320px). The shadow covers all
+its lines and, like
+the underline under the last line (as wide as the widest line), stays inside
+the filter's own cell on every side. A filter restored on returning from a member's decks
+shows its indicator complete, without animation.
+
+Other underlined or segmented controls keep their own styling; aligning them
+needs a separate decision.
 
 ## Superseded: marble plaques in the game editor
 
@@ -668,8 +687,51 @@ The rollout to the other dialogs is a separate decision after the pilot.
   MUI dialog; the global dialog theme is unchanged.
 - **Scope:** the "Spieler einladen" dialog only. All other dialogs, menus,
   popovers and the artwork gallery keep their current style until their own PO
-  decision; the member actions menu has since received its
+  decision. The [playgroup and profile-claim dialogs](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas)
+  followed in #457; the member actions menu has since received its
   [own approval](#approved-parchment-scroll-for-the-member-actions-menu) (#468).
+
+## Approved: parchment dialogs in the playgroup and profile-claim areas
+
+On 2026-12-10 the PO extended the [pilot](#approved-parchment-dialog-with-unroll-animation-pilot)
+to the dialogs of the playgroup and profile-claim areas, specified in
+[#457](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/457).
+Every rule of the pilot (material, unroll in 450 ms, roll-up in 350 ms through
+every close path, reduced motion, forced colours, `ParchmentDialog`) applies.
+
+- **Dialogs and seals** (caption = accessible name, symbol):
+  "Playgroup erstellen" (Erstellen, plus); "Was bedeutet das?" (Verstanden,
+  check); "Playgroup verlassen?" (Gruppe verlassen, door with arrow);
+  "Eigentümerschaft übernehmen?" (Übernahme bestätigen, check);
+  "Zum Admin ernennen?" / "Zum Mitglied zurückstufen?" (Ernennung bestätigen /
+  Zurückstufung bestätigen, check); "Mitglied entfernen?" / "Schnellprofil
+  löschen?" (Mitglied entfernen / Schnellprofil löschen, trash can);
+  "Eigentümerschaft anbieten?" (Angebot senden, check); "Schnellprofil
+  erstellt" (Übernehmen, check); "Schnellprofil umbenennen" (Speichern, save;
+  "Stand erneut prüfen", circular arrow, in the unverified state);
+  "Einladung ersetzen?" / "Einladung widerrufen?" (Neuen Link erstellen, plus /
+  Einladung widerrufen, trash can); "Schnellprofil übernehmen?" (Jetzt
+  übernehmen, check).
+- **Profilübernahme einladen:** only "Teilen" and "Link kopieren" in the
+  active-invitation state are seals, with the share and copy symbols, as in the
+  pilot. Every other control in every state keeps its form on parchment.
+- **Stamp:** each seal is stamped on once per opening after the sheet has
+  unrolled; a seal that appears later is stamped at once.
+- **Layout:** the seal is centred; secondary actions follow below it as ink
+  buttons, so the seal now precedes them in the focus order.
+- **Destructive dialogs:** the seal is the action the dialog is about. The
+  initial focus stays where it was (the dialog itself), never on the seal, so
+  Enter cannot confirm by accident.
+- **One wax colour:** every seal uses the burgundy wax; a destructive action is
+  recognizable by its symbol and caption only.
+- **Busy:** a running seal shows the rotating arc (a dotted ring under reduced
+  motion) and cannot be activated; where the action had busy wording (for
+  example "Übernahme läuft…"), caption and accessible name show it.
+- **Unchanged:** wording, behaviour, focus handling, validation and error
+  handling of every dialog.
+- **Not approved:** game, deck and editor dialogs (a separate issue), the
+  artwork gallery, the full card view, menus, popovers and notices; seals for
+  any other action and other wax colours.
 
 ## Approved: parchment scroll for the member actions menu
 
