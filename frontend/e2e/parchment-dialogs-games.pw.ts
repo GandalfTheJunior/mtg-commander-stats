@@ -127,8 +127,10 @@ const confirmAndLeave = (sheet: Locator, seal: string) => sheet.evaluate(async (
   const from = location.pathname
   button.click()
   while (!paper.hasAttribute('inert')) await new Promise(resolve => setTimeout(resolve, 5))
-  const started = performance.now()
-  const rolling = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper).length
+  const own = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
+  const rolling = own.length
+  // Anchor at the roll-up's own start: polling for inert can lag on a loaded runner.
+  const started = performance.now() - Math.max(0, ...own.map(animation => Number(animation.currentTime ?? 0)))
   let shown = 0, stayed = 0
   while (!shown || !stayed) {
     await new Promise(resolve => setTimeout(resolve, 5))
