@@ -147,9 +147,10 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
       <StoneBackdrop />
       {/* Keep the list heading, its action and the immediate list status together. */}
       <ParchmentSheet><Stack sx={{ gap: 1.5 }}>
-        <Stack direction="row" sx={{ gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>
+        {/* #471: the heading seal has no extra padding and a smaller gap, so "Meine Playgroups" stays on one line at 320px. */}
+        <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center' }}>
           <Typography component="h2" variant="h5" id="groups-heading" sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 600 }}>Meine Playgroups</Typography>
-          <WaxSealButton symbol="create" label="Playgroup erstellen" size={SEAL_COMPACT} style={{ flexShrink: 0 }} onClick={() => {
+          <WaxSealButton symbol="create" label="Playgroup erstellen" size={SEAL_COMPACT} style={{ flexShrink: 0, padding: 0 }} onClick={() => {
             setGroupName(''); setNameError(false); setCreateError(null); setDialogOpen(true)
           }} />
         </Stack>

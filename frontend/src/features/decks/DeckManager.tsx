@@ -109,7 +109,7 @@ export default function DeckManager({ onUnauthorized, onOpen, takeMemory }: {
     <ParchmentSheet><Stack sx={{ gap: 2 }}>
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
       <Typography component="h2" variant="h4" id="decks-heading" tabIndex={-1}>Meine Decks</Typography>
-      <WaxSealButton symbol="create" label="Deck erstellen" size={SEAL_COMPACT} style={{ flexShrink: 0 }} onClick={() => open()} />
+      <WaxSealButton symbol="create" label="Deck erstellen" size={SEAL_COMPACT} style={{ flexShrink: 0, padding: 0 }} onClick={() => open()} />
     </Stack>
     {searchVisible && loaded && <TextField type="search" value={query} onChange={event => changeQuery(event.target.value)}
       placeholder="Deckname oder Commander suchen" fullWidth
