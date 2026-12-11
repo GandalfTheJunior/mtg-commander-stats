@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
+import { parchmentDialogsLeft, unrolled } from './animations.ts'
 
 // Synthetic, non-sensitive fixtures; every API read and write is intercepted.
 const id = (n: number) => `bbbbbbbb-bbbb-4bbb-8bbb-${String(n).padStart(12, '0')}`
@@ -50,19 +51,25 @@ async function mockApi(page: Page, fellowship = false) {
 
 async function choose(page: Page, slot: number, n: number) {
   await page.getByRole('button', { name: `Spieler ${slot} auswählen` }).click()
-  await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${people[n - 1]} · `) }).click()
-  await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: `${commanders[n - 1]} · ${decks[n - 1]}` }).click()
+  await pick(page, 'Gruppenmitglied auswählen', new RegExp(`^${people[n - 1]} · `))
+  await pick(page, 'Deck auswählen', `${commanders[n - 1]} · ${decks[n - 1]}`)
   await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
   await pickersLeft(page)
 }
+// #462: chooses in a picker without waiting for its unroll, which these flows do not test.
+async function pick(page: Page, picker: string, entry: string | RegExp) {
+  const dialog = page.getByRole('dialog', { name: picker })
+  await unrolled(dialog)
+  await dialog.getByRole('button', { name: entry }).click()
+}
 // #462: the pickers roll up before they leave; until then their backdrop still takes raw pointer input.
-const pickersLeft = (page: Page) => expect(page.locator('[data-parchment-dialog]')).toHaveCount(0)
+const pickersLeft = parchmentDialogsLeft
 async function chooseExtra(page: Page, slot: number, n: 6 | 7) {
   const extra = extras.find(candidate => candidate.n === n)!
   if (slot > 4) await page.getByRole('button', { name: 'Spieler hinzufügen' }).click()
   else await page.getByRole('button', { name: `Spieler ${slot} auswählen` }).click()
-  await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${extra.username} · `) }).click()
-  await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: new RegExp(` · ${extra.deck.name}$`) }).click()
+  await pick(page, 'Gruppenmitglied auswählen', new RegExp(`^${extra.username} · `))
+  await pick(page, 'Deck auswählen', new RegExp(` · ${extra.deck.name}$`))
   await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
   await pickersLeft(page)
 }

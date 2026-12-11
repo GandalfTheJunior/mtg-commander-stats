@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
+import { parchmentDialogsLeft, unrolled } from './animations.ts'
 import { expectNoClippedText, expectNoMidWordBreaks } from './wordBreaks.ts'
 
 // #462: the game, deck and editor-leave dialogs on the unrolling parchment sheet with stamped wax seals.
@@ -43,9 +44,10 @@ async function mockApi(page: Page, { holdDeckWrites = false, members = group.mem
   })
 }
 
+/** Review evidence only: like the other specs, screenshots are taken only when MTG_SCREENSHOTS names a folder. */
 async function shot(page: Page, info: TestInfo, name: string) {
-  const file = process.env.MTG_SCREENSHOTS
-    ? path.join(process.env.MTG_SCREENSHOTS, `${info.project.name}-${name}.png`) : info.outputPath(`${name}.png`)
+  if (!process.env.MTG_SCREENSHOTS) return
+  const file = path.join(process.env.MTG_SCREENSHOTS, `${info.project.name}-${name}.png`)
   await mkdir(path.dirname(file), { recursive: true })
   await page.screenshot({ path: file })
 }
@@ -144,12 +146,17 @@ async function expectRolledUpBeforeLeaving(sheet: Locator, seal: string) {
   expect(left.stayed).toBeGreaterThanOrEqual(300)
 }
 
-const leftAll = (page: Page) => expect(page.locator('[data-parchment-dialog]')).toHaveCount(0)
+const leftAll = parchmentDialogsLeft
 
 async function choose(page: Page, slot: number, n: number) {
   await page.getByRole('button', { name: `Spieler ${slot} auswählen` }).click()
-  await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${people[n - 1]} · `) }).click()
-  await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: `Commander ${people[n - 1]} · Deck ${people[n - 1]}` }).click()
+  // The pickers' unroll is checked above; here it is skipped (#462 helpers in animations.ts).
+  const members = page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+  await unrolled(members)
+  await members.getByRole('button', { name: new RegExp(`^${people[n - 1]} · `) }).click()
+  const decks = page.getByRole('dialog', { name: 'Deck auswählen' })
+  await unrolled(decks)
+  await decks.getByRole('button', { name: `Commander ${people[n - 1]} · Deck ${people[n - 1]}` }).click()
   await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
   await leftAll(page)
 }
