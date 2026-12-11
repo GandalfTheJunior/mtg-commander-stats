@@ -118,7 +118,7 @@ for (const width of [320, 390, 1280]) {
 }
 
 for (const width of [320, 390]) {
-  test(`on a narrow screen both long labels wrap to exactly two lines and the indicator follows them at ${width}px`, async ({ page }) => {
+  test(`on a narrow screen the long labels take at most two lines (exactly two at 320px) and the indicator follows them at ${width}px`, async ({ page }) => {
     await open(page, width)
     for (const name of ['Nur registrierte Nutzer', 'Nur Schnellprofile']) {
       await filter(page, name).click()
@@ -126,8 +126,10 @@ for (const width of [320, 390]) {
       const label = filter(page, name).locator('[data-ink-label]')
       // An inline element has one client rect per line it occupies.
       const lines = await label.evaluate(element => new Set([...element.getClientRects()].map(rect => Math.round(rect.top))).size)
-      expect(lines, `${name} lines`).toBe(2)
-      // The shadow covers both lines and stays inside the cell vertically too; the underline runs under the last line (settled()).
+      // At 320px both labels must wrap; at 390px a label may fit on one line, depending on the font, but never takes three.
+      if (width === 320) expect(lines, `${name} lines`).toBe(2)
+      else expect(lines, `${name} lines`).toBeLessThanOrEqual(2)
+      // The shadow covers all lines and stays inside the cell vertically too; the underline runs under the last line (settled()).
       const word = (await label.boundingBox())!
       const cell = (await filter(page, name).boundingBox())!
       const shade = (await shadow(page).boundingBox())!

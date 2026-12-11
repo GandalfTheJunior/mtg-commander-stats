@@ -352,7 +352,8 @@ tabs' typography and ink colors. They stay an exclusive filter group (toggle
 semantics, the group's own keyboard behavior, no routing); a repeated selection
 of the active filter does not redraw. When **Nur registrierte Nutzer** or **Nur
 Schnellprofile** wraps on a narrow screen, it breaks only before its last word,
-so it takes two lines (320 and 390px). The shadow covers both lines and, like
+so it takes at most two lines (both take two at 320px). The shadow covers all
+its lines and, like
 the underline under the last line (as wide as the widest line), stays inside
 the filter's own cell on every side. A filter restored on returning from a member's decks
 shows its indicator complete, without animation.
