@@ -1,16 +1,25 @@
-import type { ButtonHTMLAttributes, ReactElement } from 'react'
+import type { ButtonHTMLAttributes, MouseEvent, ReactElement } from 'react'
 import { useId } from 'react'
 import { keyframes } from '@emotion/react'
 import Box from '@mui/material/Box'
 import { useTheme } from '@mui/material/styles'
+import type { Theme } from '@mui/material/styles'
+import type { SystemStyleObject } from '@mui/system'
+import { Link, type LinkProps } from 'react-router'
 
 /**
- * Wax-seal button (#387), approved for the game editor's add-player and save actions (#388)
- * and, with a caption and the stamp animation, the main actions of the parchment dialogs (#456, #457, #462). The look follows the Lounge prototype (#160) without
- * its visible label or any dependency on Playground code. Colors: `palette.wax`.
+ * Wax-seal button (#387), approved for the game editor's add-player and save actions (#388),
+ * with a caption and the stamp animation for the parchment dialogs' main actions (#456, #457, #462),
+ * and for the selected create, invite and game-recording entry actions (#471), where
+ * `WaxSealLink` renders the same seal as a real router link. The look follows the Lounge
+ * prototype (#160) without any dependency on Playground code. Colors: `palette.wax`.
  */
 
-export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share' | 'plus' | 'check' | 'leave' | 'trash' | 'recheck' | 'pencil' | 'archive'
+export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share' | 'create' | 'recordGame' | 'repeatGame' | 'quickProfile' | 'plus' | 'check' | 'leave' | 'trash' | 'recheck' | 'pencil' | 'archive'
+
+/** #471: page-heading and card actions use the compact seal, prominent page actions the larger one. */
+export const SEAL_COMPACT = 52
+export const SEAL_PROMINENT = 80
 
 export type WaxSealButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'> & {
   symbol: WaxSealSymbol
@@ -24,7 +33,14 @@ export type WaxSealButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, '
   caption?: string
   /** Presses the seal on like a stamp once, after this many milliseconds (#456); skipped under reduced motion. */
   stampDelay?: number
+  /**
+   * While busy, keep the button focusable (`aria-disabled` instead of `disabled`) so focus can
+   * return to it, and drop activations (#471, the invitation trigger's focus restoration).
+   */
+  focusableWhileBusy?: boolean
 }
+
+export type WaxSealLinkProps = Omit<LinkProps, 'children' | 'aria-label'> & Pick<WaxSealButtonProps, 'symbol' | 'label' | 'size' | 'caption'>
 
 const spin = keyframes({ to: { transform: 'rotate(360deg)' } })
 /** #456: the seal comes down larger with a raised shadow, squashes briefly and rests flat. */
@@ -37,64 +53,99 @@ const stamp = (shadow: string) => keyframes({
 })
 const appear = keyframes({ from: { opacity: 0 } })
 
-export function WaxSealButton({ symbol, label, busy = false, size = 72, caption, stampDelay, disabled, type = 'button', ...props }: WaxSealButtonProps) {
-  const id = useId()
+const inactive = ':disabled, &[aria-disabled="true"]'
+
+function sealSx(wax: Theme['palette']['wax'], caption: string | undefined, stampDelay: number | undefined): SystemStyleObject<Theme> {
+  return {
+    appearance: 'none', border: 0, bgcolor: 'transparent', color: wax.relief, p: 0.5, m: 0, maxWidth: '100%',
+    display: 'inline-grid', placeItems: 'center', alignContent: 'start', minWidth: 44, minHeight: 44, borderRadius: caption ? 2 : '50%',
+    cursor: 'pointer', textDecoration: 'none', WebkitTapHighlightColor: 'transparent',
+    '& .wax-seal': { display: 'block', overflow: 'visible', filter: `drop-shadow(-3px 5px 3px ${wax.dropShadow})`, transition: 'transform 130ms ease-out, filter 130ms ease-out' },
+    '&:not(:disabled, [aria-disabled="true"]):hover .wax-seal, &:focus-visible .wax-seal': { filter: `brightness(1.13) drop-shadow(-3px 5px 3px ${wax.dropShadow})` },
+    '&:not(:disabled, [aria-disabled="true"]):active .wax-seal': { transform: 'translateY(2px) scale(.97)', filter: `brightness(.94) drop-shadow(-1px 2px 1px ${wax.dropShadow})` },
+    '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 },
+    [`&${inactive}`]: { cursor: 'default' },
+    '&:disabled:not([data-busy]) .wax-seal': { filter: 'saturate(.2) brightness(.62)' },
+    '& .wax-busy': { display: 'none', transformOrigin: '60px 59px' },
+    '&[data-busy] .wax-busy': { display: 'block', animation: `${spin} 1.1s linear infinite` },
+    '&[data-busy] .wax-symbol': { opacity: 0.55 },
+    // #471: captions wrap between words only, also inside containers that break long words.
+    '& .wax-caption': { color: 'text.primary', font: 'inherit', fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.3, mt: 0.25, textAlign: 'center',
+      maxWidth: '100%', overflowWrap: 'normal', wordBreak: 'normal', hyphens: 'manual' },
+    // #462: keep the busy caption legible despite the global disabled-button fade.
+    ...(caption && { '&[data-busy]': { opacity: 1 } }),
+    ...(stampDelay !== undefined && {
+      '& > .wax-seal': { animation: `${stamp(wax.dropShadow)} ${STAMP_DURATION}ms cubic-bezier(.55, 0, .7, .4) ${stampDelay}ms backwards` },
+      '& > .wax-caption': { animation: `${appear} 120ms ease-out ${stampDelay + STAMP_DURATION * 0.6}ms backwards` },
+    }),
+    '@media (prefers-reduced-motion: reduce)': {
+      '& .wax-seal, & .wax-caption': { animation: 'none' },
+      '& .wax-seal': { transition: 'none' },
+      '&:not(:disabled, [aria-disabled="true"]):active .wax-seal': { transform: 'none' },
+      // Static busy state: a full dotted ring instead of a rotating arc.
+      '&[data-busy] .wax-busy': { animation: 'none', strokeDasharray: '2 7' },
+    },
+    // #471: the seal keeps its own colours, so it stays recognisable; captions and focus follow the system colours.
+    '@media (forced-colors: active)': {
+      '& .wax-seal': { forcedColorAdjust: 'none' },
+      '&:focus-visible': { outlineColor: 'Highlight' },
+    },
+  }
+}
+
+export function WaxSealButton({ symbol, label, busy = false, size = 72, caption, stampDelay, focusableWhileBusy = false, disabled, type = 'button', onClick, ...props }: WaxSealButtonProps) {
   const { wax } = useTheme().palette
+  const softBusy = busy && focusableWhileBusy
   return <Box component="button" type={type} {...props} aria-label={label} aria-busy={busy || undefined}
-    disabled={disabled || busy} data-busy={busy || undefined}
-    sx={{
-      appearance: 'none', border: 0, bgcolor: 'transparent', color: wax.relief, p: 0.5, m: 0,
-      display: 'inline-grid', placeItems: 'center', minWidth: 44, minHeight: 44, borderRadius: caption ? 2 : '50%',
-      cursor: 'pointer', WebkitTapHighlightColor: 'transparent',
-      '& .wax-seal': { display: 'block', overflow: 'visible', filter: `drop-shadow(-3px 5px 3px ${wax.dropShadow})`, transition: 'transform 130ms ease-out, filter 130ms ease-out' },
-      '&:not(:disabled):hover .wax-seal, &:focus-visible .wax-seal': { filter: `brightness(1.13) drop-shadow(-3px 5px 3px ${wax.dropShadow})` },
-      '&:not(:disabled):active .wax-seal': { transform: 'translateY(2px) scale(.97)', filter: `brightness(.94) drop-shadow(-1px 2px 1px ${wax.dropShadow})` },
-      '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 },
-      '&:disabled': { cursor: 'default' },
-      '&:disabled:not([data-busy]) .wax-seal': { filter: 'saturate(.2) brightness(.62)' },
-      '& .wax-busy': { display: 'none', transformOrigin: '60px 59px' },
-      '&[data-busy] .wax-busy': { display: 'block', animation: `${spin} 1.1s linear infinite` },
-      '&[data-busy] .wax-symbol': { opacity: 0.55 },
-      '& .wax-caption': { color: 'text.primary', font: 'inherit', fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.3, mt: 0.25, textAlign: 'center' },
-      // #462: a busy caption ("Bitte warten…") stays fully legible; the legacy global disabled-button fade would dim it.
-      ...(caption && { '&[data-busy]': { opacity: 1 } }),
-      ...(stampDelay !== undefined && {
-        '& > .wax-seal': { animation: `${stamp(wax.dropShadow)} ${STAMP_DURATION}ms cubic-bezier(.55, 0, .7, .4) ${stampDelay}ms backwards` },
-        '& > .wax-caption': { animation: `${appear} 120ms ease-out ${stampDelay + STAMP_DURATION * 0.6}ms backwards` },
-      }),
-      '@media (prefers-reduced-motion: reduce)': {
-        '& .wax-seal, & .wax-caption': { animation: 'none' },
-        '& .wax-seal': { transition: 'none' },
-        '&:not(:disabled):active .wax-seal': { transform: 'none' },
-        // Static busy state: a full dotted ring instead of a rotating arc.
-        '&[data-busy] .wax-busy': { animation: 'none', strokeDasharray: '2 7' },
-      },
-    }}>
-    <svg className="wax-seal" width={size} height={size * 128 / 120} viewBox="0 0 120 128" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={`${id}-rim`} x2=".7" y2="1">
-          <stop stopColor={wax.rimHighlight} /><stop offset=".12" stopColor={wax.rimLight} /><stop offset=".35" stopColor={wax.rimDeep} />
-          <stop offset=".6" stopColor={wax.rimMid} /><stop offset=".8" stopColor={wax.rimShadow} /><stop offset="1" stopColor={wax.rimWarm} />
-        </linearGradient>
-        <radialGradient id={`${id}-core`} cx=".35" cy=".25" r=".8">
-          <stop stopColor={wax.coreLight} /><stop offset="1" stopColor={wax.coreDeep} />
-        </radialGradient>
-      </defs>
-      <path d="M91 96 Q97 104 96 112 Q95 116 99 119 Q104 123 106 117 Q107 113 102 108 L100 96 M82 103 Q86 109 83 118 Q79 125 85 125 Q92 126 89 119 L90 101" fill={`url(#${id}-rim)`} />
-      <path d="M59 6 C69 3 74 11 83 12 C95 12 98 20 101 29 C103 37 112 40 111 51 C110 62 115 67 109 77 C104 85 104 95 94 99 C85 102 82 111 71 110 C62 109 55 115 46 110 C37 106 28 109 23 99 C18 91 9 88 10 77 C10 68 3 63 7 53 C11 44 8 35 17 29 C25 24 25 15 36 14 C47 14 49 6 59 6Z"
-        fill={`url(#${id}-rim)`} stroke={wax.outline} strokeWidth="2" />
-      <circle cx="60" cy="59" r="45" fill={wax.bezel} stroke={wax.bezelEdge} strokeOpacity=".65" />
-      <circle cx="60" cy="59" r="41" fill={`url(#${id}-core)`} stroke={wax.coreEdge} strokeWidth="2" />
-      <circle cx="60" cy="59" r="37" fill="none" stroke={wax.innerRing} strokeOpacity=".32" />
-      <g className="wax-symbol" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"
-        style={{ filter: `drop-shadow(0 2px 0 ${wax.reliefShadow})` }}>
-        {symbols[symbol]}
-      </g>
-      <circle className="wax-busy" cx="60" cy="59" r="43" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"
-        strokeDasharray="70 200" />
-    </svg>
+    disabled={disabled || (busy && !focusableWhileBusy)} aria-disabled={softBusy || props['aria-disabled']} data-busy={busy || undefined}
+    onClick={(event: MouseEvent<HTMLButtonElement>) => {
+      if (softBusy) { event.preventDefault(); return }
+      onClick?.(event)
+    }}
+    sx={sealSx(wax, caption, stampDelay)}>
+    <SealGraphic symbol={symbol} size={size} />
     {caption && <span className="wax-caption" aria-hidden="true">{caption}</span>}
   </Box>
+}
+
+/**
+ * The same seal as a real router link (#471): modifier-click, opening in a new tab and the
+ * editor's navigation guard keep working. Named by `label`; the caption is visual only.
+ */
+export function WaxSealLink({ symbol, label, size = 72, caption, ...props }: WaxSealLinkProps) {
+  const { wax } = useTheme().palette
+  return <Box component={Link} {...props} aria-label={label} sx={sealSx(wax, caption, undefined)}>
+    <SealGraphic symbol={symbol} size={size} />
+    {caption && <span className="wax-caption" aria-hidden="true">{caption}</span>}
+  </Box>
+}
+
+function SealGraphic({ symbol, size }: { symbol: WaxSealSymbol; size: number }) {
+  const id = useId()
+  const { wax } = useTheme().palette
+  return <svg className="wax-seal" width={size} height={size * 128 / 120} viewBox="0 0 120 128" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id={`${id}-rim`} x2=".7" y2="1">
+        <stop stopColor={wax.rimHighlight} /><stop offset=".12" stopColor={wax.rimLight} /><stop offset=".35" stopColor={wax.rimDeep} />
+        <stop offset=".6" stopColor={wax.rimMid} /><stop offset=".8" stopColor={wax.rimShadow} /><stop offset="1" stopColor={wax.rimWarm} />
+      </linearGradient>
+      <radialGradient id={`${id}-core`} cx=".35" cy=".25" r=".8">
+        <stop stopColor={wax.coreLight} /><stop offset="1" stopColor={wax.coreDeep} />
+      </radialGradient>
+    </defs>
+    <path d="M91 96 Q97 104 96 112 Q95 116 99 119 Q104 123 106 117 Q107 113 102 108 L100 96 M82 103 Q86 109 83 118 Q79 125 85 125 Q92 126 89 119 L90 101" fill={`url(#${id}-rim)`} />
+    <path d="M59 6 C69 3 74 11 83 12 C95 12 98 20 101 29 C103 37 112 40 111 51 C110 62 115 67 109 77 C104 85 104 95 94 99 C85 102 82 111 71 110 C62 109 55 115 46 110 C37 106 28 109 23 99 C18 91 9 88 10 77 C10 68 3 63 7 53 C11 44 8 35 17 29 C25 24 25 15 36 14 C47 14 49 6 59 6Z"
+      fill={`url(#${id}-rim)`} stroke={wax.outline} strokeWidth="2" />
+    <circle cx="60" cy="59" r="45" fill={wax.bezel} stroke={wax.bezelEdge} strokeOpacity=".65" />
+    <circle cx="60" cy="59" r="41" fill={`url(#${id}-core)`} stroke={wax.coreEdge} strokeWidth="2" />
+    <circle cx="60" cy="59" r="37" fill="none" stroke={wax.innerRing} strokeOpacity=".32" />
+    <g className="wax-symbol" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"
+      style={{ filter: `drop-shadow(0 2px 0 ${wax.reliefShadow})` }}>
+      {symbols[symbol]}
+    </g>
+    <circle className="wax-busy" cx="60" cy="59" r="43" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"
+      strokeDasharray="70 200" />
+  </svg>
 }
 
 /** A person (head and shoulders) with a "+" offset to the upper right. */
@@ -128,6 +179,37 @@ function ShareSymbol() {
   return <>
     <path d="M60 64 V34 M50 44 L60 34 L70 44" />
     <path d="M51 53 H46 Q42 53 42 57 V78 Q42 82 46 82 H74 Q78 82 78 78 V57 Q78 53 74 53 H69" />
+  </>
+}
+
+/** A bold "+", as the former icon buttons of the create actions (#471). */
+function CreateSymbol() {
+  return <path d="M60 39 V79 M40 59 H80" strokeWidth="5" />
+}
+
+/** A quill writing a short line: recording a game (#471). */
+function RecordGameSymbol() {
+  return <>
+    <path d="M83 33 C68 37 55 49 50 69 C63 66 77 55 83 33 Z" />
+    <path d="M50 69 L43 79 M66 47 L50 69" />
+    <path d="M57 82 H79" />
+  </>
+}
+
+/** Two arrows chasing each other in a circle: another game with the same players (#471). */
+function RepeatGameSymbol() {
+  return <>
+    <path d="M41 55 A19 19 0 0 1 76 47 M77 35 V48 H64" />
+    <path d="M79 63 A19 19 0 0 1 44 71 M43 83 V70 H56" />
+  </>
+}
+
+/** A person, like the add-player relief, with a small lightning bolt for the quick profile (#471). */
+function QuickProfileSymbol() {
+  return <>
+    <circle cx="53" cy="50" r="9" />
+    <path d="M35 80 C35 69 43 63 53 63 C63 63 71 69 71 80" />
+    <path d="M84 28 L76 40 H84 L76 52" />
   </>
 }
 
@@ -185,6 +267,7 @@ function ArchiveSymbol() {
 
 const symbols: Record<WaxSealSymbol, ReactElement> = {
   addPlayer: <AddPlayerSymbol />, save: <SaveSymbol />, copy: <CopySymbol />, share: <ShareSymbol />,
+  create: <CreateSymbol />, recordGame: <RecordGameSymbol />, repeatGame: <RepeatGameSymbol />, quickProfile: <QuickProfileSymbol />,
   plus: <PlusSymbol />, check: <CheckSymbol />, leave: <LeaveSymbol />, trash: <TrashSymbol />, recheck: <RecheckSymbol />,
   pencil: <PencilSymbol />, archive: <ArchiveSymbol />,
 }

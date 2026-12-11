@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
 import { fireEvent, render as renderPlain, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { WaxSealButton } from './WaxSealButton'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { WaxSealButton, WaxSealLink, type WaxSealSymbol } from './WaxSealButton'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 
 // The seal reads its colors from `palette.wax`, as inside the app.
@@ -75,6 +76,51 @@ test('the copy and share seals draw distinct reliefs (#456)', () => {
   const copy = container.querySelector('.wax-symbol')?.innerHTML
   rerender(<WaxSealButton symbol="share" label="Link teilen" />)
   expect(container.querySelector('.wax-symbol')?.innerHTML).not.toBe(copy)
+})
+
+test('every symbol, including the entry-action reliefs (#471), draws a distinct relief', () => {
+  const all: WaxSealSymbol[] = ['addPlayer', 'save', 'copy', 'share', 'create', 'recordGame', 'repeatGame', 'quickProfile']
+  const { container, rerender } = render(<WaxSealButton symbol="addPlayer" label="Seal" />)
+  const reliefs = all.map(symbol => {
+    rerender(<WaxSealButton symbol={symbol} label="Seal" />)
+    return container.querySelector('.wax-symbol')?.innerHTML
+  })
+  expect(new Set(reliefs).size).toBe(all.length)
+})
+
+test('focusableWhileBusy keeps a busy seal focusable but drops its activations (#471)', () => {
+  const onClick = vi.fn()
+  const { rerender } = render(<WaxSealButton symbol="addPlayer" label="Spieler einladen" busy focusableWhileBusy onClick={onClick} />)
+  const button = screen.getByRole('button', { name: 'Spieler einladen' })
+  expect(button).toBeEnabled()
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  expect(button).toHaveAttribute('aria-busy', 'true')
+  button.focus()
+  expect(button).toHaveFocus()
+  fireEvent.click(button)
+  expect(onClick).not.toHaveBeenCalled()
+  rerender(<WaxSealButton symbol="addPlayer" label="Spieler einladen" focusableWhileBusy onClick={onClick} />)
+  expect(button).not.toHaveAttribute('aria-disabled')
+  expect(button).not.toHaveAttribute('aria-busy')
+  fireEvent.click(button)
+  expect(onClick).toHaveBeenCalledTimes(1)
+})
+
+test('a seal link is a real link named by its label with a visual caption only (#471)', () => {
+  render(<MemoryRouter initialEntries={['/start']}><Routes>
+    <Route path="/start" element={<WaxSealLink to="/target" symbol="recordGame" label="Spiel erfassen: Friday Commander" caption="Spiel erfassen" />} />
+    <Route path="/target" element={<p>Target route</p>} />
+  </Routes></MemoryRouter>)
+  const link = screen.getByRole('link', { name: 'Spiel erfassen: Friday Commander' })
+  expect(link).toHaveAttribute('href', '/target')
+  expect(link.querySelector('.wax-caption')).toHaveAttribute('aria-hidden', 'true')
+  expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  // Modifier clicks are left to the browser (new tab/window) instead of navigating in place.
+  fireEvent.click(link, { ctrlKey: true })
+  fireEvent.click(link, { metaKey: true })
+  expect(screen.queryByText('Target route')).not.toBeInTheDocument()
+  fireEvent.click(link)
+  expect(screen.getByText('Target route')).toBeInTheDocument()
 })
 
 test('the trash, pencil and archive seals draw distinct reliefs (#462)', () => {

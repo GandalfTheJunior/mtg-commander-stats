@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { SEAL_PROMINENT, WaxSealButton } from '../../shared/ui/WaxSealButton'
 import { Alert, Box, Button, ButtonBase, DialogActions, DialogContent, DialogTitle, IconButton, ListSubheader, MenuItem,
   Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
@@ -91,6 +92,7 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
   const [claim, setClaim] = useState<GroupMember | null>(null)
   const [reveal, setReveal] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [creatingProfile, setCreatingProfile] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
   const pending = useRef(false)
   const life = useRef<AbortController | null>(null)
@@ -239,7 +241,10 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
   }
 
   async function createProfile() {
+    if (pending.current) return
+    setCreatingProfile(true)
     const profile = await write(signal => createQuickProfile(groupId, signal), 'Das Schnellprofil wurde nicht bestätigt.')
+    if (!life.current?.signal.aborted) setCreatingProfile(false)
     if (!profile || life.current?.signal.aborted) return
     setCreated(profile)
     void refresh()
@@ -351,15 +356,12 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
     <ParchmentSheet><Stack sx={{ gap: 2 }}>
     <Typography component="h3" variant="h5" id="members-heading" sx={{ fontWeight: 600 }}>Mitglieder</Typography>
     <Box component="span" id="member-row-hint" sx={{ display: 'none' }}>Öffnet die Decks dieses Mitglieds</Box>
-    <Box sx={{ display: 'flex', gap: 1, alignItems: 'stretch' }}>
-      <Button variant="contained" aria-disabled={invitation.busy || undefined} onClick={invitation.create}
-        sx={{ flex: '1.5 1 0', minWidth: 0, minHeight: 52, px: 1, overflowWrap: 'normal', fontSize: { xs: '0.9375rem', sm: '1.0625rem' } }}>
-        <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>+</Box>Spieler einladen
-      </Button>
-      <Button variant="text" color="secondary" disabled={busy} onClick={() => { void createProfile() }}
-        sx={{ flex: '1 1 0', minWidth: 0, minHeight: 52, px: 1, overflowWrap: 'normal', fontSize: { xs: '0.75rem', sm: '0.8125rem' }, lineHeight: 1.25, bgcolor: 'background.raised' }}>
-        <Box component="span" aria-hidden="true" sx={{ mr: 0.5 }}>+</Box>Schnellprofil erstellen
-      </Button>
+    {/* #471: both seals share the row equally; their captions wrap between words on narrow phones. */}
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1, justifyItems: 'center', alignItems: 'start' }}>
+      <WaxSealButton symbol="addPlayer" label="Spieler einladen" caption="Spieler einladen" size={SEAL_PROMINENT}
+        busy={invitation.busy} focusableWhileBusy onClick={invitation.create} />
+      <WaxSealButton symbol="quickProfile" label="Schnellprofil erstellen" caption="Schnellprofil erstellen" size={SEAL_PROMINENT}
+        busy={creatingProfile} disabled={busy} onClick={() => { void createProfile() }} />
     </Box>
     {/* The filters read as labels on the parchment like the playgroup tabs, with the same ink indicator (#466). */}
     <Box data-ink-indicator="member-filters" sx={{ position: 'relative', isolation: 'isolate' }}>

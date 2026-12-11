@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageNotice } from '../../shared/ui/ParchmentNotice'
 import { Alert, Box, Button, Card, DialogActions, DialogContent, DialogTitle, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { SEAL_PROMINENT, WaxSealButton, WaxSealLink } from '../../shared/ui/WaxSealButton'
 import { ApiError } from '../../shared/http/client'
 import { acceptOwnership, acknowledgeOwnershipNotice, declineOwnership, getGroup, getOwnershipTransfer, leaveGroup, listOwnershipNotices, type GroupDetails, type OwnershipTransfer } from './api'
 import type { CurrentUser } from '../auth/api'
@@ -377,9 +378,9 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
           slotProps={{ closeButton: { 'aria-label': 'Hinweis schließen', sx: { width: 44, height: 44 } } }}
           sx={{ alignItems: 'center', fontWeight: 600 }}>Du bist der Playgroup beigetreten.</Alert>}
         {/* The record action has its own sheet, so the header sheet keeps the same height on every tab. */}
-        <ParchmentSheet>
-          <Button component={Link} to={`${groupUrl(groupId, 'games')}/new`} variant="contained" sx={{ width: '100%' }}>Spiel erfassen</Button>
-        </ParchmentSheet>
+        <ParchmentSheet><Box sx={{ display: 'flex', justifyContent: 'center' }}>
+          <WaxSealLink to={`${groupUrl(groupId, 'games')}/new`} symbol="recordGame" size={SEAL_PROMINENT} label="Spiel erfassen" caption="Spiel erfassen" />
+        </Box></ParchmentSheet>
         <GroupOverview groupId={groupId} onAccessError={handleError} />
       </Box>}
       {tab === 'statistics' && <Box role="tabpanel" id="group-panel-statistics" aria-labelledby="group-tab-statistics" sx={{ minWidth: 0 }}>
@@ -476,7 +477,8 @@ function SavedGamePanel({ onAgain, onOverview, onDismiss }: { onAgain: () => voi
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </IconButton>
     </Box>
-    <Button variant="contained" onClick={onAgain} sx={{ minHeight: 52 }}><Box component="span" aria-hidden="true" sx={{ mr: 1, fontSize: 22 }}>+</Box>Noch ein Spiel – gleiche Spieler</Button>
+    <WaxSealButton symbol="repeatGame" label="Noch ein Spiel – gleiche Spieler" caption="Noch ein Spiel – gleiche Spieler" size={SEAL_PROMINENT}
+      onClick={onAgain} style={{ justifySelf: 'center' }} />
     <Button variant="outlined" color="secondary" onClick={onOverview} sx={{ minHeight: 52 }}><Box component="span" aria-hidden="true" sx={{ mr: 1 }}>←</Box>Zur Playgroup-Übersicht</Button>
   </Card>
 }

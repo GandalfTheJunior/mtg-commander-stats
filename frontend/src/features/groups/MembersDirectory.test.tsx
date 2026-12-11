@@ -301,6 +301,26 @@ test('quick-profile creation shows the persisted server name; changing the name 
   expect(server.fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE' || init?.method === 'PATCH')).toBe(false)
 })
 
+test('a running quick-profile creation shows the busy seal and starts no second request (#471)', async () => {
+  const created: GroupMember = { userId: uid(6), username: 'Hairy Zombie', role: 'MEMBER', quickProfile: true }
+  let finish!: (value: Response) => void
+  const server = api({ ...reads('MEMBER'), [`POST ${base}/quick-profiles`]: () => new Promise<Response>(resolve => { finish = resolve }) })
+  show(frodo)
+  await screen.findByRole('list', { name: 'Aktive Mitglieder' })
+  const seal = screen.getByRole('button', { name: 'Schnellprofil erstellen' })
+  expect(seal).toHaveTextContent('Schnellprofil erstellen')
+  fireEvent.click(seal)
+  await waitFor(() => expect(seal).toHaveAttribute('aria-busy', 'true'))
+  expect(seal).toBeDisabled()
+  fireEvent.click(seal)
+  expect(server.calls('POST', `${base}/quick-profiles`)).toHaveLength(1)
+  // The invitation seal is not the running operation: it is only blocked, not busy.
+  expect(screen.getByRole('button', { name: 'Spieler einladen' })).not.toHaveAttribute('aria-busy')
+  await act(async () => finish(response({ ...created }, 201)))
+  expect(await screen.findByRole('dialog', { name: 'Schnellprofil erstellt' })).toBeInTheDocument()
+  expect(seal).not.toHaveAttribute('aria-busy')
+})
+
 test('rename uses a replace-on-focus hint, blocks blank input and keeps typed text on name conflicts', async () => {
   const renamed = { ...quick, username: 'Lena' }
   const server = api({ ...reads('MEMBER'), [`GET ${base}`]: [() => response(details('MEMBER')), () => response(details('MEMBER', roster.map(m => m === quick ? renamed : m)))],

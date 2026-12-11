@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import Box from '@mui/material/Box'
+import { MemoryRouter } from 'react-router'
 import { fn } from 'storybook/test'
-import { WaxSealButton } from './WaxSealButton'
+import { SEAL_COMPACT, SEAL_PROMINENT, WaxSealButton, WaxSealLink } from './WaxSealButton'
 
 /**
- * Icon-only wax-seal button (#387), approved only for the game editor's add-player
- * and save actions at 88px (#388). The seal has no visible text: `label` is its
- * accessible name.
+ * Wax-seal button (#387): icon-only in the game editor at 88px (#388), captioned in the
+ * invitation dialog (#456) and on the selected entry actions (#471). `label` is always
+ * the accessible name; a caption is visual only.
  */
 const meta = {
   title: 'Components/WaxSealButton',
@@ -34,4 +35,30 @@ export const ActionBar: Story = {
     <WaxSealButton {...args} symbol="addPlayer" label="Spieler hinzufügen" />
     <WaxSealButton {...args} symbol="save" label="Spiel speichern" />
   </Box>,
+}
+
+/** #471: the icon-only "+" seal of the playgroup and deck headings, at the compact size. */
+export const Create: Story = { args: { symbol: 'create', label: 'Playgroup erstellen', size: SEAL_COMPACT } }
+
+/** #471: the captioned entry seals at the prominent size, with the same relief per action on every route. */
+export const EntryActions: Story = {
+  render: args => <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2, justifyItems: 'center', maxWidth: 320 }}>
+    <WaxSealButton {...args} symbol="addPlayer" label="Spieler einladen" caption="Spieler einladen" size={SEAL_PROMINENT} />
+    <WaxSealButton {...args} symbol="quickProfile" label="Schnellprofil erstellen" caption="Schnellprofil erstellen" size={SEAL_PROMINENT} />
+    <WaxSealButton {...args} symbol="create" label="Erstes Deck erstellen" caption="Erstes Deck erstellen" size={SEAL_PROMINENT} />
+    <WaxSealButton {...args} symbol="repeatGame" label="Noch ein Spiel – gleiche Spieler" caption="Noch ein Spiel – gleiche Spieler" size={SEAL_PROMINENT} />
+  </Box>,
+}
+
+/** #471: the invitation trigger stays focusable while its invitation is created. */
+export const InviteBusy: Story = {
+  args: { symbol: 'addPlayer', label: 'Spieler einladen', caption: 'Spieler einladen', size: SEAL_PROMINENT, busy: true, focusableWhileBusy: true },
+}
+
+/** #471: "Spiel erfassen" stays a real link; the card variant is compact and named after its playgroup. */
+export const RecordGameLink: Story = {
+  render: () => <MemoryRouter><Box sx={{ display: 'flex', gap: 4, alignItems: 'start' }}>
+    <WaxSealLink to="/playgroups/demo/games/new" symbol="recordGame" label="Spiel erfassen" caption="Spiel erfassen" size={SEAL_PROMINENT} />
+    <WaxSealLink to="/playgroups/demo/games/new" symbol="recordGame" label="Spiel erfassen: Friday Commander" caption="Spiel erfassen" size={SEAL_COMPACT} />
+  </Box></MemoryRouter>,
 }

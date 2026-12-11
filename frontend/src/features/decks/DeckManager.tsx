@@ -4,12 +4,12 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import ButtonBase from '@mui/material/ButtonBase'
 import Card from '@mui/material/Card'
-import IconButton from '@mui/material/IconButton'
 import InputAdornment from '@mui/material/InputAdornment'
 import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { SEAL_COMPACT, SEAL_PROMINENT, WaxSealButton } from '../../shared/ui/WaxSealButton'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import { sheetFieldOutline } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
@@ -109,11 +109,7 @@ export default function DeckManager({ onUnauthorized, onOpen, takeMemory }: {
     <ParchmentSheet><Stack sx={{ gap: 2 }}>
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
       <Typography component="h2" variant="h4" id="decks-heading" tabIndex={-1}>Meine Decks</Typography>
-      <IconButton aria-label="Deck erstellen" color="secondary" onClick={() => open()}
-        sx={{ width: 48, height: 48, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1, flexShrink: 0,
-          '&:focus-visible, &.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
-        <Box component="span" aria-hidden="true" sx={{ fontSize: 28, lineHeight: 1 }}>+</Box>
-      </IconButton>
+      <WaxSealButton symbol="create" label="Deck erstellen" size={SEAL_COMPACT} style={{ flexShrink: 0, padding: 0 }} onClick={() => open()} />
     </Stack>
     {searchVisible && loaded && <TextField type="search" value={query} onChange={event => changeQuery(event.target.value)}
       placeholder="Deckname oder Commander suchen" fullWidth
@@ -136,7 +132,7 @@ export default function DeckManager({ onUnauthorized, onOpen, takeMemory }: {
 
     {loaded && state.decks.length === 0 && <Stack sx={{ gap: 2, alignItems: 'start', py: 2 }}>
       <Typography>Noch keine Decks vorhanden. Lege dein erstes Deck an, um es in Spielen auszuwählen.</Typography>
-      <Button variant="contained" onClick={() => open()}>Erstes Deck erstellen</Button>
+      <WaxSealButton symbol="create" label="Erstes Deck erstellen" caption="Erstes Deck erstellen" size={SEAL_PROMINENT} onClick={() => open()} />
     </Stack>}
 
     {loaded && state.decks.length > 0 && <Box ref={list} sx={{ display: 'grid', gap: 2 }}>

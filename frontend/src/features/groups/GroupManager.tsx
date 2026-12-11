@@ -7,9 +7,10 @@ import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { BARREL_INSET, parchmentPress } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
 import { createGroup, listGroups, type GroupSummary } from './api'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { groupSuffixes } from './groupSuffixes'
-import { Alert, Box, Button, CardActionArea, DialogActions, DialogContent, DialogTitle, IconButton, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, CardActionArea, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material'
+import { SEAL_COMPACT, WaxSealButton, WaxSealLink } from '../../shared/ui/WaxSealButton'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
@@ -148,14 +149,12 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
       <StoneBackdrop />
       {/* Keep the list heading, its action and the immediate list status together. */}
       <ParchmentSheet><Stack sx={{ gap: 1.5 }}>
-        <Stack direction="row" sx={{ gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>
+        {/* #471: the heading seal has no extra padding and a smaller gap, so "Meine Playgroups" stays on one line at 320px. */}
+        <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center' }}>
           <Typography component="h2" variant="h5" id="groups-heading" sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 600 }}>Meine Playgroups</Typography>
-          <IconButton aria-label="Playgroup erstellen" color="secondary" onClick={() => {
+          <WaxSealButton symbol="create" label="Playgroup erstellen" size={SEAL_COMPACT} style={{ flexShrink: 0, padding: 0 }} onClick={() => {
             setGroupName(''); setNameError(false); setCreateError(null); setDialogOpen(true)
-          }} sx={{ minWidth: 44, minHeight: 44, flexShrink: 0, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,
-            '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
-            <Box component="span" aria-hidden="true" sx={{ fontSize: 28, lineHeight: 1 }}>+</Box>
-          </IconButton>
+          }} />
         </Stack>
         {status === 'loading' && loadingMessage}
         {status === 'loaded' && groups.length === 0 && <Typography>Du bist noch keiner Playgroup beigetreten. Erstelle eine eigene Playgroup oder öffne einen Einladungslink.</Typography>}
@@ -184,8 +183,8 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
               </CardActionArea>
               {/* The grain covers the sheet's 1px border, so 15px inside it keep the approved 16px to the visible edge. */}
               <Box sx={{ display: 'flex', justifyContent: 'flex-end', pr: '15px', pl: BARREL_INSET, pb: 2 }}>
-                <Button component={Link} to={`/playgroups/${encodeURIComponent(group.id)}/games/new`} variant="contained"
-                  aria-label={`Spiel erfassen: ${group.name}, ${group.id}`}>Spiel erfassen</Button>
+                <WaxSealLink to={`/playgroups/${encodeURIComponent(group.id)}/games/new`} symbol="recordGame" size={SEAL_COMPACT}
+                  label={`Spiel erfassen: ${group.name}, ${group.id}`} caption="Spiel erfassen" />
               </Box>
             </ParchmentCard>
           ))}

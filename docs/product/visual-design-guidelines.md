@@ -80,6 +80,7 @@ buttons, the wood backdrop and flat parchment sheets for date/outcome, headings 
 hints, each for the game editor only, parchment playgroup, game and deck list
 cards, the felt app header and navigation on every page, the parchment app
 notice, the parchment invitation dialog with its share and copy wax seals, the
+wax seals of the selected create, invite and game-recording entry actions, the
 parchment dialogs of the playgroup and profile-claim areas with their wax-seal
 main actions, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
@@ -153,8 +154,10 @@ All of them use the shared `ParchmentCard` (`frontend/src/shared/ui/`), which
   alerts and every other card. A card's dialog, such as the full card view
   opened from a deck card, stays dark.
 - **Not approved:** drag and drop for these cards, the wood backdrop, wax
-  seals, marble or other materials on these pages, and parchment on any other
-  surface. Each needs its own PO decision.
+  seals (except the playgroup cards' record seal, later approved in
+  [#471](#approved-wax-seals-for-selected-entry-actions)), marble or other
+  materials on these pages, and parchment on any other surface. Each needs its
+  own PO decision.
 
 ### Member cards on the members page
 
@@ -202,13 +205,62 @@ adopted in [#388](https://github.com/GandalfTheJunior/mtg-commander-stats/issues
   "Maximal 6 Spieler" above the bar explains the disabled add-player seal.
 - **Not approved:** wax seals on any other action, dialog or screen (except the
   share and copy seals of the [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot), #456,
-  and the main actions of the [playgroup and profile-claim dialogs](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas), #457,
-  and of the [game, deck and editor-leave dialogs](#approved-parchment-dialogs-with-wax-seal-main-actions-in-the-game-deck-and-editor-leave-areas), #462), the
-  visible-label variant of the prototype, the mini wax-seal toggle on player
+  the main actions of the [playgroup and profile-claim dialogs](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas), #457,
+  the main actions of the [game, deck and editor-leave dialogs](#approved-parchment-dialogs-with-wax-seal-main-actions-in-the-game-deck-and-editor-leave-areas), #462,
+  and the [selected entry actions](#approved-wax-seals-for-selected-entry-actions), #471), the
+  visible-label variant of the prototype in the game editor, the mini wax-seal toggle on player
   cards and any other Lounge material. Each needs its own PO decision.
 
 Colors come from the `wax` palette entry described in the
 [theme guidance](../development/frontend-theme.md#wax-seal).
+
+## Approved: wax seals for selected entry actions
+
+The PO extended the burgundy seal to **nine create, invite and game-recording
+entry actions** in [issue #471](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/471).
+Routes, permissions, wording and accessible names are unchanged.
+
+| Route / state | Action | Relief | Size | Caption |
+| --- | --- | --- | --- | --- |
+| `/playgroups` heading | Playgroup erstellen | "+" | compact | none (icon-only) |
+| `/decks` heading | Deck erstellen | "+" | compact | none (icon-only) |
+| `/decks` empty collection | Erstes Deck erstellen | "+" | prominent | yes |
+| `/playgroups` list cards | Spiel erfassen (per playgroup) | quill | compact | yes |
+| Playgroup overview | Spiel erfassen | quill | prominent | yes |
+| Playgroup games, also with an empty history | Spiel erfassen | quill | prominent | yes |
+| Members tab | Spieler einladen | person with "+" (as #388) | prominent | yes |
+| Members tab | Schnellprofil erstellen | person with a lightning bolt | prominent | yes |
+| Saved-game confirmation | Noch ein Spiel – gleiche Spieler | two circling arrows | prominent | yes |
+
+- **Material:** the existing `WaxSealButton` seal of #388/#456 with its hover
+  and focus brightening, press compression, disabled appearance and busy arc.
+  The same action uses the same relief on every route.
+- **Captions:** the two former icon-only "+" actions stay icon-only. Every
+  other action keeps its wording as a visible caption below the seal, as in
+  #456; captions wrap between words only.
+- **Sizes:** compact seals (52px) in page headings and on playgroup cards,
+  prominent seals (80px) for page actions. Each seal keeps the place and
+  reading order of the former button: the overview and saved-game seals are
+  centered, the games seal starts its sheet, the two member seals share one row.
+  No fixed action bar and no new page layout.
+- **Links stay links:** the record actions remain real links (`WaxSealLink`),
+  so modifier-click, new tabs and the editor's navigation guard keep working.
+  The playgroup card's seal sits below the card's own action, never inside it.
+- **Busy states:** the invitation seal shows the busy arc while its invitation
+  is created and stays focusable, so focus can return to it after the dialog;
+  the quick-profile seal shows it while its profile is created. Neither starts
+  a second request.
+- **Reduced motion and forced colours:** no seal transitions or animation, and
+  the static dotted busy ring. Under forced colours the seal keeps its own
+  colours, while captions and the focus outline use system colours.
+- **Outside this entry-action approval:** dialog main actions are covered separately
+  by [#457](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas).
+  The invitation dialog's stamp choreography on pages, other dialog main actions
+  (#462), the game pickers' create actions (#462
+  keeps them as ink buttons), the personal deck editor's actions and add-actions
+  (#473), game-detail edit/delete, destructive, navigation, back, cancel and
+  close controls, filters, toggles, search and retry controls, and a global
+  button override. Each needs its own PO decision.
 
 ## Approved: wood table backdrop in the game editor
 
@@ -279,12 +331,12 @@ The PO extended the same flat sheet (`ParchmentSheet`, shared in
 [issue #437](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/437).
 One continuous sheet holds each group of elements:
 
-- **Playgroups (`/playgroups`):** **Meine Playgroups** with its **+** button.
+- **Playgroups (`/playgroups`):** **Meine Playgroups** with its **+** seal.
   The former visible **Playgroups** title is removed; **Meine Playgroups** is
   the page's h2 and labels the section. The explicit list's loading and empty
   messages join this sheet. Default-entry loading has a short status sheet,
   and the list failure uses a recovery sheet for the guidance, alert and retry.
-- **Decks (`/decks`):** **Meine Decks** with its **+** button and the search
+- **Decks (`/decks`):** **Meine Decks** with its **+** seal and the search
   field when it is shown.
 - **Playgroup page (every tab):** **Zurück zu Playgroups**, the playgroup name
   and the four tabs. The sheet is identical on every tab and stays in place
