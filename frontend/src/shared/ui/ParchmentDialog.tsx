@@ -6,6 +6,7 @@ import { ThemeProvider, type SxProps, type Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
 import { barrelLayers, parchmentPaper } from './parchmentPaper'
+import { rollStart, unrollBarrel, unrollSheet } from './parchmentUnroll'
 import { sealActionsSx } from './parchmentDialogSx'
 import { WaxSealButton, type WaxSealButtonProps } from './WaxSealButton'
 
@@ -14,15 +15,7 @@ export const UNROLL_DURATION = 450
 /** On closing the roll travels back to the right edge, rolling the sheet up, in this time. */
 export const ROLL_UP_DURATION = 350
 
-// The roll is 18px wide and overhangs the left edge by 7px at rest, like the cards' barrel (#415). It starts
-// mirrored at the right edge, so the sheet is revealed from right to left behind it. The clip's left edge
-// follows the roll's left edge; the generous outer margins keep the shadow and the roll's caps visible.
-const rollStart = 'calc(100% - 11px)'
-const unrollSheet = keyframes({
-  from: { clipPath: `inset(-24px -24px -24px ${rollStart})` },
-  to: { clipPath: 'inset(-24px -24px -24px -7px)' },
-})
-const unrollBarrel = keyframes({ from: { left: rollStart }, to: { left: '-7px' } })
+// The unroll's keyframes live in `parchmentUnroll` (shared with the player cards); rolling up mirrors them.
 const rollUpSheet = keyframes({
   from: { clipPath: 'inset(-24px -24px -24px -7px)' },
   to: { clipPath: `inset(-24px -24px -24px ${rollStart})` },

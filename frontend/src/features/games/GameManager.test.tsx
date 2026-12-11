@@ -45,7 +45,9 @@ test('direct new-game route verifies group and mounts the existing focused edito
   expect(await screen.findByRole('form', { name: 'Spiel erfassen' })).toBeInTheDocument()
   // Only the group name is visible; the hidden prefix keeps the page purpose in the heading's name.
   const heading = screen.getByRole('heading', { level: 2, name: `Spiel erfassen: ${group.name}` })
-  expect(heading).toHaveFocus()
+  // #469: the entry lands on the player section; the page heading keeps the page purpose but takes no focus.
+  expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).toHaveFocus()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(heading.closest('section')).toHaveAccessibleName(`Spiel erfassen: ${group.name}`)
   const sheet = heading.closest('[data-parchment-sheet]')
   expect(sheet).toContainElement(screen.getByLabelText('Spieldatum'))
@@ -226,12 +228,40 @@ test.each(['visible Back', 'browser Back'] as const)('dirty new-game %s requires
 
 
 test('an active ADMIN can open a cross-creator game edit with saved assignments', async () => {
+  // With motion allowed, the missing unroll below is the edit's own behaviour, not reduced motion (#469).
+  allowMotion()
   const { api } = setup([recorded({ creatorId: uid(3) })])
   api.next(`/api/groups/${group.id}`, () => response({ ...group, role: 'ADMIN' }))
   renderApp(<App />, `${gamesPath}/${uid(20)}/edit`)
   await screen.findByRole('form', { name: 'Spiel bearbeiten' })
   expect(screen.getByText('Commander 2')).toBeInTheDocument()
   expect(screen.getByText('Commander 3')).toBeInTheDocument()
+  // #469 leaves editing alone: the heading keeps the focus and the saved cards do not unroll.
+  expect(screen.getByRole('heading', { level: 2, name: 'Spiel bearbeiten' })).toHaveFocus()
+  expect(document.querySelector('[data-parchment-unroll]')).toBeNull()
+})
+
+// #469: loading and error screens have no player section; the ready editor after a retry is positioned once.
+test('a failed access check positions nothing; the successful retry lands on the player section once', async () => {
+  // The entry unroll is part of what is checked here, so this test keeps motion.
+  allowMotion()
+  const { api } = setup([])
+  api.next(`/api/groups/${group.id}`, () => response({}, 503))
+  const scrollTo = vi.fn()
+  vi.stubGlobal('scrollTo', scrollTo)
+  // The player section lies below the fold until it has been moved into view.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const below = this.matches('[data-parchment-sheet]:has(#game-players-heading), [data-seat-key]') && scrollTo.mock.calls.length === 0
+    return DOMRect.fromRect({ y: below ? 900 : 0, height: below ? 100 : 0 })
+  })
+  renderApp(<App />, editorPath)
+  fireEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }))
+  expect(scrollTo).not.toHaveBeenCalled()
+  await screen.findByRole('form', { name: 'Spiel erfassen' })
+  expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).toHaveFocus()
+  expect(scrollTo).toHaveBeenCalledTimes(1)
+  expect(scrollTo).toHaveBeenCalledWith({ top: 884, behavior: 'instant' })
+  expect(document.querySelectorAll('[data-parchment-unroll]')).toHaveLength(4)
 })
 
 test('the success panel offers the same players again, the overview, or closing without leaving Games', async () => {

@@ -810,6 +810,40 @@ and forced-colours rules apply unchanged.
   (#457). The artwork gallery, the full card view, menus, popovers and notices
   keep their current style until their own PO decision.
 
+## Approved: player cards unroll on entry to the new-game editor
+
+On 2026-12-10 the PO approved, in
+[#469](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/469),
+that "Spiel erfassen" opens the new-game editor at the player section and that
+the initial [parchment player cards](#approved-parchment-player-cards-in-the-game-editor)
+adopt the [dialog's](#approved-parchment-dialog-with-unroll-animation-pilot)
+opening motion. No new layout or material.
+
+- **Entry position:** once the editor and its initial cards are rendered, the
+  page jumps (no long smooth scroll) so the "Spieler" sheet and **all initial
+  cards** (the four default seats; PO review decision on
+  [#476](https://github.com/GandalfTheJunior/mtg-commander-stats/pull/476)) are
+  in the usable viewport; nothing moves when they are already visible. When
+  they do not all fit, the cards take priority over the sheet's heading, and
+  the first card stays in view.
+  The "Spieler" heading receives focus without opening a picker. Positioning
+  happens once per entry; loading and error screens are not positioned, and
+  the ready editor after a successful retry is positioned once. Editing an
+  existing game keeps its current entry and heading focus.
+- **Opening motion:** each initial card's roll starts at the right edge and
+  travels to its resting place on the left in **450 ms** (ease-out,
+  `cubic-bezier(.2, .7, .3, 1)`), revealing the sheet behind it. Only the
+  visible area is clipped: nothing scales or stretches and the cards keep
+  their final layout space. It plays once per entry; selections, expanding
+  details, reordering, picker return and added cards do not replay it.
+- **Reduced motion and forced colours:** the cards appear fully opened at
+  once and the page jumps without animation.
+- **Shared code:** the unroll keyframes are shared with `ParchmentDialog`
+  (`frontend/src/shared/ui/parchmentUnroll.ts`); `ParchmentCard` plays them
+  only when asked (`unroll`). Other parchment cards and sheets are unchanged.
+- **Scope:** the initial player cards of the new-game editor only. No closing
+  or removal choreography and no rollout to other cards or screens.
+
 ## Exploration: not yet binding
 
 The playground can compare styles, materials, frames, motion, lighting and
