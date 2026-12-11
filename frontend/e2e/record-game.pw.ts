@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
+import { parchmentDialogsLeft, unrolled } from './animations.ts'
 
 // Synthetic, non-sensitive fixtures; every API read and write is intercepted.
 const id = (n: number) => `bbbbbbbb-bbbb-4bbb-8bbb-${String(n).padStart(12, '0')}`
@@ -50,17 +51,27 @@ async function mockApi(page: Page, fellowship = false) {
 
 async function choose(page: Page, slot: number, n: number) {
   await page.getByRole('button', { name: `Spieler ${slot} auswählen` }).click()
-  await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${people[n - 1]} · `) }).click()
-  await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: `${commanders[n - 1]} · ${decks[n - 1]}` }).click()
+  await pick(page, 'Gruppenmitglied auswählen', new RegExp(`^${people[n - 1]} · `))
+  await pick(page, 'Deck auswählen', `${commanders[n - 1]} · ${decks[n - 1]}`)
   await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
+  await pickersLeft(page)
 }
+// #462: chooses in a picker without waiting for its unroll, which these flows do not test.
+async function pick(page: Page, picker: string, entry: string | RegExp) {
+  const dialog = page.getByRole('dialog', { name: picker })
+  await unrolled(dialog)
+  await dialog.getByRole('button', { name: entry }).click()
+}
+// #462: the pickers roll up before they leave; until then their backdrop still takes raw pointer input.
+const pickersLeft = parchmentDialogsLeft
 async function chooseExtra(page: Page, slot: number, n: 6 | 7) {
   const extra = extras.find(candidate => candidate.n === n)!
   if (slot > 4) await page.getByRole('button', { name: 'Spieler hinzufügen' }).click()
   else await page.getByRole('button', { name: `Spieler ${slot} auswählen` }).click()
-  await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${extra.username} · `) }).click()
-  await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: new RegExp(` · ${extra.deck.name}$`) }).click()
+  await pick(page, 'Gruppenmitglied auswählen', new RegExp(`^${extra.username} · `))
+  await pick(page, 'Deck auswählen', new RegExp(` · ${extra.deck.name}$`))
   await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
+  await pickersLeft(page)
 }
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 const overlay = (page: Page) => page.locator('[data-seat-overlay]')
@@ -104,7 +115,9 @@ for (const width of [320, 390, 1280]) {
     const shot = (name: string) => page.screenshot({ path: `${directory}/record-${width}-${name}.png`, fullPage: true })
     const writes = await mockApi(page)
     await page.goto(`/playgroups/${group.id}/games/new`)
-    await expect(page.getByRole('heading', { name: `Spiel erfassen: ${group.name}`, exact: true })).toBeVisible()
+    // This can be the first test in a freshly started browser (burn-in); CI WebKit's cold first render can take
+    // more than 5s (see parchment-controls and wood-inlay), so the bootstrap gets its own budget.
+    await expect(page.getByRole('heading', { name: `Spiel erfassen: ${group.name}`, exact: true })).toBeVisible({ timeout: 15_000 })
     await expect(page.getByRole('region', { name: /^Spieler \d$/ })).toHaveCount(4)
     expect(await noOverflow(page)).toBe(true)
     await shot('empty')
@@ -257,18 +270,25 @@ test.describe('parchment player cards (#382)', () => {
     expect(expanded).toBeGreaterThan(collapsed + 40)
     expect(await barrel(page, 1)).toBe('100% 9px, 100% 10.5px, 100% calc(100% - 18px)')
 
-    // Record the card height on every frame while it collapses: intermediate heights prove the animation.
-    const frames = await page.getByRole('region', { name: 'Spieler 1' }).evaluate(async card => {
-      const heights: number[] = []
+    // Pause the running height transition halfway: an intermediate height proves the animation without
+    // depending on which frames a loaded browser happens to paint.
+    const midway = await page.getByRole('region', { name: 'Spieler 1' }).evaluate(async card => {
       card.querySelector<HTMLButtonElement>('[aria-expanded="true"]')!.click()
-      const start = performance.now()
-      while (performance.now() - start < 400) {
-        await new Promise(requestAnimationFrame)
-        heights.push(card.getBoundingClientRect().height)
-      }
-      return heights
+      const collapse = card.querySelector('.MuiCollapse-root')!
+      const heightTransition = () => collapse.getAnimations()
+        .find(animation => animation instanceof CSSTransition && animation.transitionProperty === 'height')
+      for (let frame = 0; frame < 60 && !heightTransition(); frame++) await new Promise(requestAnimationFrame)
+      const transition = heightTransition()
+      if (!transition) return null
+      transition.pause()
+      transition.currentTime = Number(transition.effect!.getComputedTiming().duration) / 2
+      const height = card.getBoundingClientRect().height
+      transition.play()
+      return height
     })
-    expect(frames.some(value => value > collapsed + 1 && value < expanded - 1)).toBe(true)
+    expect(midway).not.toBeNull()
+    expect(midway!).toBeGreaterThan(collapsed + 1)
+    expect(midway!).toBeLessThan(expanded - 1)
     await expect(page.getByRole('region', { name: 'Spieler 1' }).getByRole('button', { name: 'Mitglied ändern' })).toHaveCount(0)
     await expect.poll(() => height(page, 1)).toBe(collapsed)
     expect(await noOverflow(page)).toBe(true)
@@ -557,5 +577,141 @@ test.describe('drag and drop of player cards (#384)', () => {
     // Expanding right after the drop works on the moved card.
     await page.getByRole('button', { name: 'Spieler 3 bearbeiten' }).click()
     await expect(seat(page, 3).getByRole('button', { name: 'Mitglied ändern' })).toBeVisible()
+  })
+})
+
+// #469: every "Spiel erfassen" entry lands at the player section, and the initial cards unroll once.
+test.describe('entry at the player cards (#469)', () => {
+  // Freezes every card unroll as it starts and counts them, so the motion can be inspected frame by frame and a
+  // replay would show up in the count.
+  const freezeUnrolls = (page: Page) => page.addInitScript(() => {
+    const frozen = window as unknown as { unrolls: number }
+    frozen.unrolls = 0
+    new MutationObserver(records => {
+      for (const record of records) {
+        const nodes = record.type === 'attributes' ? [record.target] : [...record.addedNodes]
+        for (const node of nodes) {
+          if (!(node instanceof Element)) continue
+          for (const card of [node, ...node.querySelectorAll('*')].filter(element => element.hasAttribute('data-parchment-unroll'))) {
+            frozen.unrolls++
+            // The roll's `::after` animation counts too; WebKit can create it a frame later, so freeze again then.
+            const freeze = () => card.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === card)
+              .forEach(animation => { animation.pause(); animation.currentTime = 0 })
+            freeze()
+            requestAnimationFrame(freeze)
+          }
+        }
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-parchment-unroll'] })
+  })
+  const unrolls = (page: Page) => page.evaluate(() => (window as unknown as { unrolls: number }).unrolls)
+  // PO review: the "Spieler" sheet and all four default cards; the heading may only give way when they do not fit.
+  const placement = (page: Page) => page.evaluate(() => {
+    const section = document.getElementById('game-players-heading')!.closest('[data-parchment-sheet]')!.getBoundingClientRect()
+    const cards = [...document.querySelectorAll('[data-seat-key]')].map(card => card.getBoundingClientRect())
+    return { scrollY, sectionTop: section.top, cardCount: cards.length, firstTop: cards[0].top, lastBottom: cards.at(-1)!.bottom, viewport: innerHeight }
+  })
+  async function expectPlayersInView(page: Page) {
+    const placed = await placement(page)
+    expect(placed.cardCount).toBe(4)
+    expect(placed.firstTop).toBeGreaterThanOrEqual(0)
+    expect(placed.lastBottom).toBeLessThanOrEqual(placed.viewport)
+    if (placed.lastBottom - placed.sectionTop + 32 <= placed.viewport) expect(placed.sectionTop).toBeGreaterThanOrEqual(0)
+    return placed
+  }
+  const unrollState = (page: Page, slot: number, at?: number) => seat(page, slot).evaluate((card, time) => {
+    const animations = card.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === card)
+    if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
+    const box = card.getBoundingClientRect()
+    return { count: animations.length, rollLeft: parseFloat(getComputedStyle(card, '::after').left), width: box.width, top: box.top, height: box.height,
+      clip: getComputedStyle(card).clipPath, unrolling: card.hasAttribute('data-parchment-unroll') }
+  }, at)
+  const finishUnrolls = (page: Page) => page.evaluate(() => document.querySelectorAll('[data-parchment-unroll]')
+    .forEach(card => card.getAnimations({ subtree: true }).forEach(animation => animation.finish())))
+  const capture = async (page: Page, info: TestInfo, name: string) => {
+    await page.screenshot({ path: info.outputPath(`${name}.png`) })
+    if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/${name}-${info.project.name}.png` })
+  }
+
+  for (const [width, height] of [[320, 568], [390, 600], [390, 844], [1280, 800]]) {
+    test(`lands at the player section and unrolls the cards from right to left at ${width}×${height}px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height })
+      await freezeUnrolls(page)
+      await mockApi(page)
+      // Entry from the playgroup's games tab, like a user.
+      await page.goto(`/playgroups/${group.id}/games`)
+      await page.getByRole('link', { name: 'Spiel erfassen' }).first().click()
+      await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expectPlayersInView(page)
+      expect(await noOverflow(page)).toBe(true)
+
+      expect(await unrolls(page)).toBe(4)
+      const start = await unrollState(page, 1, 0)
+      expect(start.count).toBe(2)
+      expect(start.rollLeft).toBeGreaterThan(start.width - 20)
+      const middle = await unrollState(page, 1, 225)
+      expect(middle.rollLeft).toBeGreaterThan(-7)
+      expect(middle.rollLeft).toBeLessThan(start.rollLeft)
+      await capture(page, info, `record-entry-unroll-middle-${width}x${height}`)
+      await finishUnrolls(page)
+      await expect(page.locator('[data-parchment-unroll]')).toHaveCount(0)
+      const rest = await unrollState(page, 1)
+      expect(rest).toMatchObject({ count: 0, rollLeft: -7, clip: 'none', unrolling: false })
+      // The cards kept their final layout space throughout: neither their size nor their place changed.
+      expect(rest).toMatchObject({ width: start.width, height: start.height, top: start.top })
+      await capture(page, info, `record-entry-rest-${width}x${height}`)
+
+      // Keyboard users continue straight into the first card.
+      await page.keyboard.press('Tab')
+      await expect(page.getByRole('button', { name: 'Spieler 1 auswählen' })).toBeFocused()
+      // Picker return, deck loads and window refocus neither jump back nor replay the unroll.
+      await choose(page, 1, 1)
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeInViewport()
+      expect(await unrolls(page)).toBe(4)
+      // The date and outcome above remain reachable by scrolling up.
+      await page.getByLabel('Spieldatum').scrollIntoViewIfNeeded()
+      await expect(page.getByLabel('Spieldatum')).toBeInViewport()
+    })
+  }
+
+  test('a slow access check lands at the player section once the editor is ready', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 600 })
+    await mockApi(page)
+    let release = () => {}
+    const ready = new Promise<void>(resolve => { release = resolve })
+    await page.route(`**/api/groups/${group.id}`, async route => { await ready; await route.fallback() })
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    await expect(page.getByRole('status').filter({ hasText: 'Gruppenberechtigung wird geprüft…' })).toBeVisible()
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+    release()
+    await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
+    expect((await expectPlayersInView(page)).scrollY).toBeGreaterThan(0)
+  })
+
+  test('reduced motion lands without animation and shows the cards fully opened', async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 600 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await freezeUnrolls(page)
+    await mockApi(page)
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
+    await expectPlayersInView(page)
+    expect(await unrolls(page)).toBe(0)
+    expect(await unrollState(page, 1)).toMatchObject({ count: 0, rollLeft: -7, clip: 'none' })
+    await capture(page, info, 'record-entry-reduced-motion-390')
+  })
+
+  test('forced colours land at the player section with legible, unanimated cards', async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 600 })
+    await page.emulateMedia({ forcedColors: 'active' })
+    await freezeUnrolls(page)
+    await mockApi(page)
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
+    expect(await unrolls(page)).toBe(0)
+    await expect(page.getByRole('button', { name: 'Spieler 1 auswählen' })).toBeVisible()
+    await capture(page, info, 'record-entry-forced-colors-390')
   })
 })

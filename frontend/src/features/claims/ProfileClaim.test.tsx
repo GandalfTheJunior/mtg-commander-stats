@@ -665,6 +665,8 @@ test('a 400 on accept shows the generic unavailable state and discards the names
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Jetzt übernehmen' }))
   // The element can render before its passive focus effect runs.
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Einladung nicht verfügbar' })).toHaveFocus())
+  // #462: the confirmation rolls up non-modally, so the page's state can show before the inert sheet has left.
+  await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument())
   expect(screen.queryByText(groupName)).not.toBeInTheDocument()
   expect(screen.queryByText(profileName)).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -756,6 +758,8 @@ test('a definite 403 on accept (e.g. CSRF) reports no change and does not end th
   fireEvent.click(await screen.findByRole('button', { name: 'Profil übernehmen' }))
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Jetzt übernehmen' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Die Übernahme wurde nicht ausgeführt. Es wurde nichts verändert.')
+  // #462: the confirmation rolls up non-modally, so the page's state can show before the inert sheet has left.
+  await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument())
   expect(screen.getByText(visitor.username)).toBeInTheDocument()
   expect(screen.queryByText('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.')).not.toBeInTheDocument()
   expect(accepts(api)).toHaveLength(1)
@@ -926,6 +930,8 @@ test('a failed identity re-check before the accept sends nothing', async () => {
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Jetzt übernehmen' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Die Übernahme wurde nicht ausgeführt. Es wurde nichts verändert.')
   expect(accepts(api)).toHaveLength(0)
+  // #462: the confirmation rolls up non-modally, so the page's state can show before the inert sheet has left.
+  await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument())
   expect(screen.getByText(visitor.username)).toBeInTheDocument()
 })
 

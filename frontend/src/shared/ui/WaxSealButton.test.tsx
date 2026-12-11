@@ -122,3 +122,13 @@ test('a seal link is a real link named by its label with a visual caption only (
   fireEvent.click(link)
   expect(screen.getByText('Target route')).toBeInTheDocument()
 })
+
+test('the trash, pencil and archive seals draw distinct reliefs (#462)', () => {
+  const { container, rerender } = render(<WaxSealButton symbol="trash" label="Endgültig löschen" />)
+  const reliefs = [container.querySelector('.wax-symbol')?.innerHTML]
+  for (const symbol of ['pencil', 'archive', 'copy'] as const) {
+    rerender(<WaxSealButton symbol={symbol} label="Seal" />)
+    reliefs.push(container.querySelector('.wax-symbol')?.innerHTML)
+  }
+  expect(new Set(reliefs).size).toBe(4)
+})

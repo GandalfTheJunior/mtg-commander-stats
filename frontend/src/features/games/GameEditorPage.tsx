@@ -103,7 +103,8 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
     const token = offerHandoff({ kind: 'saved', userId: currentUser.id, groupId, memberIds: savedMembers })
     void callbacks.current.navigate(groupUrl(groupId, 'games'), { replace: true, state: { gameSaved: token } })
   }, [completed, groupId, currentUser.id, savedMembers])
-  useEffect(() => { if (status === 'ready') heading.current?.focus() }, [status])
+  // A new game focuses its player section itself (#469); editing an existing game keeps the heading focus.
+  useEffect(() => { if (status === 'ready' && gameId) heading.current?.focus() }, [status, gameId])
 
   async function write(input: GameInput) {
     const signal = controller.current?.signal
@@ -147,7 +148,7 @@ export default function GameEditorPage({ currentUser, onUnauthorized, onNotice }
     {status === 'loading' && <ParchmentSheet><Typography role="status">Gruppenberechtigung wird geprüft…</Typography></ParchmentSheet>}
     {status === 'error' && <><Alert severity="error">Die Berechtigung oder das Spiel konnte nicht geprüft werden.</Alert>
       <Button onClick={() => { setStatus('loading'); setRevision(value => value + 1) }}>Erneut versuchen</Button></>}
-    {status === 'ready' && group && <GameEditor header={header} group={group} game={game} currentUserId={currentUser.id} initialMembers={repeatMembers}
+    {status === 'ready' && group && <GameEditor header={header} group={group} game={game} entry={!gameId} currentUserId={currentUser.id} initialMembers={repeatMembers}
       busy={busy} completed={completed} writeError={writeError} playedOnWriteError={dateError} onSubmit={input => { void write(input) }}
       onAccessError={error => { const signal = controller.current?.signal; if (signal) void failed(error, signal) }} />}
   </Stack>

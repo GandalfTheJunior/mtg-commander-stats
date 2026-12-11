@@ -236,7 +236,8 @@ test('closing discards the presentation; reopening creates a new independent inv
   let dialog = await openInvite()
   fireEvent.click(await within(dialog).findByRole('button', { name: 'QR-Code anzeigen' }))
   fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // #462: the closing sheet is hidden at once; wait until it has rolled up and left.
+  await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument())
   dialog = await openInvite()
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Link kopieren' }))
   await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/invite/${secondCode}`))

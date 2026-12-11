@@ -3,7 +3,8 @@ import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { selectTab } from '../../test/groupEntry'
 import { statistics, emptyStatistics } from '../../test/statisticsFixtures'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { allowMotion, preferReducedMotion } from '../../test/motion'
 import App from '../../app/App'
 import { renderApp } from '../../test/renderApp'
 import { deckFor, deferred, gameApi, group, recorded, response, uid } from '../../test/gameFixtures'
@@ -35,6 +36,7 @@ async function dirty() {
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Deck auswählen' })).getByRole('button', { name: 'Schließen' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 }
+beforeEach(preferReducedMotion)
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 test('direct new-game route verifies group and mounts the existing focused editor', async () => {
@@ -43,7 +45,9 @@ test('direct new-game route verifies group and mounts the existing focused edito
   expect(await screen.findByRole('form', { name: 'Spiel erfassen' })).toBeInTheDocument()
   // Only the group name is visible; the hidden prefix keeps the page purpose in the heading's name.
   const heading = screen.getByRole('heading', { level: 2, name: `Spiel erfassen: ${group.name}` })
-  expect(heading).toHaveFocus()
+  // #469: the entry lands on the player section; the page heading keeps the page purpose but takes no focus.
+  expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).toHaveFocus()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(heading.closest('section')).toHaveAccessibleName(`Spiel erfassen: ${group.name}`)
   const sheet = heading.closest('[data-parchment-sheet]')
   expect(sheet).toContainElement(screen.getByLabelText('Spieldatum'))
@@ -67,7 +71,9 @@ test('the editor page lies on the decorative wood table; leaving it restores the
   expect(getComputedStyle(document.documentElement).backgroundColor).not.toBe('rgb(70, 40, 28)')
 })
 
-test('confirmed save uses the selected group and returns to refreshed Games history', async () => {
+// A full router flow (statistics, Games, editor, save, refreshed statistics) of about 2 s on its own, also on main;
+// the burn-in runs four copies side by side on four CPUs, where the default 5 s budget is too tight (#462).
+test('confirmed save uses the selected group and returns to refreshed Games history', { timeout: 10_000 }, async () => {
   const { api } = setup([])
   api.state.statistics = statistics()
   renderApp(<App />, groupUrl(group.id, 'statistics'))
@@ -222,12 +228,40 @@ test.each(['visible Back', 'browser Back'] as const)('dirty new-game %s requires
 
 
 test('an active ADMIN can open a cross-creator game edit with saved assignments', async () => {
+  // With motion allowed, the missing unroll below is the edit's own behaviour, not reduced motion (#469).
+  allowMotion()
   const { api } = setup([recorded({ creatorId: uid(3) })])
   api.next(`/api/groups/${group.id}`, () => response({ ...group, role: 'ADMIN' }))
   renderApp(<App />, `${gamesPath}/${uid(20)}/edit`)
   await screen.findByRole('form', { name: 'Spiel bearbeiten' })
   expect(screen.getByText('Commander 2')).toBeInTheDocument()
   expect(screen.getByText('Commander 3')).toBeInTheDocument()
+  // #469 leaves editing alone: the heading keeps the focus and the saved cards do not unroll.
+  expect(screen.getByRole('heading', { level: 2, name: 'Spiel bearbeiten' })).toHaveFocus()
+  expect(document.querySelector('[data-parchment-unroll]')).toBeNull()
+})
+
+// #469: loading and error screens have no player section; the ready editor after a retry is positioned once.
+test('a failed access check positions nothing; the successful retry lands on the player section once', async () => {
+  // The entry unroll is part of what is checked here, so this test keeps motion.
+  allowMotion()
+  const { api } = setup([])
+  api.next(`/api/groups/${group.id}`, () => response({}, 503))
+  const scrollTo = vi.fn()
+  vi.stubGlobal('scrollTo', scrollTo)
+  // The player section lies below the fold until it has been moved into view.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const below = this.matches('[data-parchment-sheet]:has(#game-players-heading), [data-seat-key]') && scrollTo.mock.calls.length === 0
+    return DOMRect.fromRect({ y: below ? 900 : 0, height: below ? 100 : 0 })
+  })
+  renderApp(<App />, editorPath)
+  fireEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }))
+  expect(scrollTo).not.toHaveBeenCalled()
+  await screen.findByRole('form', { name: 'Spiel erfassen' })
+  expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).toHaveFocus()
+  expect(scrollTo).toHaveBeenCalledTimes(1)
+  expect(scrollTo).toHaveBeenCalledWith({ top: 884, behavior: 'instant' })
+  expect(document.querySelectorAll('[data-parchment-unroll]')).toHaveLength(4)
 })
 
 test('the success panel offers the same players again, the overview, or closing without leaving Games', async () => {
@@ -260,7 +294,8 @@ test('the success panel offers the same players again, the overview, or closing 
   expect(api.fetchMock.mock.calls.filter(([path, init]) => path === apiPath && init?.method === 'POST')).toHaveLength(1)
 })
 
-test('closing the success panel stays on Games; the overview action opens Übersicht; a reload shows no panel', async () => {
+// Two full recording flows: split in two tests, so neither runs both flows within one test's time budget.
+test('closing the success panel stays on Games; a reload shows no panel', async () => {
   setup([])
   const view = renderApp(<App />, editorPath)
   await screen.findByRole('form', { name: 'Spiel erfassen' })
@@ -272,6 +307,13 @@ test('closing the success panel stays on Games; the overview action opens Übers
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Spiel erfolgreich gespeichert' })).not.toBeInTheDocument())
   expect(screen.getByRole('tab', { name: 'Games' })).toHaveAttribute('aria-selected', 'true')
   view.unmount()
+  renderApp(<App />, editorPath)
+  await screen.findByRole('form', { name: 'Spiel erfassen' })
+  expect(screen.queryByRole('region', { name: 'Spiel erfolgreich gespeichert' })).not.toBeInTheDocument()
+})
+
+test('the success panel overview action opens Übersicht', async () => {
+  setup([])
   renderApp(<App />, editorPath)
   await screen.findByRole('form', { name: 'Spiel erfassen' })
   await players()
@@ -297,4 +339,34 @@ test('leaving the Games view retires the success panel; browser Back does not re
   await screen.findByRole('link', { name: /^Spieldetails:/ })
   expect(window.location.pathname).toBe(gamesPath)
   expect(screen.queryByRole('region', { name: 'Spiel erfolgreich gespeichert' })).not.toBeInTheDocument()
+})
+
+test('the leave dialog stamps the discard seal above the ink buttons, keeps focus on staying and ignores a stale discard (#462)', async () => {
+  allowMotion()
+  const { api } = setup([])
+  window.history.replaceState(null, '', editorPath)
+  render(<AppThemeProvider><AppRouter><App /></AppRouter></AppThemeProvider>)
+  await screen.findByRole('form', { name: 'Spiel erfassen' })
+  await dirty()
+  fireEvent.click(screen.getByRole('link', { name: 'Zur Spielehistorie' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' })
+  expect(dialog.closest('[data-parchment-dialog]')).toBeInTheDocument()
+  expect(within(dialog).getAllByRole('button').map(button => button.textContent)).toEqual(['Verwerfen und verlassen', 'Im Editor bleiben', 'Log out'])
+  const seal = within(dialog).getByRole('button', { name: 'Verwerfen und verlassen' })
+  expect(seal.querySelector('.wax-seal')).toBeInTheDocument()
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Im Editor bleiben' })).toHaveFocus())
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Im Editor bleiben' }))
+  // The sheet still rolls up: a stale click on its seal neither discards nor navigates.
+  expect(seal).toBeInTheDocument()
+  fireEvent.click(seal)
+  await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument())
+  expect(window.location.pathname).toBe(editorPath)
+  expect(gameCard(1).getByText('Same name (…0002)')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('link', { name: 'Zur Spielehistorie' }))
+  await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' })
+  const discard = screen.getByRole('button', { name: 'Verwerfen und verlassen' })
+  fireEvent.click(discard); fireEvent.click(discard)
+  await screen.findByRole('link', { name: 'Spiel erfassen' })
+  expect(window.location.pathname).toBe(gamesPath)
+  expect(api.fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
 })

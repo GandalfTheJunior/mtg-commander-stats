@@ -2,7 +2,8 @@ import { FullCardView } from '../decks/FullCardView'
 import { ManaBoxLink } from '../decks/ManaBoxLink'
 import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Alert, Box, Button, Card, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Popover, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Card, DialogContent, DialogContentText, DialogTitle, IconButton, Popover, Stack, Typography } from '@mui/material'
+import { DialogSeal, DialogSealActions, ParchmentDialog } from '../../shared/ui/ParchmentDialog'
 import { ApiError } from '../../shared/http/client'
 import { deleteGame, getGame, type Game } from './api'
 import { getGroup, type GroupDetails } from '../groups/api'
@@ -36,6 +37,8 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
   const trigger = useRef<HTMLButtonElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const cancelled = useRef(false)
+  // #462: resolves once the confirmation has rolled up, so leaving the page never cuts the animation off.
+  const rolledUp = useRef<(() => void) | null>(null)
 
   const load = useCallback(async (signal: AbortSignal) => {
     const current = () => !signal.aborted
@@ -103,11 +106,14 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
     pending.current = true
     setBusy(true)
     cancelled.current = false
+    const exited = new Promise<void>(resolve => { rolledUp.current = resolve })
     setConfirm(false)
     setState({ status: 'checking' })
     const signal = request.current!.signal
     try {
       await deleteGame(groupId, gameId, signal)
+      if (signal.aborted) return
+      await exited
       if (signal.aborted) return
       callbacks.current.onNotice({ kind: 'success', message: 'Spiel gelöscht. Die bisherige Decknutzung bleibt erhalten.' })
       void callbacks.current.navigate(groupUrl(groupId, 'games'), { replace: true, state: null })
@@ -127,6 +133,9 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
 
   const ready = state.status === 'ready' ? state : null
   const allowed = ready && mayManageGame(ready.group, ready.game, currentUser.id)
+  // #462: the confirmation keeps naming the game while its sheet rolls up, also after the page started reloading.
+  const [confirmedGame, setConfirmedGame] = useState<Game | null>(null)
+  if (confirm && allowed && ready.game !== confirmedGame) setConfirmedGame(ready.game)
   const people = ready ? [...ready.game.participants, ...ready.group.members.filter(member => !ready.game.participants.some(person => sameId(person.userId, member.userId)))] : []
   const creator = ready && people.find(person => sameId(person.userId, ready.game.creatorId))
   const participants = ready ? [...ready.game.participants].sort((a, b) => a.startPosition - b.startPosition) : []
@@ -207,18 +216,19 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
         <Button ref={trigger} variant="outlined" color="error" disabled={busy} onClick={() => { cancelled.current = true; setConfirm(true) }}>Spiel löschen</Button>
       </Stack>}
     </>}
-    <Dialog open={confirm && Boolean(allowed)} onClose={() => setConfirm(false)} aria-labelledby="delete-game-title"
-      slotProps={{ transition: { onEntered: () => cancel.current?.focus(), onExited: () => { if (cancelled.current) trigger.current?.focus() } } }}>
+    {/* #462: a parchment dialog; deleting is the stamped seal, "Abbrechen" keeps the initial focus. */}
+    <ParchmentDialog open={confirm && Boolean(allowed)} onClose={() => setConfirm(false)} aria-labelledby="delete-game-title"
+      paperSx={{ m: 2, width: 'calc(100% - 32px)', maxWidth: 444 }}
+      onEntered={() => cancel.current?.focus()} onExited={() => { rolledUp.current?.(); rolledUp.current = null; if (cancelled.current) trigger.current?.focus() }}>
       <DialogTitle id="delete-game-title">Spiel endgültig löschen?</DialogTitle>
       <DialogContent><DialogContentText sx={{ overflowWrap: 'break-word' }}>
-        {ready && <>{gameSummary(ready.game)} · Erfasst am {recordedTime(ready.game)} · Spielkennung {ready.game.id}. </>}
+        {confirmedGame && <>{gameSummary(confirmedGame)} · Erfasst am {recordedTime(confirmedGame)} · Spielkennung {confirmedGame.id}. </>}
         Die Löschung ist endgültig. Die bisherige Decknutzung wird nicht zurückgesetzt.
       </DialogContentText></DialogContent>
-      <DialogActions sx={{ flexWrap: 'wrap' }}>
-        <Button ref={cancel} autoFocus onClick={() => setConfirm(false)}>Abbrechen</Button>
-        <Button color="error" disabled={busy} onClick={() => { void remove() }}>Endgültig löschen</Button>
-      </DialogActions>
-    </Dialog>
+      <DialogSealActions seal={<DialogSeal symbol="trash" label="Endgültig löschen" busy={busy} onClick={() => { void remove() }} />}>
+        <Button ref={cancel} variant="outlined" color="secondary" autoFocus onClick={() => setConfirm(false)}>Abbrechen</Button>
+      </DialogSealActions>
+    </ParchmentDialog>
   </Stack>
 }
 
