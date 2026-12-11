@@ -223,7 +223,7 @@ test.describe('desktop personal deck editor', () => {
   })
 })
 
-test('forced colors mark keyboard focus and the selected format', async ({ page }) => {
+test('forced colors mark keyboard focus, the selected format and the active search option', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
   await fixture(page)
   await page.goto('/decks/new')
@@ -233,6 +233,21 @@ test('forced colors mark keyboard focus and the selected format', async ({ page 
   await page.keyboard.press('Tab')
   await cancel(page).focus()
   await expect(cancel(page)).toHaveCSS('outline-width', '3px')
+
+  await page.route('**/api/scryfall/commanders?**', route => route.fulfill({ json: [first, second] }))
+  const commander = search(page, 'Commander')
+  await commander.fill('Commander')
+  const firstOption = page.getByRole('option', { name: first.name, exact: true })
+  const secondOption = page.getByRole('option', { name: second.name, exact: true })
+  await expect(firstOption).toHaveAttribute('aria-selected', 'true')
+  await expect(firstOption).toHaveCSS('outline-style', 'solid')
+  await expect(secondOption).toHaveCSS('outline-style', 'none')
+  await commander.press('ArrowDown')
+  await expect(firstOption).toHaveCSS('outline-style', 'none')
+  await expect(secondOption).toHaveAttribute('aria-selected', 'true')
+  await expect(secondOption).toHaveCSS('outline-style', 'solid')
+  await commander.press('Enter')
+  await expect(form(page).getByText(second.name, { exact: true })).toBeVisible()
 })
 
 for (const [name, width, height] of [['phone', 390, 844], ['desktop', 1280, 900]] as const) {

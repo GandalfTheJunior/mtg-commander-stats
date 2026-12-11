@@ -111,6 +111,9 @@ export function CardSearch<T extends SearchChoice>({ label, name, search, contex
         onMouseDown={event => event.preventDefault()} onClick={() => choose(choice)} onMouseEnter={() => setHighlight(index)}
         sx={{ position: 'relative', minHeight: 56, px: 2, py: 1, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1,
           cursor: 'pointer', bgcolor: index === highlight ? 'interaction.hover' : undefined,
+          '@media (forced-colors: active)': {
+            '&[aria-selected="true"]': { outline: '2px solid Highlight', outlineOffset: '-2px' },
+          },
           '& + &': { borderTop: '1px solid', borderColor: 'divider' } }}>
         <Typography component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{choice.name}</Typography>
         <Box aria-hidden="true" sx={{ flexShrink: 0 }}><ManaSymbols colors={choice.colorIdentity} size={20} /></Box>
