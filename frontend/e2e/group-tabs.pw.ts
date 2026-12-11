@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fulfillNoOwnershipTransfer } from './ownershipTransfer.ts'
+import * as ink from './inkIndicator.ts'
+import { SLIDE_MS, stepNames } from './inkIndicator.ts'
 
 // Ink shadow and quill underline of the playgroup tabs (#461).
 const id = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`
@@ -10,31 +12,9 @@ const stats = {
   manaColors: ['W', 'U', 'B', 'R', 'G', 'C'].map(color => ({ color, games: 0, wins: 0, winRatePercent: null })),
 }
 const names = ['Overview', 'Games', 'Statistics', 'Members']
-// `SLIDE_MS` in src/features/groups/InkTabIndicator.tsx.
-const SLIDE_MS = 300
-
-type Step = { step: string, at: number }
-declare global { interface Window { inkSteps: Step[] } }
-
 async function open(page: Page, width: number, path = '') {
   await page.setViewportSize({ width, height: 700 })
-  // Records each phase of the underline and each started slide or draw, so the sequence is checked
-  // after the fact instead of racing a short animation window.
-  await page.addInitScript(() => {
-    window.inkSteps = []
-    const log = (step: string, at = performance.now()) => window.inkSteps.push({ step, at })
-    new MutationObserver(records => records.forEach(record => log((record.target as HTMLElement).dataset.phase ?? '')))
-      .observe(document, { subtree: true, attributes: true, attributeFilter: ['data-phase'] })
-    // The slide and the draw are Web Animations: log each at the time it actually started running
-    // (its start time is on the same clock as performance.now()).
-    const animate = Element.prototype.animate
-    Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
-      const animation = animate.apply(this, args)
-      const step = this.matches('[data-ink-shadow]') ? 'slide' : this.matches('[data-ink-underline]') ? 'draw' : null
-      if (step) animation.ready.then(() => log(step, Number(animation.startTime)), () => undefined)
-      return animation
-    }
-  })
+  await ink.recordInkSteps(page)
   await page.route('https://cards.scryfall.io/**', route => route.abort())
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url()).pathname
@@ -49,15 +29,13 @@ async function open(page: Page, width: number, path = '') {
   await expect(page.getByRole('tablist', { name: 'Playgroup-Bereiche' })).toBeVisible()
 }
 
-const underline = (page: Page) => page.locator('[data-ink-underline]')
-const shadow = (page: Page) => page.locator('[data-ink-shadow]')
-/** Running animations of the decoration (shadow slide, underline draw). */
-const decorationAnimations = (page: Page) => page.evaluate(() => document.getAnimations()
-  .filter(animation => animation.effect instanceof KeyframeEffect && (animation.effect.target as Element | null)?.matches('[data-ink-shadow], [data-ink-underline]'))
-  .map(animation => ((animation.effect as KeyframeEffect).target as HTMLElement).hasAttribute('data-ink-shadow') ? 'slide' : 'draw'))
-const steps = (page: Page) => page.evaluate(() => window.inkSteps)
-const stepNames = (log: Step[]) => log.map(({ step }) => step)
-const clearSteps = (page: Page) => page.evaluate(() => { window.inkSteps = [] })
+// The Members tab also shows the member filters' indicator (#466): every probe stays on the tabs' own.
+const underline = (page: Page) => ink.underline(page, 'tabs')
+const shadow = (page: Page) => ink.shadow(page, 'tabs')
+const decorationAnimations = (page: Page) => ink.decorationAnimations(page, 'tabs')
+const steps = (page: Page) => ink.steps(page, 'tabs')
+const clearSteps = ink.clearSteps
+const drawing = (page: Page) => ink.phaseReached(page, 'tabs', 'drawing')
 
 /** Asserts the underline lies under the selected label's word and the shadow stays inside its own tab cell. */
 async function expectUnder(page: Page, name: string, { withShadow = true } = {}) {
@@ -126,7 +104,9 @@ test('a change during a slide or a draw restarts towards the latest tab without 
   // Interrupt a slide, then a draw.
   await page.getByRole('tab', { name: 'Games' }).click()
   await page.getByRole('tab', { name: 'Members' }).click()
-  await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-ink-underline]')?.dataset.phase === 'drawing', null, { polling: 'raf' })
+  // Members must have rendered first: until then the phase can still be the Games stroke's `drawing`.
+  await expect(page.getByRole('tab', { name: 'Members', selected: true })).toBeVisible()
+  await drawing(page)
   await page.getByRole('tab', { name: 'Overview' }).click()
   await settled(page, 'Overview')
   const log = stepNames(await steps(page)).filter(step => step !== 'slide' && step !== 'draw')
@@ -211,29 +191,7 @@ for (const width of [320, 1280]) {
         .map(animation => animation.finished.catch(() => undefined))))
       await expect.poll(() => page.getByRole('tablist').evaluate(list => list.querySelectorAll('.MuiTouchRipple-child').length)).toBe(0)
       const label = page.getByRole('tab', { name, selected: true }).locator('[data-ink-label]')
-      const color = await label.evaluate(element => getComputedStyle(element).color)
-      await label.evaluate(element => { element.style.color = 'transparent' })
-      const box = (await label.boundingBox())!
-      const png = await page.screenshot({ clip: box, scale: 'css' })
-      await label.evaluate(element => { element.style.color = '' })
-      const { min, p2 } = await page.evaluate(async ({ data, color }) => {
-        const channel = (value: number) => { const c = value / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
-        const luminance = (r: number, g: number, b: number) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
-        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-        const context = canvas.getContext('2d')!
-        context.drawImage(bitmap, 0, 0)
-        const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data
-        const [r, g, b] = color.match(/\d+/g)!.map(Number)
-        const text = luminance(r, g, b)
-        const ratios: number[] = []
-        for (let i = 0; i < pixels.length; i += 4) {
-          const background = luminance(pixels[i], pixels[i + 1], pixels[i + 2])
-          ratios.push((Math.max(background, text) + 0.05) / (Math.min(background, text) + 0.05))
-        }
-        ratios.sort((a, b) => a - b)
-        return { min: ratios[0], p2: ratios[Math.floor(ratios.length * 0.02)] }
-      }, { data: png.toString('base64'), color })
+      const { min, p2 } = await ink.contrastUnderLabel(page, label)
       results.push(`${name}: darkest pixel ${min.toFixed(2)}:1, second percentile ${p2.toFixed(2)}:1`)
       expect(min, name).toBeGreaterThanOrEqual(4.5)
     }
@@ -254,7 +212,7 @@ test.describe('PO evidence', () => {
       await page.getByRole('tab', { name: 'Statistics' }).click()
       await page.waitForTimeout(SLIDE_MS / 2)
       await capture(page, `tabs-mid-slide-${width}`)
-      await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-ink-underline]')?.dataset.phase === 'drawing', null, { polling: 'raf' })
+      await drawing(page)
       await page.waitForTimeout(150)
       await capture(page, `tabs-mid-draw-${width}`)
       await settled(page, 'Statistics')

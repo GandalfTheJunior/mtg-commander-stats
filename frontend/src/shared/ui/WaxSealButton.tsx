@@ -9,13 +9,13 @@ import { Link, type LinkProps } from 'react-router'
 
 /**
  * Wax-seal button (#387), approved for the game editor's add-player and save actions (#388),
- * with a caption and the stamp animation for the invitation dialog's share and copy actions (#456),
+ * with a caption and the stamp animation for the parchment dialogs' main actions (#456, #457),
  * and for the selected create, invite and game-recording entry actions (#471), where
  * `WaxSealLink` renders the same seal as a real router link. The look follows the Lounge
  * prototype (#160) without any dependency on Playground code. Colors: `palette.wax`.
  */
 
-export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share' | 'create' | 'recordGame' | 'repeatGame' | 'quickProfile'
+export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share' | 'create' | 'recordGame' | 'repeatGame' | 'quickProfile' | 'plus' | 'check' | 'leave' | 'trash' | 'recheck'
 
 /** #471: page-heading and card actions use the compact seal, prominent page actions the larger one. */
 export const SEAL_COMPACT = 52
@@ -95,7 +95,7 @@ export function WaxSealButton({ symbol, label, busy = false, size = 72, caption,
   const { wax } = useTheme().palette
   const softBusy = busy && focusableWhileBusy
   return <Box component="button" type={type} {...props} aria-label={label} aria-busy={busy || undefined}
-    disabled={disabled || (busy && !focusableWhileBusy)} aria-disabled={softBusy || undefined} data-busy={busy || undefined}
+    disabled={disabled || (busy && !focusableWhileBusy)} aria-disabled={softBusy || props['aria-disabled']} data-busy={busy || undefined}
     onClick={(event: MouseEvent<HTMLButtonElement>) => {
       if (softBusy) { event.preventDefault(); return }
       onClick?.(event)
@@ -211,7 +211,43 @@ function QuickProfileSymbol() {
   </>
 }
 
+/** A plain "+" (#457: create, new link). */
+function PlusSymbol() {
+  return <path d="M60 38 V80 M39 59 H81" />
+}
+
+/** A check mark (#457: confirm, understood, accept). */
+function CheckSymbol() {
+  return <path d="M40 60 L54 74 L81 45" />
+}
+
+/** A door ajar with an arrow leaving through it (#457: leave the playgroup). */
+function LeaveSymbol() {
+  return <>
+    <path d="M62 40 H46 Q42 40 42 44 V76 Q42 80 46 80 H62" />
+    <path d="M56 60 H82 M74 52 L82 60 L74 68" />
+  </>
+}
+
+/** A trash can with lid, handle and two ribs (#457: remove, delete, revoke). */
+function TrashSymbol() {
+  return <>
+    <path d="M40 45 H80 M53 45 V40 Q53 37 56 37 H64 Q67 37 67 40 V45" />
+    <path d="M45 45 L48 78 Q48.5 81 51.5 81 H68.5 Q71.5 81 72 78 L75 45" />
+    <path d="M55 54 V72 M65 54 V72" />
+  </>
+}
+
+/** A circular arrow (#457: check the state again). */
+function RecheckSymbol() {
+  return <>
+    <path d="M79 52 A20 20 0 1 0 80 64" />
+    <path d="M81 38 V52 H67" />
+  </>
+}
+
 const symbols: Record<WaxSealSymbol, ReactElement> = {
   addPlayer: <AddPlayerSymbol />, save: <SaveSymbol />, copy: <CopySymbol />, share: <ShareSymbol />,
   create: <CreateSymbol />, recordGame: <RecordGameSymbol />, repeatGame: <RepeatGameSymbol />, quickProfile: <QuickProfileSymbol />,
+  plus: <PlusSymbol />, check: <CheckSymbol />, leave: <LeaveSymbol />, trash: <TrashSymbol />, recheck: <RecheckSymbol />,
 }

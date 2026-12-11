@@ -3,7 +3,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import Button from '@mui/material/Button'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
-import { ROLL_UP_DURATION, ParchmentDialog } from './ParchmentDialog'
+import { DialogSeal, ROLL_UP_DURATION, ParchmentDialog, UNROLL_DURATION } from './ParchmentDialog'
+import { useRetained } from './useRetained'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { parchmentTheme } from '../../theme/theme'
 
@@ -61,4 +62,43 @@ test('under reduced motion the dialog leaves at once (#456)', () => {
   rerender(<Sample open={false} />)
   act(() => { vi.advanceTimersByTime(1) })
   expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
+})
+
+function Sealed({ open, later = false }: { open: boolean; later?: boolean }) {
+  return <AppThemeProvider>
+    <ParchmentDialog open={open} aria-label="Sample">
+      <DialogContent>
+        <DialogSeal symbol="check" label="Verstanden" caption="Verstanden" />
+        {later && <DialogSeal symbol="copy" label="Link kopieren" caption="Link kopieren" />}
+      </DialogContent>
+    </ParchmentDialog>
+  </AppThemeProvider>
+}
+const stampDelay = (name: string) => {
+  const seal = screen.getByRole('button', { name, hidden: true }).querySelector<SVGElement>('.wax-seal')!
+  return Number(/(\d+)ms backwards/.exec(getComputedStyle(seal).animation)?.[1])
+}
+
+test('a dialog seal is stamped after the sheet has unrolled, on every opening; a later seal at once (#457)', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+  const { rerender } = render(<Sealed open />)
+  expect(stampDelay('Verstanden')).toBe(UNROLL_DURATION)
+  act(() => { vi.advanceTimersByTime(UNROLL_DURATION + 100) })
+  rerender(<Sealed open later />)
+  expect(stampDelay('Link kopieren')).toBe(0)
+  rerender(<Sealed open={false} later />)
+  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 50) })
+  rerender(<Sealed open />)
+  expect(stampDelay('Verstanden')).toBe(UNROLL_DURATION)
+})
+
+test('useRetained keeps the last subject while it is cleared (#457)', () => {
+  function Probe({ value }: { value: string | null }) {
+    return <span>{useRetained(value)}</span>
+  }
+  const { rerender } = render(<Probe value="Frodo" />)
+  rerender(<Probe value={null} />)
+  expect(screen.getByText('Frodo')).toBeInTheDocument()
+  rerender(<Probe value="Sam" />)
+  expect(screen.getByText('Sam')).toBeInTheDocument()
 })

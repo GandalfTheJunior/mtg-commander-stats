@@ -129,12 +129,9 @@ test('long rosters reveal a sticky search and Back restores filter, search and s
   // The strip keeps the search's sticky positioning; the roster itself scrolls inside its own box.
   await expect(strip.locator('..')).toHaveCSS('position', 'sticky')
   await expect(strip.locator('..')).toHaveCSS('top', '0px')
-  // The filters keep an ink boundary on parchment, and the selection is underlined, not shown by fill alone.
-  const selected = page.getByRole('button', { name: 'Alle', exact: true })
-  await expect(selected).toHaveCSS('border-top-color', 'rgb(78, 56, 34)')
+  // The search field keeps its ink outline; the filters read as labels and carry the ink indicator (#466, member-filters.pw.ts).
   await expect(search.locator('xpath=..').locator('fieldset')).toHaveCSS('border-top-color', 'rgb(78, 56, 34)')
-  await expect(selected).toHaveCSS('box-shadow', /rgb\(92, 58, 20\) 0px -3px 0px 0px inset/)
-  await expect(page.getByRole('button', { name: 'Nur Schnellprofile' })).toHaveCSS('box-shadow', 'none')
+  await expect(page.locator('[data-ink-indicator="member-filters"] [data-ink-underline]')).toHaveAttribute('data-phase', 'drawn')
   // Long names wrap to at most two lines.
   const nameHeight = await list.getByRole('listitem').nth(3).locator('span').first().evaluate(element => element.getBoundingClientRect().height)
   const lineHeight = await list.getByRole('listitem').nth(3).locator('span').first().evaluate(element => parseFloat(getComputedStyle(element).lineHeight))

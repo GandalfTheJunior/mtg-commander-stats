@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { DialogSeal, ParchmentDialog } from '../../shared/ui/ParchmentDialog'
+import { sealActionsSx } from '../../shared/ui/parchmentDialogSx'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { BARREL_INSET, parchmentPress } from '../../shared/ui/parchmentSx'
@@ -7,7 +9,7 @@ import { ApiError } from '../../shared/http/client'
 import { createGroup, listGroups, type GroupSummary } from './api'
 import { useNavigate } from 'react-router'
 import { groupSuffixes } from './groupSuffixes'
-import { Alert, Box, Button, CardActionArea, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, CardActionArea, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material'
 import { SEAL_COMPACT, WaxSealButton, WaxSealLink } from '../../shared/ui/WaxSealButton'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 
@@ -188,11 +190,9 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
           ))}
         </Stack>
       )}
-      <Dialog open={dialogOpen} onClose={closeDialog}
+      <ParchmentDialog open={dialogOpen} onClose={closeDialog}
         aria-labelledby="create-group-heading" fullWidth maxWidth="xs"
-        slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)' } }, transition: {
-          onEntered: () => nameInput.current?.focus(),
-        } }}>
+        paperSx={{ m: 2, width: 'calc(100% - 32px)' }} onEntered={() => nameInput.current?.focus()}>
         <Box component="form" noValidate onSubmit={submit} aria-labelledby="create-group-heading" aria-busy={busy}>
           <DialogTitle id="create-group-heading" sx={{ p: { xs: 2, sm: 3 }, fontWeight: 600 }}>Playgroup erstellen</DialogTitle>
           <DialogContent sx={{ px: { xs: 2, sm: 3 }, pt: 2 }}>
@@ -203,13 +203,13 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
             {busy && <Typography role="status" sx={{ mt: 2 }}>Playgroup wird erstellt…</Typography>}
             {createError && <Alert severity="error" sx={{ mt: 2 }}>{createError}</Alert>}
           </DialogContent>
-          <DialogActions sx={{ p: { xs: 2, sm: 3 }, pt: 3, gap: 1,
-            '& .MuiButton-root': { px: 1.5, whiteSpace: 'nowrap', flexShrink: 0 } }}>
-            <Button disabled={busy} onClick={closeDialog}>Abbrechen</Button>
-            <Button disabled={busy} type="submit" variant="contained">Erstellen</Button>
+          {/* #457: the main action as a stamped wax seal, centred above the secondary action. */}
+          <DialogActions disableSpacing sx={{ ...sealActionsSx, p: { xs: 2, sm: 3 }, pt: 3 }}>
+            <DialogSeal type="submit" symbol="plus" label="Erstellen" caption="Erstellen" busy={busy} />
+            <Button variant="outlined" color="secondary" disabled={busy} onClick={closeDialog}>Abbrechen</Button>
           </DialogActions>
         </Box>
-      </Dialog>
+      </ParchmentDialog>
     </Stack>
   )
 }

@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { SEAL_PROMINENT, WaxSealButton } from '../../shared/ui/WaxSealButton'
-import { Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListSubheader, MenuItem,
+import { Alert, Box, Button, ButtonBase, DialogActions, DialogContent, DialogTitle, IconButton, ListSubheader, MenuItem,
   Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { changeMemberRole, createQuickProfile, deleteQuickProfile, offerOwnership, removeMember, renameQuickProfile, withdrawOwnership, type GroupDetails, type GroupMember, type OwnershipTransfer } from './api'
 import type { CurrentUser } from '../auth/api'
 import { groupUrl } from './groupNavigation'
 import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { DialogSeal, ParchmentDialog } from '../../shared/ui/ParchmentDialog'
 import { ParchmentMenu } from '../../shared/ui/ParchmentMenu'
+import { sealActionsSx } from '../../shared/ui/parchmentDialogSx'
+import { useRetained } from '../../shared/ui/useRetained'
+import type { WaxSealSymbol } from '../../shared/ui/WaxSealButton'
 import InvitationDialog from './InvitationDialog'
+import { InkTabIndicator } from './InkTabIndicator'
 import ProfileClaimDialog from '../claims/ProfileClaimDialog'
 import { useInvitationCreation } from './useInvitationCreation'
 import { displaySuffixes } from './groupSuffixes'
@@ -18,15 +23,20 @@ import { sheetFieldOutline } from '../../shared/ui/parchmentSx'
 import { actionLabels, blank, canonicalName, directoryMemory, offerDirectoryMemory, fallbackOverflowRows, filters, matchesFilter, memberActions, normalized, roleLabel,
   type DirectoryMemory, type MemberAction, type MemberFilter } from './membersModel'
 
-/** Shared confirmation layout for the approved #198 dialogs: title with X, body, quiet note, Cancel + primary. */
-export function ConfirmDialog({ open, title, children, note, confirm, busy, onConfirm, onClose, id, cancel }: {
+/**
+ * Shared confirmation layout for the approved #198 dialogs: title with X, body, quiet note, and the main action as a
+ * stamped wax seal with the secondary action below it (#457) on a parchment sheet that unrolls and rolls up again.
+ */
+export function ConfirmDialog({ open, title, children, note, confirm, symbol, busy, onConfirm, onClose, id, cancel }: {
   open: boolean; title: string; children: ReactNode; note?: string; confirm: string; busy: boolean
+  /** Relief of the main action's wax seal (#457). */
+  symbol: WaxSealSymbol
   onConfirm: () => void; onClose: () => void; id: string
   /** Replaces the default Abbrechen secondary button. */
   cancel?: { label: string; onClick: () => void }
 }) {
-  return <Dialog open={open} onClose={busy ? undefined : onClose} aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`} fullWidth maxWidth="xs"
-    slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)' } } }}>
+  return <ParchmentDialog open={open} onClose={busy ? undefined : onClose} aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`} fullWidth maxWidth="xs"
+    paperSx={{ m: 2, width: 'calc(100% - 32px)' }}>
     {/* #449: on 320px phones long German compounds (Eigentümerschaft) must fit the title line beside the X. */}
     <DialogTitle id={`${id}-title`} sx={{ pl: { xs: 2, sm: 3 }, pr: 7, fontWeight: 600, fontSize: { xs: '1.25rem', sm: undefined } }}>{title}</DialogTitle>
     <IconButton aria-label="Schließen" onClick={onClose} disabled={busy} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}>
@@ -36,12 +46,13 @@ export function ConfirmDialog({ open, title, children, note, confirm, busy, onCo
       {children}
       {note && <Typography variant="body2" sx={{ color: 'text.secondary' }}>{note}</Typography>}
     </DialogContent>
-    <DialogActions sx={{ p: 3, pt: 1, gap: 1, '& .MuiButton-root': { flex: 1, minHeight: 48 } }}>
+    <DialogActions disableSpacing sx={sealActionsSx}>
+      <DialogSeal symbol={symbol} label={confirm} caption={confirm} busy={busy} onClick={onConfirm} />
       <Button variant="outlined" color="secondary" onClick={cancel?.onClick ?? onClose} disabled={busy}>{cancel?.label ?? 'Abbrechen'}</Button>
-      <Button variant="contained" onClick={onConfirm} disabled={busy}>{confirm}</Button>
     </DialogActions>
-  </Dialog>
+  </ParchmentDialog>
 }
+
 
 export function CloseIcon() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -98,6 +109,10 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
   // The claim dialog exists only while the fresh roster still offers it: a demotion or a vanished profile retires it and its code.
   const claimTarget = claim && details.role !== 'MEMBER'
     ? details.members.find(member => member.quickProfile && member.userId.toLowerCase() === claim.userId.toLowerCase()) ?? null : null
+  // #457: the claim dialog stays mounted while its sheet rolls up; each opening mounts a fresh one.
+  const [shownClaim, setShownClaim] = useState(claimTarget)
+  if (claimTarget && claimTarget !== shownClaim) setShownClaim(claimTarget)
+  const [claimOpening, setClaimOpening] = useState(0)
   const ownerTransfer = transfer && details.role === 'OWNER' && transfer.requesterId.toLowerCase() === currentUser.id.toLowerCase() ? transfer : null
   const subset = details.members.filter(member => matchesFilter(member, filter))
   const term = normalized(search)
@@ -194,7 +209,7 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
     setMenu(null)
     if (action === 'deck') openDecks(member, true)
     else if (action === 'rename') setRename({ member, value: '', focused: false, error: null, created: false })
-    else if (action === 'claim') setClaim(member)
+    else if (action === 'claim') { setClaim(member); setClaimOpening(opening => opening + 1) }
     else setConfirm({ action, member })
   }
 
@@ -330,7 +345,11 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
   }
 
   const menuActions = menu ? memberActions(details.role, currentUser.id, menu.member, Boolean(transfer) || transferStale) : []
-  const confirmCopy = confirm && dialogCopy(confirm)
+  // #457: the dialogs keep showing their subject while their sheet rolls up after closing.
+  const shownConfirm = useRetained(confirm)
+  const confirmCopy = shownConfirm && dialogCopy(shownConfirm)
+  const shownCreated = useRetained(created)
+  const shownRename = useRetained(rename)
 
   return <Stack component="section" aria-labelledby="members-heading" sx={{ gap: 2, minWidth: 0 }}>
     {/* Heading, the two create actions and the filters share one parchment sheet (#437). */}
@@ -344,13 +363,23 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
       <WaxSealButton symbol="quickProfile" label="Schnellprofil erstellen" caption="Schnellprofil erstellen" size={SEAL_PROMINENT}
         busy={creatingProfile} disabled={busy} onClick={() => { void createProfile() }} />
     </Box>
-    <ToggleButtonGroup exclusive fullWidth size="small" value={filter} aria-label="Mitglieder filtern"
-      onChange={(_event, value: MemberFilter | null) => { if (value) setFilter(value) }}
-      sx={{ '& .MuiToggleButton-root': { minHeight: 48, px: 0.5, textTransform: 'none', lineHeight: 1.2, fontSize: { xs: '0.75rem', sm: '0.875rem' },
-        // On parchment the default divider boundary is too weak (#437): secondary ink border, and the selection is underlined like the tabs.
-        borderColor: 'text.secondary', '&.Mui-selected': { boxShadow: theme => `inset 0 -3px 0 ${theme.palette.secondary.main}` } } }}>
-      {filters.map(option => <ToggleButton key={option.value} value={option.value}>{option.label}</ToggleButton>)}
-    </ToggleButtonGroup>
+    {/* The filters read as labels on the parchment like the playgroup tabs, with the same ink indicator (#466). */}
+    <Box data-ink-indicator="member-filters" sx={{ position: 'relative', isolation: 'isolate' }}>
+      <ToggleButtonGroup exclusive fullWidth size="small" value={filter} aria-label="Mitglieder filtern"
+        onChange={(_event, value: MemberFilter | null) => { if (value) setFilter(value) }}
+        sx={{ '& .MuiToggleButton-root.MuiToggleButtonGroup-grouped': { minHeight: 48, px: 0.5, textTransform: 'none', lineHeight: 1.25, fontSize: { xs: '0.75rem', sm: '0.875rem' },
+          // The tabs' line height, no borders or fills; the selected label uses the primary ink like the selected tab (#461).
+          // The label sits 4px above center, so the underline under a wrapped second line stays inside the cell.
+          pt: 0.5, pb: 1.5, m: 0, border: 0, borderRadius: 0, color: 'text.secondary', bgcolor: 'transparent',
+          '&:hover, &.Mui-selected, &.Mui-selected:hover': { bgcolor: 'transparent' }, '&.Mui-selected': { color: 'text.primary' },
+          '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } } }}>
+        {/* The inner span stays inline, so a wrapped label is measured line by line (shadow and underline follow the text). */}
+        {filters.map(option => <ToggleButton key={option.value} value={option.value} disableRipple>
+          <Box component="span" sx={{ textAlign: 'center' }}><span data-ink-label=""><FilterLabel text={option.label} /></span></Box>
+        </ToggleButton>)}
+      </ToggleButtonGroup>
+      <InkTabIndicator value={filter} selected='[aria-pressed="true"]' />
+    </Box>
     </Stack></ParchmentSheet>
     {/* The search keeps sticking while the list scrolls, on its own parchment strip (#437). */}
     {showSearch && <Box sx={{ position: 'sticky', top: 0, zIndex: 1 }}>
@@ -430,44 +459,47 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
       {menu && <ListSubheader sx={{ lineHeight: 2.5, fontWeight: 600 }}>{menu.member.username} · {roleLabel(menu.member)}</ListSubheader>}
       {menuActions.map(action => <MenuItem key={action} sx={{ minHeight: 48 }} onClick={() => menu && choose(action, menu.member)}>{actionLabels[action]}</MenuItem>)}
     </ParchmentMenu>
-    {confirmCopy && <ConfirmDialog open id="member-confirm" title={confirmCopy.title} note={confirmCopy.note} confirm={confirmCopy.confirm} busy={busy}
+    {confirmCopy && <ConfirmDialog open={Boolean(confirm)} id="member-confirm" title={confirmCopy.title} note={confirmCopy.note} confirm={confirmCopy.confirm}
+      symbol={confirmCopy.symbol} busy={busy}
       onClose={() => setConfirm(null)} onConfirm={() => { void confirmAction() }}>
       {confirmCopy.body.map(text => <Typography key={text}>{text}</Typography>)}
     </ConfirmDialog>}
-    <ConfirmDialog open={Boolean(created) && !rename} id="profile-created" title="Schnellprofil erstellt" confirm="Übernehmen" busy={busy}
+    <ConfirmDialog open={Boolean(created) && !rename} id="profile-created" title="Schnellprofil erstellt" confirm="Übernehmen" symbol="check" busy={busy}
       note="Das Profil wurde bereits gespeichert."
       onClose={() => created && finishCreated(created)} onConfirm={() => created && finishCreated(created)}
       cancel={{ label: 'Namen ändern', onClick: () => created && setRename({ member: created, value: '', focused: false, error: null, created: true }) }}>
       <Typography>Dein neues Schnellprofil heißt:</Typography>
-      <Typography sx={{ fontWeight: 600, overflowWrap: 'break-word' }}>„{created?.username}“</Typography>
+      <Typography sx={{ fontWeight: 600, overflowWrap: 'break-word' }}>„{shownCreated?.username}“</Typography>
       <Typography>Möchtest du den Namen ändern oder direkt übernehmen?</Typography>
     </ConfirmDialog>
-    <Dialog open={Boolean(rename)} onClose={closeRename} aria-labelledby="rename-title" fullWidth maxWidth="xs"
-      slotProps={{ paper: { sx: { m: 2, width: 'calc(100% - 32px)' } } }}>
+    <ParchmentDialog open={Boolean(rename)} onClose={closeRename} aria-labelledby="rename-title" fullWidth maxWidth="xs"
+      paperSx={{ m: 2, width: 'calc(100% - 32px)' }}>
       <Box component="form" noValidate aria-busy={busy} onSubmit={event => { event.preventDefault(); void saveRename() }}>
         <DialogTitle id="rename-title" sx={{ pr: 7, fontWeight: 600 }}>Schnellprofil umbenennen</DialogTitle>
         <IconButton aria-label="Schließen" onClick={closeRename} disabled={busy} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}><CloseIcon /></IconButton>
         <DialogContent sx={{ pt: 1 }}>
           <Typography component="label" htmlFor="rename-profile-name" sx={{ display: 'block', mb: 1, fontWeight: 600 }}>Profilname</Typography>
           {/* The old name is only a gray hint that disappears on focus; the new name must be typed explicitly. */}
-          <TextField id="rename-profile-name" fullWidth autoComplete="off" disabled={busy} value={rename?.value ?? ''}
-            placeholder={rename && !rename.focused ? rename.member.username : undefined}
+          <TextField id="rename-profile-name" fullWidth autoComplete="off" disabled={busy} value={shownRename?.value ?? ''}
+            placeholder={shownRename && !shownRename.focused ? shownRename.member.username : undefined}
             onFocus={() => setRename(current => current && { ...current, focused: true })}
             onBlur={() => setRename(current => current && { ...current, focused: false })}
             onChange={event => setRename(current => current && { ...current, value: event.target.value, error: null })}
-            error={Boolean(rename?.error)}
-            helperText={rename?.error ?? 'Gib einen neuen Namen mit höchstens 20 Zeichen ein.'}
-            slotProps={{ formHelperText: { role: rename?.error ? 'alert' : undefined } }} />
+            error={Boolean(shownRename?.error)}
+            helperText={shownRename?.error ?? 'Gib einen neuen Namen mit höchstens 20 Zeichen ein.'}
+            slotProps={{ formHelperText: { role: shownRename?.error ? 'alert' : undefined } }} />
         </DialogContent>
-        <DialogActions sx={{ p: 3, pt: 1, gap: 1, '& .MuiButton-root': { flex: 1, minHeight: 48 } }}>
+        <DialogActions disableSpacing sx={sealActionsSx}>
+          {shownRename?.unverified
+            ? <DialogSeal symbol="recheck" label="Stand erneut prüfen" caption="Stand erneut prüfen" busy={busy} onClick={() => { void checkRename() }} />
+            : <DialogSeal type="submit" symbol="save" label="Speichern" caption="Speichern" busy={busy} disabled={!rename || blank(rename.value)} />}
           <Button variant="outlined" color="secondary" onClick={closeRename} disabled={busy}>Abbrechen</Button>
-          {rename?.unverified
-            ? <Button variant="contained" disabled={busy} onClick={() => { void checkRename() }}>Stand erneut prüfen</Button>
-            : <Button type="submit" variant="contained" disabled={busy || !rename || blank(rename.value)}>Speichern</Button>}
         </DialogActions>
       </Box>
-    </Dialog>
-    {claimTarget && <ProfileClaimDialog key={claimTarget.userId} groupId={groupId} profile={claimTarget} onClose={() => setClaim(null)}
+    </ParchmentDialog>
+    {shownClaim && <ProfileClaimDialog key={`${shownClaim.userId}:${claimOpening}`} open={Boolean(claimTarget)} groupId={groupId}
+      profile={shownClaim} onClose={() => setClaim(null)}
+      onExited={() => setShownClaim(null)}
       onUnauthorized={onAccessError} onTargetLost={error => { setClaim(null); void reconcile(error, 'Die Einladung wurde nicht bestätigt.') }} />}
     {/* #456: the last invitation stays shown while its sheet rolls up after closing. */}
     {shownInvitation && <InvitationDialog open={invitation.state !== null} state={shownInvitation} busy={invitation.busy}
@@ -475,28 +507,38 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
   </Stack>
 }
 
-function dialogCopy({ action, member }: Pending): { title: string; body: string[]; note?: string; confirm: string } {
+function dialogCopy({ action, member }: Pending): { title: string; body: string[]; note?: string; confirm: string; symbol: WaxSealSymbol } {
   const name = member.username
   switch (action) {
-    case 'promote': return { title: 'Zum Admin ernennen?', confirm: 'Ernennung bestätigen', body: [
+    case 'promote': return { title: 'Zum Admin ernennen?', confirm: 'Ernennung bestätigen', symbol: 'check', body: [
       `Möchtest du ${name} zum Admin ernennen?`,
       `${name} erhält zusätzliche Verwaltungsrechte, etwa zum Entfernen gewöhnlicher Mitglieder.`] }
-    case 'demote': return { title: 'Zum Mitglied zurückstufen?', confirm: 'Zurückstufung bestätigen', body: [
+    case 'demote': return { title: 'Zum Mitglied zurückstufen?', confirm: 'Zurückstufung bestätigen', symbol: 'check', body: [
       `Möchtest du ${name} zum Mitglied zurückstufen?`,
       `${name} verliert die Admin-Rechte und kann keine Mitglieder mehr verwalten.`] }
-    case 'remove': return { title: 'Mitglied entfernen?', confirm: 'Mitglied entfernen', body: [
+    case 'remove': return { title: 'Mitglied entfernen?', confirm: 'Mitglied entfernen', symbol: 'trash', body: [
       `Möchtest du ${name} wirklich aus dieser Playgroup entfernen?`,
       `${name} verliert sofort den Zugriff. Bereits aufgezeichnete Spiele und Statistiken bleiben erhalten.`],
     note: 'Ein späterer Beitritt ist mit einer neuen, gültigen Einladung möglich.' }
-    case 'delete': return { title: 'Schnellprofil löschen?', confirm: 'Schnellprofil löschen', body: [
+    case 'delete': return { title: 'Schnellprofil löschen?', confirm: 'Schnellprofil löschen', symbol: 'trash', body: [
       `Möchtest du „${name}“ wirklich löschen?`,
       'Das Profil wird entfernt und seine Decks stehen nicht mehr zur Auswahl. Bereits aufgezeichnete Spiele und Statistiken bleiben anonymisiert erhalten.'],
     note: 'Diese Aktion kann nicht rückgängig gemacht werden.' }
-    case 'transfer': return { title: 'Eigentümerschaft anbieten?', confirm: 'Angebot senden', body: [
+    case 'transfer': return { title: 'Eigentümerschaft anbieten?', confirm: 'Angebot senden', symbol: 'check', body: [
       `Möchtest du ${name} anbieten, die Eigentümerschaft dieser Playgroup zu übernehmen?`,
       `${name} muss das Angebot ausdrücklich annehmen. Bis dahin bleibst du Owner.`],
     note: 'Solange das Angebot aussteht, kannst du es zurückziehen.' }
   }
+}
+
+/**
+ * A filter label breaks only before its last word, so a long label takes at most two lines on a narrow
+ * screen and its cell never gets narrower than the words kept together (#466).
+ */
+function FilterLabel({ text }: { text: string }) {
+  const last = text.lastIndexOf(' ')
+  if (last < 0) return text
+  return <><Box component="span" sx={{ whiteSpace: 'nowrap' }}>{text.slice(0, last)}</Box>{text.slice(last)}</>
 }
 
 function EmptyState({ term, filter, onReset, onAll }: { term: string; filter: MemberFilter; onReset: () => void; onAll: () => void }) {
