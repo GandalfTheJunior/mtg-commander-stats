@@ -3,7 +3,8 @@ import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { selectTab } from '../../test/groupEntry'
 import { statistics, emptyStatistics } from '../../test/statisticsFixtures'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { allowMotion, preferReducedMotion } from '../../test/motion'
 import App from '../../app/App'
 import { renderApp } from '../../test/renderApp'
 import { deckFor, deferred, gameApi, group, recorded, response, uid } from '../../test/gameFixtures'
@@ -35,6 +36,7 @@ async function dirty() {
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Deck auswählen' })).getByRole('button', { name: 'Schließen' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 }
+beforeEach(preferReducedMotion)
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 test('direct new-game route verifies group and mounts the existing focused editor', async () => {
@@ -300,6 +302,7 @@ test('leaving the Games view retires the success panel; browser Back does not re
 })
 
 test('the leave dialog stamps the discard seal above the ink buttons, keeps focus on staying and ignores a stale discard (#462)', async () => {
+  allowMotion()
   const { api } = setup([])
   window.history.replaceState(null, '', editorPath)
   render(<AppThemeProvider><AppRouter><App /></AppRouter></AppThemeProvider>)

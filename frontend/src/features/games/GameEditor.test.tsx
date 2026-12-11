@@ -1,6 +1,7 @@
 import { EditorGuard } from '../../app/editorGuard'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { allowMotion, preferReducedMotion } from '../../test/motion'
 import GameEditor from './GameEditor'
 import { renderApp } from '../../test/renderApp'
 import { MemoryRouter } from 'react-router'
@@ -28,6 +29,7 @@ const pickerOpen = (title: string) => screen.queryByRole('dialog', { name: title
 async function fill(...players: number[]) {
   for (const [index, n] of players.entries()) await selectGamePlayer(index + 1, name(n), deckFor(n))
 }
+beforeEach(preferReducedMotion)
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers() })
 // Pins the local date before rendering, so a run that crosses midnight cannot
 // make the editor's default date differ from the expected one (#367). Only Date
@@ -767,6 +769,7 @@ test.each(['missing', 'invalid', 'unsupported'])('unavailable browser zone (%s) 
 })
 
 test('partial rankings ask on parchment with a focused pencil seal above the winner-only ink button (#462)', async () => {
+  allowMotion()
   gameApi(); const { onSubmit } = show()
   await fill(1, 2, 3)
   selectGameWinner(name(2))
@@ -786,6 +789,7 @@ test('partial rankings ask on parchment with a focused pencil seal above the win
 })
 
 test('pickers use the parchment dialog without a seal and roll up hidden while the editor is usable again (#462)', async () => {
+  allowMotion()
   gameApi(); show()
   fireEvent.click(card(1).getByRole('button', { name: 'Spieler 1 auswählen' }))
   const members = await screen.findByRole('dialog', { name: 'Gruppenmitglied auswählen' })
@@ -806,6 +810,7 @@ test('pickers use the parchment dialog without a seal and roll up hidden while t
 })
 
 test('discarding a nested deck draft is a trash seal; staying keeps the focus and a stale discard is ignored (#462)', async () => {
+  allowMotion()
   gameApi(); show()
   await selectGameMember(1, 'Owner')
   fireEvent.click(await within(await screen.findByRole('dialog', { name: 'Deck auswählen' })).findByRole('button', { name: /Deck erstellen/ }))
