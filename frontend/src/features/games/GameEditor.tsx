@@ -1,4 +1,4 @@
-import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 import {
   Alert, Box, Button, DialogActions, DialogContent, DialogContentText, DialogTitle,
   FormControlLabel, IconButton, List, ListItemButton, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery,
@@ -547,22 +547,44 @@ const dialogPaper = { m: 2, width: 'calc(100% - 32px)', maxWidth: 444, maxHeight
  * #462: keeps the last dialog element shown with `open={false}` after its owner stops rendering it, until its sheet
  * has rolled up. The element's content is inert meanwhile, so its stale handlers cannot run.
  */
-function Lingering({ children }: { children: ReactElement<{ open?: boolean; onExited?: () => void }> | null }) {
-  const [last, setLast] = useState(children)
-  if (children && children !== last) setLast(children)
-  if (children) return cloneElement(children, { open: true })
-  return last && cloneElement(last, { open: false, onExited: () => setLast(null) })
+type Lingered = { element: ReactElement<Lingers>; key: number }
+
+/**
+ * #462: keeps a closed picker mounted until its sheet rolled up. Each logical opening gets a fresh
+ * instance, so a picker reopened during the roll-up starts with fresh state (for example an empty
+ * search) while the closing copy keeps its own state until it has left.
+ */
+function Lingering({ children }: { children: ReactElement<Lingers> | null }) {
+  const [state, setState] = useState<{ open: Lingered | null; closing: Lingered | null; next: number }>(
+    () => ({ open: children && { element: children, key: 0 }, closing: null, next: 1 }))
+  if (children && children !== state.open?.element) {
+    setState(state.open
+      ? { ...state, open: { element: children, key: state.open.key } }
+      : { open: { element: children, key: state.next }, closing: state.closing, next: state.next + 1 })
+  } else if (!children && state.open) setState({ ...state, open: null, closing: state.open })
+  const closing = state.closing
+  // One keyed list, so an instance keeps its state when it moves from the open to the closing place.
+  return [
+    closing && cloneElement(closing.element, { key: closing.key, open: false,
+      onExited: () => setState(current => current.closing?.key === closing.key ? { ...current, closing: null } : current) }),
+    state.open && cloneElement(state.open.element, { key: state.open.key, open: true }),
+  ]
 }
 
-/** Shows the sticky search only when the unfiltered list overflows the dialog. */
+/**
+ * Shows the sticky search only when the unfiltered list overflows the dialog. The list mounts inside the dialog's
+ * portal after the picker itself, so it is measured once its element exists, not at the picker's first commit.
+ */
 function useOverflow(content: string) {
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [mounted, setMounted] = useState(false)
   const [overflow, setOverflow] = useState(false)
   useLayoutEffect(() => {
     const element = ref.current
     if (!overflow && element && element.scrollHeight > element.clientHeight + 1) setOverflow(true)
-  }, [overflow, content])
-  return [ref, overflow] as const
+  }, [overflow, content, mounted])
+  const attach = useCallback((element: HTMLDivElement | null) => { ref.current = element; setMounted(element !== null) }, [])
+  return [attach, overflow] as const
 }
 
 type Lingers = { open?: boolean; onExited?: () => void }
@@ -571,13 +593,15 @@ type Lingers = { open?: boolean; onExited?: () => void }
 function PickerDialog({ id, title, subtitle, hint, search, onClose, children, actions, locked = false, open = true, onExited }: {
   id: string; title: string; subtitle: string; hint: string; search?: ReactNode; onClose: () => void; children: ReactNode; actions?: ReactNode; locked?: boolean
 } & Lingers) {
-  return <ParchmentDialog open={open} onExited={onExited} onClose={() => { if (!locked) onClose() }} aria-labelledby={`${id}-title`} aria-describedby={`${id}-subtitle`}
+  // A picker reopened during its roll-up briefly coexists with its closing copy: keep the ids unique.
+  const unique = `${id}${useId()}`
+  return <ParchmentDialog open={open} onExited={onExited} onClose={() => { if (!locked) onClose() }} aria-labelledby={`${unique}-title`} aria-describedby={`${unique}-subtitle`}
     fullWidth maxWidth="xs" scroll="paper" disableRestoreFocus paperSx={dialogPaper}>
     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, p: 2, pb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         {/* #449: on 320px phones Gruppenmitglied must fit the title line beside the close button. */}
-        <Typography component="h2" variant="h6" id={`${id}-title`} sx={{ fontSize: { xs: '1.25rem', sm: undefined } }}>{title}</Typography>
-        <Typography id={`${id}-subtitle`} sx={{ color: 'text.secondary' }}>{subtitle}</Typography>
+        <Typography component="h2" variant="h6" id={`${unique}-title`} sx={{ fontSize: { xs: '1.25rem', sm: undefined } }}>{title}</Typography>
+        <Typography id={`${unique}-subtitle`} sx={{ color: 'text.secondary' }}>{subtitle}</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>{hint}</Typography>
       </Box>
       <IconButton aria-label="Schließen" disabled={locked} onClick={() => { if (open) onClose() }} sx={{ width: 48, height: 48 }}>

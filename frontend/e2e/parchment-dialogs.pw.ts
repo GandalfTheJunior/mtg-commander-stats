@@ -19,19 +19,26 @@ const game = { id: id(20), groupId: group.id, creatorId: id(1), recordedAt: '202
     deckId: id(100 + n), deck: { ...deck(n), archived: false, manaBoxUrl: null, companion: null } })) }
 const ownDeck = { ...deck(1), companion: null, everUsed: false, archived: false, manaBoxUrl: null }
 
-async function mockApi(page: Page, { holdDeckWrites = false } = {}) {
+async function mockApi(page: Page, { holdDeckWrites = false, members = group.members } = {}) {
   await page.route('**/api/**', async route => {
     const request = route.request(), pathname = new URL(request.url()).pathname, method = request.method()
     if (pathname === '/api/me') return route.fulfill({ json: { id: id(1), username: 'Aragorn' } })
     if (pathname === '/api/csrf') return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'synthetic' } })
-    if (pathname === `/api/groups/${group.id}`) return route.fulfill({ json: group })
+    if (pathname === `/api/groups/${group.id}`) return route.fulfill({ json: { ...group, members } })
     const member = pathname.match(/\/members\/([^/]+)\/decks$/)
-    if (member) return route.fulfill({ json: [deck(Number(member[1].slice(-2)))] })
+    if (member) {
+      const n = Number(member[1].slice(-2))
+      return route.fulfill({ json: n <= people.length ? [deck(n)] : [] })
+    }
+    // Writes answer at once: a dialog must still finish rolling up before the page moves on.
+    if (pathname === `/api/groups/${group.id}/games/${game.id}` && method === 'DELETE') return route.fulfill({ status: 204 })
     if (pathname === `/api/groups/${group.id}/games/${game.id}`) return route.fulfill({ json: game })
     if (pathname.endsWith('/games/history')) return route.fulfill({ json: { games: [], nextCursor: null } })
     if (pathname === '/api/decks' && method === 'GET') return route.fulfill({ json: [ownDeck] })
     // A held deck write keeps the dialog busy for as long as the test looks at it.
     if (pathname.startsWith(`/api/decks/${ownDeck.id}`) && holdDeckWrites) return
+    if (pathname === `/api/decks/${ownDeck.id}` && method === 'DELETE') return route.fulfill({ status: 204 })
+    if (pathname === `/api/decks/${ownDeck.id}/archive`) return route.fulfill({ json: { ...ownDeck, archived: true } })
     return route.fulfill({ json: [] })
   })
 }
@@ -107,6 +114,34 @@ async function expectRollUp(sheet: Locator) {
   expect(rolling.middle).toBeGreaterThan(-7)
   expect(rolling.end).toBeGreaterThan(rolling.middle)
   expect(rolling.end).toBeLessThanOrEqual(rolling.width - 11)
+}
+
+/**
+ * Activates the seal of a dialog whose write the server confirms at once, and measures for how long after its
+ * roll-up started the sheet stays and the page stays where it was.
+ */
+const confirmAndLeave = (sheet: Locator, seal: string) => sheet.evaluate(async (paper, name) => {
+  const button = Array.from(paper.querySelectorAll('button')).find(candidate => candidate.textContent?.trim() === name)!
+  const from = location.pathname
+  button.click()
+  while (!paper.hasAttribute('inert')) await new Promise(resolve => setTimeout(resolve, 5))
+  const started = performance.now()
+  const rolling = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper).length
+  let shown = 0, stayed = 0
+  while (!shown || !stayed) {
+    await new Promise(resolve => setTimeout(resolve, 5))
+    if (!shown && !paper.isConnected) shown = performance.now() - started
+    if (!stayed && location.pathname !== from) stayed = performance.now() - started
+  }
+  return { rolling, shown, stayed }
+}, seal)
+
+async function expectRolledUpBeforeLeaving(sheet: Locator, seal: string) {
+  const left = await confirmAndLeave(sheet, seal)
+  expect(left.rolling).toBe(2)
+  // Neither the sheet nor the page leaves before the 350ms roll-up is (nearly) over.
+  expect(left.shown).toBeGreaterThanOrEqual(300)
+  expect(left.stayed).toBeGreaterThanOrEqual(300)
 }
 
 const leftAll = (page: Page) => expect(page.locator('[data-parchment-dialog]')).toHaveCount(0)
@@ -206,6 +241,61 @@ for (const width of [320, 1280]) {
     }
   })
 }
+
+test('a confirmed game deletion rolls the sheet up before leaving the page', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(`/playgroups/${group.id}/games/${game.id}`)
+  await page.getByRole('button', { name: 'Spiel löschen' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
+  await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
+  await finish(sheet)
+  await expectRolledUpBeforeLeaving(sheet, 'Endgültig löschen')
+  await expect(page).toHaveURL(new RegExp(`/playgroups/${group.id}/games$`))
+  await expect(page.getByText('Spiel gelöscht. Die bisherige Decknutzung bleibt erhalten.')).toBeVisible()
+})
+
+for (const [action, seal, done] of [['Archivieren', 'Deck archivieren', 'archiviert'], ['Löschen', 'Deck löschen', 'gelöscht']] as const) {
+  test(`a confirmed deck ${action === 'Löschen' ? 'deletion' : 'archival'} rolls the sheet up before leaving the editor`, async ({ page }) => {
+    await mockApi(page)
+    await page.goto('/decks')
+    await page.getByRole('button', { name: `${ownDeck.name} bearbeiten`, exact: true }).click()
+    await page.getByRole('button', { name: 'Deckaktionen' }).click()
+    await page.getByRole('menuitem', { name: action }).click()
+    const sheet = page.getByRole('dialog', { name: `${seal}?` })
+    await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
+    await finish(sheet)
+    await expectRolledUpBeforeLeaving(sheet, seal)
+    await expect(page).toHaveURL(/\/decks$/)
+    await expect(page.getByText(`${ownDeck.name} wurde ${done}.`)).toBeVisible()
+  })
+}
+
+test('a member picker reopened while its old sheet rolls up starts with an empty search', async ({ page }) => {
+  // Enough members for the list to overflow at 320px, so the picker offers its search.
+  const many = [...group.members, ...Array.from({ length: 12 }, (_, i) => ({ userId: id(40 + i), username: `Hobbit ${i + 1}`, role: 'MEMBER', quickProfile: false }))]
+  await page.setViewportSize({ width: 320, height: 640 })
+  await mockApi(page, { members: many })
+  await page.goto(`/playgroups/${group.id}/games/new`)
+  await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
+  const members = page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+  await members.getByRole('searchbox', { name: 'Mitglied suchen' }).fill('Hobbit 7')
+  await expect(members.getByRole('button', { name: /^Hobbit / })).toHaveCount(1)
+  // Pause the page clock, so the old member sheet's exit timer cannot run out before another member is chosen.
+  await page.clock.install()
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1))
+  await members.getByRole('button', { name: /^Hobbit 7 · / }).click()
+  const decks = page.getByRole('dialog', { name: 'Deck auswählen' })
+  await expect(decks.getByText('Keine Decks verfügbar')).toBeVisible()
+  await decks.getByRole('button', { name: 'Anderes Mitglied auswählen' }).click()
+  const reopened = page.locator('[data-parchment-dialog]').filter({ has: page.locator('.MuiDialog-paper:not([inert])') })
+    .getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+  await expect(reopened.getByRole('searchbox', { name: 'Mitglied suchen' })).toHaveValue('')
+  await expect(reopened.getByRole('button', { name: /^Hobbit / })).toHaveCount(12)
+  // The closing copy kept its own filter for its roll-up, then leaves.
+  await expect(page.locator('.MuiDialog-paper[inert] .MuiListItemButton-root')).toHaveText([/^Hobbit 7/])
+  await page.clock.runFor(1000)
+  await expect(page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })).toHaveCount(1)
+})
 
 test('under reduced motion the leave dialog appears at rest, unstamped, and leaves at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })

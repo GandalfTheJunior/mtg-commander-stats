@@ -251,6 +251,8 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
   const [destructive, setDestructive] = useState<'archive' | 'delete' | null>(null)
   // #462: the dialog keeps its wording while its sheet rolls up after closing.
   const [shownDestructive, setShownDestructive] = useState(destructive)
+  // #462: resolves once the confirmation rolled up after a successful archive or delete.
+  const rolledUp = useRef<(() => void) | null>(null)
   if (destructive && destructive !== shownDestructive) setShownDestructive(destructive)
   const heading = useRef<HTMLHeadingElement>(null)
   const overflow = useRef<HTMLButtonElement>(null)
@@ -449,6 +451,11 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
       if (kind === 'archive') await archiveDeck(confirmed.id, signal)
       else await deleteDeck(confirmed.id, signal)
       if (signal.aborted) return
+      // #462: roll the confirmation up before leaving the editor; the seal stays busy meanwhile.
+      const exited = new Promise<void>(resolve => { rolledUp.current = resolve })
+      setDestructive(null)
+      await exited
+      if (signal.aborted) return
       await finish(`${confirmed.name} wurde ${kind === 'archive' ? 'archiviert' : 'gelöscht'}.`)
     } catch (error) {
       if (signal.aborted) return
@@ -646,7 +653,9 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
       paperSx={{ m: 2, width: 'calc(100% - 32px)', maxWidth: 444 }}
       // #462: "Abbrechen" takes the initial focus once the dialog has opened, also where autoFocus loses to the focus trap.
       onEntered={() => cancelDestructive.current?.focus()}
-      onExited={() => { if (phase.kind === 'failed') banner.current?.focus(); else if (!restricted) overflow.current?.focus() }}>
+      onExited={() => {
+        if (rolledUp.current) { rolledUp.current(); rolledUp.current = null; return }
+        if (phase.kind === 'failed') banner.current?.focus(); else if (!restricted) overflow.current?.focus() }}>
       <DialogTitle id="deck-destroy-title">{shownDestructive === 'delete' ? 'Deck löschen?' : 'Deck archivieren?'}</DialogTitle>
       <DialogContent>
         <DialogContentText id="deck-destroy-description">{shownDestructive === 'delete'
