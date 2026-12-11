@@ -110,11 +110,11 @@ export function CardSearch<T extends SearchChoice>({ label, name, search, contex
         aria-selected={index === highlight} aria-label={choice.name} aria-describedby={`${optionId(index)}-colors`}
         onMouseDown={event => event.preventDefault()} onClick={() => choose(choice)} onMouseEnter={() => setHighlight(index)}
         sx={{ position: 'relative', minHeight: 56, px: 2, py: 1, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1,
-          cursor: 'pointer', overflowWrap: 'break-word', bgcolor: index === highlight ? 'interaction.hover' : undefined,
+          cursor: 'pointer', bgcolor: index === highlight ? 'interaction.hover' : undefined,
           '& + &': { borderTop: '1px solid', borderColor: 'divider' } }}>
-        <Typography component="span">{choice.name}</Typography>
+        <Typography component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{choice.name}</Typography>
         <Box aria-hidden="true" sx={{ flexShrink: 0 }}><ManaSymbols colors={choice.colorIdentity} size={20} /></Box>
-        <Box component="span" id={`${optionId(index)}-colors`} sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{colorLabel(choice.colorIdentity)}</Box>
+        <Box component="span" id={`${optionId(index)}-colors`} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{colorLabel(choice.colorIdentity)}</Box>
       </Box>)}
     </Box>}
     {current && <Box id={feedbackId} role="status" aria-live="polite">
