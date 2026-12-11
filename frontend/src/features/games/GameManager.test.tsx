@@ -262,7 +262,8 @@ test('the success panel offers the same players again, the overview, or closing 
   expect(api.fetchMock.mock.calls.filter(([path, init]) => path === apiPath && init?.method === 'POST')).toHaveLength(1)
 })
 
-test('closing the success panel stays on Games; the overview action opens Übersicht; a reload shows no panel', async () => {
+// Two full recording flows: split in two tests, so neither runs both flows within one test's time budget.
+test('closing the success panel stays on Games; a reload shows no panel', async () => {
   setup([])
   const view = renderApp(<App />, editorPath)
   await screen.findByRole('form', { name: 'Spiel erfassen' })
@@ -274,6 +275,13 @@ test('closing the success panel stays on Games; the overview action opens Übers
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Spiel erfolgreich gespeichert' })).not.toBeInTheDocument())
   expect(screen.getByRole('tab', { name: 'Games' })).toHaveAttribute('aria-selected', 'true')
   view.unmount()
+  renderApp(<App />, editorPath)
+  await screen.findByRole('form', { name: 'Spiel erfassen' })
+  expect(screen.queryByRole('region', { name: 'Spiel erfolgreich gespeichert' })).not.toBeInTheDocument()
+})
+
+test('the success panel overview action opens Übersicht', async () => {
+  setup([])
   renderApp(<App />, editorPath)
   await screen.findByRole('form', { name: 'Spiel erfassen' })
   await players()
