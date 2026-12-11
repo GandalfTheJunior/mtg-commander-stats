@@ -1,6 +1,6 @@
 import { EditorGuard } from '../../app/editorGuard'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import GameEditor from './GameEditor'
 import { renderApp } from '../../test/renderApp'
 import { MemoryRouter } from 'react-router'
@@ -764,4 +764,86 @@ test.each(['missing', 'invalid', 'unsupported'])('unavailable browser zone (%s) 
   save()
   expect(onSubmit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ playedOn: null }))
   expect(onSubmit.mock.lastCall![0]).not.toHaveProperty('playedOnTimeZone')
+})
+
+// #469: an explicit entry positions the player section once and unrolls only the initial cards once.
+describe('entry into the new-game editor (#469)', () => {
+  const unrolling = () => [...document.querySelectorAll('[data-parchment-unroll]')].map(node => node.getAttribute('aria-label'))
+  const original = window.matchMedia
+  afterEach(() => { window.matchMedia = original })
+  // jsdom has no AnimationEvent, so React listens for the prefixed name there; both names cover either case.
+  const animationEnd = (node: Element) => act(() => { for (const type of ['animationend', 'webkitAnimationEnd']) node.dispatchEvent(new Event(type, { bubbles: true })) })
+  function enter(below: boolean) {
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    // Before the jump the player section lies below the fold, or within the viewport.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const section = this.matches('[data-parchment-sheet]:has(#game-players-heading), [data-seat-key]')
+      return DOMRect.fromRect({ y: section && below && scrollTo.mock.calls.length === 0 ? 1200 : section ? 300 : 0, height: section ? 100 : 0 })
+    })
+    gameApi()
+    const onSubmit = vi.fn()
+    renderApp(<GameEditor entry group={group} game={null} currentUserId={uid(1)} busy={false} onSubmit={onSubmit} onAccessError={vi.fn()} />)
+    return scrollTo
+  }
+
+  test('jumps to the player section once and focuses its heading without opening a picker', async () => {
+    const scrollTo = enter(true)
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(scrollTo).toHaveBeenCalledWith({ top: 1184, behavior: 'instant' })
+    expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).toHaveFocus()
+    expect(pickerOpen('Gruppenmitglied auswählen')).not.toBeInTheDocument()
+    // Picker return, asynchronous deck loads, reordering, details and window refocus never jump again.
+    await fill(1, 2)
+    fireEvent.click(card(1).getByRole('button', { name: 'Spieler 1 bearbeiten' }))
+    fireEvent.keyDown(card(1).getByRole('button', { name: `${name(1)} verschieben` }), { key: 'ArrowDown' })
+    fireEvent.focus(window)
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+  })
+
+  test('does not move a player section that is already visible', () => {
+    const scrollTo = enter(false)
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).toHaveFocus()
+  })
+
+  test('the initial cards unroll once; added cards and later updates never replay it', async () => {
+    enter(true)
+    expect(unrolling()).toEqual(['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'])
+    const first = screen.getByRole('region', { name: 'Spieler 1' })
+    // The roll's own end and animations inside the card do not count; the sheet's clip ending does.
+    animationEnd(first.querySelector('button')!)
+    expect(unrolling()).toContain('Spieler 1')
+    animationEnd(first)
+    expect(unrolling()).toEqual(['Spieler 2', 'Spieler 3', 'Spieler 4'])
+    for (const slot of [2, 3, 4]) animationEnd(screen.getByRole('region', { name: `Spieler ${slot}` }))
+    expect(unrolling()).toEqual([])
+    await fill(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Spieler hinzufügen' }))
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.getAllByRole('region', { name: /^Spieler \d$/ }).length).toBeGreaterThanOrEqual(4)
+    expect(unrolling()).toEqual([])
+  })
+
+  test('cards that never report the end of their unroll come to rest anyway', async () => {
+    enter(true)
+    expect(unrolling()).toHaveLength(4)
+    await waitFor(() => expect(unrolling()).toEqual([]), { timeout: 2000 })
+  })
+
+  test('reduced motion shows the cards at rest at once', () => {
+    window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes('prefers-reduced-motion') })) as typeof window.matchMedia
+    enter(true)
+    expect(unrolling()).toEqual([])
+    expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).toHaveFocus()
+  })
+
+  test('without an entry the editor neither moves, focuses the players nor unrolls', () => {
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    pinClock(); gameApi(); show()
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { level: 3, name: 'Spieler' })).not.toHaveFocus()
+    expect(unrolling()).toEqual([])
+  })
 })

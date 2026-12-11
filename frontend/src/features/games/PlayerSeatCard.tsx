@@ -39,6 +39,10 @@ export type PlayerSeatCardProps = {
   onRemove: () => void
   onResult: (value: OutcomeValue) => void
   onDraw: (value: boolean | undefined) => void
+  /** Unrolls the sheet once on entry to the new-game editor (#469). */
+  unroll?: boolean
+  /** Called when the sheet has finished unrolling. */
+  onUnrolled?: () => void
 }
 
 // Screen-reader-only text (same technique as the editor's live region).
@@ -50,8 +54,10 @@ const EXPAND_MS = 200
 
 /** One player seat of the game editor, painted as a parchment sheet (#382). */
 export function PlayerSeatCard(props: PlayerSeatCardProps) {
-  const { seatKey, position, name, busy } = props
-  return <ParchmentCard component="section" barrel data-seat-key={seatKey} aria-label={`Spieler ${position}`} sx={theme => ({
+  const { seatKey, position, name, busy, unroll = false, onUnrolled } = props
+  return <ParchmentCard component="section" barrel unroll={unroll} data-seat-key={seatKey} aria-label={`Spieler ${position}`}
+    // Only the sheet's own clip ends the unroll; the roll's `::after` and animations inside the card (ripples) do not.
+    onAnimationEnd={event => { if (unroll && event.target === event.currentTarget && !event.pseudoElement) onUnrolled?.() }} sx={theme => ({
     overflowWrap: 'break-word',
     // Outrank the editor's descendant rules, which resolve against the dark theme.
     '&& :focus-visible, && .Mui-focusVisible': { outlineColor: theme.palette.interaction.focus },

@@ -27,3 +27,17 @@ test('a card dialog opened from a parchment card keeps the dark app theme (#415)
   expect(appTheme.palette.text.primary).not.toBe(parchmentTheme.palette.text.primary)
   vi.unstubAllGlobals()
 })
+
+test('only a barrelled card unrolls, with the dialog motion, and it rests once the prop is withdrawn (#469)', () => {
+  const view = render(<AppThemeProvider>
+    <ParchmentCard barrel unroll data-testid="rolled">Rolled</ParchmentCard>
+    <ParchmentCard unroll data-testid="flat">Flat</ParchmentCard>
+  </AppThemeProvider>)
+  const rolled = screen.getByTestId('rolled')
+  expect(rolled).toHaveAttribute('data-parchment-unroll')
+  expect(getComputedStyle(rolled).animation).toMatch(/450ms cubic-bezier\(\.2, \.7, \.3, 1\)/)
+  expect(screen.getByTestId('flat')).not.toHaveAttribute('data-parchment-unroll')
+  view.rerender(<AppThemeProvider><ParchmentCard barrel data-testid="rolled">Rolled</ParchmentCard></AppThemeProvider>)
+  expect(screen.getByTestId('rolled')).not.toHaveAttribute('data-parchment-unroll')
+  expect(getComputedStyle(screen.getByTestId('rolled')).animation).toBe('')
+})

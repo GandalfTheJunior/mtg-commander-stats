@@ -11,6 +11,7 @@ import { PlayerSeatCard } from './PlayerSeatCard'
 import { DeckArtwork } from '../../shared/ui/DeckArtwork'
 import { WaxSealButton } from '../../shared/ui/WaxSealButton'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { UNROLL_DURATION } from '../../shared/ui/ParchmentDialog'
 import { inkDateField, inkOutcome } from './parchment/inkControlsSx'
 import { seatSlotSx, useSeatDrag } from './useSeatDrag'
 import { DeckForm, type DeckFormContext } from '../decks/DeckEditor'
@@ -30,6 +31,11 @@ type Props = {
   group: GroupDetails
   game: Game | null
   currentUserId: string
+  /**
+   * Explicit entry into the new-game editor (#469): the player section is positioned and focused once, and the
+   * initial player cards unroll once.
+   */
+  entry?: boolean
   /** One-use "Noch ein Spiel – gleiche Spieler" handoff: member IDs only. */
   initialMembers?: string[]
   busy: boolean
@@ -72,6 +78,26 @@ const material = (rows: Assignment[], mode: OutcomeMode, playedOn: string | null
   participants: rows.filter(row => row.userId || row.deckId).map(({ userId, deckId, outcome }) => ({ userId, deckId, outcome })), mode, playedOn,
 })
 
+const noSeats: ReadonlySet<number> = new Set()
+const staticSheets = '(prefers-reduced-motion: reduce), (forced-colors: active)'
+// Space kept above the player section when it is moved into view.
+const ENTRY_MARGIN = 16
+
+/**
+ * Brings the player section and its first card into the usable viewport at once (#469), without a long smooth
+ * scroll. Nothing moves when both are already visible. Only a fixed navigation bar narrows the viewport; the app
+ * header scrolls with the page.
+ */
+function showPlayers(section: Element, firstCard: Element | null) {
+  const top = section.getBoundingClientRect().top
+  const bottom = (firstCard ?? section).getBoundingClientRect().bottom
+  const navigation = document.querySelector('[data-felt-navigation]')
+  const fixed = navigation && getComputedStyle(navigation).position === 'fixed' && getComputedStyle(navigation).display !== 'none'
+  const usableBottom = fixed ? navigation.getBoundingClientRect().top : window.innerHeight
+  if (top >= 0 && bottom <= usableBottom) return
+  window.scrollTo({ top: window.scrollY + top - ENTRY_MARGIN, behavior: 'instant' })
+}
+
 function initialRows(game: Game | null, initialMembers: string[] | undefined, members: GroupMember[]): Assignment[] {
   if (game) {
     return game.participants.toSorted((a, b) => a.startPosition - b.startPosition)
@@ -84,13 +110,37 @@ function initialRows(game: Game | null, initialMembers: string[] | undefined, me
   return rows
 }
 
-export default function GameEditor({ header, group, game, currentUserId, initialMembers, busy, completed = false, writeError, playedOnWriteError, onSubmit, onAccessError }: Props) {
+export default function GameEditor({ header, group, game, currentUserId, initialMembers, entry = false, busy, completed = false, writeError, playedOnWriteError, onSubmit, onAccessError }: Props) {
   const [addedMembers, setAddedMembers] = useState<GroupMember[]>([])
   const members = [...group.members, ...addedMembers.filter(added => !group.members.some(member => sameId(member.userId, added.userId)))]
   const [rows, setRows] = useState<Assignment[]>(() => initialRows(game, initialMembers, group.members))
   const rowsRef = useRef(rows)
   useLayoutEffect(() => { rowsRef.current = rows })
   const nextKey = useRef(rows.length)
+  // #469: only the initial cards unroll, once; reduced motion and forced colours show them at rest.
+  const [unrolling, setUnrolling] = useState<ReadonlySet<number>>(() => entry && !window.matchMedia(staticSheets).matches
+    ? new Set(rows.map(row => row.key)) : noSeats)
+  const unrolled = useCallback((key: number) => setUnrolling(current => {
+    if (!current.has(key)) return current
+    const next = new Set(current)
+    next.delete(key)
+    return next
+  }), [])
+  // Fallback for a sheet whose animation never reports its end (removed card, hidden page): it rests afterwards.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setUnrolling(current => current.size ? noSeats : current), UNROLL_DURATION * 2)
+    return () => window.clearTimeout(timer)
+  }, [])
+  const playersHeading = useRef<HTMLHeadingElement>(null)
+  const entered = useRef(false)
+  // Before the first paint: the unroll starts where the user can see it, and nothing jumps back later.
+  useLayoutEffect(() => {
+    const heading = playersHeading.current
+    if (!entry || entered.current || !heading) return
+    entered.current = true
+    showPlayers(heading.closest('[data-parchment-sheet]') ?? heading, heading.closest('form')?.querySelector('[data-seat-key]') ?? null)
+    heading.focus({ preventScroll: true })
+  }, [entry])
   const focusNext = useRef<string | null>(null)
   const [mode, setMode] = useState<OutcomeMode>(gameMode(game))
   const [lastWinMode, setLastWinMode] = useState<Exclude<OutcomeMode, 'DRAW'>>(gameMode(game) === 'ALTERNATE' ? 'ALTERNATE' : 'WIN')
@@ -428,7 +478,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     </ParchmentSheet>
     <ParchmentSheet>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
-      <Typography component="h3" variant="h6" sx={{ fontWeight: 700 }}>Spieler</Typography>
+      <Typography component="h3" variant="h6" id="game-players-heading" ref={playersHeading} tabIndex={-1} sx={{ fontWeight: 700 }}>Spieler</Typography>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>2–6 Teilnehmer</Typography>
       <Typography id="game-reorder-hint" variant="body2" sx={{ color: 'text.secondary', width: '100%' }}>
         Reihenfolge: Griff links ziehen oder antippen (Pfeiltasten hoch/runter)
@@ -465,7 +515,8 @@ export default function GameEditor({ header, group, game, currentUserId, initial
         onMoveUp={() => move(row.key, index - 1)} onMoveDown={() => move(row.key, index + 1)}
         onRemove={() => remove(row.key)}
         onDraw={value => update(row.key, current => ({ ...current, outcome: { ...current.outcome, draw: value } }))}
-        onResult={value => setResult(row.key, value)} />
+        onResult={value => setResult(row.key, value)}
+        unroll={unrolling.has(row.key)} onUnrolled={() => unrolled(row.key)} />
       </Box>
     })}
     </Box>

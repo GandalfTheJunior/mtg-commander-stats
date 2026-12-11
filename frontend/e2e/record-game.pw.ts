@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 
 // Synthetic, non-sensitive fixtures; every API read and write is intercepted.
@@ -557,5 +557,136 @@ test.describe('drag and drop of player cards (#384)', () => {
     // Expanding right after the drop works on the moved card.
     await page.getByRole('button', { name: 'Spieler 3 bearbeiten' }).click()
     await expect(seat(page, 3).getByRole('button', { name: 'Mitglied ändern' })).toBeVisible()
+  })
+})
+
+// #469: every "Spiel erfassen" entry lands at the player section, and the initial cards unroll once.
+test.describe('entry at the player cards (#469)', () => {
+  // Freezes every card unroll as it starts and counts them, so the motion can be inspected frame by frame and a
+  // replay would show up in the count.
+  const freezeUnrolls = (page: Page) => page.addInitScript(() => {
+    const frozen = window as unknown as { unrolls: number }
+    frozen.unrolls = 0
+    new MutationObserver(records => {
+      for (const record of records) {
+        const nodes = record.type === 'attributes' ? [record.target] : [...record.addedNodes]
+        for (const node of nodes) {
+          if (!(node instanceof Element)) continue
+          for (const card of [node, ...node.querySelectorAll('*')].filter(element => element.hasAttribute('data-parchment-unroll'))) {
+            frozen.unrolls++
+            for (const animation of card.getAnimations()) { animation.pause(); animation.currentTime = 0 }
+          }
+        }
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-parchment-unroll'] })
+  })
+  const unrolls = (page: Page) => page.evaluate(() => (window as unknown as { unrolls: number }).unrolls)
+  const placement = (page: Page) => page.evaluate(() => {
+    const section = document.getElementById('game-players-heading')!.closest('[data-parchment-sheet]')!.getBoundingClientRect()
+    const card = document.querySelector('[data-seat-key]')!.getBoundingClientRect()
+    return { scrollY, sectionTop: section.top, cardBottom: card.bottom, viewport: innerHeight }
+  })
+  const unrollState = (page: Page, slot: number, at?: number) => seat(page, slot).evaluate((card, time) => {
+    const animations = card.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === card)
+    if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
+    const box = card.getBoundingClientRect()
+    return { count: animations.length, rollLeft: parseFloat(getComputedStyle(card, '::after').left), width: box.width, top: box.top, height: box.height,
+      clip: getComputedStyle(card).clipPath, unrolling: card.hasAttribute('data-parchment-unroll') }
+  }, at)
+  const finishUnrolls = (page: Page) => page.evaluate(() => document.querySelectorAll('[data-parchment-unroll]')
+    .forEach(card => card.getAnimations({ subtree: true }).forEach(animation => animation.finish())))
+  const capture = async (page: Page, info: TestInfo, name: string) => {
+    await page.screenshot({ path: info.outputPath(`${name}.png`) })
+    if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/${name}-${info.project.name}.png` })
+  }
+
+  for (const [width, height] of [[320, 568], [390, 600], [1280, 800]]) {
+    test(`lands at the player section and unrolls the cards from right to left at ${width}px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height })
+      await freezeUnrolls(page)
+      await mockApi(page)
+      // Entry from the playgroup's games tab, like a user.
+      await page.goto(`/playgroups/${group.id}/games`)
+      await page.getByRole('link', { name: 'Spiel erfassen' }).first().click()
+      await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      const placed = await placement(page)
+      expect(placed.sectionTop).toBeGreaterThanOrEqual(0)
+      expect(placed.cardBottom).toBeLessThanOrEqual(placed.viewport)
+      if (width < 600) expect(placed.scrollY).toBeGreaterThan(0)
+      expect(await noOverflow(page)).toBe(true)
+
+      expect(await unrolls(page)).toBe(4)
+      const start = await unrollState(page, 1, 0)
+      expect(start.count).toBe(2)
+      expect(start.rollLeft).toBeGreaterThan(start.width - 20)
+      const middle = await unrollState(page, 1, 225)
+      expect(middle.rollLeft).toBeGreaterThan(-7)
+      expect(middle.rollLeft).toBeLessThan(start.rollLeft)
+      await capture(page, info, `record-entry-unroll-middle-${width}`)
+      await finishUnrolls(page)
+      await expect(page.locator('[data-parchment-unroll]')).toHaveCount(0)
+      const rest = await unrollState(page, 1)
+      expect(rest).toMatchObject({ count: 0, rollLeft: -7, clip: 'none', unrolling: false })
+      // The cards kept their final layout space throughout: neither their size nor their place changed.
+      expect(rest).toMatchObject({ width: start.width, height: start.height, top: start.top })
+      await capture(page, info, `record-entry-rest-${width}`)
+
+      // Keyboard users continue straight into the first card.
+      await page.keyboard.press('Tab')
+      await expect(page.getByRole('button', { name: 'Spieler 1 auswählen' })).toBeFocused()
+      // Picker return, deck loads and window refocus neither jump back nor replay the unroll.
+      await choose(page, 1, 1)
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeInViewport()
+      expect(await unrolls(page)).toBe(4)
+      // The date and outcome above remain reachable by scrolling up.
+      await page.getByLabel('Spieldatum').scrollIntoViewIfNeeded()
+      await expect(page.getByLabel('Spieldatum')).toBeInViewport()
+    })
+  }
+
+  test('a slow access check lands at the player section once the editor is ready', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 600 })
+    await mockApi(page)
+    let release = () => {}
+    const ready = new Promise<void>(resolve => { release = resolve })
+    await page.route(`**/api/groups/${group.id}`, async route => { await ready; await route.fallback() })
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    await expect(page.getByRole('status').filter({ hasText: 'Gruppenberechtigung wird geprüft…' })).toBeVisible()
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+    release()
+    await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
+    const placed = await placement(page)
+    expect(placed.sectionTop).toBeGreaterThanOrEqual(0)
+    expect(placed.cardBottom).toBeLessThanOrEqual(placed.viewport)
+    expect(placed.scrollY).toBeGreaterThan(0)
+  })
+
+  test('reduced motion lands without animation and shows the cards fully opened', async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 600 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await freezeUnrolls(page)
+    await mockApi(page)
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
+    const placed = await placement(page)
+    expect(placed.sectionTop).toBeGreaterThanOrEqual(0)
+    expect(placed.cardBottom).toBeLessThanOrEqual(placed.viewport)
+    expect(await unrolls(page)).toBe(0)
+    expect(await unrollState(page, 1)).toMatchObject({ count: 0, rollLeft: -7, clip: 'none' })
+    await capture(page, info, 'record-entry-reduced-motion-390')
+  })
+
+  test('forced colours land at the player section with legible, unanimated cards', async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 600 })
+    await page.emulateMedia({ forcedColors: 'active' })
+    await freezeUnrolls(page)
+    await mockApi(page)
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
+    expect(await unrolls(page)).toBe(0)
+    await expect(page.getByRole('button', { name: 'Spieler 1 auswählen' })).toBeVisible()
+    await capture(page, info, 'record-entry-forced-colors-390')
   })
 })
