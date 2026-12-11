@@ -69,7 +69,9 @@ test('the editor page lies on the decorative wood table; leaving it restores the
   expect(getComputedStyle(document.documentElement).backgroundColor).not.toBe('rgb(70, 40, 28)')
 })
 
-test('confirmed save uses the selected group and returns to refreshed Games history', async () => {
+// A full router flow (statistics, Games, editor, save, refreshed statistics) of about 2 s on its own, also on main;
+// the burn-in runs four copies side by side on four CPUs, where the default 5 s budget is too tight (#462).
+test('confirmed save uses the selected group and returns to refreshed Games history', { timeout: 10_000 }, async () => {
   const { api } = setup([])
   api.state.statistics = statistics()
   renderApp(<App />, groupUrl(group.id, 'statistics'))
