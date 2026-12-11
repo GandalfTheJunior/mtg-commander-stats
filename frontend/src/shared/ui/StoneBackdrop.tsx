@@ -59,8 +59,8 @@ const wall = (stone: Stone, image: string) => tiled(height =>
 
 
 /**
- * Stone wall behind the playgroups list and every tab of a group's page
- * (#421), approved for those screens only, lit by a flickering off-screen fireplace (#451).
+ * Stone wall behind the playgroups list and group pages (#421) and the personal deck editor (#473),
+ * lit by a flickering off-screen fireplace (#451).
  *
  * Like the wood table (#392), the wall is the document (`:root`) background: it scrolls with
  * the content, repeats downwards without a seam for any page height and fills Safari's bar and

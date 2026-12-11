@@ -514,6 +514,10 @@ test('Deck erstellen opens the focused quick-profile deck editor; registered mem
   </Routes></MemoryRouter></AppThemeProvider>)
   const view = host(quick.userId)
   expect(await screen.findByRole('heading', { name: 'Deck für Flinker Waschbär erstellen' })).toBeInTheDocument()
+  const form = screen.getByRole('textbox', { name: /Deckname/ }).closest('form')!
+  expect(form.closest('[data-parchment-sheet]')).toBeNull()
+  expect(within(form).getByRole('button', { name: 'Abbrechen' }).querySelector('.wax-seal')).toBeNull()
+  expect(document.querySelector('[data-stone-backdrop]')).toBeNull()
   view.unmount()
   host(frodo.userId)
   expect(await screen.findByText('Für dieses Mitglied kann hier kein Deck erstellt werden.')).toBeInTheDocument()

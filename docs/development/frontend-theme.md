@@ -141,7 +141,7 @@ Under the hover and press washes (#415) the darkest grain tone becomes
 `ParchmentSheet` (`frontend/src/shared/ui/`) reuses the grain and nested theme with additional static rim
 overlays, creases and a torn silhouette; it has no rolled edge. Besides the game
 editor it carries the [page heading sheets](../product/visual-design-guidelines.md#page-heading-sheets)
-(#437), measured below. The ink masks
+(#437), measured below, and the personal deck editor (#473). The game editor ink masks
 and state styles live in `features/games/parchment/inkControlsSx.ts`.
 The masks use semantic ink/error/disabled colors and suppress the native
 borders with selectors at the container level. Keep explicit dark keyboard
@@ -252,8 +252,10 @@ the invitation dialog's share and copy actions (#456), the main actions of
 the [playgroup and profile-claim dialogs](../product/visual-design-guidelines.md#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas)
 (#457, which adds the plus, check, leave, trash and recheck reliefs), the main actions of the
 [game, deck and editor-leave dialogs](../product/visual-design-guidelines.md#approved-parchment-dialogs-with-wax-seal-main-actions-in-the-game-deck-and-editor-leave-areas)
-(#462, which adds the pencil and archive box reliefs), and the
-[selected entry actions](../product/visual-design-guidelines.md#approved-wax-seals-for-selected-entry-actions) (#471).
+(#462, which adds the pencil and archive box reliefs), the
+[selected entry actions](../product/visual-design-guidelines.md#approved-wax-seals-for-selected-entry-actions) (#471),
+and the [personal deck editor](../product/visual-design-guidelines.md#approved-stone-parchment-and-wax-in-the-personal-deck-editor)
+(#473, which adds the cancel cross relief).
 The `rim*` entries are gradient stops of the rim and drips, `core*` shade the
 embossed centre and `relief` colors the symbol and the busy arc. These values
 paint a decorative graphic only; the seal graphic carries no text. The focus
@@ -311,8 +313,9 @@ formula over every pixel of the decoded texture with the glaze applied
 ## Stone wall backdrop
 
 `palette.stone` holds the stone wall behind the Playgroups list
-and every tab of a playgroup's page only (#421, see the
-[visual design guidelines](../product/visual-design-guidelines.md#approved-stone-wall-backdrop-on-the-playgroups-and-group-pages)).
+and every tab of a playgroup's page (#421, see the
+[visual design guidelines](../product/visual-design-guidelines.md#approved-stone-wall-backdrop-on-the-playgroups-and-group-pages))
+and the personal deck editor (#473).
 `tones` colour the stone faces in turn; `joint` fills the mortar (and is the
 document colour until the wall is painted) and `jointLine` outlines it; `sheen`
 and `shade` light each face from the upper left; `facet` and `crack` draw the
@@ -335,7 +338,8 @@ to the glaze over the tile drawn with dim edge light (energy 0.03) as an SVG dat
 URL (about 140 KB, generated once per theme), `max(100vw, 760px)` wide, centred and
 repeated downwards, so the wall scrolls with the page and fills Safari's bar and
 overscroll areas like the wood. It marks the page with `data-page-backdrop` and
-`data-stone-backdrop`. `GroupManager` and `GroupPage` (all tabs) mount it. Do not
+`data-stone-backdrop`. `GroupManager`, `GroupPage` (all tabs) and the personal
+`DeckEditor` route host mount it. Do not
 reuse `stone` on other pages without a PO decision.
 
 Since [#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453),
