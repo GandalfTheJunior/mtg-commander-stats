@@ -281,8 +281,10 @@ test('a member picker reopened while its old sheet rolls up starts with an empty
   await members.getByRole('searchbox', { name: 'Mitglied suchen' }).fill('Hobbit 7')
   await expect(members.getByRole('button', { name: /^Hobbit / })).toHaveCount(1)
   // Pause the page clock, so the old member sheet's exit timer cannot run out before another member is chosen.
+  // The pause point lies safely ahead of the page's time (a slow browser may need a while to get there); only
+  // timers already due by then run, and the member sheet's exit timer starts after the pause.
   await page.clock.install()
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1))
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000))
   await members.getByRole('button', { name: /^Hobbit 7 · / }).click()
   const decks = page.getByRole('dialog', { name: 'Deck auswählen' })
   await expect(decks.getByText('Keine Decks verfügbar')).toBeVisible()
