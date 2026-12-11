@@ -104,6 +104,8 @@ test('a change during a slide or a draw restarts towards the latest tab without 
   // Interrupt a slide, then a draw.
   await page.getByRole('tab', { name: 'Games' }).click()
   await page.getByRole('tab', { name: 'Members' }).click()
+  // Members must have rendered first: until then the phase can still be the Games stroke's `drawing`.
+  await expect(page.getByRole('tab', { name: 'Members', selected: true })).toBeVisible()
   await drawing(page)
   await page.getByRole('tab', { name: 'Overview' }).click()
   await settled(page, 'Overview')
