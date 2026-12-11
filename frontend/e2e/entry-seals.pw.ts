@@ -84,11 +84,17 @@ for (const width of [320, 390, 1280]) {
     await expectSeal(page.getByRole('button', { name: 'Erstes Deck erstellen' }), 'Erstes Deck erstellen')
     await capture(page, info, `seals-decks-empty-${width}`)
 
-    // Overview: the larger record seal, centered on its own sheet.
+    // The shared record seal stays to the right of a long group name.
     await page.goto(`/playgroups/${group.id}`)
-    const overviewRecord = page.getByRole('link', { name: 'Spiel erfassen', exact: true })
-    await expectSeal(overviewRecord, 'Spiel erfassen')
-    await expect(overviewRecord).toHaveAttribute('href', `/playgroups/${group.id}/games/new`)
+    const record = page.getByRole('link', { name: 'Spiel erfassen', exact: true })
+    await expectSeal(record, 'Spiel erfassen')
+    await expect(record).toHaveAttribute('href', `/playgroups/${group.id}/games/new`)
+    const title = (await page.getByRole('heading', { name: longName }).boundingBox())!
+    const seal = (await record.boundingBox())!
+    expect(title.x + title.width).toBeLessThanOrEqual(seal.x)
+    expect(seal.x + seal.width).toBeLessThanOrEqual(width)
+    expect(seal.y).toBeLessThan(title.y + title.height)
+    expect(title.y).toBeLessThan(seal.y + seal.height)
     await capture(page, info, `seals-overview-${width}`)
 
     // Games: the record seal above the empty history.
@@ -98,7 +104,7 @@ for (const width of [320, 390, 1280]) {
     const games = page.getByRole('tabpanel', { name: 'Games' })
     await expect(games.getByText(/Tamiyo hat noch keine Aufzeichnungen/)).toBeVisible()
     await expect(page.getByRole('tabpanel', { name: 'Overview' })).toHaveCount(0)
-    await expectSeal(games.getByRole('link', { name: 'Spiel erfassen', exact: true }), 'Spiel erfassen')
+    await expectSeal(record, 'Spiel erfassen')
     await capture(page, info, `seals-games-empty-${width}`)
 
     // Members: invitation and quick profile side by side, without overlapping targets.
@@ -148,4 +154,18 @@ test('forced colours keep the seal, its caption and the keyboard focus visible (
   expect(outline).toEqual({ style: 'solid', width: '3px' })
   await page.screenshot({ path: info.outputPath('seals-members-forced-colors.png'), fullPage: true })
   if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/seals-members-forced-colors.png`, fullPage: true })
+})
+
+test('the shared seal opens the group recorder by keyboard from a statistics report', async ({ page }) => {
+  await mockApi(page)
+  const base = `/playgroups/${group.id}`
+  await page.goto(`${base}/statistics/reports/players`)
+  await expect(page.getByRole('heading', { name: longName })).toBeFocused()
+  await page.keyboard.press('Tab')
+  const record = page.getByRole('link', { name: 'Spiel erfassen', exact: true })
+  await expect(record).toBeFocused()
+  await expect(record).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(`${base}/games/new`)
+  await expect(page.getByRole('form', { name: 'Spiel erfassen' })).toBeVisible()
 })

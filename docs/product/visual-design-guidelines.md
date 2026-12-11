@@ -217,7 +217,7 @@ Colors come from the `wax` palette entry described in the
 
 ## Approved: wax seals for selected entry actions
 
-The PO extended the burgundy seal to **nine create, invite and game-recording
+The PO extended the burgundy seal to **create, invite and game-recording
 entry actions** in [issue #471](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/471).
 Routes, permissions, wording and accessible names are unchanged.
 
@@ -227,8 +227,7 @@ Routes, permissions, wording and accessible names are unchanged.
 | `/decks` heading | Deck erstellen | "+" | compact | none (icon-only) |
 | `/decks` empty collection | Erstes Deck erstellen | "+" | prominent | yes |
 | `/playgroups` list cards | Spiel erfassen (per playgroup) | quill | compact | yes |
-| Playgroup overview | Spiel erfassen | quill | prominent | yes |
-| Playgroup games, also with an empty history | Spiel erfassen | quill | prominent | yes |
+| Shared playgroup header (#482), including statistics reports | Spiel erfassen | quill | prominent | yes |
 | Members tab | Spieler einladen | person with "+" (as #388) | prominent | yes |
 | Members tab | Schnellprofil erstellen | person with a lightning bolt | prominent | yes |
 | Saved-game confirmation | Noch ein Spiel – gleiche Spieler | two circling arrows | prominent | yes |
@@ -240,10 +239,8 @@ Routes, permissions, wording and accessible names are unchanged.
   other action keeps its wording as a visible caption below the seal, as in
   #456; captions wrap between words only.
 - **Sizes:** compact seals (52px) in page headings and on playgroup cards,
-  prominent seals (80px) for page actions. Each seal keeps the place and
-  reading order of the former button: the overview and saved-game seals are
-  centered, the games seal starts its sheet, the two member seals share one row.
-  No fixed action bar and no new page layout.
+  prominent seals (80px) for page actions including the shared playgroup
+  record link. The saved-game seal is centered and the two member seals share one row.
 - **Links stay links:** the record actions remain real links (`WaxSealLink`),
   so modifier-click, new tabs and the editor's navigation guard keep working.
   The playgroup card's seal sits below the card's own action, never inside it.
@@ -340,19 +337,18 @@ One continuous sheet holds each group of elements:
 - **Decks (`/decks`):** **Meine Decks** with its **+** seal and the search
   field when it is shown.
 - **Playgroup page (every tab):** **Zurück zu Playgroups**, the playgroup name
-  and the four tabs. The sheet is identical on every tab and stays in place
+  with **Spiel erfassen** on its right (#482), and the four tabs below.
+  Long names wrap while the seal stays visible. The sheet is identical on every tab and stays in place
   when switching tabs: no reload state, no height change and no scroll reset
   (PO decision, 2026-12-10). The owner-transfer banner, its alerts and the
   "joined" notice render directly below this sheet. The group access failure
   has a recovery sheet around its alert and retry.
-- **Overview:** **Spiel erfassen** has its own sheet at the top of the panel
-  (PO decision, 2026-12-10). **Statistik im Fokus** heads the spotlight plate. **Letzte
+- **Overview:** **Statistik im Fokus** heads the spotlight plate. **Letzte
   Spiele** shares a sheet with **Alle Spiele anzeigen** and the recent-games
   loading status. The retry for both reads sits below both sections.
-- **Games:** **Spiel erfassen**, **Spielehistorie** and its initial loading,
-  empty or recovery content share a sheet. The Games panel's keyboard focus is
-  visible inside its first sheet. When the saved-game card is present, it
-  separates the record action from the history sheet. Pagination status
+- **Games:** **Spielehistorie** and its initial loading, empty or recovery
+  content share a sheet. The Games panel's keyboard focus is visible inside
+  this sheet. The saved-game card, when present, precedes it. Pagination status
   appears below the cards, and group recheck feedback uses its own sheet.
 - **Statistics landing:** **Statistiken**, its subtitle and **Alle Statistiken
   anzeigen**.
