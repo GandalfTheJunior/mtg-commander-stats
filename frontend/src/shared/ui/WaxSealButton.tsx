@@ -15,7 +15,7 @@ import { Link, type LinkProps } from 'react-router'
  * prototype (#160) without any dependency on Playground code. Colors: `palette.wax`.
  */
 
-export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share' | 'create' | 'recordGame' | 'repeatGame' | 'quickProfile' | 'plus' | 'check' | 'leave' | 'trash' | 'recheck' | 'pencil' | 'archive'
+export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share' | 'create' | 'recordGame' | 'repeatGame' | 'quickProfile' | 'plus' | 'check' | 'leave' | 'trash' | 'recheck' | 'pencil' | 'archive' | 'cancel'
 
 /** #471: page-heading and card actions use the compact seal, prominent page actions the larger one. */
 export const SEAL_COMPACT = 52
@@ -269,5 +269,5 @@ const symbols: Record<WaxSealSymbol, ReactElement> = {
   addPlayer: <AddPlayerSymbol />, save: <SaveSymbol />, copy: <CopySymbol />, share: <ShareSymbol />,
   create: <CreateSymbol />, recordGame: <RecordGameSymbol />, repeatGame: <RepeatGameSymbol />, quickProfile: <QuickProfileSymbol />,
   plus: <PlusSymbol />, check: <CheckSymbol />, leave: <LeaveSymbol />, trash: <TrashSymbol />, recheck: <RecheckSymbol />,
-  pencil: <PencilSymbol />, archive: <ArchiveSymbol />,
+  pencil: <PencilSymbol />, archive: <ArchiveSymbol />, cancel: <path d="M45 44 L75 74 M75 44 L45 74" />,
 }

@@ -82,7 +82,8 @@ cards, the felt app header and navigation on every page, the parchment app
 notice, the parchment invitation dialog with its share and copy wax seals, the
 wax seals of the selected create, invite and game-recording entry actions, the
 parchment dialogs of the playgroup and profile-claim areas with their wax-seal
-main actions, the Mana liquid channels of the statistics reports, which adopt
+main actions, the personal deck editor’s stone backdrop, parchment surfaces and
+wax-seal actions, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
 teasers, the overview spotlight, the report chooser and the four reports.
 
@@ -662,13 +663,32 @@ the implementation; those two tabs may get other backdrops later.
 - **Unchanged:** app header and navigation, cards (parchment and dark),
   statistics channels and seals, alerts, dialogs, the tab bar and all
   behavior.
-- **Not approved:** stone or firelight on any other page (for example game
-  details, the game and deck editors, Decks, member deck pages, sign-in and
+- **Not approved:** stone or firelight beyond these pages and the personal deck editor (for example game
+  details, the game editor, Decks, member deck pages, sign-in and
   invitations), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
   own PO decision.
 
 Colors come from the `stone` palette entry described in the
 [theme guidance](../development/frontend-theme.md#stone-wall-backdrop).
+
+## Approved: stone, parchment and wax in the personal deck editor
+
+[#473](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/473)
+applies to `/decks/new` and `/decks/:deckId/edit`.
+
+- The shared stone wall covers the document through loading, recovery and editing.
+  Its scrolling, Safari overscroll, firelight and accessibility settings match
+  the playgroup wall.
+- Parchment sheets hold the heading, form and recovery states. Selected
+  Commanders and Companion use parchment cards. Fields and secondary actions
+  use the parchment ink theme. The artwork preview keeps its reserved space,
+  side-by-side pairing and smaller Companion.
+- The submit and in-page cancel seals use save and cross reliefs. The
+  second-Commander, Doctor's companion and Companion add seals use the plus
+  relief. All carry captions. Submit and cancel scroll at the end of the form.
+- Deck collections, member deck pages, quick-profile and nested creation
+  hosts keep their respective page designs. Existing dialog decisions apply
+  separately.
 
 ## Approved: parchment app notice
 

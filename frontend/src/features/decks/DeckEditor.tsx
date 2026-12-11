@@ -17,6 +17,10 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { ApiError } from '../../shared/http/client'
+import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
+import { SEAL_COMPACT, WaxSealButton } from '../../shared/ui/WaxSealButton'
 import { PageNotice } from '../../shared/ui/ParchmentNotice'
 import { archiveDeck, createDeck, deleteDeck, listDecks, magicColors, scryfallUnavailable, searchCommanders, searchCompanions, updateDeck, type Artwork, type ArtworkSelection, type CommanderChoice, type CompanionChoice, type Deck, type DeckFormat, type DeckInput, type MagicColor } from './api'
 import { DraftArtworkGallery } from './ArtworkGallery'
@@ -157,14 +161,18 @@ export default function DeckEditor({ onUnauthorized, getReturnTo, onFinished }: 
     })
     return () => { current = false; controller.abort() }
   }, [deckId, onUnauthorized, revision])
-  if (!deckId) return <DeckForm getReturnTo={getReturnTo} onUnauthorized={onUnauthorized} onFinished={onFinished} />
-  if (state.status === 'loading') return <Typography role="status">Deck wird geladen…</Typography>
-  if (state.status === 'error') return <Stack sx={{ gap: 2 }}>
-    <Alert severity="error">Dieses Deck ist nicht verfügbar oder konnte nicht sicher geladen werden.</Alert>
-    <Button component={Link} color="secondary" to="/decks" replace>Zur Deckübersicht</Button>
-    <Button color="secondary" onClick={() => { setState({ status: 'loading' }); setRevision(value => value + 1) }}>Erneut prüfen</Button>
-  </Stack>
-  return <DeckForm deck={state.deck} getReturnTo={getReturnTo} onUnauthorized={onUnauthorized} onFinished={onFinished} />
+  return <>
+    <StoneBackdrop />
+    {deckId && state.status !== 'ready' ? <Stack sx={{ minWidth: 0, maxWidth: 720, mx: 'auto' }}>
+      <ParchmentSheet>
+        {state.status === 'loading' ? <Typography role="status">Deck wird geladen…</Typography> : <Stack sx={{ gap: 2 }}>
+          <Alert severity="error">Dieses Deck ist nicht verfügbar oder konnte nicht sicher geladen werden.</Alert>
+          <Button component={Link} color="secondary" to="/decks" replace sx={{ minHeight: 44 }}>Zur Deckübersicht</Button>
+          <Button color="secondary" sx={{ minHeight: 44 }} onClick={() => { setState({ status: 'loading' }); setRevision(value => value + 1) }}>Erneut prüfen</Button>
+        </Stack>}
+      </ParchmentSheet>
+    </Stack> : <DeckForm deck={state.deck} getReturnTo={getReturnTo} onUnauthorized={onUnauthorized} onFinished={onFinished} />}
+  </>
 }
 
 /** Contextual deck creation for another owner (#196): the caller keeps its own
@@ -186,15 +194,22 @@ function LockIcon() {
 }
 
 /** Selected card as a compact name row; locked rows stay in place and explain the lock when activated. */
-function CardRow({ label, name, colors, locked, disabled, onChange, onRemove, onLocked, children }: {
-  label: string; name: string; colors: MagicColor[]; locked: boolean; disabled: boolean
+function CardRow({ personal, label, name, colors, locked, disabled, onChange, onRemove, onLocked, children }: {
+  personal: boolean; label: string; name: string; colors: MagicColor[]; locked: boolean; disabled: boolean
   onChange: () => void; onRemove?: () => void; onLocked: () => void; children?: ReactNode
 }) {
-  return <Box component="section" aria-label={label} sx={{ display: 'grid', gap: 1 }}>
+  const surface = {
+    display: 'flex', gap: 1, alignItems: 'center', p: 2,
+    ...(personal ? { flexWrap: 'wrap', p: { xs: 1.5, sm: 2 } } : {
+      border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,
+      bgcolor: locked ? 'action.disabledBackground' : 'background.paper',
+    }),
+  } as const
+  const RowSurface = personal ? ParchmentCard : Box
+  return <Box component="section" aria-label={label} sx={{ display: 'grid', gap: 1, minWidth: 0 }}>
     <Typography component="h3" variant="subtitle1">{label}</Typography>
-    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', p: 2, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,
-      bgcolor: locked ? 'action.disabledBackground' : 'background.paper' }}>
-      <Box sx={{ flex: 1, minWidth: 0, display: 'grid', gap: 1, overflowWrap: 'break-word' }}>
+    <RowSurface sx={surface}>
+      <Box sx={{ flex: personal ? '1 1 124px' : 1, minWidth: 0, display: 'grid', gap: 1, overflowWrap: 'break-word' }}>
         <Typography>{name}</Typography>
         <ManaSymbols colors={colors} size={22} />
       </Box>
@@ -204,7 +219,7 @@ function CardRow({ label, name, colors, locked, disabled, onChange, onRemove, on
           onClick={() => locked ? onLocked() : onChange()} sx={{ minHeight: 44, ...(locked ? { color: 'text.secondary', borderColor: 'divider', '&:hover': { borderColor: 'divider' } } : {}) }}>Ändern</Button>
         {onRemove && !locked && <Button color="secondary" disabled={disabled} aria-label={`${label} entfernen`} onClick={onRemove} sx={{ minHeight: 44 }}>× Entfernen</Button>}
       </Stack>
-    </Box>
+    </RowSurface>
     {children}
   </Box>
 }
@@ -213,8 +228,8 @@ function ChosenColor({ slot, index, locked, disabled, error, onChange, onLocked 
   slot: CommanderSlot; index: number; locked: boolean; disabled: boolean; error?: string; onChange: (color: MagicColor) => void; onLocked: () => void
 }) {
   const errorId = `chosen-color-error-${index}`
-  return <Box component="fieldset" sx={{ m: 0, p: 2, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1 }}>
-    <Typography component="legend" sx={{ px: 0.5 }}>Farbe vor Spielbeginn wählen – {slot.choice.name}</Typography>
+  return <Box component="fieldset" sx={{ m: 0, p: 2, border: '1px solid', borderColor: 'interaction.border', borderRadius: 1, minWidth: 0 }}>
+    <Typography component="legend" sx={{ px: 0.5, maxWidth: '100%', overflowWrap: 'anywhere' }}>Farbe vor Spielbeginn wählen – {slot.choice.name}</Typography>
     <RadioGroup row aria-label={`Farbe vor Spielbeginn – ${slot.choice.name}`} aria-required="true" aria-readonly={locked || undefined}
       aria-invalid={Boolean(error)} value={slot.chosenColor ?? ''} onChange={event => locked ? onLocked() : onChange(event.target.value as MagicColor)}>
       {magicColors.map(color => <FormControlLabel key={color} value={color} label={colorNames[color]} disabled={disabled && !locked}
@@ -223,6 +238,20 @@ function ChosenColor({ slot, index, locked, disabled, error, onChange, onLocked 
     </RadioGroup>
     {error && <Typography id={errorId} color="error" role="alert">{error}</Typography>}
   </Box>
+}
+
+function EditorSurface({ personal, children }: { personal: boolean; children: ReactNode }) {
+  return personal ? <ParchmentSheet>{children}</ParchmentSheet> : children
+}
+
+function AddCardAction({ personal, label, disabled, onClick }: {
+  personal: boolean; label: string; disabled: boolean; onClick: () => void
+}) {
+  const name = `+ ${label}`
+  return personal ? <Box sx={{ justifySelf: 'start', minWidth: 0 }}>
+    <WaxSealButton symbol="plus" size={SEAL_COMPACT} label={name} caption={label} disabled={disabled} onClick={onClick} />
+  </Box> : <Button variant="outlined" color="inherit" disabled={disabled} onClick={onClick}
+    sx={{ justifyContent: 'flex-start', minHeight: 56, borderColor: 'interaction.border' }}>{name}</Button>
 }
 
 export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, context }: {
@@ -505,48 +534,59 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
     searchCommanders(query, signal, partner?.selectionRef, draft.format)
   const identity = identityOf(draft.commanders)
 
+  const personal = !context
+  const saveLabel = busy ? 'Wird gespeichert…' : phase.kind === 'uncertain' ? 'Speichern erst nach Statusprüfung' : confirmed ? 'Änderungen speichern' : 'Deck erstellen'
+
   return <Stack component="section" aria-labelledby="deck-editor-heading" sx={{ gap: 3, minWidth: 0, maxWidth: 720, mx: 'auto' }}>
-    <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
-      <IconButton aria-label="Zurück" disabled={busy} onClick={exit} sx={{ width: 48, height: 48, ml: -1.5,
-        '&:focus-visible, &.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus' } }}>
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><path d="M20 12H5m6-7l-7 7 7 7" /></svg>
-      </IconButton>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography ref={heading} tabIndex={-1} component="h2" variant="h4" id="deck-editor-heading"
-          sx={{ fontSize: { xs: '1.75rem', sm: '2.125rem' }, '&:focus': { outline: 'none' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 4 } }}>
-          {context?.title ?? (confirmed ? 'Deck bearbeiten' : 'Deck erstellen')}</Typography>
-        {archived && <Typography variant="body2" sx={{ color: 'text.secondary' }}>Archiviertes Deck</Typography>}
-      </Box>
-      {actions.length > 0 && !hidden && <IconButton ref={overflow} disabled={restricted} aria-label="Deckaktionen" aria-haspopup="menu"
-        aria-controls={menu ? 'deck-menu' : undefined} aria-expanded={Boolean(menu)} onClick={event => setMenu(event.currentTarget)} sx={{ width: 48, height: 48 }}>
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
-      </IconButton>}
-    </Stack>
+    <EditorSurface personal={personal}>
+      <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
+        <IconButton aria-label="Zurück" disabled={busy} onClick={exit} sx={{ width: 48, height: 48, flexShrink: 0, ml: personal ? -0.5 : -1.5,
+          '&:focus-visible, &.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus' } }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><path d="M20 12H5m6-7l-7 7 7 7" /></svg>
+        </IconButton>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography ref={heading} tabIndex={-1} component="h2" variant="h4" id="deck-editor-heading"
+            sx={{ fontSize: { xs: '1.75rem', sm: '2.125rem' }, '&:focus': { outline: 'none' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 4 } }}>
+            {context?.title ?? (confirmed ? 'Deck bearbeiten' : 'Deck erstellen')}</Typography>
+          {archived && <Typography variant="body2" sx={{ color: 'text.secondary' }}>Archiviertes Deck</Typography>}
+        </Box>
+        {actions.length > 0 && !hidden && <IconButton ref={overflow} disabled={restricted} aria-label="Deckaktionen" aria-haspopup="menu"
+          aria-controls={menu ? 'deck-menu' : undefined} aria-expanded={Boolean(menu)} onClick={event => setMenu(event.currentTarget)} sx={{ width: 48, height: 48, flexShrink: 0 }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+        </IconButton>}
+      </Stack>
+    </EditorSurface>
 
-    {phase.kind === 'reconciled' && <Alert ref={banner} tabIndex={-1} severity="info" role="status">{phase.detail}</Alert>}
-    {(phase.kind === 'failed' || phase.kind === 'uncertain' || phase.kind === 'checking') && <Box>
-      <Alert ref={banner} tabIndex={-1} severity={phase.kind === 'failed' ? 'error' : 'warning'} role="alert"
-        sx={{ '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus' }, '& .MuiAlert-message': { width: '100%' } }}>
-        {phase.kind === 'checking' ? <Typography>Gespeicherter Stand wird geprüft…</Typography> : phase.kind === 'uncertain' ? <>
-          <Typography sx={{ fontWeight: 700 }}>Speicherstatus unklar</Typography>
-          <Typography>Die Serverantwort fehlt. Vielleicht wurde das Deck gespeichert. Bitte zuerst den gespeicherten Stand prüfen.</Typography>
-          <Button variant="outlined" color="inherit" fullWidth sx={{ mt: 1.5 }} onClick={() => void check()}>Gespeicherten Stand prüfen</Button>
-        </> : phase.kind === 'failed' && <>
-          <Typography sx={{ fontWeight: 700 }}>{phase.title}</Typography>
-          <Typography>{phase.detail}</Typography>
-          {phase.retry && <Button variant="outlined" color="inherit" fullWidth sx={{ mt: 1.5 }} onClick={() => void save()}>Erneut versuchen</Button>}
-        </>}
-      </Alert>
-      {phase.kind !== 'checking' && <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
-        {phase.kind === 'uncertain' ? 'Der vollständige Entwurf bleibt vorerst erhalten.' : 'Dein Entwurf und die Artworks bleiben erhalten.'}</Typography>}
-    </Box>}
-    {hidden && <Stack sx={{ gap: 2 }}>
-      <Alert severity="error">Dieses Deck ist nicht mehr verfügbar oder du hast keinen Zugriff mehr. Deckdaten sind ausgeblendet.</Alert>
-      {!context && <Button component={Link} to="/decks" color="secondary" replace>Zur Deckübersicht</Button>}
-    </Stack>}
+    <EditorSurface personal={personal && (hidden || phase.kind === 'reconciled' || phase.kind === 'failed' || phase.kind === 'uncertain' || phase.kind === 'checking')}>
+      {phase.kind === 'reconciled' && <Alert ref={banner} tabIndex={-1} severity="info" role="status">{phase.detail}</Alert>}
+      {(phase.kind === 'failed' || phase.kind === 'uncertain' || phase.kind === 'checking') && <Box>
+        <Alert ref={banner} tabIndex={-1} severity={phase.kind === 'failed' ? 'error' : 'warning'} role="alert"
+          sx={{ '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus' }, '& .MuiAlert-message': { width: '100%', minWidth: 0, overflowWrap: 'anywhere' } }}>
+          {phase.kind === 'checking' ? <Typography>Gespeicherter Stand wird geprüft…</Typography> : phase.kind === 'uncertain' ? <>
+            <Typography sx={{ fontWeight: 700 }}>Speicherstatus unklar</Typography>
+            <Typography>Die Serverantwort fehlt. Vielleicht wurde das Deck gespeichert. Bitte zuerst den gespeicherten Stand prüfen.</Typography>
+            <Button variant="outlined" color="inherit" fullWidth sx={{ mt: 1.5, ...(personal && { minHeight: 44 }) }} onClick={() => void check()}>Gespeicherten Stand prüfen</Button>
+          </> : phase.kind === 'failed' && <>
+            <Typography sx={{ fontWeight: 700 }}>{phase.title}</Typography>
+            <Typography>{phase.detail}</Typography>
+            {phase.retry && <Button variant="outlined" color="inherit" fullWidth sx={{ mt: 1.5, ...(personal && { minHeight: 44 }) }} onClick={() => void save()}>Erneut versuchen</Button>}
+          </>}
+        </Alert>
+        {phase.kind !== 'checking' && <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
+          {phase.kind === 'uncertain' ? 'Der vollständige Entwurf bleibt vorerst erhalten.' : 'Dein Entwurf und die Artworks bleiben erhalten.'}</Typography>}
+      </Box>}
+      {hidden && <Stack sx={{ gap: 2 }}>
+        <Alert severity="error">Dieses Deck ist nicht mehr verfügbar oder du hast keinen Zugriff mehr. Deckdaten sind ausgeblendet.</Alert>
+        {!context && <Button component={Link} to="/decks" color="secondary" replace sx={{ minHeight: 44 }}>Zur Deckübersicht</Button>}
+      </Stack>}
+    </EditorSurface>
 
-    {!hidden && <Box component="form" aria-label={deck ? `Deck ${deck.name} bearbeiten` : 'Deck erstellen'} noValidate onSubmit={submit}
-      sx={{ display: 'grid', gap: 3, minWidth: 0 }}>
+    {!hidden && <EditorSurface personal={personal}><Box component="form" aria-label={deck ? `Deck ${deck.name} bearbeiten` : 'Deck erstellen'} noValidate onSubmit={submit}
+      sx={{ display: 'grid', gap: 3, minWidth: 0, ...(personal && {
+        overflowWrap: 'anywhere',
+        '& .MuiButton-root, & .MuiIconButton-root': { minHeight: 44, minWidth: 44 },
+        '& .MuiAlert-action': { flexWrap: 'wrap' },
+      }) }}>
       <TextField label="Deckname" name="name" fullWidth value={draft.name} disabled={restricted}
         error={Boolean((touched.name && nameError) || serverErrors.name)} helperText={(touched.name && nameError) || serverErrors.name}
         onBlur={() => setTouched(value => ({ ...value, name: true }))}
@@ -562,6 +602,9 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
             variant={draft.format === format ? 'contained' : 'text'} color={draft.format === format ? 'primary' : 'inherit'}
             onClick={() => { if (gameplayLocked) showLocked(); else if (draft.format !== format) change(current => ({ ...current, format })) }}
             sx={{ minHeight: 44, minWidth: 0, px: 1, whiteSpace: 'normal', lineHeight: 1.2, ...(gameplayLocked ? { opacity: 0.7 } : {}),
+              ...(personal && { '@media (forced-colors: active)': {
+                '&[aria-checked="true"]': { border: '2px solid Highlight', color: 'Highlight' },
+              } }),
               '&:focus-visible, &.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 1 } }}>
             {format === 'COMMANDER' ? 'Commander' : 'Pauper Commander'}</Button>)}
         </Box>
@@ -576,14 +619,14 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
             autoFocus={Boolean(searching.first)} onUnauthorized={onUnauthorized} onSelect={selectFirst}
             onCancel={first ? () => setSearching(value => ({ ...value, first: false })) : undefined} />
           {!first && <Box sx={{ p: 2, border: '1px dashed', borderColor: 'interaction.border', borderRadius: 1, color: 'text.secondary', textAlign: 'center' }}>Kein Commander ausgewählt</Box>}
-        </Box> : <CardRow label={second || pairRequired ? 'Commander 1' : 'Commander'} name={first.choice.name}
+        </Box> : <CardRow personal={personal} label={second || pairRequired ? 'Commander 1' : 'Commander'} name={first.choice.name}
           colors={first.chosenColor ? identityOf([first]) : first.choice.colorIdentity} locked={gameplayLocked} disabled={restricted}
           onLocked={showLocked} onChange={() => setSearching(value => ({ ...value, first: true }))}>
           {first.choice.requiresChosenColor && <ChosenColor slot={first} index={0} locked={gameplayLocked} disabled={restricted} onLocked={showLocked}
             onChange={chosenColor => change(current => ({ ...current, commanders: current.commanders.map((slot, index) => index === 0 ? { ...slot, chosenColor } : slot) }))} />}
         </CardRow>}
 
-        {first && (second && !searching.second ? <CardRow label="Commander 2" name={second.choice.name}
+        {first && (second && !searching.second ? <CardRow personal={personal} label="Commander 2" name={second.choice.name}
           colors={second.chosenColor ? identityOf([second]) : second.choice.colorIdentity} locked={gameplayLocked} disabled={restricted}
           onLocked={showLocked} onChange={() => setSearching(value => ({ ...value, second: true }))}
           onRemove={pairRequired ? undefined : () => change(current => ({ ...current, commanders: current.commanders.slice(0, 1) }), 'Zweiter Commander entfernt.')}>
@@ -599,9 +642,9 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
               setSearching(value => ({ ...value, second: false }))
             }}
             onCancel={!pairRequired || second ? () => setSearching(value => ({ ...value, second: false })) : undefined} />
-        </Box> : supportsPair(first.choice) && !gameplayLocked && <Button variant="outlined" color="inherit" disabled={restricted}
-          onClick={() => setSearching(value => ({ ...value, second: true }))}
-          sx={{ justifyContent: 'flex-start', minHeight: 56, borderColor: 'interaction.border' }}>+ {isDoctorOnly(first.choice) ? "Doctor's companion hinzufügen" : 'Zweiten Commander hinzufügen'}</Button>)}
+        </Box> : supportsPair(first.choice) && !gameplayLocked && <AddCardAction personal={personal} disabled={restricted}
+          label={isDoctorOnly(first.choice) ? "Doctor's companion hinzufügen" : 'Zweiten Commander hinzufügen'}
+          onClick={() => setSearching(value => ({ ...value, second: true }))} />)}
 
         {undo && <Alert severity="info" role="status" action={<Button color="inherit" variant="outlined" disabled={restricted} onClick={() => {
           if (frozen) return
@@ -609,7 +652,7 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
         }}>Rückgängig</Button>} onClose={() => setUndo(null)} slotProps={{ closeButton: { 'aria-label': 'Hinweis schließen' } }}>{undo.message}</Alert>}
       </Box>
 
-      {first && draft.format === 'COMMANDER' && (draft.companion && !searching.companion ? <CardRow label="Companion" name={draft.companion.choice.name}
+      {first && draft.format === 'COMMANDER' && (draft.companion && !searching.companion ? <CardRow personal={personal} label="Companion" name={draft.companion.choice.name}
         colors={draft.companion.choice.colorIdentity} locked={gameplayLocked} disabled={restricted} onLocked={showLocked}
         onChange={() => setSearching(value => ({ ...value, companion: true }))}
         onRemove={() => change(current => ({ ...current, companion: null }), 'Companion entfernt.')}>
@@ -621,8 +664,8 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
           hint="Nur Companions, deren Farben zur Farbidentität deiner Commander passen."
           onSelect={choice => { change(current => ({ ...current, companion: { choice, art: null } })); setSearching(value => ({ ...value, companion: false })) }}
           onCancel={() => setSearching(value => ({ ...value, companion: false }))} />
-      </Box> : !gameplayLocked && <Button variant="outlined" color="inherit" disabled={restricted} onClick={() => setSearching(value => ({ ...value, companion: true }))}
-        sx={{ justifyContent: 'flex-start', minHeight: 56, borderColor: 'interaction.border' }}>+ Companion hinzufügen</Button>)}
+      </Box> : !gameplayLocked && <AddCardAction personal={personal} disabled={restricted} label="Companion hinzufügen"
+        onClick={() => setSearching(value => ({ ...value, companion: true }))} />)}
 
       <TextField label={<>ManaBox-Link <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}>Optional</Typography></>}
         name="manaBoxUrl" fullWidth value={draft.manaBoxUrl} disabled={restricted} placeholder="https://…"
@@ -632,12 +675,14 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
         slotProps={{ htmlInput: { inputMode: 'url', autoCapitalize: 'none', spellCheck: false, 'aria-label': 'ManaBox-Link' } }}
         onChange={event => { const manaBoxUrl = event.target.value; change(current => ({ ...current, manaBoxUrl })) }} />
 
-      <Stack sx={{ gap: 1.5 }}>
-        <Button variant="contained" type="submit" size="large" disabled={!canSave} sx={{ minHeight: 52 }}>
-          {busy ? 'Wird gespeichert…' : phase.kind === 'uncertain' ? 'Speichern erst nach Statusprüfung' : confirmed ? 'Änderungen speichern' : 'Deck erstellen'}</Button>
+      {personal ? <Stack direction="row" sx={{ gap: 2, alignItems: 'flex-start', justifyContent: 'center' }}>
+        <WaxSealButton symbol="save" type="submit" label={saveLabel} caption={saveLabel} disabled={!canSave} busy={busy} />
+        <WaxSealButton symbol="cancel" type="button" label="Abbrechen" caption="Abbrechen" disabled={busy} onClick={exit} />
+      </Stack> : <Stack sx={{ gap: 1.5 }}>
+        <Button variant="contained" type="submit" size="large" disabled={!canSave} sx={{ minHeight: 52 }}>{saveLabel}</Button>
         <Button variant="outlined" color="inherit" type="button" size="large" disabled={busy} onClick={exit} sx={{ minHeight: 52, borderColor: 'interaction.border' }}>Abbrechen</Button>
-      </Stack>
-    </Box>}
+      </Stack>}
+    </Box></EditorSurface>}
 
     {/* #441: the same parchment sheet, place and lifetime as the app notice. */}
     <PageNotice open={locked} kind="info" message={lockedNotice} onClose={() => setLocked(false)} />
