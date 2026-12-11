@@ -155,3 +155,29 @@ test('dirty archival warns that changes are discarded, keeps them on cancel and 
   expect(listCount()).toBe(loadedLists + 1)
   expect(api.writes()).toHaveLength(1)
 })
+
+test.each([
+  ['Archivieren', 'Deck archivieren'], ['Löschen', 'Deck löschen'],
+] as const)('%s is a stamped seal that shows Bitte warten… while running and keeps its wording while rolling up (#462)', async (action, confirmName) => {
+  const api = deckApi([{ ...deck, everUsed: false }]); showDeckApp(); await editDeck()
+  const dialog = await menuAction(action)
+  expect(dialog.closest('[data-parchment-dialog]')).toBeInTheDocument()
+  expect(within(dialog).getAllByRole('button').map(button => button.textContent)).toEqual([confirmName, 'Abbrechen'])
+  expect(within(dialog).getByRole('button', { name: confirmName }).querySelector('.wax-seal')).toBeInTheDocument()
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus())
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+  expect(dialog).toHaveTextContent(`${confirmName}?`)
+  fireEvent.click(within(dialog).getByRole('button', { name: confirmName, hidden: true }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument())
+  expect(api.writes()).toHaveLength(0)
+  const pending = deferred()
+  const path = `/api/decks/${deck.id}${action === 'Archivieren' ? '/archive' : ''}`
+  api.next(path, () => pending.promise, action === 'Archivieren' ? 'POST' : 'DELETE')
+  const reopened = await menuAction(action)
+  fireEvent.click(within(reopened).getByRole('button', { name: confirmName }))
+  const busy = await within(reopened).findByRole('button', { name: 'Bitte warten…' })
+  expect(busy).toHaveTextContent('Bitte warten…')
+  expect(busy).toHaveAttribute('aria-busy', 'true')
+  expect(busy).toBeDisabled()
+  await waitFor(() => expect(api.writes()).toHaveLength(1))
+})

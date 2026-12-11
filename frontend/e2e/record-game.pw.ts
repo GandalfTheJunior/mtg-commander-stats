@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
+import { parchmentDialogsLeft, unrolled } from './animations.ts'
 
 // Synthetic, non-sensitive fixtures; every API read and write is intercepted.
 const id = (n: number) => `bbbbbbbb-bbbb-4bbb-8bbb-${String(n).padStart(12, '0')}`
@@ -50,17 +51,27 @@ async function mockApi(page: Page, fellowship = false) {
 
 async function choose(page: Page, slot: number, n: number) {
   await page.getByRole('button', { name: `Spieler ${slot} auswählen` }).click()
-  await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${people[n - 1]} · `) }).click()
-  await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: `${commanders[n - 1]} · ${decks[n - 1]}` }).click()
+  await pick(page, 'Gruppenmitglied auswählen', new RegExp(`^${people[n - 1]} · `))
+  await pick(page, 'Deck auswählen', `${commanders[n - 1]} · ${decks[n - 1]}`)
   await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
+  await pickersLeft(page)
 }
+// #462: chooses in a picker without waiting for its unroll, which these flows do not test.
+async function pick(page: Page, picker: string, entry: string | RegExp) {
+  const dialog = page.getByRole('dialog', { name: picker })
+  await unrolled(dialog)
+  await dialog.getByRole('button', { name: entry }).click()
+}
+// #462: the pickers roll up before they leave; until then their backdrop still takes raw pointer input.
+const pickersLeft = parchmentDialogsLeft
 async function chooseExtra(page: Page, slot: number, n: 6 | 7) {
   const extra = extras.find(candidate => candidate.n === n)!
   if (slot > 4) await page.getByRole('button', { name: 'Spieler hinzufügen' }).click()
   else await page.getByRole('button', { name: `Spieler ${slot} auswählen` }).click()
-  await page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' }).getByRole('button', { name: new RegExp(`^${extra.username} · `) }).click()
-  await page.getByRole('dialog', { name: 'Deck auswählen' }).getByRole('button', { name: new RegExp(` · ${extra.deck.name}$`) }).click()
+  await pick(page, 'Gruppenmitglied auswählen', new RegExp(`^${extra.username} · `))
+  await pick(page, 'Deck auswählen', new RegExp(` · ${extra.deck.name}$`))
   await expect(page.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeVisible()
+  await pickersLeft(page)
 }
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 const overlay = (page: Page) => page.locator('[data-seat-overlay]')
@@ -259,28 +270,25 @@ test.describe('parchment player cards (#382)', () => {
     expect(expanded).toBeGreaterThan(collapsed + 40)
     expect(await barrel(page, 1)).toBe('100% 9px, 100% 10.5px, 100% calc(100% - 18px)')
 
-    // Halfway through the collapse the card has an intermediate height, which proves the animation. The height
-    // transition is caught and held as it starts: sampling frames missed the whole 200ms on a slow WebKit frame.
-    const halfway = await page.getByRole('region', { name: 'Spieler 1' }).evaluate(async card => {
+    // Pause the running height transition halfway: an intermediate height proves the animation without
+    // depending on which frames a loaded browser happens to paint.
+    const midway = await page.getByRole('region', { name: 'Spieler 1' }).evaluate(async card => {
       card.querySelector<HTMLButtonElement>('[aria-expanded="true"]')!.click()
-      const heightTransition = () => card.getAnimations({ subtree: true })
+      const collapse = card.querySelector('.MuiCollapse-root')!
+      const heightTransition = () => collapse.getAnimations()
         .find(animation => animation instanceof CSSTransition && animation.transitionProperty === 'height')
-      const start = performance.now()
-      let transition = heightTransition()
-      while (!transition && performance.now() - start < 2000) {
-        await new Promise(requestAnimationFrame)
-        transition = heightTransition()
-      }
+      for (let frame = 0; frame < 60 && !heightTransition(); frame++) await new Promise(requestAnimationFrame)
+      const transition = heightTransition()
       if (!transition) return null
       transition.pause()
-      transition.currentTime = 100
+      transition.currentTime = Number(transition.effect!.getComputedTiming().duration) / 2
       const height = card.getBoundingClientRect().height
       transition.play()
       return height
     })
-    expect(halfway).not.toBeNull()
-    expect(halfway!).toBeGreaterThan(collapsed + 1)
-    expect(halfway!).toBeLessThan(expanded - 1)
+    expect(midway).not.toBeNull()
+    expect(midway!).toBeGreaterThan(collapsed + 1)
+    expect(midway!).toBeLessThan(expanded - 1)
     await expect(page.getByRole('region', { name: 'Spieler 1' }).getByRole('button', { name: 'Mitglied ändern' })).toHaveCount(0)
     await expect.poll(() => height(page, 1)).toBe(collapsed)
     expect(await noOverflow(page)).toBe(true)

@@ -3,11 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
+import { DialogSeal, DialogSealActions, ParchmentDialog } from '../../shared/ui/ParchmentDialog'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import IconButton from '@mui/material/IconButton'
 import Menu from '@mui/material/Menu'
@@ -250,8 +249,14 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
   const [gallery, setGallery] = useState<{ target: Target; trigger: HTMLButtonElement } | null>(null)
   const [menu, setMenu] = useState<HTMLElement | null>(null)
   const [destructive, setDestructive] = useState<'archive' | 'delete' | null>(null)
+  // #462: the dialog keeps its wording while its sheet rolls up after closing.
+  const [shownDestructive, setShownDestructive] = useState(destructive)
+  // #462: resolves once the confirmation rolled up after a successful archive or delete.
+  const rolledUp = useRef<(() => void) | null>(null)
+  if (destructive && destructive !== shownDestructive) setShownDestructive(destructive)
   const heading = useRef<HTMLHeadingElement>(null)
   const overflow = useRef<HTMLButtonElement>(null)
+  const cancelDestructive = useRef<HTMLButtonElement>(null)
   const banner = useRef<HTMLDivElement>(null)
   const commanderSection = useRef<HTMLDivElement>(null)
   const anchor = useRef<number | null>(null)
@@ -446,6 +451,11 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
       if (kind === 'archive') await archiveDeck(confirmed.id, signal)
       else await deleteDeck(confirmed.id, signal)
       if (signal.aborted) return
+      // #462: roll the confirmation up before leaving the editor; the seal stays busy meanwhile.
+      const exited = new Promise<void>(resolve => { rolledUp.current = resolve })
+      setDestructive(null)
+      await exited
+      if (signal.aborted) return
       await finish(`${confirmed.name} wurde ${kind === 'archive' ? 'archiviert' : 'gelöscht'}.`)
     } catch (error) {
       if (signal.aborted) return
@@ -637,22 +647,28 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
     <Menu id="deck-menu" anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}>
       {actions.map(action => <MenuItem key={action} onClick={() => { setMenu(null); setDestructive(action) }}>{action === 'archive' ? 'Archivieren' : 'Löschen'}</MenuItem>)}
     </Menu>
-    {!hidden && <Dialog open={destructive !== null} onClose={() => { if (!busy) setDestructive(null) }} aria-labelledby="deck-destroy-title"
+    {/* #462: a parchment dialog; the action it is about is the stamped seal, "Abbrechen" keeps the initial focus. */}
+    {!hidden && <ParchmentDialog open={destructive !== null} onClose={() => { if (!busy) setDestructive(null) }} aria-labelledby="deck-destroy-title"
       aria-describedby={dirty ? 'deck-destroy-description deck-destroy-discard' : 'deck-destroy-description'}
-      slotProps={{ transition: { onExited: () => { if (phase.kind === 'failed') banner.current?.focus(); else if (!restricted) overflow.current?.focus() } } }}>
-      <DialogTitle id="deck-destroy-title">{destructive === 'delete' ? 'Deck löschen?' : 'Deck archivieren?'}</DialogTitle>
+      paperSx={{ m: 2, width: 'calc(100% - 32px)', maxWidth: 444 }}
+      // #462: "Abbrechen" takes the initial focus once the dialog has opened, also where autoFocus loses to the focus trap.
+      onEntered={() => cancelDestructive.current?.focus()}
+      onExited={() => {
+        if (rolledUp.current) { rolledUp.current(); rolledUp.current = null; return }
+        if (phase.kind === 'failed') banner.current?.focus(); else if (!restricted) overflow.current?.focus() }}>
+      <DialogTitle id="deck-destroy-title">{shownDestructive === 'delete' ? 'Deck löschen?' : 'Deck archivieren?'}</DialogTitle>
       <DialogContent>
-        <DialogContentText id="deck-destroy-description">{destructive === 'delete'
+        <DialogContentText id="deck-destroy-description">{shownDestructive === 'delete'
           ? 'Dieses noch nie gespielte Deck wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.'
           : 'Das Deck wird dauerhaft archiviert und kann nicht wieder aktiviert werden. Es bleibt im Archiv erhalten.'}</DialogContentText>
         {dirty && <DialogContentText id="deck-destroy-discard" sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
           Ungespeicherte Änderungen werden verworfen.</DialogContentText>}
       </DialogContent>
-      <DialogActions sx={{ flexDirection: 'column', alignItems: 'stretch', gap: 1, px: 3, pb: 3, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
-        <Button variant="contained" autoFocus disabled={busy} onClick={() => setDestructive(null)}>Abbrechen</Button>
-        <Button variant="outlined" color="inherit" disabled={busy} onClick={() => { if (destructive) void destroy(destructive) }}>
-          {busy ? 'Bitte warten…' : destructive === 'delete' ? 'Deck löschen' : 'Deck archivieren'}</Button>
-      </DialogActions>
-    </Dialog>}
+      <DialogSealActions seal={<DialogSeal symbol={shownDestructive === 'delete' ? 'trash' : 'archive'} busy={busy}
+        label={busy ? 'Bitte warten…' : shownDestructive === 'delete' ? 'Deck löschen' : 'Deck archivieren'}
+        onClick={() => { if (destructive) void destroy(destructive) }} />}>
+        <Button ref={cancelDestructive} variant="outlined" color="secondary" autoFocus disabled={busy} onClick={() => setDestructive(null)}>Abbrechen</Button>
+      </DialogSealActions>
+    </ParchmentDialog>}
   </Stack>
 }

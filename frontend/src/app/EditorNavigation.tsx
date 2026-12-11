@@ -1,11 +1,10 @@
 import { useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { UNSAFE_NavigationContext, useLocation } from 'react-router'
 import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
+import { DialogSeal, DialogSealActions, ParchmentDialog } from '../shared/ui/ParchmentDialog'
 
 import { EditorGuard, EditorLeave, EditorPopSubscription, type EditorGuardOptions } from './editorGuard'
 
@@ -120,28 +119,29 @@ export function EditorNavigation({ children, onLogout }: { children: ReactNode; 
     <EditorLeave.Provider value={ask}>
     <UNSAFE_NavigationContext.Provider value={{ ...parent, navigator }}>
       {children}
-      <Dialog open={confirming} onClose={stay} aria-labelledby="discard-title" aria-describedby="discard-description"
-        slotProps={{ transition: { onEntered: () => stayButton.current?.focus(), onExited: () => { if (focus.current?.isConnected) focus.current.focus() } } }}>
+      {/* #462: a parchment dialog; the discard action is the stamped seal, "stay" keeps the initial focus. */}
+      <ParchmentDialog open={confirming} onClose={stay} aria-labelledby="discard-title" aria-describedby="discard-description"
+        paperSx={{ m: 2, width: 'calc(100% - 32px)', maxWidth: 444 }}
+        onEntered={() => stayButton.current?.focus()} onExited={() => { if (focus.current?.isConnected) focus.current.focus() }}>
         <DialogTitle id="discard-title">Änderungen verwerfen?</DialogTitle>
         <DialogContent><DialogContentText id="discard-description">
           {copy?.description ?? 'Ungespeicherte Änderungen gehen verloren.'}{writePending && ' Ein bereits gesendeter Vorgang kann den Server trotzdem erreicht haben.'}
         </DialogContentText></DialogContent>
-        <DialogActions sx={{ flexWrap: 'wrap' }}>
-          <Button ref={stayButton} disabled={!confirming} autoFocus color="secondary" onClick={stay}>{copy?.stay ?? 'Im Editor bleiben'}</Button>
-          {!hideLogout && <Button color="inherit" onClick={onLogout}>Log out</Button>}
-          <Button color="error" disabled={!confirming} onClick={() => {
-            const leave = pending.current
-            // The closing MUI dialog remains mounted during its exit transition.
-            // A stale/duplicate click must never discard without a navigation.
-            if (!leave) return
-            pending.current = null
-            blocked.current = false
-            guardOptions.current?.onDiscard?.()
-            setConfirming(false)
-            leave?.()
-          }}>{copy?.discard ?? 'Verwerfen und verlassen'}</Button>
-        </DialogActions>
-      </Dialog>
+        <DialogSealActions seal={<DialogSeal symbol="trash" label={copy?.discard ?? 'Verwerfen und verlassen'} onClick={() => {
+          const leave = pending.current
+          // The closing dialog remains mounted while its sheet rolls up (inert, so the seal keeps its colour).
+          // A stale/duplicate click must never discard without a navigation.
+          if (!leave) return
+          pending.current = null
+          blocked.current = false
+          guardOptions.current?.onDiscard?.()
+          setConfirming(false)
+          leave?.()
+        }} />}>
+          <Button ref={stayButton} variant="outlined" disabled={!confirming} autoFocus color="secondary" onClick={stay}>{copy?.stay ?? 'Im Editor bleiben'}</Button>
+          {!hideLogout && <Button variant="outlined" color="secondary" onClick={onLogout}>Log out</Button>}
+        </DialogSealActions>
+      </ParchmentDialog>
     </UNSAFE_NavigationContext.Provider>
     </EditorLeave.Provider>
   </EditorGuard.Provider>
