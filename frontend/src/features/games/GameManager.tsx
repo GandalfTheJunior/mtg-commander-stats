@@ -3,7 +3,7 @@ import { ApiError } from '../../shared/http/client'
 import { getGroup, type GroupDetails } from '../groups/api'
 import { gamesHistoryPage, type GamePreview } from './api'
 import { Alert, Box, Button, Stack, Typography } from '@mui/material'
-import { Link } from 'react-router'
+import { SEAL_PROMINENT, WaxSealLink } from '../../shared/ui/WaxSealButton'
 import { groupUrl } from '../groups/groupNavigation'
 import CompactGameCard from './CompactGameCard'
 import { EditorLeave } from '../../app/editorGuard'
@@ -173,8 +173,8 @@ export default function GameManager({ group, savedPanel, ...handlers }: Props) {
   const games = state.games ?? []
   const historyStatus = pageStatus === 'loading' ? 'Weitere Spiele werden geladen…'
     : !state.nextCursor && games.length > 0 ? 'Du hast das Ende der Bibliothek erreicht.' : null
-  const recordGame = <Button component={Link} to={`${groupUrl(group.id, 'games')}/new`} variant="contained"
-    sx={{ alignSelf: 'flex-start', minHeight: 48 }}>Spiel erfassen</Button>
+  const recordGame = <WaxSealLink to={`${groupUrl(group.id, 'games')}/new`} symbol="recordGame" size={SEAL_PROMINENT}
+    label="Spiel erfassen" caption="Spiel erfassen" style={{ alignSelf: 'flex-start' }} />
 
   return <>
     {recoveryMessage && access !== 'confirmed' && <Alert severity="error">{recoveryMessage}</Alert>}

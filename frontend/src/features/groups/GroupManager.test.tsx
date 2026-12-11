@@ -260,3 +260,19 @@ test('exactly empty names show inline feedback without requesting creation', asy
   fireEvent.change(input, { target: { value: 'Correction' } })
   expect(screen.queryByText('Bitte gib einen Namen für die Playgroup ein.')).not.toBeInTheDocument()
 })
+
+test('each card records a game through its own seal link, outside the card action (#471)', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response([group, { ...group, id: otherId, name: 'Sunday Brawl' }])))
+  show()
+  const card = await screen.findByRole('button', { name: 'Friday Commander' })
+  const record = screen.getByRole('link', { name: `Spiel erfassen: Friday Commander, ${id}` })
+  expect(record).toHaveAttribute('href', `/playgroups/${id}/games/new`)
+  expect(record).toHaveTextContent('Spiel erfassen')
+  expect(record.querySelector('.wax-seal')).toBeInTheDocument()
+  expect(card).not.toContainElement(record)
+  expect(screen.getByRole('link', { name: `Spiel erfassen: Sunday Brawl, ${otherId}` })).toHaveAttribute('href', `/playgroups/${otherId}/games/new`)
+  // The heading's create seal stays icon-only.
+  const create = screen.getByRole('button', { name: 'Playgroup erstellen' })
+  expect(create.querySelector('.wax-seal')).toBeInTheDocument()
+  expect(create).toHaveTextContent('')
+})

@@ -231,14 +231,32 @@ layout changes.
 ## Wax seal
 
 `palette.wax` holds the burgundy wax colors of `WaxSealButton`
-(`frontend/src/shared/ui/`), approved only for the game editor's add-player and
+(`frontend/src/shared/ui/`), approved for the game editor's add-player and
 save actions (#388, see the
-[visual design guidelines](../product/visual-design-guidelines.md#approved-wax-seal-action-buttons-in-the-game-editor)).
+[visual design guidelines](../product/visual-design-guidelines.md#approved-wax-seal-action-buttons-in-the-game-editor)),
+the invitation dialog's share and copy actions (#456) and the
+[selected entry actions](../product/visual-design-guidelines.md#approved-wax-seals-for-selected-entry-actions) (#471).
 The `rim*` entries are gradient stops of the rim and drips, `core*` shade the
 embossed centre and `relief` colors the symbol and the busy arc. These values
-paint a decorative graphic only; the seal carries no text. The button's focus
-outline uses the shared `interaction.focus` token. Do not reuse `wax` for other
+paint a decorative graphic only; the seal graphic carries no text. The focus
+outline uses the shared `interaction.focus` token (`Highlight` under forced
+colours, where the graphic keeps its own colours). Do not reuse `wax` for other
 surfaces without a PO decision.
+
+The seal is used through two components that share one rendering:
+
+- `WaxSealButton` renders a native button. `label` is the accessible name;
+  `caption` adds a visual, word-wrapping caption below the seal. `busy` shows
+  the busy arc and disables the button; with `focusableWhileBusy` the button
+  stays focusable (`aria-disabled`) and ignores activations instead, for
+  triggers that must receive focus back from a dialog.
+- `WaxSealLink` renders the same seal as a react-router `Link` for navigation
+  actions, so link semantics, new tabs and navigation guards are preserved.
+- `SEAL_COMPACT` (52px, page headings and cards) and `SEAL_PROMINENT` (80px,
+  page actions) are the entry-action sizes of #471; the game editor keeps 88px
+  and the invitation dialog 72px.
+- Relief symbols: `addPlayer`, `save`, `copy`, `share`, `create`, `recordGame`,
+  `repeatGame` and `quickProfile`. Reuse the existing symbol for the same action.
 
 ## Wood backdrop
 

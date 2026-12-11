@@ -60,13 +60,13 @@ for (const width of [320, 390, 1280]) {
       expect(cardBox.x + cardBox.width - match.x - match.width).toBeCloseTo(16, 0)
       previousBottom = cardBox.y + cardBox.height
     }
-    // #415/#433: the contained "Spiel erfassen" button on parchment visibly reacts to hover.
+    // #415/#433, since #471 a wax seal: the card's "Spiel erfassen" seal visibly brightens on hover.
     const record = cards.first().getByRole('link')
-    const fill = () => record.evaluate(element => getComputedStyle(element).backgroundColor)
+    const fill = () => record.locator('svg.wax-seal').evaluate(element => getComputedStyle(element).filter)
     const idleFill = await fill()
-    expect(idleFill).not.toBe('rgba(0, 0, 0, 0)')
+    expect(idleFill).not.toContain('brightness')
     await record.hover()
-    await expect.poll(fill).not.toBe(idleFill)
+    await expect.poll(fill).toContain('brightness')
     await page.mouse.move(0, 0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.screenshot({ path: info.outputPath(`wireframe-collection-${width}.png`) })

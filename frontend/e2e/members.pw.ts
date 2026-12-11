@@ -54,7 +54,11 @@ for (const width of [320, 375, 390, 1280]) {
     const invite = (await page.getByRole('button', { name: /Spieler einladen/ }).boundingBox())!
     const create = (await page.getByRole('button', { name: /Schnellprofil erstellen/ }).boundingBox())!
     expect(Math.abs(invite.y - create.y)).toBeLessThan(1)
-    expect(invite.width).toBeGreaterThan(create.width)
+    // #471: both actions are equally sized wax seals side by side (formerly a wider primary button).
+    const seals = await page.locator('button .wax-seal').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
+    expect(seals).toHaveLength(2)
+    expect(seals[0]).toBe(seals[1])
+    expect(invite.x + invite.width).toBeLessThanOrEqual(create.x)
     expect(create.height).toBeGreaterThanOrEqual(44)
     await expect(page.getByRole('searchbox')).toHaveCount(0)
     const trigger = page.getByRole('button', { name: 'Aktionen für Saruman' })
