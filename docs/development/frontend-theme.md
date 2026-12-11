@@ -77,7 +77,7 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 editor's player cards (#382), playgroup, game and deck list cards (#415), the
 member cards on the members page (#429), flat
 date/outcome sheets (#418), the 2026-12-08 extension to the editor header
-and hints, the notice sheet (#441, `frontend/src/shared/ui/ParchmentNotice.tsx`), the invitation dialog (#456, `frontend/src/shared/ui/ParchmentDialog.tsx`, which shares the sheet's paint through `parchmentPaper`) and the playgroup and profile-claim dialogs (#457). In a parchment dialog, `DialogSeal` stamps a main-action seal once per opening after the unroll, `sealActionsSx` (`parchmentDialogSx.ts`) centres it above the ink buttons, and `useRetained` keeps a dialog's cleared subject shown while the sheet rolls up. See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
+and hints, the notice sheet (#441, `frontend/src/shared/ui/ParchmentNotice.tsx`), the invitation dialog (#456, `frontend/src/shared/ui/ParchmentDialog.tsx`, which shares the sheet's paint through `parchmentPaper`), the playgroup and profile-claim dialogs (#457) and the game, deck and editor-leave dialogs (#462). In a parchment dialog, `DialogSeal` stamps a main-action seal once per opening after the unroll, `sealActionsSx` (`parchmentDialogSx.ts`, wrapped by `DialogSealActions`) centres it above the ink buttons, and `useRetained` keeps a dialog's cleared subject shown while the sheet rolls up. See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
 and [sheet rules](../product/visual-design-guidelines.md#approved-parchment-sheets-in-the-game-editor).
 For cards, use the shared `ParchmentCard` (`frontend/src/shared/ui/`) rather
 than rebuilding the sheet: it paints grain, torn edge and, with `barrel`, the rolled
@@ -250,7 +250,9 @@ save actions (#388, see the
 [visual design guidelines](../product/visual-design-guidelines.md#approved-wax-seal-action-buttons-in-the-game-editor)),
 the invitation dialog's share and copy actions (#456) and the main actions of
 the [playgroup and profile-claim dialogs](../product/visual-design-guidelines.md#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas)
-(#457, which adds the plus, check, leave, trash and recheck reliefs).
+(#457, which adds the plus, check, leave, trash and recheck reliefs) and of the
+[game, deck and editor-leave dialogs](../product/visual-design-guidelines.md#approved-parchment-dialogs-with-wax-seal-main-actions-in-the-game-deck-and-editor-leave-areas)
+(#462, which adds the pencil and archive box reliefs).
 The `rim*` entries are gradient stops of the rim and drips, `core*` shade the
 embossed centre and `relief` colors the symbol and the busy arc. These values
 paint a decorative graphic only; the seal itself carries no text (a dialog

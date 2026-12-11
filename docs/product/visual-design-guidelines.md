@@ -202,7 +202,8 @@ adopted in [#388](https://github.com/GandalfTheJunior/mtg-commander-stats/issues
   "Maximal 6 Spieler" above the bar explains the disabled add-player seal.
 - **Not approved:** wax seals on any other action, dialog or screen (except the
   share and copy seals of the [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot), #456,
-  and the main actions of the [playgroup and profile-claim dialogs](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas), #457), the
+  and the main actions of the [playgroup and profile-claim dialogs](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas), #457,
+  and of the [game, deck and editor-leave dialogs](#approved-parchment-dialogs-with-wax-seal-main-actions-in-the-game-deck-and-editor-leave-areas), #462), the
   visible-label variant of the prototype, the mini wax-seal toggle on player
   cards and any other Lounge material. Each needs its own PO decision.
 
@@ -688,7 +689,8 @@ The rollout to the other dialogs is a separate decision after the pilot.
 - **Scope:** the "Spieler einladen" dialog only. All other dialogs, menus,
   popovers and the artwork gallery keep their current style until their own PO
   decision. The [playgroup and profile-claim dialogs](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas)
-  followed in #457; the member actions menu has since received its
+  followed in #457 and the [game, deck and editor-leave dialogs](#approved-parchment-dialogs-with-wax-seal-main-actions-in-the-game-deck-and-editor-leave-areas)
+  in #462; the member actions menu has since received its
   [own approval](#approved-parchment-scroll-for-the-member-actions-menu) (#468).
 
 ## Approved: parchment dialogs in the playgroup and profile-claim areas
@@ -762,6 +764,51 @@ supersedes the #429 rule that kept this menu dark.
   MUI menu; the global menu theme is unchanged.
 - **Scope:** the member actions menu only. Other menus and popovers keep their
   current style until their own PO decision.
+
+## Approved: parchment dialogs with wax-seal main actions in the game, deck and editor-leave areas
+
+On 2026-12-10 the PO decided to roll the
+[parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot)
+out to the dialogs of the game and deck areas and the editor-leave guard,
+specified in
+[#462](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/462).
+The pilot's material, unroll (450 ms), roll-up (350 ms), stamp, reduced-motion
+and forced-colours rules apply unchanged.
+
+- **Dialogs and seals:** each main action is a 72px `WaxSealButton` with a
+  relief symbol and a short visible caption that equals its accessible name:
+  | Dialog | Seal | Symbol |
+  | --- | --- | --- |
+  | "Änderungen verwerfen?" when leaving an editor | the discard action with its current label ("Verwerfen und verlassen", "Änderungen verwerfen" in the deck editor) | trash can |
+  | "Änderungen verwerfen?" of the nested deck creation | "Verwerfen und zurück" | trash can |
+  | "Fehlende Platzierungen" | "Anpassen" | pencil |
+  | "Spiel endgültig löschen?" | "Endgültig löschen" | trash can |
+  | "Deck löschen?" / "Deck archivieren?" | "Deck löschen" / "Deck archivieren" | trash can / archive box |
+- **Pickers without a seal:** "Gruppenmitglied auswählen" and "Deck
+  auswählen" use the parchment dialog without any seal; choosing a list entry
+  stays their main action and their other actions stay ink buttons.
+- **Layout:** the seal is centred; secondary actions follow below it as
+  full-width ink buttons (outlined, parchment ink).
+- **Destructive dialogs:** the seal is the action the dialog is about; the safe
+  action ("Abbrechen", "Im Editor bleiben", "Weiter bearbeiten") keeps the
+  initial focus, so Enter never confirms by accident.
+- **One wax colour:** every seal uses the burgundy wax; a destructive action is
+  recognisable by its symbol and caption only.
+- **Busy state:** a running seal shows the rotating arc (dotted ring under
+  reduced motion), cannot be activated and shows the busy wording as its
+  caption and accessible name ("Bitte warten…" in the deck dialog). Its caption
+  stays fully legible.
+- **Closing:** every close path rolls the sheet up. While it rolls up the sheet
+  is no longer modal: the page is exposed to assistive technology again and the
+  focus returns at once, while the closing sheet is hidden and inert, so a stale
+  or repeated activation can never repeat its action. Switching between the
+  pickers rolls one sheet up while the next unrolls. The non-modal roll-up is
+  part of the shared parchment dialog, so it also applies to the invitation
+  dialog (#456) and the playgroup and profile-claim dialogs (#457).
+- **Scope:** the dialogs listed above; the playgroup and profile-claim dialogs
+  follow [their own rules](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas)
+  (#457). The artwork gallery, the full card view, menus, popovers and notices
+  keep their current style until their own PO decision.
 
 ## Exploration: not yet binding
 
