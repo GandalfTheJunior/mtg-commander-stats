@@ -92,13 +92,18 @@ for (const width of [320, 390, 1280]) {
     await capture(page, info, `seals-overview-${width}`)
 
     // Games: the record seal above the empty history.
+    // The overview shows the same empty-history text, so wait for the Games panel itself before measuring its seal.
     await page.getByRole('tab', { name: 'Games' }).click()
-    await expect(page.getByText(/Tamiyo hat noch keine Aufzeichnungen/)).toBeVisible()
-    await expectSeal(page.getByRole('link', { name: 'Spiel erfassen', exact: true }), 'Spiel erfassen')
+    await expect(page.getByRole('tab', { name: 'Games', selected: true })).toBeVisible()
+    const games = page.getByRole('tabpanel', { name: 'Games' })
+    await expect(games.getByText(/Tamiyo hat noch keine Aufzeichnungen/)).toBeVisible()
+    await expect(page.getByRole('tabpanel', { name: 'Overview' })).toHaveCount(0)
+    await expectSeal(games.getByRole('link', { name: 'Spiel erfassen', exact: true }), 'Spiel erfassen')
     await capture(page, info, `seals-games-empty-${width}`)
 
     // Members: invitation and quick profile side by side, without overlapping targets.
     await page.getByRole('tab', { name: 'Members' }).click()
+    await expect(page.getByRole('tab', { name: 'Members', selected: true })).toBeVisible()
     const invite = page.getByRole('button', { name: 'Spieler einladen', exact: true })
     const profile = page.getByRole('button', { name: 'Schnellprofil erstellen', exact: true })
     await expectSeal(invite, 'Spieler einladen')
