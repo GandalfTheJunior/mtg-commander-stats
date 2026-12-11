@@ -261,18 +261,25 @@ test.describe('parchment player cards (#382)', () => {
     expect(expanded).toBeGreaterThan(collapsed + 40)
     expect(await barrel(page, 1)).toBe('100% 9px, 100% 10.5px, 100% calc(100% - 18px)')
 
-    // Record the card height on every frame while it collapses: intermediate heights prove the animation.
-    const frames = await page.getByRole('region', { name: 'Spieler 1' }).evaluate(async card => {
-      const heights: number[] = []
+    // Pause the running height transition halfway: an intermediate height proves the animation without
+    // depending on which frames a loaded browser happens to paint.
+    const midway = await page.getByRole('region', { name: 'Spieler 1' }).evaluate(async card => {
       card.querySelector<HTMLButtonElement>('[aria-expanded="true"]')!.click()
-      const start = performance.now()
-      while (performance.now() - start < 400) {
-        await new Promise(requestAnimationFrame)
-        heights.push(card.getBoundingClientRect().height)
-      }
-      return heights
+      const collapse = card.querySelector('.MuiCollapse-root')!
+      const heightTransition = () => collapse.getAnimations()
+        .find(animation => animation instanceof CSSTransition && animation.transitionProperty === 'height')
+      for (let frame = 0; frame < 60 && !heightTransition(); frame++) await new Promise(requestAnimationFrame)
+      const transition = heightTransition()
+      if (!transition) return null
+      transition.pause()
+      transition.currentTime = Number(transition.effect!.getComputedTiming().duration) / 2
+      const height = card.getBoundingClientRect().height
+      transition.play()
+      return height
     })
-    expect(frames.some(value => value > collapsed + 1 && value < expanded - 1)).toBe(true)
+    expect(midway).not.toBeNull()
+    expect(midway!).toBeGreaterThan(collapsed + 1)
+    expect(midway!).toBeLessThan(expanded - 1)
     await expect(page.getByRole('region', { name: 'Spieler 1' }).getByRole('button', { name: 'Mitglied ändern' })).toHaveCount(0)
     await expect.poll(() => height(page, 1)).toBe(collapsed)
     expect(await noOverflow(page)).toBe(true)
