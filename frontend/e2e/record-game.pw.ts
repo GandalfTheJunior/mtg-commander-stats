@@ -76,6 +76,85 @@ async function chooseExtra(page: Page, slot: number, n: 6 | 7) {
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 const overlay = (page: Page) => page.locator('[data-seat-overlay]')
 const seat = (page: Page, slot: number) => page.getByRole('region', { name: `Spieler ${slot}` })
+
+for (const { owner, quick, width } of [
+  { owner: 'Aragorn', quick: false, width: 320 },
+  { owner: 'Hairy Zombie', quick: true, width: 1280 },
+]) {
+  test.describe(`deck creation for ${owner}`, () => {
+    test.use({ isMobile: !quick, hasTouch: !quick, viewport: { width, height: 900 } })
+
+    test('uses the shared deck presentation and preserves the game draft', async ({ page }, info) => {
+      await mockApi(page)
+      const ownerDecks = quick ? `/api/groups/${group.id}/quick-profiles/${id(5)}/decks` : '/api/decks'
+      const commander = { ...card('Commander With A Long Name For Narrow Screens'), pairing: { roles: ['PARTNER'], partnerWith: [], variants: [] } }
+      const deckName = 'New game deck'
+      let writes = 0
+      await page.route('**/api/scryfall/commanders?**', route => route.fulfill({ json: [commander] }))
+      await page.route(`**${ownerDecks}`, async route => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        writes++
+        await route.fulfill({ status: 201, json: {
+          id: id(111), name: route.request().postDataJSON().name, commanders: [commander],
+          colorIdentity: [], everUsed: false, archived: false,
+        } })
+      })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto(`/playgroups/${group.id}/games/new`)
+      await expect(page.getByRole('heading', { name: `Spiel erfassen: ${group.name}`, exact: true })).toBeVisible({ timeout: 15_000 })
+      await choose(page, 2, 2)
+      await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
+      await pick(page, 'Gruppenmitglied auswählen', new RegExp(`^${owner} · `))
+      await pick(page, 'Deck auswählen', /Deck erstellen/)
+      await pickersLeft(page)
+
+      const form = page.getByRole('form', { name: 'Deck erstellen' })
+      const name = form.getByRole('textbox', { name: 'Deckname' })
+      const submit = form.getByRole('button', { name: 'Deck erstellen' })
+      const cancel = form.getByRole('button', { name: 'Abbrechen' })
+      await expect(page.getByRole('heading', { name: `Deck für ${owner} erstellen` })).toBeVisible()
+      await expect(page.locator('[data-wood-backdrop]')).toHaveCount(1)
+      await expect(page.locator('[data-stone-backdrop]')).toHaveCount(0)
+      await expect(page.locator('[data-parchment-sheet]').getByRole('form', { name: 'Deck erstellen' })).toBeVisible()
+      await expect(submit.locator('.wax-caption')).toHaveText('Deck erstellen')
+      await expect(submit).toBeDisabled()
+      await expect(cancel.locator('.wax-caption')).toHaveText('Abbrechen')
+
+      await cancel.click()
+      await expect(page.getByRole('dialog', { name: 'Deck auswählen' })).toBeVisible()
+      await pick(page, 'Deck auswählen', /Deck erstellen/)
+      await pickersLeft(page)
+      await name.fill(deckName)
+      await cancel.click()
+      const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' })
+      await expect(discard.getByRole('button', { name: 'Im Editor bleiben' })).toBeFocused()
+      await discard.getByRole('button', { name: 'Im Editor bleiben' }).click()
+      await pickersLeft(page)
+      await expect(name).toHaveValue(deckName)
+      expect(writes).toBe(0)
+
+      await form.getByRole('combobox', { name: 'Commander', exact: true }).fill('Commander')
+      await form.getByRole('option', { name: commander.name }).click()
+      await expect(form.getByRole('button', { name: '+ Zweiten Commander hinzufügen' }).locator('.wax-caption')).toHaveText('Zweiten Commander hinzufügen')
+      await expect(form.getByRole('button', { name: '+ Companion hinzufügen' }).locator('.wax-caption')).toHaveText('Companion hinzufügen')
+      expect(await noOverflow(page)).toBe(true)
+      const screenshots = process.env.MTG_SCREENSHOTS
+      if (screenshots) {
+        await mkdir(screenshots, { recursive: true })
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.screenshot({ fullPage: true, path: `${screenshots}/${info.project.name}-game-deck-${width}.png` })
+      }
+
+      await expect(submit).toBeEnabled()
+      await submit.click()
+      await expect(seat(page, 1).getByText(commander.name)).toBeVisible()
+      await expect(seat(page, 1).getByRole('button', { name: 'Spieler 1 bearbeiten' })).toBeFocused()
+      await expect(seat(page, 2).getByText(commanders[1])).toBeVisible()
+      expect(writes).toBe(1)
+    })
+  })
+}
+
 // Current preview shift of a slot: the transform the drag applies, not its layout position.
 const slotShift = (page: Page, slot: number) => seat(page, slot).evaluate(card => new DOMMatrixReadOnly(getComputedStyle(card.parentElement!).transform).m42)
 // Edge scrolling speed depends on rendered frames, which are slow and uneven on CI WebKit: wait for the preview
