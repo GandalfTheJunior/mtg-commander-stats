@@ -28,6 +28,7 @@ test('direct Overview verifies the group before showing its name and four ordere
   vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(done => { resolve = done })))
   show()
   expect(screen.queryByText(group.name)).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Spiel erfassen' })).not.toBeInTheDocument()
   await act(async () => resolve(response(group)))
   expect(await screen.findByRole('heading', { name: group.name })).toBeInTheDocument()
   expect(within(screen.getByRole('tablist', { name: 'Playgroup-Bereiche' })).getAllByRole('tab').map(tab => tab.textContent))
@@ -47,7 +48,7 @@ test('intentional tabs use canonical paths and the fixed collection back destina
   expect(screen.getByRole('link', { name: 'Zurück zu Playgroups' })).toHaveAttribute('href', '/playgroups')
 })
 
-test('back link, name and tabs share one parchment sheet; the overview record action has its own sheet below', async () => {
+test('back link, name, record action and tabs share one parchment sheet', async () => {
   vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/games') || path.endsWith('/history') ? response([]) : response(group))))
   show()
   const sheet = (await screen.findByRole('heading', { name: group.name, level: 2 })).closest('[data-parchment-sheet]')
@@ -55,15 +56,7 @@ test('back link, name and tabs share one parchment sheet; the overview record ac
   expect(sheet).toContainElement(screen.getByRole('link', { name: 'Zurück zu Playgroups' }))
   expect(sheet).toContainElement(screen.getByRole('tablist', { name: 'Playgroup-Bereiche' }))
   expect(sheet).not.toContainElement(screen.getByRole('tabpanel'))
-  // The record action sits on a sheet of its own inside the Overview panel, so the header sheet has the same height on every tab.
-  const record = screen.getByRole('link', { name: 'Spiel erfassen' })
-  expect(sheet).not.toContainElement(record)
-  expect(screen.getByRole('tabpanel')).toContainElement(record)
-  expect(record.closest('[data-parchment-sheet]')).not.toBe(sheet)
-  expect(record.closest('[data-parchment-sheet]')).not.toBeNull()
-  fireEvent.click(screen.getByRole('tab', { name: 'Games' }))
-  expect(await screen.findByRole('tab', { name: 'Games' })).toHaveAttribute('aria-selected', 'true')
-  expect(within(sheet as HTMLElement).queryByRole('link', { name: 'Spiel erfassen' })).not.toBeInTheDocument()
+  expect(sheet).toContainElement(screen.getByRole('link', { name: 'Spiel erfassen' }))
 })
 
 test('switching tabs keeps the header sheet in place and re-reads the group only in the background', async () => {
@@ -81,6 +74,9 @@ test('switching tabs keeps the header sheet in place and re-reads the group only
     expect(screen.getByRole('heading', { name: group.name, level: 2 })).toBe(heading)
     expect(heading.closest('[data-parchment-sheet]')).toBe(sheet)
     expect(await screen.findByRole('tab', { name, selected: true })).toBeInTheDocument()
+    const record = screen.getByRole('link', { name: 'Spiel erfassen' })
+    expect(sheet).toContainElement(record)
+    expect(record).toHaveAttribute('href', `${groupUrl(group.id, 'games')}/new`)
   }
   await vi.waitFor(() => expect(groupReads()).toBe(initialReads + 4))
   expect(screen.getByRole('heading', { name: group.name, level: 2 })).toBe(heading)

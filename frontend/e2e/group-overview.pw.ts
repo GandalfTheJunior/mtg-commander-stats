@@ -127,11 +127,8 @@ for (const width of [390, 1280]) {
     await page.goto(`/playgroups/${group.id}`)
     await expect(page.getByRole('list', { name: 'Letzte Spiele' }).getByRole('listitem')).toHaveCount(3)
     const heading = page.getByRole('heading', { level: 2, name: group.name })
-    // The record action has its own sheet below the header sheet.
     const header = page.locator('[data-parchment-sheet]').filter({ has: heading })
-    await expect(header.getByRole('link', { name: 'Spiel erfassen', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('tabpanel', { name: 'Overview' }).locator('[data-parchment-sheet]').first()
-      .getByRole('link', { name: 'Spiel erfassen', exact: true })).toBeVisible()
+    await expect(header.getByRole('link', { name: 'Spiel erfassen', exact: true })).toBeVisible()
     await heading.evaluate(element => { element.dataset.probe = 'mounted' })
     // Scroll as far as the tabs stay reachable: the tab bar sits just below the top of the viewport.
     const tabs = page.getByRole('tablist', { name: 'Playgroup-Bereiche' })

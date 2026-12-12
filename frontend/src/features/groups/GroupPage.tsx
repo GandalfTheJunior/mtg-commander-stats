@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageNotice } from '../../shared/ui/ParchmentNotice'
 import { Alert, Box, Button, Card, DialogActions, DialogContent, DialogTitle, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material'
-import { SEAL_PROMINENT, WaxSealButton, WaxSealLink } from '../../shared/ui/WaxSealButton'
+import { SEAL_COMPACT, SEAL_PROMINENT, WaxSealButton, WaxSealLink } from '../../shared/ui/WaxSealButton'
 import { ApiError } from '../../shared/http/client'
 import { acceptOwnership, acknowledgeOwnershipNotice, declineOwnership, getGroup, getOwnershipTransfer, leaveGroup, listOwnershipNotices, type GroupDetails, type OwnershipTransfer } from './api'
 import type { CurrentUser } from '../auth/api'
@@ -335,14 +335,21 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     sx={{ gap: 2, minWidth: 0, minHeight: isInPageNavigation(location.state) ? reserve : undefined }}>
     {/* Stone wall behind every tab of the group page (#421). */}
     <StoneBackdrop />
-    {/* Back link, group name and tabs share one parchment sheet (#437) that stays in place across the tabs.
+    {/* Back link, group name, record action and tabs share one parchment sheet (#437) that stays in place across the tabs.
         Banners and alerts render directly below it so the sheet stays continuous. */}
     <ParchmentSheet><Stack sx={{ gap: 2 }}>
     {/* Dark ink: the accent colour falls below 4.5:1 on the yellowed top-left corner of the sheet (#437). */}
     <Button component={Link} to="/playgroups" color="secondary" sx={{ alignSelf: 'flex-start', color: 'text.primary' }}>Zurück zu Playgroups</Button>
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
     {details && !checkingAccess && <>
-      <Typography component="h2" variant="h4" ref={heading} tabIndex={-1} sx={{ overflowWrap: 'break-word' }}>{details.name}</Typography>
+      <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 },
+        gridTemplateColumns: 'minmax(0, 1fr) max-content',
+        '& .wax-seal': { width: { xs: SEAL_COMPACT, sm: SEAL_PROMINENT }, height: 'auto' },
+        '& .wax-caption': { width: { xs: 'min-content', sm: 'auto' } } }}>
+        <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}
+          sx={theme => ({ overflowWrap: 'anywhere', [theme.breakpoints.down('sm')]: { fontSize: '1.125rem', fontWeight: 600 } })}>{details.name}</Typography>
+        <WaxSealLink to={`${groupUrl(groupId, 'games')}/new`} symbol="recordGame" size={SEAL_PROMINENT} label="Spiel erfassen" caption="Spiel erfassen" />
+      </Box>
       {/* The selected tab carries a sliding ink shadow and a drawn quill underline (#461) instead of MUI's indicator. */}
       <Box data-ink-indicator="tabs" sx={{ position: 'relative', isolation: 'isolate' }}>
         <Tabs value={tab} variant="fullWidth" textColor="secondary" aria-label="Playgroup-Bereiche"
@@ -377,10 +384,6 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
         {joined && <Alert severity="success" role="status" onClose={() => setJoined(false)}
           slotProps={{ closeButton: { 'aria-label': 'Hinweis schließen', sx: { width: 44, height: 44 } } }}
           sx={{ alignItems: 'center', fontWeight: 600 }}>Du bist der Playgroup beigetreten.</Alert>}
-        {/* The record action has its own sheet, so the header sheet keeps the same height on every tab. */}
-        <ParchmentSheet><Box sx={{ display: 'flex', justifyContent: 'center' }}>
-          <WaxSealLink to={`${groupUrl(groupId, 'games')}/new`} symbol="recordGame" size={SEAL_PROMINENT} label="Spiel erfassen" caption="Spiel erfassen" />
-        </Box></ParchmentSheet>
         <GroupOverview groupId={groupId} onAccessError={handleError} />
       </Box>}
       {tab === 'statistics' && <Box role="tabpanel" id="group-panel-statistics" aria-labelledby="group-tab-statistics" sx={{ minWidth: 0 }}>

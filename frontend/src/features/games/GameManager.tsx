@@ -3,8 +3,6 @@ import { ApiError } from '../../shared/http/client'
 import { getGroup, type GroupDetails } from '../groups/api'
 import { gamesHistoryPage, type GamePreview } from './api'
 import { Alert, Box, Button, Stack, Typography } from '@mui/material'
-import { SEAL_PROMINENT, WaxSealLink } from '../../shared/ui/WaxSealButton'
-import { groupUrl } from '../groups/groupNavigation'
 import CompactGameCard from './CompactGameCard'
 import { EditorLeave } from '../../app/editorGuard'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
@@ -173,21 +171,14 @@ export default function GameManager({ group, savedPanel, ...handlers }: Props) {
   const games = state.games ?? []
   const historyStatus = pageStatus === 'loading' ? 'Weitere Spiele werden geladen…'
     : !state.nextCursor && games.length > 0 ? 'Du hast das Ende der Bibliothek erreicht.' : null
-  const recordGame = <WaxSealLink to={`${groupUrl(group.id, 'games')}/new`} symbol="recordGame" size={SEAL_PROMINENT}
-    label="Spiel erfassen" caption="Spiel erfassen" style={{ alignSelf: 'flex-start' }} />
 
   return <>
     {recoveryMessage && access !== 'confirmed' && <Alert severity="error">{recoveryMessage}</Alert>}
     <Box role="tabpanel" id="group-panel-games" aria-labelledby="group-tab-games" tabIndex={0}
       sx={{ '&:focus-visible': { outline: 'none' } }}>
       <Stack component="section" aria-labelledby={`games-${id}`} sx={{ gap: 2 }}>
-        {savedPanel && <>
-          <ParchmentSheet><Box data-games-panel-focus="" sx={panelFocus}>{recordGame}</Box></ParchmentSheet>
-          {savedPanel}
-        </>}
-        <ParchmentSheet><Stack data-games-panel-focus={savedPanel ? undefined : ''}
-          sx={{ gap: 1.5, ...(!savedPanel && panelFocus) }}>
-          {!savedPanel && recordGame}
+        {savedPanel}
+        <ParchmentSheet><Stack data-games-panel-focus="" sx={{ gap: 1.5, ...panelFocus }}>
           <Typography component="h3" variant="h5" id={`games-${id}`}>Spielehistorie</Typography>
           {state.status === 'loading' && <Typography role="status">Spielehistorie wird geladen…</Typography>}
           {state.status === 'ready' && games.length === 0 &&

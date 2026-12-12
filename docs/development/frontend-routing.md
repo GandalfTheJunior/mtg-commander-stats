@@ -734,8 +734,9 @@ do not substitute for those environments.
 ## Playgroup Overview (#193)
 
 The authorized default group route renders one fixed **Gesamtsiegquote pro Spieler**
-spotlight above **Letzte Spiele**, with a single prominent **Spiel erfassen**
-link to the existing group-scoped recorder. Its acknowledged-save return remains
+spotlight above **Letzte Spiele**. The shared header on every tab, including
+statistics reports, places one **Spiel erfassen** link beside the group name
+and opens the existing group-scoped recorder (#482). Its acknowledged-save return remains
 that group's Games history. The four child tabs fit at 320px; the signed-in shell
 continues to own global navigation.
 
