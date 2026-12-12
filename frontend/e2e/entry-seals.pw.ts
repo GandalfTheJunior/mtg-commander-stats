@@ -90,7 +90,17 @@ for (const width of [320, 390, 1280]) {
     await expectSeal(record, 'Spiel erfassen')
     await expect(record).toHaveAttribute('href', `/playgroups/${group.id}/games/new`)
     await expect(record.locator('svg.wax-seal')).toHaveCSS('width', width < 600 ? '52px' : '80px')
-    const title = (await page.getByRole('heading', { name: longName }).boundingBox())!
+    const groupHeading = page.getByRole('heading', { name: longName })
+    // This word should fit on one line even at the narrowest viewport.
+    const firstWordLines = await groupHeading.evaluate(heading => {
+      const firstWord = heading.textContent!.split(' ')[0]
+      const range = document.createRange()
+      range.setStart(heading.firstChild!, 0)
+      range.setEnd(heading.firstChild!, firstWord.length)
+      return range.getClientRects().length
+    })
+    expect(firstWordLines).toBe(1)
+    const title = (await groupHeading.boundingBox())!
     const seal = (await record.boundingBox())!
     expect(title.x + title.width).toBeLessThanOrEqual(seal.x)
     expect(seal.x + seal.width).toBeLessThanOrEqual(width)

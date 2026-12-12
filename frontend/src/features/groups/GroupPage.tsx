@@ -342,11 +342,12 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     <Button component={Link} to="/playgroups" color="secondary" sx={{ alignSelf: 'flex-start', color: 'text.primary' }}>Zurück zu Playgroups</Button>
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
     {details && !checkingAccess && <>
-      <Box sx={{ display: 'grid', alignItems: 'center', gap: 2,
-        gridTemplateColumns: { xs: 'minmax(0, 1fr) 72px', sm: 'minmax(0, 1fr) max-content' },
-        '& .wax-seal': { width: { xs: SEAL_COMPACT, sm: SEAL_PROMINENT }, height: 'auto' } }}>
+      <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 },
+        gridTemplateColumns: 'minmax(0, 1fr) max-content',
+        '& .wax-seal': { width: { xs: SEAL_COMPACT, sm: SEAL_PROMINENT }, height: 'auto' },
+        '& .wax-caption': { width: { xs: 'min-content', sm: 'auto' } } }}>
         <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}
-          sx={theme => ({ overflowWrap: 'anywhere', [theme.breakpoints.down('sm')]: { fontSize: '1.25rem', fontWeight: 600 } })}>{details.name}</Typography>
+          sx={theme => ({ overflowWrap: 'anywhere', [theme.breakpoints.down('sm')]: { fontSize: '1.125rem', fontWeight: 600 } })}>{details.name}</Typography>
         <WaxSealLink to={`${groupUrl(groupId, 'games')}/new`} symbol="recordGame" size={SEAL_PROMINENT} label="Spiel erfassen" caption="Spiel erfassen" />
       </Box>
       {/* The selected tab carries a sliding ink shadow and a drawn quill underline (#461) instead of MUI's indicator. */}
