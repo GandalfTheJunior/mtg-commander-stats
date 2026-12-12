@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { expectNoMidWordBreaks } from './wordBreaks.ts'
-import { transitionsFinished } from './animations.ts'
+import { rollUp, transitionsFinished, unrollAt } from './animations.ts'
 
 // #457: the playgroup and profile-claim dialogs on the parchment sheet with stamped wax-seal main actions,
 // with synthetic, non-sensitive API responses.
@@ -45,14 +45,6 @@ const withShare = (page: Page) => page.addInitScript(() => {
   Object.defineProperty(Navigator.prototype, 'canShare', { value: () => true, configurable: true })
 })
 
-/** The sheet's own animations (its clip and its roll), sought to `at` when given; the seals are stamped separately. */
-function sheet(dialog: Locator, at?: number) {
-  return dialog.evaluate((paper, time) => {
-    const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
-    if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
-    return { count: animations.length, rollLeft: parseFloat(getComputedStyle(paper, '::after').left), width: paper.getBoundingClientRect().width }
-  }, at)
-}
 /** Each seal's keyframe animations (its stamp), with their delays. */
 const stamps = (dialog: Locator) => dialog.evaluate(paper => Array.from(paper.querySelectorAll('.wax-seal'))
   .map(seal => seal.getAnimations().filter(animation => animation instanceof CSSAnimation).map(animation => animation.effect!.getTiming().delay as number)))
@@ -66,19 +58,19 @@ async function shot(page: Page, info: TestInfo, name: string) {
 }
 
 /**
- * The dialog unrolls from the right edge to the left, its seals (named in order) are stamped once after the unroll,
+ * The dialog unrolls from bottom to top, its seals (named in order) are stamped once after the unroll,
  * and at rest the sheet fits the viewport without broken words; secondary actions follow below the seal.
  */
 async function opensSealed(page: Page, info: TestInfo, dialog: Locator, seals: string[], name: string, below: string[] = []) {
   await expect(dialog).toBeAttached()
-  const start = await sheet(dialog, 0)
+  const start = await unrollAt(dialog, 0)
   expect(start.count).toBe(2)
-  expect(start.rollLeft).toBeGreaterThan(start.width - 20)
+  expect(start.rollTop).toBeGreaterThan(start.height - 20)
   const stamped = await stamps(dialog)
   expect(stamped).toHaveLength(seals.length)
   for (const [delay] of stamped) expect(delay).toBeLessThanOrEqual(450)
   await finish(dialog)
-  expect(await sheet(dialog)).toMatchObject({ count: 0, rollLeft: -7 })
+  expect(await unrollAt(dialog)).toMatchObject({ count: 0, rollTop: -7 })
   for (const label of seals) {
     const seal = dialog.getByRole('button', { name: label, exact: true })
     await expect(seal.locator('.wax-seal')).toBeVisible()
@@ -97,22 +89,8 @@ async function opensSealed(page: Page, info: TestInfo, dialog: Locator, seals: s
   expect((await stamps(dialog)).flat()).toEqual([])
 }
 
-/**
- * Closes inside the page and reads the roll-up at fixed points, as the pilot's test does (#456). It reads right after
- * React has committed the close (a few microtasks), not after a frame: WebKit may deliver the next frame only after
- * the dialog's 350ms exit timer has removed the sheet.
- */
 async function rollsUp(dialog: Locator) {
-  const rolling = await dialog.evaluate(async paper => {
-    paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    for (let i = 0; i < 5; i++) await Promise.resolve()
-    const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
-    const rollAt = (time: number) => {
-      for (const animation of animations) { animation.pause(); animation.currentTime = time }
-      return parseFloat(getComputedStyle(paper, '::after').left)
-    }
-    return { count: animations.length, start: rollAt(0), middle: rollAt(175), mounted: paper.isConnected }
-  })
+  const rolling = await rollUp(dialog)
   expect(rolling).toMatchObject({ count: 2, start: -7, mounted: true })
   expect(rolling.middle).toBeGreaterThan(-7)
   await expect(dialog).toHaveCount(0)
@@ -257,12 +235,13 @@ test('an error response that clears the claim preview still rolls the confirmati
   await dialog.evaluate(paper => {
     (window as unknown as { rolling: Promise<unknown> }).rolling = new Promise((resolve, reject) => {
       const check = () => {
-        const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
+        const barrel = paper.querySelector('[data-parchment-roll]')!
+        const animations = [...paper.getAnimations(), ...barrel.getAnimations()]
         if (animations.length !== 2) return
         observer.disconnect()
         const rollAt = (time: number) => {
           for (const animation of animations) { animation.pause(); animation.currentTime = time }
-          return parseFloat(getComputedStyle(paper, '::after').left)
+          return parseFloat(getComputedStyle(barrel).top)
         }
         resolve({ start: rollAt(0), middle: rollAt(175), name: paper.textContent ?? '' })
       }
@@ -289,7 +268,7 @@ test('under reduced motion the dialogs appear at rest, unstamped, and leave at o
   await page.getByRole('menuitem', { name: 'Aus Gruppe entfernen' }).click()
   const dialog = page.getByRole('dialog', { name: 'Mitglied entfernen?' })
   await expect(dialog.getByRole('button', { name: 'Mitglied entfernen' })).toBeVisible()
-  expect(await sheet(dialog)).toMatchObject({ count: 0, rollLeft: -7 })
+  expect(await unrollAt(dialog)).toMatchObject({ count: 0, rollTop: -7 })
   expect((await stamps(dialog)).flat()).toEqual([])
   const closing = await dialog.evaluate(async paper => {
     paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -310,7 +289,7 @@ test('in forced colours the sheet has a system border and the seals stay visible
   const dialog = page.getByRole('dialog', { name: 'Zum Admin ernennen?' })
   const seal = dialog.getByRole('button', { name: 'Ernennung bestätigen' })
   await expect(seal.locator('.wax-seal')).toBeVisible()
-  const paint = await dialog.evaluate(paper => ({ roll: getComputedStyle(paper, '::after').display, border: getComputedStyle(paper).borderTopStyle }))
+  const paint = await dialog.evaluate(paper => ({ roll: getComputedStyle(paper.querySelector('[data-parchment-roll]')!).display, border: getComputedStyle(paper).borderTopStyle }))
   expect(paint).toEqual({ roll: 'none', border: 'solid' })
   await seal.focus()
   await expect(seal).toBeFocused()

@@ -47,7 +47,13 @@ test('the dialog stays while its sheet rolls up and then reports that it has lef
   vi.useFakeTimers()
   const onExited = vi.fn()
   const { rerender } = render(<Sample onExited={onExited} />)
+  const sheet = screen.getByRole('dialog')
+  const roll = sheet.querySelector('[data-parchment-roll]')!
+  expect(roll).toHaveAttribute('aria-hidden', 'true')
+  expect(roll).toHaveStyle({ top: '-7px', height: '18px' })
+  for (const element of [sheet, roll]) expect(getComputedStyle(element).animation).toContain(`${UNROLL_DURATION}ms`)
   rerender(<Sample open={false} onExited={onExited} />)
+  for (const element of [sheet, roll]) expect(getComputedStyle(element).animation).toContain(`${ROLL_UP_DURATION}ms`)
   act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION - 50) })
   expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument()
   expect(onExited).not.toHaveBeenCalled()

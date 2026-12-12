@@ -136,6 +136,25 @@ Under the hover and press washes (#415) the darkest grain tone becomes
 | Focus outline | 5.80 / 5.41:1 |
 | Control border `interaction.border` | 3.84 / 3.59:1 |
 
+### Parchment dialogs
+
+`ParchmentDialog` (#480) reveals the sheet from bottom to top in 450 ms and
+rolls it down in 350 ms on every close. The clip tracks the horizontal barrel
+overhanging the top edge. `parchmentUnroll.ts` shares its vertical opening
+keyframes and rotated three-part artwork with `ParchmentMenu`. The menu keeps
+its fade exit and player cards keep their horizontal motion. Reduced motion
+skips both dialog animations. Forced colors replace paper and roll with a
+system border.
+
+Keep a closing dialog mounted with `open={false}` until `onExited`. Its sheet
+is hidden from assistive technology and inert while focus returns. In
+`GameEditor`, keep the member picker open with `covered` while the deck picker
+is on top. This preserves the filtered list and its scroll position. Close
+both in one render, including on entry to the nested deck form. The exception
+is "Anderes Mitglied auswählen", which uncovers the member picker and restores
+focus to the selected entry. If the deck picker opened alone, wait for
+`onExited` before mounting the member picker.
+
 ### Flat date/outcome sheets
 
 `ParchmentSheet` (`frontend/src/shared/ui/`) reuses the grain and nested theme with additional static rim

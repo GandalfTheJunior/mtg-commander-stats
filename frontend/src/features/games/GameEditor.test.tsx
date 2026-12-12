@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { allowMotion, preferReducedMotion } from '../../test/motion'
 import GameEditor from './GameEditor'
+import { ROLL_UP_DURATION, UNROLL_DURATION } from '../../shared/ui/ParchmentDialog'
 import { renderApp } from '../../test/renderApp'
 import { MemoryRouter } from 'react-router'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
@@ -792,25 +793,98 @@ test('partial rankings ask on parchment with a focused pencil seal above the win
   expect(onSubmit).not.toHaveBeenCalled()
 })
 
-test('pickers use the parchment dialog without a seal and roll up hidden while the editor is usable again (#462)', async () => {
+test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers roll up together on %s and ignore stale actions (#480)', async action => {
   allowMotion()
   gameApi(); show()
   fireEvent.click(card(1).getByRole('button', { name: 'Spieler 1 auswählen' }))
-  const members = await screen.findByRole('dialog', { name: 'Gruppenmitglied auswählen' })
-  expect(members.closest('[data-parchment-dialog]')).toBeInTheDocument()
-  expect(members.querySelector('.wax-seal')).not.toBeInTheDocument()
+  const members = screen.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+  const other = within(members).getByRole('button', { name: /^Fourth/ })
   await selectGameMember(1, name(1))
-  const decks = await screen.findByRole('dialog', { name: 'Deck auswählen' })
-  expect(decks.querySelector('.wax-seal')).not.toBeInTheDocument()
-  // The member picker rolls up hidden and inert behind the newly opened deck picker.
-  expect(members).toBeInTheDocument()
-  expect(screen.getAllByRole('dialog')).toEqual([decks])
+  const decks = screen.getByRole('dialog', { name: 'Deck auswählen' })
+  const choose = await within(decks).findByRole('button', { name: /Deck 1/ })
+  const close = within(decks).getByRole('button', { name: 'Schließen' })
+  const create = within(decks).getByRole('button', { name: 'Deck erstellen' })
+  for (const sheet of [members, decks]) {
+    expect(sheet.closest('[data-parchment-dialog]')).toBeInTheDocument()
+    expect(sheet.querySelector('.wax-seal')).not.toBeInTheDocument()
+    expect(getComputedStyle(sheet).animation).toContain(`${UNROLL_DURATION}ms`)
+  }
+  expect(members).toHaveAttribute('inert')
+  expect(decks).not.toHaveAttribute('inert')
+  fireEvent.click(other)
   fireEvent.click(within(members).getByRole('button', { name: 'Schließen', hidden: true }))
   expect(screen.getAllByRole('dialog')).toEqual([decks])
-  await selectGameDeck(1, deckFor(1))
-  await waitFor(() => expect(card(1).getByRole('button', { name: 'Spieler 1 bearbeiten' })).toHaveFocus())
-  expect(decks).toBeInTheDocument()
-  await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument())
+  expect(decks).toContainElement(document.activeElement as HTMLElement)
+  vi.useFakeTimers()
+  if (action === 'Escape') fireEvent.keyDown(decks, { key: 'Escape' })
+  else if (action === 'backdrop') {
+    const backdrop = decks.closest('.MuiDialog-container')!
+    fireEvent.mouseDown(backdrop)
+    fireEvent.click(backdrop)
+  } else fireEvent.click(action === 'create' ? create : action === 'choose' ? choose : close)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  for (const sheet of [members, decks]) {
+    expect(sheet).toHaveAttribute('inert')
+    expect(getComputedStyle(sheet).animation).toContain(`${ROLL_UP_DURATION}ms`)
+  }
+  for (const stale of [other, choose, close, create]) fireEvent.click(stale)
+  if (action === 'create') expect(screen.getByRole('heading', { name: 'Deck für Owner erstellen' })).toBeInTheDocument()
+  else expect(card(1).getByRole('button', { name: action === 'choose' ? 'Spieler 1 bearbeiten' : 'Deck auswählen' })).toHaveFocus()
+  act(() => vi.advanceTimersByTime(ROLL_UP_DURATION + 1))
+  expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
+  if (action === 'create') {
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([screen.getByRole('dialog', { name: 'Deck auswählen' })])
+  }
+})
+
+test('another member uncovers the same sheet and focuses the previous choice (#480)', async () => {
+  allowMotion()
+  gameApi().next(`/api/groups/${group.id}/members/${uid(4)}/decks`, () => response([]))
+  show()
+  fireEvent.click(card(1).getByRole('button', { name: 'Spieler 1 auswählen' }))
+  const members = screen.getByRole('dialog')
+  const fourth = within(members).getByRole('button', { name: /^Fourth/ })
+  fireEvent.click(fourth)
+  const decks = screen.getByRole('dialog', { name: 'Deck auswählen' })
+  fireEvent.click(await within(decks).findByRole('button', { name: 'Anderes Mitglied auswählen' }))
+  expect(decks).toHaveAttribute('inert')
+  expect(screen.getByRole('dialog')).toBe(members)
+  expect(members).not.toHaveAttribute('inert')
+  expect(fourth).toHaveFocus()
+})
+
+test('a standalone deck picker exits before a fresh member picker opens (#480)', async () => {
+  allowMotion()
+  gameApi().next(`/api/groups/${group.id}/members/${uid(4)}/decks`, () => response([]))
+  show(null, group, [uid(4)])
+  fireEvent.click(card(1).getByRole('button', { name: 'Deck auswählen' }))
+  const decks = screen.getByRole('dialog')
+  const other = await within(decks).findByRole('button', { name: 'Anderes Mitglied auswählen' })
+  vi.useFakeTimers()
+  fireEvent.click(other)
+  fireEvent.click(other)
+  act(() => vi.advanceTimersByTime(ROLL_UP_DURATION - 1))
+  expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([decks])
+  expect(decks).toHaveAttribute('inert')
+  act(() => vi.advanceTimersByTime(2))
+  expect(decks).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })).toBeInTheDocument()
+})
+
+test('a former member keeps the recorded pair and closes only the member sheet (#480)', async () => {
+  allowMotion()
+  gameApi()
+  show(recorded(), { ...group, members: group.members.filter(member => member.userId !== uid(2)) })
+  fireEvent.click(card(1).getByRole('button', { name: 'Spieler 1 bearbeiten' }))
+  fireEvent.click(card(1).getByRole('button', { name: 'Mitglied ändern' }))
+  const members = screen.getByRole('dialog')
+  fireEvent.click(within(members).getByRole('button', { name: /Ehemaliges Mitglied/ }))
+  expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([members])
+  expect(members).toHaveAttribute('inert')
+  expect(card(1).getByRole('button', { name: 'Spieler 1 bearbeiten' })).toHaveFocus()
+  expect(card(1).getByText('Commander 2')).toBeInTheDocument()
+  await waitFor(() => expect(members).not.toBeInTheDocument())
 })
 
 test('discarding a nested deck draft is a trash seal; staying keeps the focus and a stale discard is ignored (#462)', async () => {

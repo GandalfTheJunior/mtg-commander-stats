@@ -730,19 +730,21 @@ On 2026-12-10 the PO decided that pop-up dialogs adopt the parchment sheet with
 the rolled edge and a new opening animation, piloted on **"Spieler einladen"**
 only, specified in
 [#456](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/456).
-The rollout to the other dialogs is a separate decision after the pilot.
+On 2026-12-11 the PO chose a vertical roll for **every** parchment dialog
+([#480](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/480)).
+This supersedes the pilot's right-to-left motion.
 
 - **Material:** the shared parchment paint of `ParchmentCard` (grain, torn edge,
-  rim, shadow) with the rolled-paper barrel on the left edge, overhanging into
-  the gutter as on the player cards. Content uses `parchmentTheme`: dark ink in
+  rim, shadow) with a horizontal barrel overhanging the top edge. Keep the roll
+  and shadow in view even on narrow and landscape phones. Content uses `parchmentTheme`: dark ink in
   system sans-serif and the existing parchment ink controls. No other
   materials besides the wax seals below. The dark backdrop behind the dialog stays.
-- **Opening:** the roll starts at the right edge and travels to its resting
-  place on the left in **450 ms** (ease-out); the sheet and its content become
+- **Opening:** the roll starts at the bottom edge and travels to its resting
+  place at the top in **450 ms** (ease-out). The sheet and its content become
   visible behind it. The sheet's layout does not change while it unrolls, and
   the dialog is focused, named and usable from the start.
-- **Closing:** the sheet rolls up again: the roll travels from the left edge
-  back to the right in **350 ms** (ease-in), then the dialog disappears while
+- **Closing:** the roll travels from the top edge back to the bottom in
+  **350 ms** (ease-in), then the dialog disappears while
   the backdrop fades out. Every close path (×, "Schließen", Escape, backdrop)
   does this; the owner keeps the dialog mounted until it has left.
 - **Wax seals:** "Link kopieren" and, where the browser offers native sharing,
@@ -816,7 +818,7 @@ supersedes the #429 rule that kept this menu dark.
 
 - **Material:** the shared parchment paint of the dialog pilot (grain, torn
   edge, rim, shadow) with the same rolled-paper barrel, laid **horizontally**
-  along the top edge and overhanging it like the dialog's roll on the left.
+  along the top edge and overhanging it as in the dialogs (#480).
   Content uses `parchmentTheme`: the existing heading (name · role) and
   options in dark ink and system sans-serif. Options use the parchment ink
   control tones (hover wash, darker pressed wash) and the dark ink focus
@@ -873,10 +875,19 @@ and forced-colours rules apply unchanged.
 - **Closing:** every close path rolls the sheet up. While it rolls up the sheet
   is no longer modal: the page is exposed to assistive technology again and the
   focus returns at once, while the closing sheet is hidden and inert, so a stale
-  or repeated activation can never repeat its action. Switching between the
-  pickers rolls one sheet up while the next unrolls. The non-modal roll-up is
+  or repeated activation can never repeat its action. The non-modal roll-up is
   part of the shared parchment dialog, so it also applies to the invitation
   dialog (#456) and the playgroup and profile-claim dialogs (#457).
+- **Stacked pickers (#480):** in both game editors the deck sheet unrolls
+  over the open member sheet. Only the top sheet is interactive and exposed
+  to assistive technology. Choosing a deck, closing, pressing Escape, tapping
+  the backdrop or starting deck creation rolls both sheets down together.
+  "Anderes Mitglied auswählen" closes only the deck sheet and restores the
+  member list with its filter, scroll position and focus on the chosen entry.
+  From a standalone deck picker the deck sheet leaves before the member sheet
+  opens. Direct deck changes and returns from cancelled deck creation open a
+  single deck sheet. Creating a quick profile or choosing a former member
+  with a recorded deck closes only the member sheet.
 - **Scope:** the dialogs listed above; the playgroup and profile-claim dialogs
   follow [their own rules](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas)
   (#457). The artwork gallery, the full card view, menus, popovers and notices
@@ -888,8 +899,8 @@ On 2026-12-10 the PO approved, in
 [#469](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/469),
 that "Spiel erfassen" opens the new-game editor at the player section and that
 the initial [parchment player cards](#approved-parchment-player-cards-in-the-game-editor)
-adopt the [dialog's](#approved-parchment-dialog-with-unroll-animation-pilot)
-opening motion. No new layout or material.
+keep the original horizontal motion of the
+[dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot). No new layout or material.
 
 - **Entry position:** once the editor and its initial cards are rendered, the
   page jumps (no long smooth scroll) so the "Spieler" sheet and **all initial
@@ -910,8 +921,8 @@ opening motion. No new layout or material.
   details, reordering, picker return and added cards do not replay it.
 - **Reduced motion and forced colours:** the cards appear fully opened at
   once and the page jumps without animation.
-- **Shared code:** the unroll keyframes are shared with `ParchmentDialog`
-  (`frontend/src/shared/ui/parchmentUnroll.ts`); `ParchmentCard` plays them
+- **Shared code:** `frontend/src/shared/ui/parchmentUnroll.ts` defines separate
+  horizontal and vertical keyframes. `ParchmentCard` plays the horizontal ones
   only when asked (`unroll`). Other parchment cards and sheets are unchanged.
 - **Scope:** the initial player cards of the new-game editor only. No closing
   or removal choreography and no rollout to other cards or screens.
