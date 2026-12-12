@@ -1,26 +1,16 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
-import { keyframes } from '@emotion/react'
+import { createContext, useContext, useState, type MouseEvent, type ReactNode } from 'react'
 import Dialog, { type DialogProps } from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import { ThemeProvider, type SxProps, type Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
-import { barrelLayers, parchmentPaper } from './parchmentPaper'
-import { rollStart, unrollBarrel, unrollSheet } from './parchmentUnroll'
+import { parchmentPaper } from './parchmentPaper'
+import { concealDown, revealUp, rollDown, rollUp, topRollSx } from './parchmentUnroll'
 import { sealActionsSx } from './parchmentDialogSx'
 import { WaxSealButton, type WaxSealButtonProps } from './WaxSealButton'
 
-/** #456: the roll travels from the right edge to its resting place on the left in this time. */
 export const UNROLL_DURATION = 450
-/** On closing the roll travels back to the right edge, rolling the sheet up, in this time. */
 export const ROLL_UP_DURATION = 350
-
-// The unroll's keyframes live in `parchmentUnroll` (shared with the player cards); rolling up mirrors them.
-const rollUpSheet = keyframes({
-  from: { clipPath: 'inset(-24px -24px -24px -7px)' },
-  to: { clipPath: `inset(-24px -24px -24px ${rollStart})` },
-})
-const rollUpBarrel = keyframes({ from: { left: '-7px' }, to: { left: rollStart } })
 /** Ease-out of the unroll, shared with the parchment menu (#468). */
 export const UNROLL_EASING = 'cubic-bezier(.2, .7, .3, 1)'
 const closingEasing = 'cubic-bezier(.5, 0, .75, .4)'
@@ -31,19 +21,19 @@ const paperSx = (open: boolean) => (theme: Theme) => {
     position: 'relative', isolation: 'isolate', overflow: 'visible', color: 'text.primary',
     ...paper,
     '&::before': { ...paper['&::before'], zIndex: -1 },
-    // The roll lies on top of the sheet while it travels and rests in the left gutter afterwards.
-    '&::after': {
-      content: '""', position: 'absolute', left: -7, top: -3, bottom: -3, width: 18, zIndex: 2, pointerEvents: 'none',
-      background: barrelLayers,
-      animation: open ? `${unrollBarrel} ${UNROLL_DURATION}ms ${UNROLL_EASING}` : `${rollUpBarrel} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
+    '& > [data-parchment-roll]': {
+      ...topRollSx, left: -1, right: -1, overflow: 'clip',
+      animation: open ? `${rollUp} ${UNROLL_DURATION}ms ${UNROLL_EASING}` : `${rollDown} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
     },
-    animation: open ? `${unrollSheet} ${UNROLL_DURATION}ms ${UNROLL_EASING}` : `${rollUpSheet} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
-    '@media (prefers-reduced-motion: reduce)': { animation: 'none', '&::after': { animation: 'none' } },
-    '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, &::after': { display: 'none' } },
+    animation: open ? `${revealUp} ${UNROLL_DURATION}ms ${UNROLL_EASING}` : `${concealDown} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
+    '@media (prefers-reduced-motion: reduce)': { animation: 'none', '& > [data-parchment-roll]': { animation: 'none' } },
+    '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, & > [data-parchment-roll]': { display: 'none' } },
   } as const
 }
 
 export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDuration' | 'TransitionComponent'> & {
+  /** Keep an open sheet at rest beneath another dialog without accepting input. */
+  covered?: boolean
   /** Extra styles for the sheet (the dialog paper), such as margins and size. */
   paperSx?: SxProps<Theme>
   /** Called once the dialog has fully left after closing, so the owner can unmount it. */
@@ -53,8 +43,8 @@ export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDu
 }
 
 /**
- * A dialog on a parchment sheet with the rolled edge on the left (#456). On opening the roll unrolls from the
- * right edge to the left and reveals the sheet; on closing it rolls up again from left to right before the
+ * A dialog on a parchment sheet with the rolled edge on top (#480). The roll travels up from the bottom
+ * to reveal the sheet, then returns to the bottom on close before the
  * dialog disappears (keep it mounted with `open={false}` until `onExited`). Under reduced motion it appears and
  * leaves at once. Content uses `parchmentTheme` (dark ink). Focus handling, Escape and backdrop closing are the MUI
  * dialog's own; the animation only clips the visible area, so the dialog is usable and named from the start.
@@ -63,13 +53,14 @@ export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDu
  * requests ignored, so a stale click, Escape or backdrop click can never repeat the action that closed it. The fading
  * backdrop still takes pointer input until the dialog has left.
  */
-export function ParchmentDialog({ paperSx: extra, onExited, onEntered, onClose, children, ...props }: ParchmentDialogProps) {
+export function ParchmentDialog({ paperSx: extra, covered = false, onExited, onEntered, onClose, children, ...props }: ParchmentDialogProps) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
+  const inert = !props.open || covered
   // #462: each opening gets its own content, which notes when the sheet will have unrolled.
   const [opening, setOpening] = useState({ open: props.open, count: 0 })
   if (opening.open !== props.open) setOpening({ open: props.open, count: opening.count + (props.open ? 1 : 0) })
   return <ThemeProvider theme={parchmentTheme}>
-    <Dialog {...props} data-parchment-dialog="" onClose={(event, reason) => { if (props.open) onClose?.(event, reason) }}
+    <Dialog {...props} data-parchment-dialog="" onClose={(event, reason) => { if (!inert) onClose?.(event, reason) }}
       // #462: on closing the dialog stops being modal at once (the page is no longer hidden from assistive technology
       // and focus may return), while the sheet itself rolls up hidden and inert.
       closeAfterTransition={false}
@@ -79,8 +70,14 @@ export function ParchmentDialog({ paperSx: extra, onExited, onEntered, onClose, 
       slotProps={{
         transition: { easing: { exit: 'step-end' }, onEntered, onExited },
         backdrop: { transitionDuration: reducedMotion ? 0 : { enter: 225, exit: ROLL_UP_DURATION } },
-        paper: { inert: !props.open, sx: [paperSx(props.open), ...(Array.isArray(extra) ? extra : [extra])] },
+        paper: {
+          inert, 'aria-hidden': inert || undefined,
+          // Also guard synthetic clicks dispatched directly to a stale control.
+          onClickCapture: inert ? (event: MouseEvent) => event.stopPropagation() : undefined,
+          sx: [paperSx(props.open), ...(Array.isArray(extra) ? extra : [extra])],
+        },
       }}>
+      <span data-parchment-roll="" aria-hidden="true" />
       <Opening key={opening.count}>{children}</Opening>
     </Dialog>
   </ThemeProvider>

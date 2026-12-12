@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import jsQRModule from 'jsqr'
 import { expectNoClippedText, expectNoMidWordBreaks } from './wordBreaks.ts'
-import { transitionsFinished } from './animations.ts'
+import { rollUp, transitionsFinished, unrollAt } from './animations.ts'
 
 // jsqr is CommonJS; its typings describe only the default export it also provides at runtime.
 const jsQR = (jsQRModule as unknown as { default: (data: Uint8ClampedArray, width: number, height: number) => { data: string } | null }).default
@@ -169,38 +169,29 @@ test('closing and reopening issues a new invitation; keyboard operation works', 
   expect(api.creates).toBe(2)
 })
 
-// #456: the parchment sheet unrolls from the right edge to the left; the roll rests on the left edge.
-async function unrollState(page: Page, at?: number) {
-  return page.locator('.MuiDialog-paper').evaluate((paper, time) => {
-    // The sheet's own animations (its clip and its roll); the seals inside are stamped separately.
-    const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
-    if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
-    const roll = getComputedStyle(paper, '::after')
-    return { count: animations.length, rollLeft: parseFloat(roll.left), width: paper.getBoundingClientRect().width,
-      clipLeft: getComputedStyle(paper).clipPath }
-  }, at)
-}
-
 for (const width of [320, 1280]) {
-  test(`the invitation sheet unrolls from right to left at ${width}px`, async ({ page }, info) => {
+  test(`the invitation sheet unrolls from bottom to top at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 })
     await mockApi(page)
     await page.goto(`/playgroups/${groupId}/members`)
     await page.getByRole('button', { name: /Spieler einladen/ }).click()
     const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
     await expect(dialog).toBeAttached()
-    const start = await unrollState(page, 0)
+    const start = await unrollAt(dialog, 0)
     expect(start.count).toBe(2)
-    expect(start.rollLeft).toBeGreaterThan(start.width - 20)
-    const middle = await unrollState(page, 225)
-    expect(middle.rollLeft).toBeGreaterThan(-7)
-    expect(middle.rollLeft).toBeLessThan(start.rollLeft)
+    expect(start.rollTop).toBeGreaterThan(start.height - 20)
+    const middle = await unrollAt(dialog, 225)
+    expect(middle.rollTop).toBeGreaterThan(-7)
+    expect(middle.rollTop).toBeLessThan(start.rollTop)
     await expect(dialog.getByText('Einladung erstellt')).toBeVisible()
     await page.screenshot({ path: info.outputPath(`invite-unroll-middle-${width}.png`) })
     if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/invite-unroll-middle-${width}.png` })
     await page.locator('.MuiDialog-paper').evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
-    const rest = await unrollState(page)
-    expect(rest).toMatchObject({ count: 0, rollLeft: -7, clipLeft: 'none' })
+    const rest = await unrollAt(dialog)
+    expect(rest).toMatchObject({ count: 0, rollTop: -7, clip: 'none' })
+    expect(rest.rollWidth).toBeCloseTo(rest.width, 0)
+    expect(rest.rollHeight).toBe(18)
+    expect(rest.viewportTop).toBeGreaterThan(0)
     await shot(page, info, `invite-unroll-rest-${width}`)
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
@@ -242,25 +233,11 @@ test('the seals are stamped once after the sheet has unrolled; closing rolls the
   expect((await sealAnimations(page)).flat()).toEqual([])
   await shot(page, info, 'invite-seals-qr-390')
 
-  // Close and measure in the page: the dialog leaves on a 350ms timer that does not wait for paused animations,
-  // so a round trip per step could miss the roll-up. WebKit does not reliably advance animation time in a headless
-  // page, so the roll-up is sought to fixed points (as the unroll test does) instead of waiting for frames.
-  // The element with the dialog role is the sheet (the MUI paper) itself.
-  const rolling = await page.getByRole('dialog').evaluate(async paper => {
-    paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await new Promise(requestAnimationFrame)
-    const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
-    const rollAt = (time: number) => {
-      for (const animation of animations) { animation.pause(); animation.currentTime = time }
-      return parseFloat(getComputedStyle(paper, '::after').left)
-    }
-    return { count: animations.length, start: rollAt(0), middle: rollAt(175), end: rollAt(349), mounted: paper.isConnected,
-      width: paper.getBoundingClientRect().width }
-  })
+  const rolling = await rollUp(dialog)
   expect(rolling).toMatchObject({ count: 2, start: -7, mounted: true })
   expect(rolling.middle).toBeGreaterThan(-7)
   expect(rolling.end).toBeGreaterThan(rolling.middle)
-  expect(rolling.end).toBeLessThanOrEqual(rolling.width - 11)
+  expect(rolling.end).toBeLessThanOrEqual(rolling.height - 11)
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Spieler einladen/ })).toBeFocused()
 })
@@ -272,7 +249,7 @@ test('under reduced motion the invitation sheet appears at rest, unstamped, and 
   await page.getByRole('button', { name: /Spieler einladen/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
   await expect(dialog.getByRole('button', { name: 'Link kopieren' })).toBeVisible()
-  expect(await unrollState(page)).toMatchObject({ count: 0, rollLeft: -7, clipLeft: 'none' })
+  expect(await unrollAt(dialog)).toMatchObject({ count: 0, rollTop: -7, clip: 'none' })
   // Closing in the page: the sheet starts no roll-up, whether or not it has already left one frame later.
   const closing = await dialog.evaluate(async paper => {
     paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
