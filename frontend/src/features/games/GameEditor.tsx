@@ -466,7 +466,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
       <Typography sx={{ color: 'text.secondary' }}>Deine Spielangaben bleiben erhalten. Nach dem Erstellen wird das Deck für {name} ausgewählt.</Typography>
       <EditorGuard.Provider value={nestedRegister}>
         <EditorLeave.Provider value={askNestedLeave}>
-          <DeckForm context={context} onUnauthorized={() => onAccessError(new ApiError('Session expired.', 401))} />
+          <DeckForm parchment context={context} onUnauthorized={() => onAccessError(new ApiError('Session expired.', 401))} />
         </EditorLeave.Provider>
       </EditorGuard.Provider>
     </Stack>{dialogs}</>

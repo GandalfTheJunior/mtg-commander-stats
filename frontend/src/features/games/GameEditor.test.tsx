@@ -640,8 +640,9 @@ test('contextual Back/Cancel of a dirty nested deck draft asks first; staying ke
   fireEvent.click(await within(await screen.findByRole('dialog', { name: 'Deck auswählen' })).findByRole('button', { name: /Deck erstellen/ }))
   const deckName = await screen.findByRole('textbox', { name: /Deckname/ })
   const form = screen.getByRole('textbox', { name: /Deckname/ }).closest('form')!
-  expect(form.closest('[data-parchment-sheet]')).toBeNull()
-  expect(within(form).getByRole('button', { name: 'Abbrechen' }).querySelector('.wax-seal')).toBeNull()
+  expect(form.closest('[data-parchment-sheet]')).toBeInTheDocument()
+  expect(within(form).getByRole('button', { name: 'Abbrechen' }).querySelector('.wax-caption')).toHaveTextContent('Abbrechen')
+  expect(within(form).getByRole('button', { name: 'Deck erstellen' }).querySelector('.wax-caption')).toHaveTextContent('Deck erstellen')
   expect(document.querySelector('[data-stone-backdrop]')).toBeNull()
   // A clean nested draft leaves without a question.
   fireEvent.click(screen.getByRole('button', { name: 'Zurück' }))

@@ -682,9 +682,13 @@ applies to `/decks/new` and `/decks/:deckId/edit`.
 - The submit and in-page cancel seals use save and cross reliefs. The
   second-Commander, Doctor's companion and Companion add seals use the plus
   relief. All carry captions. Submit and cancel scroll at the end of the form.
-- Deck collections, member deck pages, quick-profile and nested creation
-  hosts keep their respective page designs. Existing dialog decisions apply
-  separately.
+- [#485](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/485)
+  extends the same form presentation to deck creation inside game recording and
+  editing, for both the signed-in player and quick profiles. The game editor
+  keeps its wood backdrop, playgroup heading and explanatory text. The form
+  uses the owner-specific title and the existing save and cancel flow.
+- Deck collections, member deck pages and the standalone quick-profile editor
+  keep their respective page designs. Existing dialog decisions apply separately.
 
 ## Approved: parchment app notice
 

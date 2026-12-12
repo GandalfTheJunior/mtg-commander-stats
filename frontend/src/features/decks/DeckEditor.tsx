@@ -171,7 +171,7 @@ export default function DeckEditor({ onUnauthorized, getReturnTo, onFinished }: 
           <Button color="secondary" sx={{ minHeight: 44 }} onClick={() => { setState({ status: 'loading' }); setRevision(value => value + 1) }}>Erneut prüfen</Button>
         </Stack>}
       </ParchmentSheet>
-    </Stack> : <DeckForm deck={state.deck} getReturnTo={getReturnTo} onUnauthorized={onUnauthorized} onFinished={onFinished} />}
+    </Stack> : <DeckForm parchment deck={state.deck} getReturnTo={getReturnTo} onUnauthorized={onUnauthorized} onFinished={onFinished} />}
   </>
 }
 
@@ -194,22 +194,22 @@ function LockIcon() {
 }
 
 /** Selected card as a compact name row; locked rows stay in place and explain the lock when activated. */
-function CardRow({ personal, label, name, colors, locked, disabled, onChange, onRemove, onLocked, children }: {
-  personal: boolean; label: string; name: string; colors: MagicColor[]; locked: boolean; disabled: boolean
+function CardRow({ parchment, label, name, colors, locked, disabled, onChange, onRemove, onLocked, children }: {
+  parchment: boolean; label: string; name: string; colors: MagicColor[]; locked: boolean; disabled: boolean
   onChange: () => void; onRemove?: () => void; onLocked: () => void; children?: ReactNode
 }) {
   const surface = {
     display: 'flex', gap: 1, alignItems: 'center', p: 2,
-    ...(personal ? { flexWrap: 'wrap', p: { xs: 1.5, sm: 2 } } : {
+    ...(parchment ? { flexWrap: 'wrap', p: { xs: 1.5, sm: 2 } } : {
       border: '1px solid', borderColor: 'interaction.border', borderRadius: 1,
       bgcolor: locked ? 'action.disabledBackground' : 'background.paper',
     }),
   } as const
-  const RowSurface = personal ? ParchmentCard : Box
+  const RowSurface = parchment ? ParchmentCard : Box
   return <Box component="section" aria-label={label} sx={{ display: 'grid', gap: 1, minWidth: 0 }}>
     <Typography component="h3" variant="subtitle1">{label}</Typography>
     <RowSurface sx={surface}>
-      <Box sx={{ flex: personal ? '1 1 124px' : 1, minWidth: 0, display: 'grid', gap: 1, overflowWrap: 'break-word' }}>
+      <Box sx={{ flex: parchment ? '1 1 124px' : 1, minWidth: 0, display: 'grid', gap: 1, overflowWrap: 'break-word' }}>
         <Typography>{name}</Typography>
         <ManaSymbols colors={colors} size={22} />
       </Box>
@@ -240,23 +240,23 @@ function ChosenColor({ slot, index, locked, disabled, error, onChange, onLocked 
   </Box>
 }
 
-function EditorSurface({ personal, children }: { personal: boolean; children: ReactNode }) {
-  return personal ? <ParchmentSheet>{children}</ParchmentSheet> : children
+function EditorSurface({ parchment, children }: { parchment: boolean; children: ReactNode }) {
+  return parchment ? <ParchmentSheet>{children}</ParchmentSheet> : children
 }
 
-function AddCardAction({ personal, label, disabled, onClick }: {
-  personal: boolean; label: string; disabled: boolean; onClick: () => void
+function AddCardAction({ parchment, label, disabled, onClick }: {
+  parchment: boolean; label: string; disabled: boolean; onClick: () => void
 }) {
   const name = `+ ${label}`
-  return personal ? <Box sx={{ justifySelf: 'start', minWidth: 0 }}>
+  return parchment ? <Box sx={{ justifySelf: 'start', minWidth: 0 }}>
     <WaxSealButton symbol="plus" size={SEAL_COMPACT} label={name} caption={label} disabled={disabled} onClick={onClick} />
   </Box> : <Button variant="outlined" color="inherit" disabled={disabled} onClick={onClick}
     sx={{ justifyContent: 'flex-start', minHeight: 56, borderColor: 'interaction.border' }}>{name}</Button>
 }
 
-export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, context }: {
+export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, context, parchment = false }: {
   deck?: Deck; getReturnTo?: () => DeckOverview; onUnauthorized: () => void
-  onFinished?: (message: string, destination: DeckOverview) => void; context?: DeckFormContext
+  onFinished?: (message: string, destination: DeckOverview) => void; context?: DeckFormContext; parchment?: boolean
 }) {
   const navigate = useNavigate()
   // Capture once per form mount without coupling create entry to a list request.
@@ -534,13 +534,12 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
     searchCommanders(query, signal, partner?.selectionRef, draft.format)
   const identity = identityOf(draft.commanders)
 
-  const personal = !context
   const saveLabel = busy ? 'Wird gespeichert…' : phase.kind === 'uncertain' ? 'Speichern erst nach Statusprüfung' : confirmed ? 'Änderungen speichern' : 'Deck erstellen'
 
   return <Stack component="section" aria-labelledby="deck-editor-heading" sx={{ gap: 3, minWidth: 0, maxWidth: 720, mx: 'auto' }}>
-    <EditorSurface personal={personal}>
+    <EditorSurface parchment={parchment}>
       <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
-        <IconButton aria-label="Zurück" disabled={busy} onClick={exit} sx={{ width: 48, height: 48, flexShrink: 0, ml: personal ? -0.5 : -1.5,
+        <IconButton aria-label="Zurück" disabled={busy} onClick={exit} sx={{ width: 48, height: 48, flexShrink: 0, ml: parchment ? -0.5 : -1.5,
           '&:focus-visible, &.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus' } }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><path d="M20 12H5m6-7l-7 7 7 7" /></svg>
         </IconButton>
@@ -557,7 +556,7 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
       </Stack>
     </EditorSurface>
 
-    <EditorSurface personal={personal && (hidden || phase.kind === 'reconciled' || phase.kind === 'failed' || phase.kind === 'uncertain' || phase.kind === 'checking')}>
+    <EditorSurface parchment={parchment && (hidden || phase.kind === 'reconciled' || phase.kind === 'failed' || phase.kind === 'uncertain' || phase.kind === 'checking')}>
       {phase.kind === 'reconciled' && <Alert ref={banner} tabIndex={-1} severity="info" role="status">{phase.detail}</Alert>}
       {(phase.kind === 'failed' || phase.kind === 'uncertain' || phase.kind === 'checking') && <Box>
         <Alert ref={banner} tabIndex={-1} severity={phase.kind === 'failed' ? 'error' : 'warning'} role="alert"
@@ -565,11 +564,11 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
           {phase.kind === 'checking' ? <Typography>Gespeicherter Stand wird geprüft…</Typography> : phase.kind === 'uncertain' ? <>
             <Typography sx={{ fontWeight: 700 }}>Speicherstatus unklar</Typography>
             <Typography>Die Serverantwort fehlt. Vielleicht wurde das Deck gespeichert. Bitte zuerst den gespeicherten Stand prüfen.</Typography>
-            <Button variant="outlined" color="inherit" fullWidth sx={{ mt: 1.5, ...(personal && { minHeight: 44 }) }} onClick={() => void check()}>Gespeicherten Stand prüfen</Button>
+            <Button variant="outlined" color="inherit" fullWidth sx={{ mt: 1.5, ...(parchment && { minHeight: 44 }) }} onClick={() => void check()}>Gespeicherten Stand prüfen</Button>
           </> : phase.kind === 'failed' && <>
             <Typography sx={{ fontWeight: 700 }}>{phase.title}</Typography>
             <Typography>{phase.detail}</Typography>
-            {phase.retry && <Button variant="outlined" color="inherit" fullWidth sx={{ mt: 1.5, ...(personal && { minHeight: 44 }) }} onClick={() => void save()}>Erneut versuchen</Button>}
+            {phase.retry && <Button variant="outlined" color="inherit" fullWidth sx={{ mt: 1.5, ...(parchment && { minHeight: 44 }) }} onClick={() => void save()}>Erneut versuchen</Button>}
           </>}
         </Alert>
         {phase.kind !== 'checking' && <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
@@ -581,8 +580,8 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
       </Stack>}
     </EditorSurface>
 
-    {!hidden && <EditorSurface personal={personal}><Box component="form" aria-label={deck ? `Deck ${deck.name} bearbeiten` : 'Deck erstellen'} noValidate onSubmit={submit}
-      sx={{ display: 'grid', gap: 3, minWidth: 0, ...(personal && {
+    {!hidden && <EditorSurface parchment={parchment}><Box component="form" aria-label={deck ? `Deck ${deck.name} bearbeiten` : 'Deck erstellen'} noValidate onSubmit={submit}
+      sx={{ display: 'grid', gap: 3, minWidth: 0, ...(parchment && {
         overflowWrap: 'anywhere',
         '& .MuiButton-root, & .MuiIconButton-root': { minHeight: 44, minWidth: 44 },
         '& .MuiAlert-action': { flexWrap: 'wrap' },
@@ -602,7 +601,7 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
             variant={draft.format === format ? 'contained' : 'text'} color={draft.format === format ? 'primary' : 'inherit'}
             onClick={() => { if (gameplayLocked) showLocked(); else if (draft.format !== format) change(current => ({ ...current, format })) }}
             sx={{ minHeight: 44, minWidth: 0, px: 1, whiteSpace: 'normal', lineHeight: 1.2, ...(gameplayLocked ? { opacity: 0.7 } : {}),
-              ...(personal && { '@media (forced-colors: active)': {
+              ...(parchment && { '@media (forced-colors: active)': {
                 '&[aria-checked="true"]': { border: '2px solid Highlight', color: 'Highlight' },
               } }),
               '&:focus-visible, &.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 1 } }}>
@@ -619,14 +618,14 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
             autoFocus={Boolean(searching.first)} onUnauthorized={onUnauthorized} onSelect={selectFirst}
             onCancel={first ? () => setSearching(value => ({ ...value, first: false })) : undefined} />
           {!first && <Box sx={{ p: 2, border: '1px dashed', borderColor: 'interaction.border', borderRadius: 1, color: 'text.secondary', textAlign: 'center' }}>Kein Commander ausgewählt</Box>}
-        </Box> : <CardRow personal={personal} label={second || pairRequired ? 'Commander 1' : 'Commander'} name={first.choice.name}
+        </Box> : <CardRow parchment={parchment} label={second || pairRequired ? 'Commander 1' : 'Commander'} name={first.choice.name}
           colors={first.chosenColor ? identityOf([first]) : first.choice.colorIdentity} locked={gameplayLocked} disabled={restricted}
           onLocked={showLocked} onChange={() => setSearching(value => ({ ...value, first: true }))}>
           {first.choice.requiresChosenColor && <ChosenColor slot={first} index={0} locked={gameplayLocked} disabled={restricted} onLocked={showLocked}
             onChange={chosenColor => change(current => ({ ...current, commanders: current.commanders.map((slot, index) => index === 0 ? { ...slot, chosenColor } : slot) }))} />}
         </CardRow>}
 
-        {first && (second && !searching.second ? <CardRow personal={personal} label="Commander 2" name={second.choice.name}
+        {first && (second && !searching.second ? <CardRow parchment={parchment} label="Commander 2" name={second.choice.name}
           colors={second.chosenColor ? identityOf([second]) : second.choice.colorIdentity} locked={gameplayLocked} disabled={restricted}
           onLocked={showLocked} onChange={() => setSearching(value => ({ ...value, second: true }))}
           onRemove={pairRequired ? undefined : () => change(current => ({ ...current, commanders: current.commanders.slice(0, 1) }), 'Zweiter Commander entfernt.')}>
@@ -642,7 +641,7 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
               setSearching(value => ({ ...value, second: false }))
             }}
             onCancel={!pairRequired || second ? () => setSearching(value => ({ ...value, second: false })) : undefined} />
-        </Box> : supportsPair(first.choice) && !gameplayLocked && <AddCardAction personal={personal} disabled={restricted}
+        </Box> : supportsPair(first.choice) && !gameplayLocked && <AddCardAction parchment={parchment} disabled={restricted}
           label={isDoctorOnly(first.choice) ? "Doctor's companion hinzufügen" : 'Zweiten Commander hinzufügen'}
           onClick={() => setSearching(value => ({ ...value, second: true }))} />)}
 
@@ -652,7 +651,7 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
         }}>Rückgängig</Button>} onClose={() => setUndo(null)} slotProps={{ closeButton: { 'aria-label': 'Hinweis schließen' } }}>{undo.message}</Alert>}
       </Box>
 
-      {first && draft.format === 'COMMANDER' && (draft.companion && !searching.companion ? <CardRow personal={personal} label="Companion" name={draft.companion.choice.name}
+      {first && draft.format === 'COMMANDER' && (draft.companion && !searching.companion ? <CardRow parchment={parchment} label="Companion" name={draft.companion.choice.name}
         colors={draft.companion.choice.colorIdentity} locked={gameplayLocked} disabled={restricted} onLocked={showLocked}
         onChange={() => setSearching(value => ({ ...value, companion: true }))}
         onRemove={() => change(current => ({ ...current, companion: null }), 'Companion entfernt.')}>
@@ -664,7 +663,7 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
           hint="Nur Companions, deren Farben zur Farbidentität deiner Commander passen."
           onSelect={choice => { change(current => ({ ...current, companion: { choice, art: null } })); setSearching(value => ({ ...value, companion: false })) }}
           onCancel={() => setSearching(value => ({ ...value, companion: false }))} />
-      </Box> : !gameplayLocked && <AddCardAction personal={personal} disabled={restricted} label="Companion hinzufügen"
+      </Box> : !gameplayLocked && <AddCardAction parchment={parchment} disabled={restricted} label="Companion hinzufügen"
         onClick={() => setSearching(value => ({ ...value, companion: true }))} />)}
 
       <TextField label={<>ManaBox-Link <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}>Optional</Typography></>}
@@ -675,7 +674,7 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
         slotProps={{ htmlInput: { inputMode: 'url', autoCapitalize: 'none', spellCheck: false, 'aria-label': 'ManaBox-Link' } }}
         onChange={event => { const manaBoxUrl = event.target.value; change(current => ({ ...current, manaBoxUrl })) }} />
 
-      {personal ? <Stack direction="row" sx={{ gap: 2, alignItems: 'flex-start', justifyContent: 'center' }}>
+      {parchment ? <Stack direction="row" sx={{ gap: 2, alignItems: 'flex-start', justifyContent: 'center' }}>
         <WaxSealButton symbol="save" type="submit" label={saveLabel} caption={saveLabel} disabled={!canSave} busy={busy} />
         <WaxSealButton symbol="cancel" type="button" label="Abbrechen" caption="Abbrechen" disabled={busy} onClick={exit} />
       </Stack> : <Stack sx={{ gap: 1.5 }}>
