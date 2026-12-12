@@ -79,8 +79,9 @@ far are the scoped exceptions below: parchment player cards, wax-seal action
 buttons, the wood backdrop and flat parchment sheets for date/outcome, headings and
 hints, each for the game editor only, parchment playgroup, game and deck list
 cards, the felt app header and navigation on every page, the parchment app
-notice, the parchment invitation dialog with its share and copy wax seals, the
-wax seals of the selected create, invite and game-recording entry actions, the
+notice, the parchment saved-game confirmation, the parchment invitation dialog
+with its share and copy wax seals, the wax seals of the selected create, invite
+and game-recording entry actions, the
 parchment dialogs of the playgroup and profile-claim areas with their wax-seal
 main actions, the personal deck editor’s stone backdrop, parchment surfaces and
 wax-seal actions, the Mana liquid channels of the statistics reports, which adopt
@@ -723,6 +724,19 @@ notices, and the deck editor's locked-field hint.
 - **Scope:** the notice of the signed-in app shell and the snackbars above. The
   sign-in, invitation and claim pages and inline form/editor status texts are
   unchanged. No other surface gains parchment through this approval.
+
+## Approved: parchment saved-game confirmation
+
+The confirmation after a successful save on the playgroup's Games tab uses the
+shared `ParchmentCard` with its grain, torn edge and shallow shadow (#479).
+The heading and explanatory text use the system sans-serif and dark ink from
+`parchmentTheme`, and the check icon uses its success ink.
+
+The confirmation stays above the game history until dismissed or left through
+navigation. Closing clears the confirmation and its history state and returns
+focus to the playgroup heading. The repeat-game wax seal from #471 lets players
+start another game with the same members. The regular Overview tab provides
+access to the playgroup overview.
 
 ## Approved: parchment dialog with unroll animation (pilot)
 

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageNotice } from '../../shared/ui/ParchmentNotice'
-import { Alert, Box, Button, Card, DialogActions, DialogContent, DialogTitle, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { Alert, Box, Button, DialogActions, DialogContent, DialogTitle, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { ParchmentCard } from '../../shared/ui/ParchmentCard'
 import { SEAL_COMPACT, SEAL_PROMINENT, WaxSealButton, WaxSealLink } from '../../shared/ui/WaxSealButton'
 import { ApiError } from '../../shared/http/client'
 import { acceptOwnership, acknowledgeOwnershipNotice, declineOwnership, getGroup, getOwnershipTransfer, leaveGroup, listOwnershipNotices, type GroupDetails, type OwnershipTransfer } from './api'
@@ -406,7 +407,6 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
             const repeatGame = offerHandoff({ kind: 'repeat', userId: currentUser.id, groupId, memberIds: savedMembers })
             void navigate(`${groupUrl(groupId, 'games')}/new`, { state: { repeatGame } })
           }}
-          onOverview={() => { void navigate(groupUrl(groupId)) }}
           onDismiss={() => {
             setSavedMembers(undefined)
             void navigate(location.pathname, { replace: true, state: null })
@@ -466,22 +466,29 @@ function TransferBanner({ transfer, busy, onInfo, onDecline, onAccept }: {
 }
 
 /** Nonblocking, non-auto-dismissing confirmation after an acknowledged save. */
-function SavedGamePanel({ onAgain, onOverview, onDismiss }: { onAgain: () => void; onOverview: () => void; onDismiss: () => void }) {
-  return <Card component="section" aria-labelledby="game-saved-title" sx={{ p: 2, mb: 3, display: 'grid', gap: 2, border: '1px solid', borderColor: 'interaction.border' }}>
-    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
-      <Box aria-hidden="true" sx={{ display: 'grid', placeItems: 'center', width: 32, height: 32, flexShrink: 0, borderRadius: '50%', border: '2px solid', borderColor: 'success.main', color: 'success.main' }}>
+function SavedGamePanel({ onAgain, onDismiss }: { onAgain: () => void; onDismiss: () => void }) {
+  return <ParchmentCard component="section" aria-labelledby="game-saved-title" sx={{
+    p: 2, mb: 3, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2,
+    '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before': { display: 'none' } },
+  }}>
+    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: { xs: 1, sm: 1.5 } }}>
+      <Box aria-hidden="true" sx={{ display: 'grid', placeItems: 'center', width: 32, height: 32, flexShrink: 0, borderRadius: '50%', border: '2px solid', color: 'success.main' }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m5 12 5 5 9-10" /></svg>
       </Box>
       <Box role="status" sx={{ flex: 1, minWidth: 0 }}>
-        <Typography component="h3" variant="h6" id="game-saved-title">Spiel erfolgreich gespeichert</Typography>
+        <Typography component="h3" variant="h6" id="game-saved-title"
+          sx={theme => ({ [theme.breakpoints.down('sm')]: { fontSize: '1.125rem' } })}>Spiel erfolgreich gespeichert</Typography>
         <Typography sx={{ color: 'text.secondary' }}>Deine Partie ist jetzt in der Spielehistorie dieser Playgroup sichtbar.</Typography>
       </Box>
-      <IconButton aria-label="Hinweis schließen" onClick={onDismiss} sx={{ width: 48, height: 48, mt: -1, mr: -1 }}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      <IconButton aria-label="Hinweis schließen" onClick={onDismiss} sx={{
+        width: 48, height: 48, flexShrink: 0, mt: -1, mr: -1, color: 'text.primary',
+        '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 },
+        '@media (forced-colors: active)': { '&.Mui-focusVisible, &:focus-visible': { outlineColor: 'Highlight' } },
+      }}>
+        <CloseIcon />
       </IconButton>
     </Box>
     <WaxSealButton symbol="repeatGame" label="Noch ein Spiel – gleiche Spieler" caption="Noch ein Spiel – gleiche Spieler" size={SEAL_PROMINENT}
       onClick={onAgain} style={{ justifySelf: 'center' }} />
-    <Button variant="outlined" color="secondary" onClick={onOverview} sx={{ minHeight: 52 }}><Box component="span" aria-hidden="true" sx={{ mr: 1 }}>←</Box>Zur Playgroup-Übersicht</Button>
-  </Card>
+  </ParchmentCard>
 }
