@@ -227,7 +227,7 @@ Routes, permissions, wording and accessible names are unchanged.
 | `/decks` heading | Deck erstellen | "+" | compact | none (icon-only) |
 | `/decks` empty collection | Erstes Deck erstellen | "+" | prominent | yes |
 | `/playgroups` list cards | Spiel erfassen (per playgroup) | quill | compact | yes |
-| Shared playgroup header (#482), including statistics reports | Spiel erfassen | quill | prominent | yes |
+| Shared playgroup header (#482), including statistics reports | Spiel erfassen | quill | compact on phones, prominent on wider screens | yes |
 | Members tab | Spieler einladen | person with "+" (as #388) | prominent | yes |
 | Members tab | Schnellprofil erstellen | person with a lightning bolt | prominent | yes |
 | Saved-game confirmation | Noch ein Spiel – gleiche Spieler | two circling arrows | prominent | yes |
@@ -239,8 +239,8 @@ Routes, permissions, wording and accessible names are unchanged.
   other action keeps its wording as a visible caption below the seal, as in
   #456; captions wrap between words only.
 - **Sizes:** compact seals (52px) in page headings and on playgroup cards,
-  prominent seals (80px) for page actions including the shared playgroup
-  record link. The saved-game seal is centered and the two member seals share one row.
+  prominent seals (80px) for page actions. The shared playgroup record link
+  uses the compact seal on phones. The saved-game seal is centered and the two member seals share one row.
 - **Links stay links:** the record actions remain real links (`WaxSealLink`),
   so modifier-click, new tabs and the editor's navigation guard keep working.
   The playgroup card's seal sits below the card's own action, never inside it.

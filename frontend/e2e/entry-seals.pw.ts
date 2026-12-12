@@ -89,6 +89,7 @@ for (const width of [320, 390, 1280]) {
     const record = page.getByRole('link', { name: 'Spiel erfassen', exact: true })
     await expectSeal(record, 'Spiel erfassen')
     await expect(record).toHaveAttribute('href', `/playgroups/${group.id}/games/new`)
+    await expect(record.locator('svg.wax-seal')).toHaveCSS('width', width < 600 ? '52px' : '80px')
     const title = (await page.getByRole('heading', { name: longName }).boundingBox())!
     const seal = (await record.boundingBox())!
     expect(title.x + title.width).toBeLessThanOrEqual(seal.x)

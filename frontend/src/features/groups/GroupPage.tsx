@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageNotice } from '../../shared/ui/ParchmentNotice'
 import { Alert, Box, Button, Card, DialogActions, DialogContent, DialogTitle, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material'
-import { SEAL_PROMINENT, WaxSealButton, WaxSealLink } from '../../shared/ui/WaxSealButton'
+import { SEAL_COMPACT, SEAL_PROMINENT, WaxSealButton, WaxSealLink } from '../../shared/ui/WaxSealButton'
 import { ApiError } from '../../shared/http/client'
 import { acceptOwnership, acknowledgeOwnershipNotice, declineOwnership, getGroup, getOwnershipTransfer, leaveGroup, listOwnershipNotices, type GroupDetails, type OwnershipTransfer } from './api'
 import type { CurrentUser } from '../auth/api'
@@ -343,7 +343,8 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
     {details && !checkingAccess && <>
       <Box sx={{ display: 'grid', alignItems: 'center', gap: 2,
-        gridTemplateColumns: { xs: `minmax(0, 1fr) ${SEAL_PROMINENT}px`, sm: 'minmax(0, 1fr) max-content' } }}>
+        gridTemplateColumns: { xs: 'minmax(0, 1fr) 72px', sm: 'minmax(0, 1fr) max-content' },
+        '& .wax-seal': { width: { xs: SEAL_COMPACT, sm: SEAL_PROMINENT }, height: 'auto' } }}>
         <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}
           sx={theme => ({ overflowWrap: 'anywhere', [theme.breakpoints.down('sm')]: { fontSize: '1.25rem', fontWeight: 600 } })}>{details.name}</Typography>
         <WaxSealLink to={`${groupUrl(groupId, 'games')}/new`} symbol="recordGame" size={SEAL_PROMINENT} label="Spiel erfassen" caption="Spiel erfassen" />
