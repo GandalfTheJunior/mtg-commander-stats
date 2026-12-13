@@ -63,6 +63,12 @@ and MUI's neutral contained hover fill. The fixture includes all three variants
 inside a pale-blue parent. `AppThemeProvider.test.tsx` checks inherited foreground
 color for each variant. Toggle buttons using these primitives must set
 `aria-pressed`; a selected button gains an inset stroke and underline.
+Non-interactive focus targets (`tabIndex={-1}` page headings, alerts, dialog
+sheets and `<main>`) receive focus from scripts so assistive technology
+announces them, but they never show a focus outline (#492): a global rule in
+`index.css` removes it, outranking surface rules such as `& :focus-visible`.
+Do not add outlines to such targets; keyboard outlines belong on interactive
+controls only. `e2e/focus-targets.pw.ts` guards this.
 TextFields need stable IDs, visible
 labels, explanatory `helperText`, and `error` for validation (color alone is
 insufficient). No product-specific wrappers are needed for this foundation.

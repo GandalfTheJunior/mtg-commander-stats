@@ -474,7 +474,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
 
   return <><Stack component="form" aria-label={game ? 'Spiel bearbeiten' : 'Spiel erfassen'} onSubmit={submit} noValidate
     sx={{ gap: 2, minWidth: 0, color: 'text.primary', '& .MuiCard-root': { overflowWrap: 'break-word' },
-      '& :focus-visible, & [tabindex="-1"]:focus': focusOutline,
+      '& :focus-visible': focusOutline,
       '& .MuiNativeSelect-select:disabled': { bgcolor: 'action.disabledBackground', opacity: 1 },
       '& .MuiNativeSelect-select:focus-visible': { outline: 'none' },
     }}>

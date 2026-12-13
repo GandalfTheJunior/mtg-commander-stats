@@ -157,7 +157,7 @@ export default function ClaimPage({ segment, user, checking, notice, onUnauthori
   const retry = useRetryWindow(preview.status === 'limited' ? preview.retryAfter : null, preview)
   const authenticate = (intent: InviteAuthIntent) => { void navigate({ pathname: `/claim/${segment}` }, { state: { [inviteAuthKey]: intent } }) }
   const title = (text: string, tone: 'neutral' | 'error' = 'neutral') => <Typography component="h2" ref={heading} tabIndex={-1}
-    sx={{ fontWeight: 700, fontSize: '1.25rem', color: tone === 'error' ? 'error.main' : 'text.primary', '&:focus': { outline: 'none' } }}>{text}</Typography>
+    sx={{ fontWeight: 700, fontSize: '1.25rem', color: tone === 'error' ? 'error.main' : 'text.primary' }}>{text}</Typography>
   const exitButton = (to: string, label: string) => <Button component={Link} to={to} variant="outlined" color="secondary" fullWidth sx={buttonSx}>{label}</Button>
 
   let card: ReactNode

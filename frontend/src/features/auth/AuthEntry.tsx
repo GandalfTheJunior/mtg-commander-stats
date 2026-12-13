@@ -409,8 +409,7 @@ export default function AuthEntry(props: Props) {
             <ParchmentSheet>
             <Box component="section" aria-labelledby="auth-form-heading" sx={{ minWidth: 0 }}>
               <Stack spacing={2}>
-                <Typography id="auth-form-heading" ref={headingRef} tabIndex={-1} component="h2" variant="h5"
-                  sx={{ '&:focus': { outline: 'none' }, '&:focus-visible': { outline: theme => `2px solid ${theme.palette.interaction.focus}`, outlineOffset: 2 } }}>
+                <Typography id="auth-form-heading" ref={headingRef} tabIndex={-1} component="h2" variant="h5">
                   {heading}
                 </Typography>
                 {context && <Alert severity="info" role="none" sx={{ ...inkAlert('secondary.main'), alignItems: 'flex-start' }}>

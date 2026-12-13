@@ -47,7 +47,7 @@ function StatusBox({ active, title, titleRef, children }: { active: boolean; tit
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
       <Box aria-hidden="true" sx={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, border: '2px solid', borderColor: 'text.primary',
         bgcolor: active ? 'text.primary' : 'transparent' }} />
-      <Typography ref={titleRef} tabIndex={titleRef ? -1 : undefined} sx={{ fontWeight: 600, '&:focus': { outline: 'none' } }}>{title}</Typography>
+      <Typography ref={titleRef} tabIndex={titleRef ? -1 : undefined} sx={{ fontWeight: 600 }}>{title}</Typography>
     </Box>
     {children}
   </Box>
@@ -286,7 +286,7 @@ export default function ProfileClaimDialog({ open = true, groupId, profile, onCl
     onClose()
   }
   const locked = busy || verifying
-  const title = (text: string) => <Typography ref={heading} tabIndex={-1} sx={{ fontWeight: 600, '&:focus': { outline: 'none' } }}>{text}</Typography>
+  const title = (text: string) => <Typography ref={heading} tabIndex={-1} sx={{ fontWeight: 600 }}>{text}</Typography>
   const closeButton = <Button variant="outlined" color="secondary" fullWidth onClick={close} disabled={busy} sx={buttonSx}>Schließen</Button>
 
   let body: ReactNode
