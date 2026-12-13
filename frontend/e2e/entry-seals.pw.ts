@@ -106,6 +106,11 @@ for (const width of [320, 390, 1280]) {
     expect(seal.x + seal.width).toBeLessThanOrEqual(width)
     expect(seal.y).toBeLessThan(title.y + title.height)
     expect(title.y).toBeLessThan(seal.y + seal.height)
+    // #488: the back link sits directly above the name, and the seal spans both rows beside them.
+    const back = (await page.getByRole('link', { name: 'Zurück zu Playgroups' }).boundingBox())!
+    expect(back.y + back.height).toBeLessThanOrEqual(title.y + 0.5)
+    expect(back.x + back.width).toBeLessThanOrEqual(seal.x)
+    expect(seal.y).toBeLessThan(back.y + back.height)
     await capture(page, info, `seals-overview-${width}`)
 
     // Games: the record seal above the empty history.

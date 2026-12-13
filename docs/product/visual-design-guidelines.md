@@ -337,12 +337,15 @@ One continuous sheet holds each group of elements:
   and the list failure uses a recovery sheet for the guidance, alert and retry.
 - **Decks (`/decks`):** **Meine Decks** with its **+** seal and the search
   field when it is shown.
-- **Playgroup page (every tab):** **Zurück zu Playgroups**, the playgroup name
-  with **Spiel erfassen** on its right (#482), and the four tabs below.
-  Long names wrap while the seal stays visible. The sheet is identical on every tab and stays in place
-  when switching tabs: no reload state, no height change and no scroll reset
-  (PO decision, 2026-12-10). The owner-transfer banner, its alerts and the
-  "joined" notice render directly below this sheet. The group access failure
+- **Playgroup page (every tab):** **Zurück zu Playgroups** directly above the
+  playgroup name, **Spiel erfassen** with its caption on their right spanning
+  both (#482, compacted in #488), and the four tabs below. The sheet uses
+  tighter gaps and a 12px vertical padding. Long names wrap while the seal
+  stays visible; on the narrowest phones the back link may wrap as well. The
+  sheet is identical on every tab and stays in place when switching tabs: no
+  reload state, no height change and no scroll reset (PO decision, 2026-12-10).
+  The owner-transfer banner, its alerts and the "joined" notice render
+  directly below this sheet. The group access failure
   has a recovery sheet around its alert and retry.
 - **Overview:** **Statistik im Fokus** heads the spotlight plate. **Letzte
   Spiele** shares a sheet with **Alle Spiele anzeigen** and the recent-games
