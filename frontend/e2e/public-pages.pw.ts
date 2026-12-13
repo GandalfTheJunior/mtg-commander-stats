@@ -202,7 +202,8 @@ for (const [device, touch, width] of [['touch screen', true, 375], ['desktop', f
   })
 }
 
-test('forced colours hide the firelight and keep sheets and the seal caption usable', async ({ page }) => {
+test('forced colours hide the firelight and keep sheets and the seal caption usable', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Forced colours are emulated in Chromium only.')
   await page.emulateMedia({ forcedColors: 'active' })
   await mockApi(page)
   await page.goto('/')
