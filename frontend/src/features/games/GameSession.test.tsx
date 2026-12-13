@@ -3,7 +3,7 @@ import { selectTab } from '../../test/groupEntry'
 import { openExistingDeck, openDeckAction } from '../../test/editorEntry'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeAll, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, inject, test, vi } from 'vitest'
 import App from '../../app/App'
 import { renderApp, goTo } from '../../test/renderApp'
 
@@ -59,6 +59,13 @@ async function create() {
   await screen.findByRole('article')
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+// Every test here drives the full App through several routes. Without artificial waits the flows are
+// legitimately long: about 2.5 s locally for the recording flow, and twice that on CI runners where all
+// suites run in parallel under the five-second default; the cost grew gradually with the app (#472).
+// They get ten seconds instead, never less than the configured default.
+vi.setConfig({ testTimeout: Math.max(10_000, inject('testTimeout')) })
+afterAll(() => { vi.resetConfig() })
 
 // The first full-App render and the first deck editor of a file cost about 0.6 s once (module and style
 // initialization), on top of the slowest flow below; under burn-in load that pushed whichever test ran
@@ -122,6 +129,13 @@ const expectGameplayLocked = () => {
 test('App refreshes permanent own-deck usage after recording', async () => {
   setup(); render(<App />); await open(); await create()
   await goTo('Decks'); await openExistingDeck()
+  expectGameplayLocked()
+})
+
+// Split from the recording flow above to shorten it (#472): a used own deck can still start and cancel archival.
+test('App lets archival of a used own deck be cancelled', async () => {
+  setup().server.deck.everUsed = true
+  renderApp(<App />, '/decks'); await openExistingDeck()
   expectGameplayLocked()
   await openDeckAction('Archivieren')
   const archive = within(await screen.findByRole('dialog'))
