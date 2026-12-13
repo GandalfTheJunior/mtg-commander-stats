@@ -40,10 +40,10 @@ for (const width of [320, 390, 1280]) {
       expect(await locator.evaluate(element => getComputedStyle(element).color)).not.toBe('rgba(0, 0, 0, 0)')
       expect(await locator.evaluate(element => getComputedStyle(element).backgroundClip)).not.toBe('text')
     }
-    // #469: the entry focuses the player section; its focus outline is in dark ink on the sheet.
+    // #469: the entry focuses the player section; as a script-focused heading it draws no frame (#492).
     const players = page.getByRole('heading', { level: 3, name: 'Spieler' })
     await expect(players).toBeFocused()
-    await expect(players).toHaveCSS('outline-color', 'rgb(88, 44, 28)')
+    await expect(players).toHaveCSS('outline-style', 'none')
     // No divider under the title or above the wax-seal action bar.
     expect(await title.evaluate(element => getComputedStyle(element.parentElement!).borderBottomStyle)).toBe('none')
     const bar = page.getByRole('button', { name: 'Spiel speichern' }).locator('xpath=..')
