@@ -48,8 +48,8 @@ test('busy blocks activation and submission and marks the button busy under its 
   expect(onSubmit).not.toHaveBeenCalled()
 })
 
-test('every symbol draws its own relief (#457)', () => {
-  const all = ['addPlayer', 'save', 'copy', 'share', 'plus', 'check', 'leave', 'trash', 'recheck'] as const
+test('every symbol draws its own relief (#457, #490)', () => {
+  const all = ['addPlayer', 'save', 'copy', 'share', 'plus', 'check', 'leave', 'trash', 'recheck', 'key'] as const
   const { container, rerender } = render(<WaxSealButton symbol="addPlayer" label="Seal" />)
   const reliefs = all.map(symbol => {
     rerender(<WaxSealButton symbol={symbol} label="Seal" />)
@@ -131,4 +131,13 @@ test('the trash, pencil and archive seals draw distinct reliefs (#462)', () => {
     reliefs.push(container.querySelector('.wax-symbol')?.innerHTML)
   }
   expect(new Set(reliefs).size).toBe(4)
+})
+
+test('the key relief uses the shared relief stroke and shadow (#490)', () => {
+  const { container } = render(<WaxSealButton symbol="key" label="Anmelden" caption="Anmelden" />)
+  const relief = container.querySelector('.wax-symbol')
+  expect(relief).toHaveAttribute('stroke-width', '4')
+  expect(relief?.querySelector('circle')).not.toBeNull()
+  expect(relief?.querySelector('path')).not.toBeNull()
+  expect(screen.getByRole('button', { name: 'Anmelden' })).toBeInTheDocument()
 })

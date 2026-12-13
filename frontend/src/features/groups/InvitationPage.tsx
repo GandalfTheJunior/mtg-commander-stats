@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { retryDelay, useRetryWindow } from '../../shared/http/retryWindow'
 import { Link, useNavigate } from 'react-router'
-import { Box, Button, Card, CircularProgress, IconButton, Typography } from '@mui/material'
+import { Box, Button, CircularProgress, IconButton, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { joinGroup, previewInvitation } from './api'
 import type { CurrentUser } from '../auth/api'
@@ -9,6 +9,9 @@ import { offerHandoff } from '../games/gameHandoff'
 import { groupUrl } from './groupNavigation'
 import { inviteAuthKey, inviteCode, type InviteAuthIntent } from './invitationLink'
 import type { Notice } from '../../app/App'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
+import { SEAL_PROMINENT, WaxSealButton } from '../../shared/ui/WaxSealButton'
 
 type Preview =
   | { status: 'loading' }
@@ -35,17 +38,20 @@ const OfflineIcon = () => <Box component="svg" aria-hidden="true" focusable="fal
   <path d="M8 19a23 23 0 0 1 32 0M14 25a15 15 0 0 1 20 0M19 31a7 7 0 0 1 10 0" /><circle cx="24" cy="37" r="1.5" fill="currentColor" /><path d="m10 10 28 28" />
 </Box>
 
+/** #490: notes and the invited-group card are ink presentations inside the parchment content sheet. */
+const inkBoxSx = { borderRadius: 1, border: '1px solid', borderColor: 'interaction.border', minWidth: 0 } as const
+
 function Note({ children }: { children: ReactNode }) {
-  return <Box sx={{ p: 2, borderRadius: 1, bgcolor: 'background.raised', textAlign: 'center', display: 'grid', gap: 0.75 }}>{children}</Box>
+  return <Box sx={{ ...inkBoxSx, borderColor: 'divider', p: 2, bgcolor: 'background.raised', textAlign: 'center', display: 'grid', gap: 0.75 }}>{children}</Box>
 }
 
 function GroupCard({ name, compact = false }: { name: string; compact?: boolean }) {
-  return <Card component="section" aria-label="Eingeladene Playgroup" sx={{ p: compact ? 2 : 3, textAlign: 'center', display: 'grid', gap: 0.5, border: '1px solid', borderColor: 'interaction.border' }}>
+  return <Box component="section" aria-label="Eingeladene Playgroup" sx={{ ...inkBoxSx, p: compact ? 2 : 3, textAlign: 'center', display: 'grid', gap: 0.5 }}>
     {/* Server-provided name rendered as escaped text only. */}
     <Typography component={compact ? 'p' : 'h2'} variant={compact ? 'h6' : 'h5'} sx={{ fontWeight: 700, overflowWrap: 'break-word' }}>{name}</Typography>
     <Typography variant="body2" sx={{ color: 'text.secondary' }}>Playgroup</Typography>
     {!compact && <Typography variant="caption" sx={{ color: 'text.secondary', mt: 1 }}>Nur der Playgroup-Name ist öffentlich</Typography>}
-  </Card>
+  </Box>
 }
 
 /**
@@ -166,8 +172,11 @@ export default function InvitationPage({ segment, user, checking, notice, onUnau
       <GroupCard name={preview.groupName} />
       {checking ? <Typography role="status" sx={{ textAlign: 'center' }}>Sitzung wird geprüft…</Typography> : user ? <>
         <Typography sx={{ textAlign: 'center', fontWeight: 600 }}>Du bist angemeldet.</Typography>
-        <Button variant="contained" fullWidth disabled={join.status === 'joining' || joinRetry.waiting} onClick={() => { void confirmJoin() }}
-          sx={{ minHeight: 52 }}>Playgroup beitreten</Button>
+        {/* #490: the signed-in main action is a captioned wax seal; busy while joining, disabled during a retry wait. */}
+        <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+          <WaxSealButton symbol="addPlayer" label="Playgroup beitreten" caption="Playgroup beitreten" size={SEAL_PROMINENT}
+            busy={join.status === 'joining'} disabled={joinRetry.waiting} onClick={() => { void confirmJoin() }} />
+        </Box>
         {join.status === 'joining' && <Typography role="status" sx={{ textAlign: 'center' }}>Beitritt läuft…</Typography>}
         {join.status === 'failed' && <Typography role="alert" sx={{ textAlign: 'center', color: 'error.main' }}>
           Der Beitritt konnte nicht bestätigt werden. {joinRetry.hint ?? 'Bitte versuche es erneut.'}
@@ -190,24 +199,32 @@ export default function InvitationPage({ segment, user, checking, notice, onUnau
   return <Box component="main" sx={{
     // Override the legacy global main/header rules in index.css, like the auth screen does.
     m: 0, width: '100%', maxWidth: 'none', '& header': { m: 0 },
-    bgcolor: 'background.default', color: 'text.primary', minHeight: '100vh', '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
+    // #490: the shared stone wall is the document background; every text and control sits on parchment.
+    color: 'text.primary', minHeight: '100vh', '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
     boxSizing: 'border-box', pl: 'max(16px, env(safe-area-inset-left, 0px))', pr: 'max(16px, env(safe-area-inset-right, 0px))',
     pt: 'max(8px, env(safe-area-inset-top, 0px))', pb: 'calc(24px + env(safe-area-inset-bottom, 0px))', overflowWrap: 'break-word',
   }}>
+    <StoneBackdrop />
     <Box sx={{ maxWidth: 480, mx: 'auto', display: 'grid', gap: 3 }}>
-      <Box component="header" sx={{ display: 'grid', gridTemplateColumns: '48px 1fr 48px', alignItems: 'center', borderBottom: '1px solid', borderColor: 'divider', py: 1 }}>
+      <ParchmentSheet compact>
+      <Box component="header" sx={{ display: 'grid', gridTemplateColumns: '48px 1fr 48px', alignItems: 'center' }}>
         <IconButton component={Link} to={exit.to} aria-label="Zurück" sx={{ width: 48, height: 48 }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg>
         </IconButton>
         <Typography component="h1" sx={{ fontWeight: 700, textAlign: 'center', fontSize: '1.125rem' }}>Playgroup-Einladung</Typography>
         <Box aria-hidden="true" />
       </Box>
-      {notice && <Typography role={notice.kind === 'error' ? 'alert' : 'status'}
-        sx={{ textAlign: 'center', color: notice.kind === 'error' ? 'error.main' : 'success.main' }}>{notice.message}</Typography>}
-      <Box sx={{ display: 'grid', gap: 2.5 }}>{body}</Box>
-      <Typography variant="caption" sx={{ color: 'text.secondary', textAlign: 'center', borderTop: '1px solid', borderColor: 'divider', pt: 2 }}>
-        Eine Einladung · Eine Verwendung · 24 Stunden gültig
-      </Typography>
+      </ParchmentSheet>
+      <ParchmentSheet>
+        <Box sx={{ display: 'grid', gap: 2.5, py: 1 }}>
+          {notice && <Typography role={notice.kind === 'error' ? 'alert' : 'status'}
+            sx={{ textAlign: 'center', color: notice.kind === 'error' ? 'error.main' : 'success.main' }}>{notice.message}</Typography>}
+          {body}
+          <Typography variant="caption" sx={{ color: 'text.secondary', textAlign: 'center', borderTop: '1px solid', borderColor: 'divider', pt: 2 }}>
+            Eine Einladung · Eine Verwendung · 24 Stunden gültig
+          </Typography>
+        </Box>
+      </ParchmentSheet>
     </Box>
   </Box>
 }

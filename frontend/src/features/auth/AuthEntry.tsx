@@ -3,7 +3,6 @@ import { Link } from 'react-router'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import Card from '@mui/material/Card'
 import CircularProgress from '@mui/material/CircularProgress'
 import Container from '@mui/material/Container'
 import IconButton from '@mui/material/IconButton'
@@ -14,6 +13,9 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { RegistrationError, registerUser, type RegistrationFieldError } from './api'
 import { authCopy } from './authCopy'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
+import { SEAL_PROMINENT, WaxSealButton } from '../../shared/ui/WaxSealButton'
 
 /** Signed-out session states owned by App; `authenticated` never renders this entry. */
 export type AuthStatus = 'checking' | 'signed-out' | 'unverified' | 'logging-out'
@@ -161,6 +163,16 @@ function Brand() {
   </Box>
 }
 
+/**
+ * #490: the form's main action is a captioned wax seal. While busy it shows the pending wording as caption and name
+ * and is disabled, so neither a click nor Enter in a field submits a second time.
+ */
+function SubmitSeal({ symbol, label, busy }: { symbol: 'key' | 'addPlayer'; label: string; busy: boolean }) {
+  return <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+    <WaxSealButton type="submit" symbol={symbol} label={label} caption={label} busy={busy} size={SEAL_PROMINENT} />
+  </Box>
+}
+
 function Progress({ label }: { label: string }) {
   return <Stack role="status" direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'center', minHeight: 48 }}>
     <CircularProgress size={20} color="secondary" aria-hidden="true"
@@ -168,6 +180,16 @@ function Progress({ label }: { label: string }) {
     <Typography>{label}</Typography>
   </Stack>
 }
+
+/**
+ * #490: alerts as ink presentations on the parchment sheet. The kind keeps its own icon shape (MUI's per-severity
+ * icons), so error, success and info do not depend on color alone; the coloured ink only reinforces it.
+ */
+const inkAlert = (tone: 'error.main' | 'success.main' | 'secondary.main') => ({
+  bgcolor: 'transparent', color: 'text.primary', border: '1px solid', borderLeftWidth: 4, borderColor: tone,
+  '& .MuiAlert-icon': { color: tone, opacity: 1 },
+  '@media (forced-colors: active)': { borderColor: 'CanvasText' },
+}) as const
 
 const focus = (element: HTMLElement | null | undefined) => element?.focus()
 /** Restore a recoverable focus target when a request disabled the focused control. */
@@ -337,7 +359,9 @@ export default function AuthEntry(props: Props) {
 
   return (
     <Box component="main" sx={{
-      bgcolor: 'background.default', color: 'text.primary', colorScheme: 'dark',
+      // #490: the shared stone wall is the document background; every text and control sits on parchment.
+      color: 'text.primary',
+      '& [data-parchment-sheet]': { colorScheme: 'light' },
       fontFamily: theme => theme.typography.fontFamily,
       boxSizing: 'border-box', width: '100%', maxWidth: 'none', m: 0,
       minHeight: '100vh', '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
@@ -348,26 +372,28 @@ export default function AuthEntry(props: Props) {
       overflowWrap: 'break-word',
       // Keep a focused field clear of the software keyboard and the viewport edge.
       '& input': { scrollMarginBlock: '24px' },
-      // MUI's default dark autofill uses a blue fill; keep auth on our semantic palette.
+      // Browser autofill paints its own fill; keep the fields on the parchment ink field colours.
       '& input:-webkit-autofill': theme => ({
-        WebkitBoxShadow: `0 0 0 100px ${theme.palette.background.paper} inset`,
-        WebkitTextFillColor: theme.palette.text.primary,
-        caretColor: theme.palette.text.primary,
+        WebkitBoxShadow: `0 0 0 100px ${theme.palette.parchment.surface} inset`,
+        WebkitTextFillColor: theme.palette.parchment.ink,
+        caretColor: theme.palette.parchment.ink,
       }),
     }}>
+      <StoneBackdrop />
       <Container maxWidth={false} disableGutters sx={{ maxWidth: 440 }}>
         <Stack spacing={3}>
-          <Brand />
+          <ParchmentSheet><Brand /></ParchmentSheet>
 
-          {progress && <Progress label={progress === 'checking' ? authCopy.checking : authCopy.loggingOut} />}
+          {progress && <ParchmentSheet><Progress label={progress === 'checking' ? authCopy.checking : authCopy.loggingOut} /></ParchmentSheet>}
 
           {showRetry && (
-            <Card component="section" aria-labelledby="auth-unverified-heading" sx={{ p: { xs: 2, sm: 3 }, minWidth: 0 }}>
+            <ParchmentSheet>
+            <Box component="section" aria-labelledby="auth-unverified-heading" sx={{ minWidth: 0 }}>
               <Stack spacing={2}>
                 <Typography id="auth-unverified-heading" component="h2" variant="h6">{authCopy.unverifiedHeading}</Typography>
                 {/* Remounted after each failed check so a repeated failure is announced again. */}
                 {rechecking ? <Progress label={authCopy.checking} />
-                  : <Alert severity="error" role="alert">{retryNotice}</Alert>}
+                  : <Alert severity="error" role="alert" sx={inkAlert('error.main')}>{retryNotice}</Alert>}
                 {/* aria-disabled keeps keyboard focus on the action across the retry. Locked during a registration or
                     login too: a re-check would race the (chained) sign-in. */}
                 <Button ref={retryRef} type="button" variant="contained" fullWidth aria-disabled={rechecking || loggingIn || registering}
@@ -375,17 +401,19 @@ export default function AuthEntry(props: Props) {
                   {authCopy.retry}
                 </Button>
               </Stack>
-            </Card>
+            </Box>
+            </ParchmentSheet>
           )}
 
           {showForm && (
-            <Card component="section" aria-labelledby="auth-form-heading" sx={{ p: { xs: 2, sm: 3 }, minWidth: 0 }}>
+            <ParchmentSheet>
+            <Box component="section" aria-labelledby="auth-form-heading" sx={{ minWidth: 0 }}>
               <Stack spacing={2}>
                 <Typography id="auth-form-heading" ref={headingRef} tabIndex={-1} component="h2" variant="h5"
                   sx={{ '&:focus': { outline: 'none' }, '&:focus-visible': { outline: theme => `2px solid ${theme.palette.interaction.focus}`, outlineOffset: 2 } }}>
                   {heading}
                 </Typography>
-                {context && <Alert severity="info" role="none" sx={{ alignItems: 'flex-start' }}>
+                {context && <Alert severity="info" role="none" sx={{ ...inkAlert('secondary.main'), alignItems: 'flex-start' }}>
                   <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
                     <span>{contextNotices[context][mode]}</span>
                     <Button component={Link} to={props.contextPath} replace state={null} color="secondary" size="small" sx={{ minHeight: 44, px: 0 }}>
@@ -393,10 +421,10 @@ export default function AuthEntry(props: Props) {
                     </Button>
                   </Stack>
                 </Alert>}
-                {generalError && <Alert id={errorId} severity="error" role="alert">{generalError}</Alert>}
+                {generalError && <Alert id={errorId} severity="error" role="alert" sx={inkAlert('error.main')}>{generalError}</Alert>}
                 {/* One persistent polite region for progress and success, so each change is announced once. */}
                 <Box role="status" sx={generalSuccess ? undefined : visuallyHidden}>
-                  {generalSuccess ? <Alert severity="success" role="none">{generalSuccess}</Alert> : pendingLabel}
+                  {generalSuccess ? <Alert severity="success" role="none" sx={inkAlert('success.main')}>{generalSuccess}</Alert> : pendingLabel}
                 </Box>
 
                 {mode === 'login' ? (
@@ -408,9 +436,7 @@ export default function AuthEntry(props: Props) {
                     <PasswordField id="auth-login-password" label="Passwort" name="password" autoComplete="current-password"
                       error={loginErrors.password} inputRef={loginPasswordRef}
                       onChange={() => setLoginErrors(value => ({ ...value, password: undefined }))} />
-                    <Button type="submit" variant="contained" fullWidth disabled={loggingIn} sx={{ minHeight: 48 }}>
-                      {loggingIn ? authCopy.pendingLogin : authCopy.submitLogin}
-                    </Button>
+                    <SubmitSeal symbol="key" label={loggingIn ? authCopy.pendingLogin : authCopy.submitLogin} busy={loggingIn} />
                   </Stack>
                 ) : (
                   <Stack ref={formRef} component="form" key="register" noValidate onSubmit={submitRegistration} spacing={2.5} useFlexGap
@@ -424,9 +450,7 @@ export default function AuthEntry(props: Props) {
                     <PasswordField id="auth-register-password" label="Passwort" name="password" autoComplete="new-password"
                       error={registrationErrors.password} hint={authCopy.passwordHint} inputRef={registerPasswordRef}
                       onChange={() => setRegistrationErrors(value => ({ ...value, password: undefined }))} />
-                    <Button type="submit" variant="contained" fullWidth disabled={registering} sx={{ minHeight: 48 }}>
-                      {registering ? pendingLabel : authCopy.submitRegister}
-                    </Button>
+                    <SubmitSeal symbol="addPlayer" label={registering ? pendingLabel : authCopy.submitRegister} busy={registering} />
                   </Stack>
                 )}
 
@@ -435,9 +459,13 @@ export default function AuthEntry(props: Props) {
                   {mode === 'login' ? authCopy.toRegister : authCopy.toLogin}
                 </Button>
               </Stack>
-            </Card>
+            </Box>
+            </ParchmentSheet>
           )}
-          {props.footer}
+          {/* #490: development-only links on their own small, plain sheet. */}
+          {props.footer && <Box sx={{ alignSelf: 'center', minWidth: 0 }}>
+            <ParchmentSheet compact><Stack spacing={0.5} sx={{ alignItems: 'center' }}>{props.footer}</Stack></ParchmentSheet>
+          </Box>}
         </Stack>
       </Container>
     </Box>

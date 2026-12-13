@@ -609,6 +609,10 @@ test('Profil übernehmen only opens the confirmation; Abbrechen, X and Escape se
   const api = server(visitor)
   show(`/claim/${code}`)
   const start = await screen.findByRole('button', { name: 'Profil übernehmen' })
+  // #490: a captioned wax seal with the check relief, on the content sheet in front of the stone wall.
+  expect(start.querySelector('.wax-caption')).toHaveTextContent('Profil übernehmen')
+  expect(start.closest('[data-parchment-sheet]')).not.toBeNull()
+  expect(screen.getByRole('main').querySelector('[data-stone-backdrop]')).not.toBeNull()
   expect(screen.getByText('Angemeldet als')).toBeInTheDocument()
   expect(screen.getByText(visitor.username)).toBeInTheDocument()
   for (const dismiss of ['Abbrechen', 'Schließen', 'Escape']) {

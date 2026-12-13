@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 import App from '../../app/App'
 import { renderApp } from '../../test/renderApp'
 import { selectTab } from '../../test/groupEntry'
@@ -135,6 +135,15 @@ const stoneStyles = () => [...document.querySelectorAll('style')].map(style => s
 const showsWall = (fire: Parameters<typeof stoneWallImage>[1]) => stoneStyles().includes(stoneWallImage(appTheme.palette.stone, fire))
 const RESTING_WALL = { dim: .03, bright: 1, blend: .42 }
 const lightLayers = () => [...document.querySelectorAll<HTMLElement>('[data-stone-firelight] > *')]
+/**
+ * #490: the signed-out entry shows the same wall during the initial session check. Once the page has taken over,
+ * the entry's fire must have stopped; only the page's own animations stay recorded.
+ */
+function dropEntryFire(played: Played[]) {
+  const left = played.filter(({ el }) => !el.isConnected)
+  left.forEach(animation => expect(animation.cancel).toHaveBeenCalled())
+  played.splice(0, played.length, ...played.filter(({ el }) => el.isConnected))
+}
 const animatedLayers = () => lightLayers().filter(layer => !layer.hasAttribute('data-firelight-joints'))
 const opacities = (played: Played) => played.frames.map(frame => Number(frame.opacity))
 // jsdom drops the wall's background shorthand (it cannot parse `round()`): read the emitted style text instead.
@@ -181,6 +190,7 @@ test('the fire flickers as compositor animations of opacity alone, continued seg
   const played = stubAnimate()
   const view = renderApp(<App />, '/playgroups')
   await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+  dropEntryFire(played)
   await waitFor(() => expect(played).toHaveLength(4))
   expect(played.map(({ el }) => el)).toEqual(animatedLayers())
   for (const animation of played) {
@@ -235,6 +245,7 @@ test('a switch to the resting fire after a segment boundary also drops the finis
   const played = stubAnimate()
   renderApp(<App />, '/playgroups')
   await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+  dropEntryFire(played)
   await waitFor(() => expect(played).toHaveLength(4))
   played[0].finish()
   await waitFor(() => expect(played).toHaveLength(8))
@@ -280,7 +291,10 @@ test('the bright wall stays hidden until its bitmap is ready (#451)', async () =
   setup()
   mediaPreferences()
   let ready!: (url: string) => void
-  vi.mocked(rasterizeTile).mockReturnValueOnce(new Promise(resolve => { ready = resolve }))
+  // #490: the entry's wall during the session check rasterizes too; every bitmap arrives late.
+  const late = new Promise<string>(resolve => { ready = resolve })
+  vi.mocked(rasterizeTile).mockImplementation(() => late)
+  onTestFinished(() => { vi.mocked(rasterizeTile).mockImplementation(() => Promise.resolve('blob:bright-wall')) })
   renderApp(<App />, '/playgroups')
   await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
   const edges = [...document.querySelectorAll<HTMLElement>('[data-firelight-edges]')]
@@ -300,6 +314,7 @@ test('a hidden page pauses the fire and schedules no further segment until it is
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
   renderApp(<App />, '/playgroups')
   await screen.findByRole('heading', { name: 'Meine Playgroups', level: 2 })
+  dropEntryFire(played)
   await waitFor(() => expect(played).toHaveLength(4))
 
   hidden = true

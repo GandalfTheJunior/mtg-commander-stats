@@ -274,7 +274,9 @@ the [playgroup and profile-claim dialogs](../product/visual-design-guidelines.md
 (#462, which adds the pencil and archive box reliefs), the
 [selected entry actions](../product/visual-design-guidelines.md#approved-wax-seals-for-selected-entry-actions) (#471),
 and the [personal deck editor](../product/visual-design-guidelines.md#approved-stone-parchment-and-wax-in-the-personal-deck-editor)
-(#473, which adds the cancel cross relief).
+(#473, which adds the cancel cross relief), and the main actions of the
+[public sign-in, invitation and claim pages](../product/visual-design-guidelines.md#approved-stone-parchment-and-wax-on-the-public-pages)
+(#490, which adds the key relief).
 The `rim*` entries are gradient stops of the rim and drips, `core*` shade the
 embossed centre and `relief` colors the symbol and the busy arc. These values
 paint a decorative graphic only; the seal graphic carries no text. The focus

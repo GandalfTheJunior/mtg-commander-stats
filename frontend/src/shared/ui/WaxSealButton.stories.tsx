@@ -62,3 +62,13 @@ export const RecordGameLink: Story = {
     <WaxSealLink to="/playgroups/demo/games/new" symbol="recordGame" label="Spiel erfassen: Friday Commander" caption="Spiel erfassen" size={SEAL_COMPACT} />
   </Box></MemoryRouter>,
 }
+
+/** #490: the main actions of the public sign-in, registration, invitation and claim pages. */
+export const PublicPageActions: Story = {
+  render: args => <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2, justifyItems: 'center', maxWidth: 320 }}>
+    <WaxSealButton {...args} symbol="key" label="Anmelden" caption="Anmelden" size={SEAL_PROMINENT} />
+    <WaxSealButton {...args} symbol="addPlayer" label="Konto erstellen" caption="Konto erstellen" size={SEAL_PROMINENT} />
+    <WaxSealButton {...args} symbol="addPlayer" label="Playgroup beitreten" caption="Playgroup beitreten" size={SEAL_PROMINENT} />
+    <WaxSealButton {...args} symbol="check" label="Profil übernehmen" caption="Profil übernehmen" size={SEAL_PROMINENT} />
+  </Box>,
+}

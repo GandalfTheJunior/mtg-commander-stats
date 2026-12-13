@@ -49,8 +49,13 @@ test('a fresh visit shows only the German sign-in form with unchanged native fie
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('MTG Commander Stats')
   expect(screen.getByText('Deine Commander-Runden, Decks und Statistiken an einem Ort.')).toBeInTheDocument()
-  expect(screen.getByRole('main')).toHaveStyle({ backgroundColor: appTheme.palette.background.default, margin: '0px' })
-  expect(entry()).toHaveStyle({ backgroundColor: appTheme.palette.background.paper })
+  // #490: the shared stone wall behind the page; the heading and the form each sit on a parchment sheet.
+  expect(screen.getByRole('main')).toHaveStyle({ margin: '0px' })
+  expect(screen.getByRole('main')).not.toHaveStyle({ backgroundColor: appTheme.palette.background.default })
+  expect(screen.getByRole('main').querySelector('[data-stone-backdrop]')).not.toBeNull()
+  expect(screen.getByRole('heading', { level: 1 }).closest('[data-parchment-sheet]')).not.toBeNull()
+  expect(entry().closest('[data-parchment-sheet]')).not.toBeNull()
+  expect(entry().closest('[data-parchment-sheet]')).not.toBe(screen.getByRole('heading', { level: 1 }).closest('[data-parchment-sheet]'))
   expect(screen.getByRole('heading', { name: loginHeading }).tagName).toBe('H2')
   // Exactly one form; no status panel merely saying that the visitor is signed out, no expiry notice.
   expect(document.querySelectorAll('form')).toHaveLength(1)
@@ -79,7 +84,11 @@ test('a fresh visit shows only the German sign-in form with unchanged native fie
     within(entry()).getByRole('button', { name: toRegister }),
   ]
   order.slice(1).forEach((element, index) => expect(precedes(order[index]!, element)).toBe(true))
-  expect(within(entry()).getByRole('button', { name: 'Anmelden' })).toHaveAttribute('type', 'submit')
+  const submit = within(entry()).getByRole('button', { name: 'Anmelden' })
+  expect(submit).toHaveAttribute('type', 'submit')
+  // #490: a captioned wax seal with the key relief; the caption is visual only.
+  expect(submit.querySelector('.wax-seal')).not.toBeNull()
+  expect(submit.querySelector('.wax-caption')).toHaveTextContent('Anmelden')
   expectProtectedHidden()
 })
 
@@ -110,6 +119,7 @@ test('the registration switch replaces sign-in with the approved registration in
   expect(section.querySelectorAll('input')).toHaveLength(3)
   expect(within(section).getByLabelText('Passwort')).toHaveAccessibleDescription('Mindestens 12 Zeichen. Leerzeichen sind erlaubt und zählen mit.')
   expect(within(section).getByRole('button', { name: 'Konto erstellen' })).toHaveAttribute('type', 'submit')
+  expect(within(section).getByRole('button', { name: 'Konto erstellen' }).querySelector('.wax-caption')).toHaveTextContent('Konto erstellen')
 
   fireEvent.click(within(section).getByRole('button', { name: toLogin }))
   expect(screen.getByRole('heading', { name: loginHeading })).toHaveFocus()
@@ -200,6 +210,8 @@ test('registration guards duplicate submits through the chained sign-in and open
   act(() => { fireEvent.submit(form); fireEvent.submit(form) })
   expect(calls('/api/users')).toHaveLength(1)
   expect(within(entry()).getByRole('button', { name: 'Konto wird erstellt …' })).toBeDisabled()
+  expect(within(entry()).getByRole('button', { name: 'Konto wird erstellt …' })).toHaveAttribute('aria-busy', 'true')
+  expect(within(entry()).getByRole('button', { name: 'Konto wird erstellt …' }).querySelector('.wax-caption')).toHaveTextContent('Konto wird erstellt …')
   expect(within(entry()).getByRole('status')).toHaveTextContent('Konto wird erstellt …')
   expect(within(entry()).getByRole('button', { name: toLogin })).toBeDisabled()
 
@@ -207,6 +219,7 @@ test('registration guards duplicate submits through the chained sign-in and open
   await act(async () => users.resolve(json(identity, 201)))
   expect(screen.getByRole('heading', { name: registerHeading })).toBeInTheDocument()
   expect(within(entry()).getByRole('button', { name: 'Anmeldung läuft …' })).toBeDisabled()
+  expect(within(entry()).getByRole('button', { name: 'Anmeldung läuft …' })).toHaveAttribute('aria-busy', 'true')
   expect(within(entry()).getByRole('status')).toHaveTextContent('Anmeldung läuft …')
   expect(within(entry()).getByRole('button', { name: toLogin })).toBeDisabled()
   fireEvent.submit(form)
