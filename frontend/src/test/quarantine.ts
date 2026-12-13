@@ -16,8 +16,9 @@ export type QuarantineEntry = {
 }
 
 declare module 'vitest' {
-  // vite.config.ts provides the entries in force to src/test/setup.ts.
-  export interface ProvidedContext { quarantined: QuarantineEntry[] }
+  // vite.config.ts provides the entries in force to src/test/setup.ts, and the configured
+  // default test timeout to suites that raise their own budget (#472).
+  export interface ProvidedContext { quarantined: QuarantineEntry[]; testTimeout: number }
 }
 
 /** Separator between describe titles and the test title in an entry's `test`. */

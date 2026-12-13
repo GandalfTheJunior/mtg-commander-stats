@@ -37,6 +37,9 @@ const interactiveSuites = [
 // lapses; the nightly soak run sets RUN_QUARANTINED to keep observing them.
 const quarantineRegistry: QuarantineEntry[] = JSON.parse(readFileSync(new URL('./test-quarantine.json', import.meta.url), 'utf8'))
 const quarantined = process.env.RUN_QUARANTINED ? [] : activeQuarantine(quarantineRegistry, 'vitest', utcDay(new Date()))
+// Full router flows exceeded the default five seconds on a two-CPU runner. Provided to tests
+// that raise their own budget, so a raise never lowers this one (#472).
+const testTimeout = availableParallelism() <= 2 ? 15000 : 5000
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -59,9 +62,8 @@ export default defineConfig({
     },
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
-    provide: { quarantined },
-    // Full router flows exceeded the default five seconds on a two-CPU runner.
-    testTimeout: availableParallelism() <= 2 ? 15000 : 5000,
+    provide: { quarantined, testTimeout },
+    testTimeout,
     // Two-CPU runners time out when route and editor integration suites compete.
     // Keep file isolation and the default forks pool, but serialize on those runners.
     maxWorkers: availableParallelism() <= 2 ? 1 : '100%',
