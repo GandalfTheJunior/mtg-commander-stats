@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { parchmentDialogsLeft, unrolled } from './animations.ts'
+import { fulfillNoOwnershipTransfer } from './ownershipTransfer.ts'
 
 // Synthetic, non-sensitive fixtures; every API read and write is intercepted.
 const id = (n: number) => `bbbbbbbb-bbbb-4bbb-8bbb-${String(n).padStart(12, '0')}`
@@ -22,15 +23,17 @@ const extras = [
   { n: 7, username: 'Boromir', deck: { id: id(107), name: 'Gondor', colorIdentity: [], commanders: [card('Boromir, Warden of the Tower')] } },
 ]
 
-async function mockApi(page: Page, fellowship = false) {
+async function mockApi(page: Page, fellowship = false, groupName = group.name) {
   const writes: unknown[] = []
   let history: unknown[] = []
   await page.route('**/api/**', async route => {
+    if (await fulfillNoOwnershipTransfer(route)) return
     const request = route.request(), path = new URL(request.url()).pathname
     if (path === '/api/me') return route.fulfill({ json: { id: id(1), username: 'Aragorn' } })
     if (path === '/api/csrf') return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'synthetic' } })
     if (path === `/api/groups/${group.id}`) return route.fulfill({ json: fellowship
-      ? { ...group, members: [...group.members, ...extras.map(extra => ({ userId: id(extra.n), username: extra.username, role: 'MEMBER', quickProfile: false }))] } : group })
+      ? { ...group, name: groupName, members: [...group.members, ...extras.map(extra => ({ userId: id(extra.n), username: extra.username, role: 'MEMBER', quickProfile: false }))] }
+      : { ...group, name: groupName } })
     const member = path.match(/\/members\/([^/]+)\/decks$/)
     if (member) { const n = Number(member[1].slice(-2)); return route.fulfill({ json: n <= 4 ? [deck(n)] : extras.filter(extra => extra.n === n).map(extra => extra.deck) }) }
     if (path.endsWith('/games/history')) return route.fulfill({ json: { games: history, nextCursor: null } })
@@ -239,6 +242,76 @@ for (const width of [320, 390, 1280]) {
     await expect(page.getByRole('region', { name: 'Spieler 1' }).getByRole('heading', { name: 'Aragorn' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Deck auswählen' })).toHaveCount(4)
     expect(await noOverflow(page)).toBe(true)
+  })
+}
+
+for (const width of [320, 1280]) {
+  test.describe(`saved game at ${width}px`, () => {
+    test.use({ isMobile: width === 320, hasTouch: width === 320, viewport: { width, height: 900 } })
+
+    test('shows the parchment confirmation and keeps its controls usable', async ({ page, browserName }, info) => {
+      const longName = 'Donnerstagsrunde der legendären Commander aus dem ganzen Auenland'
+      const gamesPath = `/playgroups/${group.id}/games`
+      await mockApi(page, false, longName)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto(`${gamesPath}/new`)
+      await expect(page.getByRole('form', { name: 'Spiel erfassen' })).toBeVisible({ timeout: 15_000 })
+      await choose(page, 1, 1)
+      await choose(page, 2, 2)
+      await page.getByRole('button', { name: 'Aragorn: Sieger des Spiels' }).click()
+      await page.getByRole('button', { name: 'Spiel speichern' }).click()
+
+      const panel = page.getByRole('region', { name: 'Spiel erfolgreich gespeichert' })
+      const close = panel.getByRole('button', { name: 'Hinweis schließen' })
+      const repeat = panel.getByRole('button', { name: 'Noch ein Spiel – gleiche Spieler' })
+      const caption = repeat.locator('.wax-caption')
+      await expect(panel.getByRole('status')).toContainText('Deine Partie ist jetzt in der Spielehistorie dieser Playgroup sichtbar.')
+      await expect(panel.getByRole('button', { name: 'Zur Playgroup-Übersicht' })).toHaveCount(0)
+      const history = page.getByRole('link', { name: /^Spieldetails: Aragorn/ })
+      await expect(history).toBeVisible()
+      expect((await panel.boundingBox())!.y).toBeLessThan((await history.boundingBox())!.y)
+      expect(await noOverflow(page)).toBe(true)
+      expect(await panel.evaluate(element => getComputedStyle(element, '::before').backgroundImage)).toContain('url(')
+      await expect(repeat.locator('.wax-seal')).toHaveCSS('width', '80px')
+      await expect(caption).toHaveText('Noch ein Spiel – gleiche Spieler')
+      expect(await caption.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      for (const control of [close, repeat]) {
+        const target = (await control.boundingBox())!
+        expect(target.width).toBeGreaterThanOrEqual(44)
+        expect(target.height).toBeGreaterThanOrEqual(44)
+      }
+
+      const directory = process.env.MTG_SCREENSHOTS
+      if (directory) await mkdir(directory, { recursive: true })
+      const capture = async (name: string) => {
+        const path = directory ? `${directory}/${name}.png` : info.outputPath(`${name}.png`)
+        await panel.evaluate(element => element.scrollIntoView({ block: 'center' }))
+        await page.screenshot({ path, fullPage: true })
+        await info.attach(name, { path, contentType: 'image/png' })
+      }
+      await capture(`${browserName}-saved-game-${width}`)
+
+      if (browserName === 'chromium') {
+        await page.emulateMedia({ forcedColors: 'active' })
+        await expect(panel.getByRole('status')).toBeVisible()
+        const ink = await panel.evaluate(element => getComputedStyle(element).color)
+        await expect(panel.locator('svg').first()).toHaveCSS('stroke', ink)
+        await expect(repeat.locator('.wax-seal')).toHaveCSS('forced-color-adjust', 'none')
+        await expect(caption).toBeVisible()
+        await page.keyboard.press('Tab')
+        await close.focus()
+        await expect(close).toHaveCSS('outline-style', 'solid')
+        await page.keyboard.press('Tab')
+        await expect(repeat).toBeFocused()
+        await expect(repeat).toHaveCSS('outline-style', 'solid')
+        await capture(`chromium-saved-game-${width}-forced-colors`)
+      }
+
+      await close.click()
+      await expect(panel).toHaveCount(0)
+      await expect(page).toHaveURL(gamesPath)
+      await expect(page.getByRole('heading', { name: longName, exact: true })).toBeFocused()
+    })
   })
 }
 

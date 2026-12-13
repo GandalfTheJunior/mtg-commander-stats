@@ -264,7 +264,7 @@ test('a failed access check positions nothing; the successful retry lands on the
   expect(document.querySelectorAll('[data-parchment-unroll]')).toHaveLength(4)
 })
 
-test('the success panel offers the same players again, the overview, or closing without leaving Games', async () => {
+test('the success panel announces the save and offers the same players again', async () => {
   const { api } = setup([])
   renderApp(<App />, editorPath)
   await screen.findByRole('form', { name: 'Spiel erfassen' })
@@ -276,7 +276,8 @@ test('the success panel offers the same players again, the overview, or closing 
   selectGameWinner('Same name (…0002)')
   fireEvent.click(screen.getByRole('button', { name: 'Spiel speichern' }))
   const panel = within(await screen.findByRole('region', { name: 'Spiel erfolgreich gespeichert' }))
-  expect(panel.getByText('Deine Partie ist jetzt in der Spielehistorie dieser Playgroup sichtbar.')).toBeInTheDocument()
+  expect(panel.getByRole('status')).toHaveTextContent('Deine Partie ist jetzt in der Spielehistorie dieser Playgroup sichtbar.')
+  expect(panel.queryByRole('button', { name: 'Zur Playgroup-Übersicht' })).not.toBeInTheDocument()
   expect(await screen.findByRole('article')).toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Games' })).toHaveAttribute('aria-selected', 'true')
   // Clickable history coexists with the nonblocking panel; nothing auto-dismisses it.
@@ -295,31 +296,33 @@ test('the success panel offers the same players again, the overview, or closing 
 })
 
 // Two full recording flows: split in two tests, so neither runs both flows within one test's time budget.
-test('closing the success panel stays on Games; a reload shows no panel', async () => {
+test('closing the success panel clears the saved handoff and returns focus to the Games page heading', async () => {
   setup([])
-  const view = renderApp(<App />, editorPath)
+  window.history.replaceState(null, '', editorPath)
+  render(<AppThemeProvider><AppRouter><App /></AppRouter></AppThemeProvider>)
   await screen.findByRole('form', { name: 'Spiel erfassen' })
   await players()
   selectGameWinner('Same name (…0002)')
   fireEvent.click(screen.getByRole('button', { name: 'Spiel speichern' }))
   const panel = within(await screen.findByRole('region', { name: 'Spiel erfolgreich gespeichert' }))
+  expect(window.history.state.usr.gameSaved).toEqual(expect.any(String))
   fireEvent.click(panel.getByRole('button', { name: 'Hinweis schließen' }))
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Spiel erfolgreich gespeichert' })).not.toBeInTheDocument())
+  expect(window.location.pathname).toBe(gamesPath)
+  expect(window.history.state.usr).toBeNull()
+  expect(screen.getByRole('heading', { level: 2, name: group.name })).toHaveFocus()
   expect(screen.getByRole('tab', { name: 'Games' })).toHaveAttribute('aria-selected', 'true')
-  view.unmount()
-  renderApp(<App />, editorPath)
-  await screen.findByRole('form', { name: 'Spiel erfassen' })
-  expect(screen.queryByRole('region', { name: 'Spiel erfolgreich gespeichert' })).not.toBeInTheDocument()
 })
 
-test('the success panel overview action opens Übersicht', async () => {
+test('the Overview tab remains available while the success panel is shown', async () => {
   setup([])
   renderApp(<App />, editorPath)
   await screen.findByRole('form', { name: 'Spiel erfassen' })
   await players()
   selectGameWinner('Same name (…0002)')
   fireEvent.click(screen.getByRole('button', { name: 'Spiel speichern' }))
-  fireEvent.click(within(await screen.findByRole('region', { name: 'Spiel erfolgreich gespeichert' })).getByRole('button', { name: 'Zur Playgroup-Übersicht' }))
+  await screen.findByRole('region', { name: 'Spiel erfolgreich gespeichert' })
+  fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
   await waitFor(() => expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true'))
   expect(screen.queryByRole('region', { name: 'Spiel erfolgreich gespeichert' })).not.toBeInTheDocument()
 })
