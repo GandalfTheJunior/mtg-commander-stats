@@ -337,20 +337,24 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
     {/* Stone wall behind every tab of the group page (#421). */}
     <StoneBackdrop />
     {/* Back link, group name, record action and tabs share one parchment sheet (#437) that stays in place across the tabs.
-        Banners and alerts render directly below it so the sheet stays continuous. */}
-    <ParchmentSheet><Stack sx={{ gap: 2 }}>
-    {/* Dark ink: the accent colour falls below 4.5:1 on the yellowed top-left corner of the sheet (#437). */}
-    <Button component={Link} to="/playgroups" color="secondary" sx={{ alignSelf: 'flex-start', color: 'text.primary' }}>Zurück zu Playgroups</Button>
-    {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
+        Banners and alerts render directly below it so the sheet stays continuous.
+        Compact layout (#488): the back link sits above the name, and the record seal spans both on their right. */}
+    <ParchmentSheet compact><Stack sx={{ gap: 1 }}>
+    <Box sx={{ display: 'grid', alignItems: 'center', columnGap: { xs: 1, sm: 2 },
+      gridTemplateColumns: 'minmax(0, 1fr) max-content',
+      '& .wax-seal': { width: { xs: SEAL_COMPACT, sm: SEAL_PROMINENT }, height: 'auto' },
+      '& .wax-caption': { width: { xs: 'min-content', sm: 'auto' } } }}>
+      <Stack sx={{ gap: 0.5, minWidth: 0, alignItems: 'flex-start' }}>
+        {/* Dark ink: the accent colour falls below 4.5:1 on the yellowed top-left corner of the sheet (#437).
+            Its text lines up with the name; it only wraps beside the seal on the narrowest phones. */}
+        <Button component={Link} to="/playgroups" color="secondary" sx={{ ml: -1, color: 'text.primary' }}>Zurück zu Playgroups</Button>
+        {status === 'loading' && <Typography role="status">Gruppenberechtigung wird geprüft…</Typography>}
+        {details && !checkingAccess && <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}
+          sx={theme => ({ alignSelf: 'stretch', overflowWrap: 'anywhere', [theme.breakpoints.down('sm')]: { fontSize: '1.125rem', fontWeight: 600 } })}>{details.name}</Typography>}
+      </Stack>
+      {details && !checkingAccess && <WaxSealLink to={`${groupUrl(groupId, 'games')}/new`} symbol="recordGame" size={SEAL_PROMINENT} label="Spiel erfassen" caption="Spiel erfassen" />}
+    </Box>
     {details && !checkingAccess && <>
-      <Box sx={{ display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 },
-        gridTemplateColumns: 'minmax(0, 1fr) max-content',
-        '& .wax-seal': { width: { xs: SEAL_COMPACT, sm: SEAL_PROMINENT }, height: 'auto' },
-        '& .wax-caption': { width: { xs: 'min-content', sm: 'auto' } } }}>
-        <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}
-          sx={theme => ({ overflowWrap: 'anywhere', [theme.breakpoints.down('sm')]: { fontSize: '1.125rem', fontWeight: 600 } })}>{details.name}</Typography>
-        <WaxSealLink to={`${groupUrl(groupId, 'games')}/new`} symbol="recordGame" size={SEAL_PROMINENT} label="Spiel erfassen" caption="Spiel erfassen" />
-      </Box>
       {/* The selected tab carries a sliding ink shadow and a drawn quill underline (#461) instead of MUI's indicator. */}
       <Box data-ink-indicator="tabs" sx={{ position: 'relative', isolation: 'isolate' }}>
         <Tabs value={tab} variant="fullWidth" textColor="secondary" aria-label="Playgroup-Bereiche"
