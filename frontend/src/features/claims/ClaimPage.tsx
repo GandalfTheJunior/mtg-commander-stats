@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Box, Button, Card, CircularProgress, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material'
+import { Box, Button, CircularProgress, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { acceptProfileInvitation, previewProfileInvitation, profileClaimAccountMismatch, profileClaimSameGame } from './api'
 import { restoreSession, type CurrentUser } from '../auth/api'
@@ -10,6 +10,9 @@ import { DialogSeal, ParchmentDialog } from '../../shared/ui/ParchmentDialog'
 import { useRetained } from '../../shared/ui/useRetained'
 import { retryDelay, useRetryWindow } from '../../shared/http/retryWindow'
 import type { Notice } from '../../app/App'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
+import { SEAL_PROMINENT, WaxSealButton } from '../../shared/ui/WaxSealButton'
 
 /** Exact PO-approved success copy shown on the fresh Playgroups collection (#247 §4). */
 export const claimSuccessMessage = 'Schnellprofil erfolgreich übernommen.'
@@ -237,7 +240,11 @@ export default function ClaimPage({ segment, user, checking, notice, onUnauthori
         {accept === 'rejected' && <Typography role="alert" sx={{ color: 'error.main' }}>
           Die Übernahme wurde nicht ausgeführt. Es wurde nichts verändert. Du kannst es erneut versuchen.
         </Typography>}
-        <Button variant="contained" fullWidth disabled={accept === 'accepting'} onClick={() => setAccept('confirming')} sx={buttonSx}>Profil übernehmen</Button>
+        {/* #490: the signed-in main action is a captioned wax seal; it only opens the confirmation dialog (#457). */}
+        <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+          <WaxSealButton symbol="check" label="Profil übernehmen" caption="Profil übernehmen" size={SEAL_PROMINENT}
+            disabled={accept === 'accepting'} onClick={() => setAccept('confirming')} />
+        </Box>
         {/* Leaving sends nothing: the link stays usable until it expires or is revoked. */}
         <Button component={Link} to="/playgroups" variant="outlined" color="secondary" fullWidth sx={buttonSx}>Nicht übernehmen</Button>
       </> : <>
@@ -267,25 +274,34 @@ export default function ClaimPage({ segment, user, checking, notice, onUnauthori
   return <Box component="main" sx={{
     // Override the legacy global main/header rules in index.css, like the auth screen does.
     m: 0, width: '100%', maxWidth: 'none', '& header': { m: 0 },
-    bgcolor: 'background.default', color: 'text.primary', minHeight: '100vh', '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
+    // #490: the shared stone wall is the document background; every text and control sits on parchment.
+    color: 'text.primary', minHeight: '100vh', '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
     boxSizing: 'border-box', pl: 'max(16px, env(safe-area-inset-left, 0px))', pr: 'max(16px, env(safe-area-inset-right, 0px))',
     pt: 'max(24px, env(safe-area-inset-top, 0px))', pb: 'calc(24px + env(safe-area-inset-bottom, 0px))', overflowWrap: 'break-word',
   }}>
+    <StoneBackdrop />
     <Box sx={{ maxWidth: 480, mx: 'auto', display: 'grid', gap: 3 }}>
+      <ParchmentSheet>
       <Box component="header" sx={{ display: 'grid', gap: 1 }}>
         {/* Sized so the long German word fits on one line at 320px instead of breaking mid-word. */}
         <Typography component="h1" variant="h4" sx={{ fontWeight: 700, fontSize: { xs: '1.75rem', sm: '2.125rem' }, overflowWrap: 'normal' }}>Profilübernahme</Typography>
         <Typography sx={{ color: 'text.secondary' }}>Einladung zu einer Playgroup</Typography>
       </Box>
-      {notice && <Typography role={notice.kind === 'error' ? 'alert' : 'status'}
-        sx={{ color: notice.kind === 'error' ? 'error.main' : 'success.main' }}>{notice.message}</Typography>}
-      <Card component="section" aria-label="Profilübernahme-Einladung" sx={{ p: { xs: 2.5, sm: 3 }, display: 'grid', gap: 2, border: '1px solid', borderColor: 'interaction.border' }}>
-        {card}
-      </Card>
-      {after}
-      <Typography variant="caption" sx={{ color: 'text.secondary', textAlign: 'center', borderTop: '1px solid', borderColor: 'divider', pt: 2 }}>
-        Öffentliche Einladungsansicht
-      </Typography>
+      </ParchmentSheet>
+      {/* #490: one content sheet; the hint, account switch and footer follow the invitation at its end. */}
+      <ParchmentSheet>
+        <Box sx={{ display: 'grid', gap: 3, py: 1 }}>
+          {notice && <Typography role={notice.kind === 'error' ? 'alert' : 'status'}
+            sx={{ color: notice.kind === 'error' ? 'error.main' : 'success.main' }}>{notice.message}</Typography>}
+          <Box component="section" aria-label="Profilübernahme-Einladung" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+            {card}
+          </Box>
+          {after}
+          <Typography variant="caption" sx={{ color: 'text.secondary', textAlign: 'center', borderTop: '1px solid', borderColor: 'divider', pt: 2 }}>
+            Öffentliche Einladungsansicht
+          </Typography>
+        </Box>
+      </ParchmentSheet>
     </Box>
     {/* #457: the confirmation stays mounted while its sheet rolls up, also when an error response clears the preview. */}
     {confirmation && <ClaimConfirmation open={Boolean(ready && user) && (accept === 'confirming' || accept === 'accepting')} busy={accept === 'accepting'}

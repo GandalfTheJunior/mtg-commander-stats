@@ -384,6 +384,11 @@ test('an explicit join posts only the code under CSRF and opens the group Overvi
   fireEvent.click(join)
   expect(await screen.findByText('Beitritt läuft…')).toBeInTheDocument()
   expect(join).toBeDisabled()
+  // #490: the join action is a captioned wax seal that shows its busy state while the request runs.
+  expect(join).toHaveAttribute('aria-busy', 'true')
+  expect(join.querySelector('.wax-caption')).toHaveTextContent('Playgroup beitreten')
+  expect(join.closest('[data-parchment-sheet]')).not.toBeNull()
+  expect(screen.getByRole('main').querySelector('[data-stone-backdrop]')).not.toBeNull()
   await act(async () => pending.resolve(response({ id: group.id, name: group.name, role: 'MEMBER' })))
   await waitFor(() => expect(window.location.pathname).toBe(`/playgroups/${group.id}`))
   expect(await screen.findByText('Du bist der Playgroup beigetreten.')).toBeInTheDocument()

@@ -4,7 +4,8 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 const email = 'frodo@example.test'
 const password = 'correct horse battery'
 const guest = { id: 'eeeeeeee-eeee-4eee-8eee-000000000002', username: 'Frodo' }
-const focusRing = 'rgb(219, 185, 119)'
+// #490: fields sit on parchment and show its dark ink focus ring.
+const focusRing = 'rgb(88, 44, 28)'
 
 // Screenshots are delivered to the PO; render them sharply.
 test.use({ deviceScaleFactor: 2 })
@@ -67,7 +68,8 @@ for (const width of [320, 375, 390, 1280]) {
     await expect(page.locator('form')).toHaveCount(1)
     expect(await noHorizontalOverflow(page)).toBe(true)
 
-    const card = (await entry(page).boundingBox())!
+    // #490: the form's parchment sheet takes the former card's place in the column.
+    const card = (await entry(page).locator('xpath=ancestor::div[@data-parchment-sheet]').boundingBox())!
     if (width >= 1000) {
       // Desktop keeps the same hierarchy in a centered, width-constrained column.
       expect(card.width).toBeLessThanOrEqual(440)
@@ -77,7 +79,8 @@ for (const width of [320, 375, 390, 1280]) {
     }
     const field = (await entry(page).getByLabel('E-Mail').locator('xpath=ancestor::div[contains(@class,"MuiTextField-root")]').boundingBox())!
     const submit = (await entry(page).getByRole('button', { name: 'Anmelden', exact: true }).boundingBox())!
-    expect(Math.abs(field.width - submit.width)).toBeLessThanOrEqual(1)
+    // #490: the submit action is a wax seal centred below the full-width fields.
+    expect(Math.abs((field.x + field.width / 2) - (submit.x + submit.width / 2))).toBeLessThanOrEqual(1)
     for (const target of [submit, (await entry(page).getByRole('button', { name: 'Passwort anzeigen' }).boundingBox())!,
       (await entry(page).getByRole('button', { name: 'Noch kein Konto? Registrieren' }).boundingBox())!]) {
       expect(target.height).toBeGreaterThanOrEqual(44)

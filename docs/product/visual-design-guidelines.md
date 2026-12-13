@@ -84,7 +84,8 @@ with its share and copy wax seals, the wax seals of the selected create, invite
 and game-recording entry actions, the
 parchment dialogs of the playgroup and profile-claim areas with their wax-seal
 main actions, the personal deck editor’s stone backdrop, parchment surfaces and
-wax-seal actions, the Mana liquid channels of the statistics reports, which adopt
+wax-seal actions, the stone wall, parchment sheets and wax-seal main actions of the
+public sign-in, invitation and claim pages, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
 teasers, the overview spotlight, the report chooser and the four reports.
 
@@ -209,7 +210,8 @@ adopted in [#388](https://github.com/GandalfTheJunior/mtg-commander-stats/issues
   share and copy seals of the [parchment dialog pilot](#approved-parchment-dialog-with-unroll-animation-pilot), #456,
   the main actions of the [playgroup and profile-claim dialogs](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas), #457,
   the main actions of the [game, deck and editor-leave dialogs](#approved-parchment-dialogs-with-wax-seal-main-actions-in-the-game-deck-and-editor-leave-areas), #462,
-  and the [selected entry actions](#approved-wax-seals-for-selected-entry-actions), #471), the
+  the [selected entry actions](#approved-wax-seals-for-selected-entry-actions), #471,
+  and the main actions of the [public pages](#approved-stone-parchment-and-wax-on-the-public-pages), #490), the
   visible-label variant of the prototype in the game editor, the mini wax-seal toggle on player
   cards and any other Lounge material. Each needs its own PO decision.
 
@@ -663,9 +665,9 @@ the implementation; those two tabs may get other backdrops later.
 - **Unchanged:** app header and navigation, cards (parchment and dark),
   statistics channels and seals, alerts, dialogs, the tab bar and all
   behavior.
-- **Not approved:** stone or firelight beyond these pages and the personal deck editor (for example game
-  details, the game editor, Decks, member deck pages, sign-in and
-  invitations), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
+- **Not approved:** stone or firelight beyond these pages, the personal deck editor and the
+  [public pages](#approved-stone-parchment-and-wax-on-the-public-pages) (for example game
+  details, the game editor, Decks and member deck pages), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
   own PO decision.
 
 Colors come from the `stone` palette entry described in the
@@ -693,6 +695,52 @@ applies to `/decks/new` and `/decks/:deckId/edit`.
   uses the owner-specific title and the existing save and cancel flow.
 - Deck collections, member deck pages and the standalone quick-profile editor
   keep their respective page designs. Existing dialog decisions apply separately.
+
+## Approved: stone, parchment and wax on the public pages
+
+[#490](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/490)
+(PO decisions of 2026-12-13) applies to the signed-out sign-in and registration
+entry (`AuthEntry`), the playgroup invitation page (`/invite/:code`) and the
+quick-profile claim page (`/claim/:code`), in all their states. Behavior, copy,
+flows and focus handling are unchanged.
+
+- **Wall and firelight:** the shared `StoneBackdrop`, unchanged. Its scrolling,
+  Safari overscroll, firelight and accessibility settings match the playgroup
+  wall: the fire flickers only on touch screens without a mouse, rests at a
+  steady fire on mouse/trackpad devices and under reduced motion, and is hidden
+  in forced colours. Only the wall is lit. The wall leaves with these pages, so
+  it never carries over into the signed-in app.
+- **Surfaces:** nothing sits directly on the stone. A heading sheet carries the
+  page heading: the serif wordmark "MTG Commander Stats" in dark ink with the
+  intro sentence; the back control with "Playgroup-Einladung"; "Profilübernahme"
+  with "Einladung zu einer Playgroup". One content sheet below holds the page
+  content. On the sign-in page the session check progress, the session retry
+  card and the form are separate content sheets. The invitation footer and the
+  claim page's "Hinweis", "Anderes Konto verwenden" and "Öffentliche
+  Einladungsansicht" close the content sheet. Inner notes and the invited-group
+  card are parchment-ink boxes; alerts on the sign-in sheet are ink-framed and
+  keep their per-kind icon, so error, success and information do not depend on
+  colour alone. Development-only links sit on a small plain sheet below.
+- **Seals:** only the one main action per view is a captioned prominent seal.
+
+  | View | Action | Relief |
+  | --- | --- | --- |
+  | Sign-in form | Anmelden | key |
+  | Registration form | Konto erstellen | person with "+" |
+  | Invitation, signed in | Playgroup beitreten | person with "+" |
+  | Claim, signed in | Profil übernehmen | check |
+
+  The form seals submit their form and, while busy, show the pending wording
+  ("Anmeldung läuft …", "Konto wird erstellt …") as caption and name and cannot
+  be activated again. The join seal shows the busy arc while joining. The claim
+  seal still only opens the unchanged confirmation dialog (#457).
+- **Ink controls:** the invitation and claim pages' "Anmelden" / "Registrieren"
+  pair, all retry actions, back and exit links, "Nicht übernehmen", "Anderes
+  Konto verwenden", "Zurück zur Einladung", the sign-in/registration switch and
+  the password visibility toggle stay parchment ink buttons or links.
+- **Not approved:** felt, embroidery, wood, the window or other Lounge elements
+  on these pages, entry or unroll animations for their sheets, and a global
+  button theme.
 
 ## Approved: parchment app notice
 
