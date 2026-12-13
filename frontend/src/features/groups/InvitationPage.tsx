@@ -131,7 +131,7 @@ export default function InvitationPage({ segment, user, checking, notice, onUnau
   const joinRetry = useRetryWindow(join.status === 'failed' ? join.retryAfter : null, join)
   const authenticate = (intent: InviteAuthIntent) => { void navigate({ pathname: `/invite/${segment}` }, { state: { [inviteAuthKey]: intent } }) }
   const title = (text: string) => <Typography component="h2" variant="h5" ref={heading} tabIndex={-1}
-    sx={{ fontWeight: 700, textAlign: 'center', '&:focus': { outline: 'none' } }}>{text}</Typography>
+    sx={{ fontWeight: 700, textAlign: 'center' }}>{text}</Typography>
 
   let body: ReactNode
   if (preview.status === 'loading') {

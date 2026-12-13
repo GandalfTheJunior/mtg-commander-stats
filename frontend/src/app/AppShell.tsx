@@ -113,7 +113,7 @@ export function AppShell({ user, notice, onDismissNotice, onLogout, children }: 
       <Box component="main" id="app-content" ref={content} tabIndex={-1} sx={{
         boxSizing: 'border-box', width: '100%', maxWidth: 1056, mx: 'auto', my: 0, px: 2, pt: 3,
         pb: { xs: focusedEditor ? 'calc(32px + env(safe-area-inset-bottom, 0px))' : 'calc(104px + env(safe-area-inset-bottom, 0px))', sm: 4 },
-        overflowWrap: 'break-word', '&:focus': { outline: 'none' },
+        overflowWrap: 'break-word',
       }}>
         <AppNotice notice={notice} onDismiss={onDismissNotice} slotRef={setNoticeSlot} />
         <NoticeSlot.Provider value={noticeSlot}>{children}</NoticeSlot.Provider>

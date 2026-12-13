@@ -151,7 +151,7 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
     {ready && <>
       <Stack direction="row" sx={{ gap: 1, alignItems: 'flex-start', minWidth: 0 }}>
         <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography component="h2" variant="h4" ref={heading} tabIndex={-1} sx={{ '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 3 } }}>Spieldetails</Typography>
+          <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}>Spieldetails</Typography>
           <Typography sx={{ color: 'text.secondary' }}>{ready.group.name}</Typography>
         </Box>
       </Stack>

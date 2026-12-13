@@ -476,10 +476,7 @@ export const appTheme = createTheme({
     MuiDialog: {
       defaultProps: { scroll: 'body' },
       styleOverrides: {
-        paper: ({ theme }) => ({
-          overflowWrap: 'break-word',
-          '&:focus': { outline: `2px solid ${theme.palette.interaction.focus}`, outlineOffset: 2 },
-        }),
+        paper: { overflowWrap: 'break-word' },
       },
     },
     MuiPaper: {

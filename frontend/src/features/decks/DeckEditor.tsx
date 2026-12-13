@@ -545,7 +545,7 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
         </IconButton>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography ref={heading} tabIndex={-1} component="h2" variant="h4" id="deck-editor-heading"
-            sx={{ fontSize: { xs: '1.75rem', sm: '2.125rem' }, '&:focus': { outline: 'none' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'interaction.focus', outlineOffset: 4 } }}>
+            sx={{ fontSize: { xs: '1.75rem', sm: '2.125rem' } }}>
             {context?.title ?? (confirmed ? 'Deck bearbeiten' : 'Deck erstellen')}</Typography>
           {archived && <Typography variant="body2" sx={{ color: 'text.secondary' }}>Archiviertes Deck</Typography>}
         </Box>
@@ -560,7 +560,7 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
       {phase.kind === 'reconciled' && <Alert ref={banner} tabIndex={-1} severity="info" role="status">{phase.detail}</Alert>}
       {(phase.kind === 'failed' || phase.kind === 'uncertain' || phase.kind === 'checking') && <Box>
         <Alert ref={banner} tabIndex={-1} severity={phase.kind === 'failed' ? 'error' : 'warning'} role="alert"
-          sx={{ '&:focus': { outline: '2px solid', outlineColor: 'interaction.focus' }, '& .MuiAlert-message': { width: '100%', minWidth: 0, overflowWrap: 'anywhere' } }}>
+          sx={{ '& .MuiAlert-message': { width: '100%', minWidth: 0, overflowWrap: 'anywhere' } }}>
           {phase.kind === 'checking' ? <Typography>Gespeicherter Stand wird geprüft…</Typography> : phase.kind === 'uncertain' ? <>
             <Typography sx={{ fontWeight: 700 }}>Speicherstatus unklar</Typography>
             <Typography>Die Serverantwort fehlt. Vielleicht wurde das Deck gespeichert. Bitte zuerst den gespeicherten Stand prüfen.</Typography>
