@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import GroupPage from './GroupPage'
@@ -80,7 +80,8 @@ test('header names the member and group; cards keep server order and show Comman
   await deckList()
   expect(screen.getByRole('heading', { level: 2, name: 'Frodos Decks' })).toBeInTheDocument()
   expect(screen.getByText('Playgroup: Commander-Runde')).toBeInTheDocument()
-  expect(screen.getByText('Decks dieses Playgroup-Mitglieds')).toBeInTheDocument()
+  // #505: the subtitle repeated the playgroup line and was removed.
+  expect(screen.queryByText('Decks dieses Playgroup-Mitglieds')).not.toBeInTheDocument()
   expect(cards().map(card => within(card).getByRole('heading', { level: 3 }).textContent)).toEqual([
     "Atraxa, Praetors' Voice", 'The Ur-Dragon', 'Tymna the WeaverThrasios, Triton Hero'])
   expect(cardOf('Superfriends')).toHaveTextContent('Companion: Lurrus of the Dream-Den')
@@ -167,7 +168,7 @@ test('a long list reveals search; deck and either Commander match partially and 
   expect(screen.getByText(/^Route|Frodos Decks/)).toHaveTextContent('Frodos Decks')
 })
 
-test('zero eligible decks show the empty state with Back and no create action, also for quick profiles', async () => {
+test('zero eligible decks show the empty state with one Back and no create action, also for quick profiles', async () => {
   api({ ...groupReads(), [`GET ${decksPath(quick)}`]: () => response([]) })
   show(deckUrl(quick), owner)
   expect(await screen.findByText('Keine verfügbaren Decks')).toBeInTheDocument()
@@ -175,7 +176,8 @@ test('zero eligible decks show the empty state with Back and no create action, a
   expect(screen.getByRole('heading', { level: 2, name: 'Flinker Waschbärs Decks' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Deck erstellen/ })).not.toBeInTheDocument()
   expect(searchbox()).not.toBeInTheDocument()
-  expect(screen.getAllByRole('button', { name: 'Zurück zu Mitglieder' })).toHaveLength(2)
+  // #505: the state sits in the heading sheet, whose back control is the only back action.
+  expect(screen.getAllByRole('button', { name: 'Zurück zu Mitglieder' })).toHaveLength(1)
 })
 
 test('the viewer’s own row stays read-only and names ending in s use an apostrophe', async () => {
@@ -312,7 +314,7 @@ test('a direct link Back goes to the Members directory', async () => {
     <Route path="/playgroups/:groupId/members/:memberId/decks" element={<MemberDecksPage onUnauthorized={vi.fn()} onNotice={vi.fn()} />} />
     <Route path="*" element={<RouteLabel />} />
   </Routes></MemoryRouter></AppThemeProvider>)
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Zurück zu Mitglieder' }))[0])
+  fireEvent.click(await screen.findByRole('button', { name: 'Zurück zu Mitglieder' }))
   expect(await screen.findByText(`Route ${groupUrl(groupId, 'members')}`)).toBeInTheDocument()
 })
 
@@ -330,4 +332,64 @@ test('a member row opens that member’s decks, including the own row, and Back 
   fireEvent.click(within(screen.getByRole('list', { name: 'Aktive Mitglieder' })).getByRole('button', { name: /^Frodo\s*\(Du\)/ }))
   expect(await screen.findByRole('heading', { level: 2, name: 'Frodos Decks' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /bearbeiten/ })).not.toBeInTheDocument()
+})
+
+// #505: the stone wall lies behind every state, and nothing sits directly on the stone.
+const decksSection = () => document.querySelector('section[aria-labelledby="member-decks-heading"]')!
+const headingSheet = () => screen.getByRole('button', { name: 'Zurück zu Mitglieder' }).closest('[data-parchment-sheet]')!
+function expectAllTextOnParchment() {
+  expect(document.querySelectorAll('[data-stone-backdrop]')).toHaveLength(1)
+  const walker = document.createTreeWalker(decksSection(), NodeFilter.SHOW_TEXT)
+  const loose: string[] = []
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.textContent?.trim() && !node.parentElement?.closest('[data-parchment-sheet], [data-parchment-card]')) loose.push(node.textContent)
+  }
+  expect(loose).toEqual([])
+}
+
+test('loading, error and loaded states lie on the stone wall with every text on parchment', async () => {
+  const late = deferred()
+  api({ ...groupReads(), [`GET ${decksPath(frodo)}`]: [() => late.promise, () => response([dragons, partners])] })
+  show(deckUrl(frodo))
+  expect(screen.getByRole('status')).toHaveTextContent('Decks werden geladen…')
+  expect(headingSheet()).toContainElement(screen.getByRole('status'))
+  expect(decksSection().querySelectorAll('[data-parchment-card]')).toHaveLength(3)
+  expectAllTextOnParchment()
+  await act(async () => { late.resolve(response({}, 500)) })
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Die Decks konnten nicht geladen werden.')
+  // The error has its own sheet below the heading sheet.
+  expect(alert.closest('[data-parchment-sheet]')).not.toBe(headingSheet())
+  expectAllTextOnParchment()
+  fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+  await deckList()
+  expect(screen.getByText('Illustrationen © Wizards of the Coast · Scryfall').closest('[data-parchment-sheet]')).not.toBe(headingSheet())
+  expect(decksSection().querySelector('hr')).toBeNull()
+  expectAllTextOnParchment()
+})
+
+test('empty, unavailable and no-match states sit in the heading sheet beside the heading', async () => {
+  api({ ...groupReads(roster.filter(member => member !== klaus)), [`GET ${decksPath(quick)}`]: () => response([]),
+    [`GET ${decksPath(frodo)}`]: () => response([dragons, ...many(8), partners]), [`GET ${decksPath(klaus)}`]: () => response([dragons]) })
+  const first = render(<AppThemeProvider><MemoryRouter initialEntries={[deckUrl(quick)]}><Routes>
+    <Route path="/playgroups/:groupId/members/:memberId/decks" element={<MemberDecksPage onUnauthorized={vi.fn()} onNotice={vi.fn()} />} />
+  </Routes></MemoryRouter></AppThemeProvider>)
+  expect(headingSheet()).toContainElement(await screen.findByText('Keine verfügbaren Decks'))
+  expect(headingSheet()).toContainElement(screen.getByRole('heading', { level: 2, name: 'Flinker Waschbärs Decks' }))
+  expectAllTextOnParchment()
+  first.unmount()
+  expect(document.querySelector('[data-stone-backdrop]')).toBeNull()
+
+  show(deckUrl(klaus))
+  expect(headingSheet()).toContainElement(await screen.findByText('Mitglied nicht mehr verfügbar'))
+  expectAllTextOnParchment()
+  cleanup()
+  show(deckUrl(frodo))
+  await deckList()
+  // The search sits in the heading sheet instead of a separate sticky bar.
+  expect(headingSheet()).toContainElement(searchbox())
+  fireEvent.change(searchbox()!, { target: { value: 'Meerjungfrau' } })
+  expect(headingSheet()).toContainElement(screen.getByText('Keine Decks gefunden'))
+  expect(screen.getByRole('button', { name: 'Suche zurücksetzen' })).toBeInTheDocument()
+  expectAllTextOnParchment()
 })

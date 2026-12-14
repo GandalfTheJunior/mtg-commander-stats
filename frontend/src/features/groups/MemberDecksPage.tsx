@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { Alert, Box, Button, Card, Divider, IconButton, InputAdornment, Skeleton, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, IconButton, InputAdornment, Skeleton, Stack, TextField, Typography } from '@mui/material'
 import { ApiError } from '../../shared/http/client'
 import { getGroup, type GroupDetails, type GroupMember } from './api'
 import { memberDecks, type MemberDeck } from '../games/api'
@@ -8,12 +8,23 @@ import type { Notice } from '../../app/App'
 import { groupUnavailable, groupUrl } from './groupNavigation'
 import { displaySuffixes } from './groupSuffixes'
 import SavedDeckCard from '../decks/SavedDeckCard'
+import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
+import { sheetFieldOutline } from '../../shared/ui/parchmentSx'
 
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const same = (left: string, right: string) => left.toLowerCase() === right.toLowerCase()
 /** Cards above which the search appears when layout cannot be measured (e.g. without CSS layout). */
 const fallbackOverflowDecks = 6
-const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
+// Explicit pixels: MUI reads a bare 1 as 100%, which would widen the heading sheet around the positioned status (#503).
+const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
+/** #505: the load error as an ink presentation on its parchment sheet, as on the deck collection (#503). */
+const inkAlert = {
+  bgcolor: 'transparent', color: 'text.primary', border: '1px solid', borderLeftWidth: 4, borderColor: 'error.main',
+  '& .MuiAlert-icon': { color: 'error.main', opacity: 1 },
+  '@media (forced-colors: active)': { borderColor: 'CanvasText' },
+} as const
 
 /** German possessive heading, e.g. "Frodos Decks" or "Klaus’ Decks". */
 function decksHeading(name: string) {
@@ -164,83 +175,88 @@ export default function MemberDecksPage({ onUnauthorized, onNotice }: { onUnauth
   </Button>
 
   return <Stack component="section" aria-labelledby="member-decks-heading" aria-busy={view.status === 'loading'}
-    sx={{ gap: 2, minWidth: 0, maxWidth: 720, mx: 'auto' }}>
-    {backButton}
-    <Box sx={{ minWidth: 0 }}>
-      {view.status === 'loading' ? <>
-        <Typography role="status" sx={visuallyHidden}>Decks werden geladen…</Typography>
-        <Skeleton id="member-decks-heading" variant="text" width="60%" sx={{ fontSize: '2.125rem' }} />
-        <Skeleton variant="text" width="45%" />
-      </> : <>
-        <Typography component="h2" variant="h4" id="member-decks-heading" sx={{ overflowWrap: 'break-word', fontSize: { xs: '1.75rem', sm: undefined } }}>
-          {ready ? decksHeading(ready.member.username) : 'Mitglieder-Decks'}
-          {suffix && <>{' '}<Typography component="span" variant="body1" sx={{ color: 'text.secondary' }}>· ID: {suffix}</Typography></>}
-        </Typography>
-        {group && <Typography sx={{ color: 'text.secondary', overflowWrap: 'break-word' }}>Playgroup: {group.name}</Typography>}
-      </>}
-    </Box>
-    <Divider />
-    <Typography variant="body2" sx={{ color: 'text.secondary' }}>Decks dieses Playgroup-Mitglieds</Typography>
+    sx={{ gap: 2, minWidth: 0, maxWidth: 720, mx: 'auto',
+      // The page is the only scroller (#319): keyboard focus on any control, including the heading sheet's search and
+      // state actions (#505), keeps clear of the fixed phone navigation.
+      '& button, & a, & input': { scrollMarginBottom: { xs: 'calc(104px + env(safe-area-inset-bottom, 0px))', sm: 0 } } }}>
+    {/* #505: the stone wall with firelight, as on the playgroup pages and the deck collection; nothing sits directly on the stone. */}
+    <StoneBackdrop />
+    {/* Back control, heading, search and the immediate page state share one parchment sheet (#505). */}
+    <ParchmentSheet><Stack sx={{ gap: 1.5, minWidth: 0 }}>
+      {backButton}
+      <Box sx={{ minWidth: 0 }}>
+        {view.status === 'loading' ? <>
+          <Typography role="status" sx={visuallyHidden}>Decks werden geladen…</Typography>
+          <Skeleton id="member-decks-heading" variant="text" width="60%" sx={{ fontSize: '2.125rem' }} />
+          <Skeleton variant="text" width="45%" />
+        </> : <>
+          <Typography component="h2" variant="h4" id="member-decks-heading" sx={{ overflowWrap: 'break-word', fontSize: { xs: '1.75rem', sm: undefined } }}>
+            {ready ? decksHeading(ready.member.username) : 'Mitglieder-Decks'}
+            {suffix && <>{' '}<Typography component="span" variant="body1" sx={{ color: 'text.secondary' }}>· ID: {suffix}</Typography></>}
+          </Typography>
+          {group && <Typography sx={{ color: 'text.secondary', overflowWrap: 'break-word' }}>Playgroup: {group.name}</Typography>}
+        </>}
+      </Box>
+      {ready && ready.decks.length > 0 && searchVisible && <TextField inputRef={searchInput} type="search" value={query} onChange={event => setQuery(event.target.value)}
+        placeholder="Deckname oder Commander suchen" fullWidth
+        slotProps={{
+          htmlInput: { 'aria-label': 'Deckname oder Commander suchen', 'aria-controls': 'member-decks-results' },
+          input: {
+            sx: sheetFieldOutline,
+            startAdornment: <InputAdornment position="start">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6" /><path d="M15 15l6 6" /></svg>
+            </InputAdornment>,
+            endAdornment: query ? <InputAdornment position="end">
+              <IconButton aria-label="Suchbegriff löschen" edge="end" onClick={resetSearch} sx={{ width: 44, height: 44 }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6M15 9l-6 6" /></svg>
+              </IconButton>
+            </InputAdornment> : undefined,
+          },
+        }}
+        sx={{ '& input::-webkit-search-cancel-button': { display: 'none' } }} />}
+
+      {/* #505: the page's back control above is the only back action; the states keep icon, title and text. */}
+      {view.status === 'unavailable' && <StateMessage icon={<PersonIcon />} title="Mitglied nicht mehr verfügbar"
+        text="Dieses Mitglied gehört nicht mehr zur Playgroup." />}
+      {ready && ready.decks.length === 0 && <StateMessage icon={<DecksIcon />} title="Keine verfügbaren Decks"
+        text="Dieses Mitglied hat aktuell keine Decks, die in der Playgroup angezeigt werden können." />}
+      {ready && ready.decks.length > 0 && shown.length === 0 && <StateMessage icon={<SearchIcon />} title="Keine Decks gefunden"
+        text="Versuche einen anderen Suchbegriff." action="Suche zurücksetzen" onAction={resetSearch} />}
+    </Stack></ParchmentSheet>
 
     {view.status === 'loading' && <Stack aria-hidden="true" sx={{ gap: 2 }}>
-      {[0, 1, 2].map(index => <Card key={index} sx={{ display: 'grid', gridTemplateColumns: '112px minmax(0, 1fr)', gap: 1.5, p: 1.5 }}>
+      {[0, 1, 2].map(index => <ParchmentCard key={index} sx={{ display: 'grid', gridTemplateColumns: '112px minmax(0, 1fr)', gap: 1.5, p: 1.5 }}>
         <Skeleton variant="rounded" width={112} height={84} />
         <Stack sx={{ gap: 1 }}><Skeleton width="80%" height={28} /><Skeleton width="50%" /><Skeleton width="40%" /></Stack>
-      </Card>)}
+      </ParchmentCard>)}
     </Stack>}
 
-    {view.status === 'error' && <Alert severity="error" role="alert" action={<Button color="inherit" onClick={() => {
+    {view.status === 'error' && <ParchmentSheet><Alert severity="error" role="alert" sx={inkAlert} action={<Button color="inherit" onClick={() => {
       setView({ status: 'loading' }); setRevision(value => value + 1)
-    }}>Erneut versuchen</Button>}>Die Decks konnten nicht geladen werden.</Alert>}
-
-    {view.status === 'unavailable' && <StateMessage icon={<PersonIcon />} title="Mitglied nicht mehr verfügbar"
-      text="Dieses Mitglied gehört nicht mehr zur Playgroup." action="Zurück zu Mitglieder" onAction={back} />}
-
-    {ready && ready.decks.length === 0 && <StateMessage icon={<DecksIcon />} title="Keine verfügbaren Decks"
-      text="Dieses Mitglied hat aktuell keine Decks, die in der Playgroup angezeigt werden können." action="Zurück zu Mitglieder" onAction={back} />}
+    }}>Erneut versuchen</Button>}>Die Decks konnten nicht geladen werden.</Alert></ParchmentSheet>}
 
     {ready && ready.decks.length > 0 && <>
-      {searchVisible && <Box sx={{ position: 'sticky', top: 0, zIndex: 1, bgcolor: 'background.default', py: 1, my: -1 }}>
-        <TextField inputRef={searchInput} type="search" value={query} onChange={event => setQuery(event.target.value)}
-          placeholder="Deckname oder Commander suchen" fullWidth
-          slotProps={{
-            htmlInput: { 'aria-label': 'Deckname oder Commander suchen', 'aria-controls': 'member-decks-results' },
-            input: {
-              startAdornment: <InputAdornment position="start">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6" /><path d="M15 15l6 6" /></svg>
-              </InputAdornment>,
-              endAdornment: query ? <InputAdornment position="end">
-                <IconButton aria-label="Suchbegriff löschen" edge="end" onClick={resetSearch} sx={{ width: 44, height: 44 }}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6M15 9l-6 6" /></svg>
-                </IconButton>
-              </InputAdornment> : undefined,
-            },
-          }}
-          sx={{ '& input::-webkit-search-cancel-button': { display: 'none' } }} />
-      </Box>}
-      {/* The page is the only scroller (#319); keyboard focus keeps controls clear of the sticky search and fixed navigation.
-          Isolation keeps raised card layers (Companion artwork, focus rings) below the sticky search while scrolling. */}
+      {/* Isolation keeps raised card layers (Companion artwork, focus rings) in their own stacking context. */}
       <Box ref={list} id="member-decks-results" data-testid="member-decks-region"
-        sx={{ minWidth: 0, isolation: 'isolate', '& button, & a': { scrollMarginTop: searchVisible ? 88 : 0,
-          scrollMarginBottom: { xs: 'calc(104px + env(safe-area-inset-bottom, 0px))', sm: 0 } } }}>
-        {shown.length === 0 ? <StateMessage icon={<SearchIcon />} title="Keine Decks gefunden" text="Versuche einen anderen Suchbegriff."
-          action="Suche zurücksetzen" onAction={resetSearch} />
-          : <Stack component="ul" aria-label={`Decks von ${ready.member.username}`} sx={{ p: 0, m: 0, listStyle: 'none', gap: 2 }}>
-            {shown.map(deck => <SavedDeckCard key={deck.id} deck={deck} readOnly />)}
-          </Stack>}
-        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>Illustrationen © Wizards of the Coast · Scryfall</Typography>
+        sx={{ minWidth: 0, isolation: 'isolate', display: 'grid', gap: 2 }}>
+        {shown.length > 0 && <Stack component="ul" aria-label={`Decks von ${ready.member.username}`} sx={{ p: 0, m: 0, listStyle: 'none', gap: 2 }}>
+          {shown.map(deck => <SavedDeckCard key={deck.id} deck={deck} readOnly />)}
+        </Stack>}
+        {/* #505: the attribution on a small, plain parchment surface. */}
+        <ParchmentSheet compact><Typography variant="body2" sx={{ color: 'text.secondary' }}>Illustrationen © Wizards of the Coast · Scryfall</Typography></ParchmentSheet>
       </Box>
     </>}
   </Stack>
 }
 
-function StateMessage({ icon, title, text, action, onAction }: { icon: ReactNode; title: string; text: string; action: string; onAction: () => void }) {
-  return <Stack role="status" sx={{ alignItems: 'center', textAlign: 'center', gap: 1.5, py: 6, px: 2 }}>
+/** A page state inside the heading sheet (#505), in the sheet's parchment ink. */
+function StateMessage({ icon, title, text, action, onAction }: { icon: ReactNode; title: string; text: string; action?: string; onAction?: () => void }) {
+  return <Stack role="status" sx={{ alignItems: 'center', textAlign: 'center', gap: 1.5, pt: 2, pb: 1, px: 1 }}>
     <Box aria-hidden="true" sx={{ width: 72, height: 72, borderRadius: '50%', display: 'grid', placeItems: 'center',
       border: '1px solid', borderColor: 'interaction.border', bgcolor: 'background.raised', color: 'text.secondary' }}>{icon}</Box>
     <Typography component="p" variant="h6" sx={{ fontWeight: 600 }}>{title}</Typography>
     <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 360 }}>{text}</Typography>
-    <Button variant="outlined" color="secondary" onClick={onAction} sx={{ mt: 1, minHeight: 48, px: 4 }}>{action}</Button>
+    {action && <Button variant="outlined" color="secondary" onClick={onAction} sx={{ mt: 1, minHeight: 48, px: 4 }}>{action}</Button>}
   </Stack>
 }
 

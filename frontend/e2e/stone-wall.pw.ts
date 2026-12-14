@@ -142,8 +142,8 @@ async function stonePage(page: Page) {
     release: () => gate.release(),
     open: async (route: string, next: Scenario, ready: Locator) => {
       if (loaded) {
-        // A member's deck page has no wall (#503 keeps it excluded): the next route mounts a fresh one.
-        await navigate(`${base}/members/${member.userId}/decks`)
+        // The game editor has no wall (it keeps its wood table): the next route mounts a fresh one.
+        await navigate(`${base}/games/new`)
         await expect(page.locator('[data-stone-backdrop]')).toHaveCount(0)
         state(next)
         await navigate(route)
