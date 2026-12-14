@@ -1,6 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
+import { rollUp, unrollAt } from './animations.ts'
 
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const name = 'Esika, God of the Tree // The Prismatic Bridge'
@@ -54,7 +55,11 @@ async function fixture(page: Page) {
   return { apiRequests, images }
 }
 
-async function capture(page: Page, info: TestInfo, label: string) {
+/** Captures the settled view; `atRest: false` keeps a deliberately paused mid-animation state (#501). */
+async function capture(page: Page, info: TestInfo, label: string, { atRest = true } = {}) {
+  // Only the sheet's own unroll: other pages may run endless decorative animations.
+  if (atRest) await page.evaluate(() => Promise.all([...document.querySelectorAll('[data-parchment-dialog] .MuiDialog-paper, [data-parchment-roll]')]
+    .flatMap(element => element.getAnimations()).map(animation => animation.finished.catch(() => undefined))))
   const directory = process.env.MTG_SCREENSHOTS
   const file = directory ? path.join(directory, `${info.project.name}-${label}.png`) : info.outputPath(`${label}.png`)
   await mkdir(path.dirname(file), { recursive: true })
@@ -229,4 +234,81 @@ test('short landscape viewports keep the whole card, controls and text reachable
   expect(apiRequests).toHaveLength(requestsBefore)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
+})
+
+// #501: the full card view is a parchment sheet that unrolls from bottom to top and rolls up again on closing.
+for (const [width, height] of [[320, 568], [1280, 900], [844, 390]] as const) {
+  test(`the card sheet unrolls from bottom to top and rolls up again at ${width}×${height}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height })
+    await fixture(page)
+    await page.goto(`/playgroups/${group.id}/games/${game.id}`)
+    const trigger = page.getByRole('button', { name: `Karte anzeigen: ${name}` }).first()
+    await trigger.click()
+    const dialog = page.getByRole('dialog', { name })
+    await expect(dialog).toBeAttached()
+    expect(await dialog.evaluate(paper => !!paper.closest('[data-parchment-dialog]'))).toBe(true)
+    const start = await unrollAt(dialog, 0)
+    expect(start.count).toBe(2)
+    expect(start.rollTop).toBeGreaterThan(start.height - 20)
+    const middle = await unrollAt(dialog, 225)
+    expect(middle.rollTop).toBeGreaterThan(-7)
+    expect(middle.rollTop).toBeLessThan(start.rollTop)
+    const image = dialog.getByRole('img', { name: 'Vollständige Karte: Esika, God of the Tree' })
+    await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true)
+    // The revealed content is clipped, never scaled: the card keeps its native ratio mid-unroll.
+    const box = (await image.boundingBox())!
+    expect(Math.abs(box.width / box.height - 488 / 680)).toBeLessThan(0.01)
+    await capture(page, info, `card-unroll-middle-${width}x${height}`, { atRest: false })
+    await dialog.evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
+    const rest = await unrollAt(dialog)
+    expect(rest).toMatchObject({ count: 0, rollTop: -7, clip: 'none' })
+    expect(rest.rollWidth).toBeCloseTo(rest.width, 0)
+    expect(rest.rollHeight).toBe(18)
+    // The roll and its overhang stay inside the viewport, also on small and short screens.
+    expect(rest.viewportTop).toBeGreaterThan(0)
+    await expect(dialog.getByRole('button', { name: 'Schließen' })).toBeFocused()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await capture(page, info, `card-parchment-${width}x${height}`)
+    const rolling = await rollUp(dialog)
+    expect(rolling).toMatchObject({ count: 2, inert: true, mounted: true })
+    expect(rolling.start).toBe(-7)
+    expect(rolling.middle).toBeGreaterThan(rolling.start)
+    expect(rolling.end).toBeGreaterThan(rolling.middle)
+    expect(rolling.end).toBeLessThanOrEqual(rolling.height - 11)
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('[data-parchment-dialog]')).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+  })
+}
+
+test('under reduced motion the card sheet appears at rest and leaves without rolling', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await fixture(page)
+  await page.goto(`/playgroups/${group.id}/games/${game.id}`)
+  await page.getByRole('button', { name: `Karte anzeigen: ${name}` }).first().click()
+  const dialog = page.getByRole('dialog', { name })
+  await expect(dialog.getByRole('button', { name: 'Schließen' })).toBeFocused()
+  expect(await unrollAt(dialog)).toMatchObject({ count: 0, rollTop: -7, clip: 'none' })
+  const closing = await dialog.evaluate(async paper => {
+    paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await new Promise(requestAnimationFrame)
+    return paper.isConnected ? paper.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSAnimation).length : 0
+  })
+  expect(closing).toBe(0)
+  await expect(dialog).toHaveCount(0)
+})
+
+test('forced colors replace the paper and roll with a system border', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await fixture(page)
+  await page.goto(`/playgroups/${group.id}/games/${game.id}`)
+  await page.getByRole('button', { name: `Karte anzeigen: ${name}` }).first().click()
+  const dialog = page.getByRole('dialog', { name })
+  await expect(dialog.getByRole('button', { name: 'Schließen' })).toBeFocused()
+  const styles = await dialog.evaluate(paper => ({
+    roll: getComputedStyle(paper.querySelector('[data-parchment-roll]')!).display,
+    grain: getComputedStyle(paper, '::before').display,
+  }))
+  expect(styles).toEqual({ roll: 'none', grain: 'none' })
+  await expect(dialog.getByText('Legendary Creature — God')).toBeVisible()
 })

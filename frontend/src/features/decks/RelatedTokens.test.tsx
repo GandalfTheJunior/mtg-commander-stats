@@ -9,6 +9,7 @@ import { savedCommander } from '../../test/commanderFixtures'
 import { deck } from '../../test/deckFixtures'
 import { recorded, response, uid } from '../../test/gameFixtures'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
+import { ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
 
 // Fixtures modelled on the PO's acceptance examples (#235); IDs and image paths are test data, not real snapshots.
 const image = (name: string) => `https://cards.scryfall.io/normal/front/${name}.jpg`
@@ -210,4 +211,22 @@ test.each([
 ])('rejects malformed token snapshots: $relatedTokens', async ({ relatedTokens }) => {
   vi.stubGlobal('fetch', vi.fn(async () => response([{ ...deck, commanders: [{ ...sorin, relatedTokens }] }])))
   await expect(listDecks()).rejects.toThrow(/related token|card face/)
+})
+
+test('closing keeps token downloads while the sheet rolls up and cancels unfinished ones once it has left (#501)', () => {
+  vi.useFakeTimers()
+  try {
+    render(<AppThemeProvider><FullCardView card={{ ...koma, relatedTokens: [coil, token(3, 'Token 3')] }} /></AppThemeProvider>)
+    fireEvent.click(screen.getByRole('button', { name: `Karte anzeigen: ${koma.name}` }))
+    const dialog = screen.getByRole('dialog', { name: koma.name })
+    fireEvent.click(toggle(dialog))
+    const images = tokenImages(dialog)
+    Object.defineProperty(images[0], 'complete', { value: true })
+    Object.defineProperty(images[1], 'complete', { value: false })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
+    expect(images[1]).toHaveAttribute('src')
+    act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 50) })
+    expect(images[0]).toHaveAttribute('src', coil.imageUrl)
+    expect(images[1].hasAttribute('src')).toBe(false)
+  } finally { vi.useRealTimers() }
 })

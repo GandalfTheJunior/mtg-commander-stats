@@ -8,6 +8,7 @@ import { savedCommander } from '../../test/commanderFixtures'
 import { deck } from '../../test/deckFixtures'
 import { response, uid } from '../../test/gameFixtures'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
+import { ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
 
 const faces: CardFace[] = ['Front', 'Back'].map((name, faceIndex) => ({ faceIndex, name,
   typeLine: faceIndex === 0 ? 'Legendary Creature — Test' : 'Land', oracleText: `${name} rules\nSecond ability`,
@@ -49,6 +50,63 @@ test('opens the saved artwork face without fetching, switches faces, closes with
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(trigger).toHaveFocus()
   expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test('every close path rolls the parchment sheet up before it leaves; the closing sheet ignores input (#501)', () => {
+  vi.useFakeTimers()
+  try {
+    render(<AppThemeProvider><FullCardView card={card} /></AppThemeProvider>)
+    const trigger = screen.getByRole('button', { name: `Karte anzeigen: ${card.name}` })
+    const paths: [string, (dialog: HTMLElement) => void][] = [
+      ['X', dialog => fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))],
+      ['Escape', dialog => fireEvent.keyDown(dialog, { key: 'Escape' })],
+      ['backdrop', () => {
+        const container = [...document.querySelectorAll('.MuiDialog-container')].at(-1)!
+        fireEvent.mouseDown(container); fireEvent.click(container)
+      }],
+    ]
+    for (const [, close] of paths) {
+      trigger.focus(); fireEvent.click(trigger)
+      act(() => { vi.advanceTimersByTime(1) })
+      const dialog = screen.getByRole('dialog', { name: card.name })
+      expect(dialog.closest('[data-parchment-dialog]')).not.toBeNull()
+      expect(within(dialog).getByRole('button', { name: 'Schließen' })).toHaveFocus()
+      // A face change before closing must not survive into the next opening.
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Vorderseite anzeigen' }))
+      close(dialog)
+      // The sheet is still there, rolling up: hidden, inert and deaf to a stale second close or face change.
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(dialog).toBeInTheDocument()
+      expect(dialog).toHaveAttribute('inert')
+      expect(trigger).toHaveFocus()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Rückseite anzeigen', hidden: true }))
+      expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Front', hidden: true })).toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 50) })
+      expect(dialog).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
+    }
+    // Reopening starts again at the preferred (artwork) face.
+    fireEvent.click(trigger)
+    expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'Vollständige Karte: Back' })).toBeInTheDocument()
+  } finally { vi.useRealTimers() }
+})
+
+test('reopening while the previous sheet still rolls up opens a fresh sheet (#501)', () => {
+  vi.useFakeTimers()
+  try {
+    render(<AppThemeProvider><FullCardView card={card} /></AppThemeProvider>)
+    const trigger = screen.getByRole('button', { name: `Karte anzeigen: ${card.name}` })
+    fireEvent.click(trigger)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Vorderseite anzeigen' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Schließen' }))
+    act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION / 2) })
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: card.name })
+    expect(dialog).not.toHaveAttribute('inert')
+    expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Back' })).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION) })
+    expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([dialog])
+  } finally { vi.useRealTimers() }
 })
 
 test('single-faced cards omit the flip row; more than two saved faces keep accessible face selection', () => {
@@ -232,7 +290,8 @@ test('own paired decks keep one gallery action and open each card independently'
   }
   // Backdrop dismissal closes only the viewer, never the gallery or the deck editor underneath.
   fireEvent.click(screen.getByRole('button', { name: `Karte anzeigen: ${card.name}` }))
-  const backdrop = document.querySelector('.MuiBackdrop-root')!
+  // The previous sheets may still be rolling up beneath; the newest backdrop belongs to the open viewer.
+  const backdrop = [...document.querySelectorAll('.MuiBackdrop-root')].at(-1)!
   fireEvent.mouseDown(backdrop); fireEvent.click(backdrop)
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(onOpenArtwork).toHaveBeenCalledOnce()

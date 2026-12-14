@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
+import { parchmentDialogsLeft } from './animations.ts'
 
 // #235 browser coverage. Synthetic snapshots modelled on the PO's acceptance examples; images are labelled SVG stand-ins.
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -235,6 +236,8 @@ test('closing the dialog releases pending token image sources and Chromium cance
     expect(cancelled.size).toBe(0)
     await dialog.getByRole('button', { name: 'Schließen' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    // #501: the sheet rolls up first; its images leave, and release their sources, once it has gone.
+    await parchmentDialogsLeft(page)
     // Both engines must release unfinished sources. WebKit may continue native image transfers even after
     // src removal (also reproduced with real HTTP responses), so requestfailed is not a portable teardown signal.
     expect(await Promise.all(images.map(image => image.getAttribute('src')))).toEqual([null, null, null, null])
