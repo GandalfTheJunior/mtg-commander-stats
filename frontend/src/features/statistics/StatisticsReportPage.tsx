@@ -286,7 +286,7 @@ type ChartReport = { data: GroupStatistics | null; loading: boolean; playerCount
 function SeatReport({ data, loading, playerCount }: ChartReport) {
   const sections = data ? observedSections(data.startPositions) : []
   return <>
-    {loading && <SkeletonCards count={1} rows={4} />}
+    {loading && <SkeletonCards count={4} />}
     {data && (sections.length === 0 ? <EmptyState>{playerCount ? `Keine Startplatzdaten ${subset(playerCount)}vorhanden.` : 'Noch keine Startplätze aufgezeichnet.'}</EmptyState>
       : <BronzePlate seed="starting-seats"><Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
         {sections.map((section, slot) => <Box key={section.playerCount} component="section" aria-labelledby={`seat-section-${section.playerCount}`}

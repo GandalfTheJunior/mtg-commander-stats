@@ -384,11 +384,11 @@ test('mobile reports use cards, explicit sort controls and independent per-repor
 
 const plates = () => Array.from(document.querySelectorAll('[data-bronze-plate]'))
 test.each([
-  ['players', 'Spielerstatistiken', 'Noch keine Spielerstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'],
-  ['decks', 'Deckstatistiken', 'Noch keine Deckstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'],
-  ['starting-seats', null, 'Noch keine Startplätze aufgezeichnet.'],
-  ['mana-colors', 'Siegrate nach Manafarbe', 'Noch keine Manafarben aufgezeichnet.'],
-])('the phone %s report is one bronze plate while loading, with data and when empty (#495)', async (report, list, empty) => {
+  ['players', 3, 'Spielerstatistiken', 'Noch keine Spielerstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'],
+  ['decks', 3, 'Deckstatistiken', 'Noch keine Deckstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'],
+  ['starting-seats', 4, null, 'Noch keine Startplätze aufgezeichnet.'],
+  ['mana-colors', 6, 'Siegrate nach Manafarbe', 'Noch keine Manafarben aufgezeichnet.'],
+])('the phone %s report is one bronze plate while loading, with data and when empty (#495)', async (report, placeholders, list, empty) => {
   mobile()
   const api = setup(), pending = deferred()
   api.next(apiPath, () => pending.promise)
@@ -396,6 +396,9 @@ test.each([
   await screen.findByText('Statistiken werden geladen…')
   expect(plates()).toHaveLength(1)
   expect(plates()[0]).toHaveAttribute('aria-hidden', 'true')
+  // Placeholder entries are separated by single engraved lines; none above the first.
+  const entries = Array.from(plates()[0].querySelector('[data-bronze-field]')!.children)
+  expect(entries.map(entry => getComputedStyle(entry).borderTopStyle)).toEqual(Array.from({ length: placeholders }, (_, index) => index === 0 ? 'none' : 'solid'))
   await act(async () => pending.resolve(response(richStatistics())))
   await screen.findByText('Statistiken geladen.')
   expect(plates()).toHaveLength(1)
