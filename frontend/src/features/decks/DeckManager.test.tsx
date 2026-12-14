@@ -17,7 +17,9 @@ const search = () => screen.getByRole('searchbox', { name: 'Deckname oder Comman
 
 test('overview has no embedded forms, refresh or management controls, and opens exactly the selected deck', async () => {
   deckApi([deck, named(103, 'Other')]); showDeckApp()
-  await screen.findByRole('button', { name: 'Other bearbeiten' })
+  // The file's first full app render loads the app cold and draws the stone wall once (#503), which can exceed the
+  // default 1s under the burn-in's CPU contention, as in the other deck tests' first renders (#431, #456).
+  await screen.findByRole('button', { name: 'Other bearbeiten' }, { timeout: 5000 })
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   for (const name of [/aktualisieren/i, 'Löschen', 'Archivieren', 'Deckaktionen']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
