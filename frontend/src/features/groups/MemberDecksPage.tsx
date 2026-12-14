@@ -175,7 +175,10 @@ export default function MemberDecksPage({ onUnauthorized, onNotice }: { onUnauth
   </Button>
 
   return <Stack component="section" aria-labelledby="member-decks-heading" aria-busy={view.status === 'loading'}
-    sx={{ gap: 2, minWidth: 0, maxWidth: 720, mx: 'auto' }}>
+    sx={{ gap: 2, minWidth: 0, maxWidth: 720, mx: 'auto',
+      // The page is the only scroller (#319): keyboard focus on any control, including the heading sheet's search and
+      // state actions (#505), keeps clear of the fixed phone navigation.
+      '& button, & a, & input': { scrollMarginBottom: { xs: 'calc(104px + env(safe-area-inset-bottom, 0px))', sm: 0 } } }}>
     {/* #505: the stone wall with firelight, as on the playgroup pages and the deck collection; nothing sits directly on the stone. */}
     <StoneBackdrop />
     {/* Back control, heading, search and the immediate page state share one parchment sheet (#505). */}
@@ -233,11 +236,9 @@ export default function MemberDecksPage({ onUnauthorized, onNotice }: { onUnauth
     }}>Erneut versuchen</Button>}>Die Decks konnten nicht geladen werden.</Alert></ParchmentSheet>}
 
     {ready && ready.decks.length > 0 && <>
-      {/* The page is the only scroller (#319); keyboard focus keeps controls clear of the fixed phone navigation.
-          Isolation keeps raised card layers (Companion artwork, focus rings) in their own stacking context. */}
+      {/* Isolation keeps raised card layers (Companion artwork, focus rings) in their own stacking context. */}
       <Box ref={list} id="member-decks-results" data-testid="member-decks-region"
-        sx={{ minWidth: 0, isolation: 'isolate', display: 'grid', gap: 2,
-          '& button, & a': { scrollMarginBottom: { xs: 'calc(104px + env(safe-area-inset-bottom, 0px))', sm: 0 } } }}>
+        sx={{ minWidth: 0, isolation: 'isolate', display: 'grid', gap: 2 }}>
         {shown.length > 0 && <Stack component="ul" aria-label={`Decks von ${ready.member.username}`} sx={{ p: 0, m: 0, listStyle: 'none', gap: 2 }}>
           {shown.map(deck => <SavedDeckCard key={deck.id} deck={deck} readOnly />)}
         </Stack>}

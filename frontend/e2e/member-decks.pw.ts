@@ -260,6 +260,22 @@ for (const [width, height] of [[320, 568], [375, 548], [390, 664], [1280, 800]])
     await search.focus()
     await focusStaysClear('Tab')
     await focusStaysClear('Shift+Tab')
+    // #505: the no-match reset action in the heading sheet stays clear of the fixed navigation when reached by keyboard.
+    await search.fill('zzzz')
+    const reset = page.getByRole('button', { name: 'Suche zurücksetzen' })
+    await expect(reset).toBeVisible()
+    await search.focus()
+    for (let step = 0; step < 4 && !await reset.evaluate(element => element === document.activeElement); step++) await page.keyboard.press('Tab')
+    await expect(reset).toBeFocused()
+    await expect(async () => {
+      const box = (await reset.boundingBox())!
+      expect(box.y).toBeGreaterThanOrEqual(-1)
+      expect(box.y + box.height).toBeLessThanOrEqual(navTop + 1)
+    }).toPass({ timeout: 2000 })
+    await page.keyboard.press('Enter')
+    await expect(search).toHaveValue('')
+    await expect(search).toBeFocused()
+    await expect(list.getByRole('listitem')).toHaveCount(long.length)
     // Filtering keeps the search available and the page usable.
     await search.fill('thrasios')
     await expect(list.getByRole('listitem')).toHaveCount(1)
