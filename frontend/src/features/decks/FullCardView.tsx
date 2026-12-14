@@ -1,12 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
-import { ThemeProvider } from '@mui/material/styles'
-import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, ButtonBase, Dialog, DialogContent, DialogTitle, Divider, IconButton, Stack, Typography } from '@mui/material'
+import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, ButtonBase, DialogContent, DialogTitle, Divider, IconButton, Stack, Typography } from '@mui/material'
 import type { CardFace, CommanderSelectionRef, RelatedToken } from './api'
 import { safeArtworkUrl } from '../../shared/ui/artworkUrl'
 import { CommanderArtwork } from '../../shared/ui/CommanderArtwork'
+import { ParchmentDialog } from '../../shared/ui/ParchmentDialog'
 import { CloseIcon } from '../groups/MembersDirectory'
-import { appTheme } from '../../theme/theme'
 
 export type SavedCard = {
   name: string
@@ -64,18 +63,23 @@ export function FullCardView({ card, artwork = false, compact = false, preloadTa
   preload?: 'visible' | 'immediate'
 }) {
   const [open, setOpen] = useState(false)
+  // #501: the sheet stays mounted while it rolls up and leaves in `onExited`. Each opening gets fresh content, so a
+  // reopened card starts at its preferred face with the tokens collapsed.
+  const [opening, setOpening] = useState<number | null>(null)
+  const show = () => { setOpen(true); setOpening(count => (count ?? 0) + 1) }
   const target = useRef<HTMLDivElement>(null)
   const name = label ?? `Karte anzeigen: ${card.name}`
   useVisibleCardImages(card, preloadTarget ?? target, preload)
   return <Box ref={target} sx={{ minWidth: 0, ...(artwork ? { width: '100%', height: '100%' } : {}) }}>
-    {artwork ? <ButtonBase aria-label={name} aria-haspopup="dialog" onClick={() => setOpen(true)}
+    {artwork ? <ButtonBase aria-label={name} aria-haspopup="dialog" onClick={show}
       sx={{ width: '100%', height: '100%', '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }}>
       <CommanderArtwork commander={card} compact={compact} />
-    </ButtonBase> : <Button aria-label={name} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+    </ButtonBase> : <Button aria-label={name} aria-haspopup="dialog" onClick={show}>
       Karte anzeigen: {card.name}
     </Button>}
-    {/* The dialog is a page-level surface: it keeps the dark app theme even when the trigger sits on parchment (#415). */}
-    {open && <ThemeProvider theme={appTheme}><CardDialog key={JSON.stringify(card)} card={card} onClose={() => setOpen(false)} /></ThemeProvider>}
+    {/* #501: a parchment sheet whatever surface the trigger sits on; `ParchmentDialog` provides its own theme. */}
+    {opening !== null && <CardDialog key={JSON.stringify([opening, card])} card={card} open={open} onClose={() => setOpen(false)}
+      onExited={() => setOpening(null)} />}
   </Box>
 }
 
@@ -93,11 +97,12 @@ function FlipIcon() {
 }
 
 /**
+ * #501: on a parchment sheet that unrolls from bottom to top and rolls up again on every close path.
  * Approved #239 layout: header (title + top-right X, no footer close), optional right-aligned flip row, the complete
  * card image sized to the visible body height, then real name/type/rules text. Wide screens put the text to the right.
  * The #235 token accordion follows the rules text in the same text column; it belongs to the saved printing, not the face.
  */
-function CardDialog({ card, onClose }: { card: SavedCard; onClose: () => void }) {
+function CardDialog({ card, open, onClose, onExited }: { card: SavedCard; open: boolean; onClose: () => void; onExited: () => void }) {
   const id = useId()
   const close = useRef<HTMLButtonElement>(null)
   const turner = useRef<HTMLDivElement>(null)
@@ -111,10 +116,14 @@ function CardDialog({ card, onClose }: { card: SavedCard; onClose: () => void })
   const images = faces.map(option => safeArtworkUrl(option.imageUrl))
   const flippable = faces.length === 2 && !!images[0] && !!images[1] && images[0] !== images[1]
   const selectable = faces.length > 1 && !flippable
+  // Closing (or leaving) cancels a running turn, so the sheet rolls up with the card at rest.
+  useEffect(() => {
+    if (!open) { animation.current?.cancel(); animation.current = null }
+  }, [open])
   useEffect(() => () => { animation.current?.cancel(); animation.current = null }, [])
 
   const flip = () => {
-    if (animation.current) return // A turn is already running; ignore repeated activation.
+    if (animation.current || !open) return // A turn is already running; ignore repeated activation.
     const next = 1 - selected
     const element = turner.current
     if (!element || typeof element.animate !== 'function' || prefersReducedMotion()) { setSelected(next); return }
@@ -137,12 +146,10 @@ function CardDialog({ card, onClose }: { card: SavedCard; onClose: () => void })
   // Reserve the flip row so the whole card fits without initial scrolling; 9rem keeps tiny landscape views legible.
   const reserved = flippable || selectable ? 72 : 16
   const cardWidth = `max(9rem, calc((100cqh - ${reserved}px) * ${CARD_RATIO}))`
-  return <Dialog open onClose={onClose} fullWidth maxWidth="md" scroll="paper" aria-labelledby={`${id}-title`}
-    slotProps={{
-      transition: { onEntered: () => close.current?.focus() },
-      paper: { sx: { m: { xs: 1, sm: 2 }, width: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 32px)' },
-        height: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 32px)' }, maxHeight: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 32px)' } } },
-    }}>
+  return <ParchmentDialog open={open} onClose={onClose} onExited={onExited} onEntered={() => close.current?.focus()}
+    fullWidth maxWidth="md" scroll="paper" aria-labelledby={`${id}-title`}
+    paperSx={{ m: { xs: 1, sm: 2 }, width: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 32px)' },
+      height: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 32px)' }, maxHeight: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 32px)' } }}>
     <DialogTitle id={`${id}-title`} sx={{ pr: 8, pl: { xs: 2, sm: 3 }, overflowWrap: 'break-word', borderBottom: '1px solid', borderColor: 'divider' }}>
       {card.name}
     </DialogTitle>
@@ -182,8 +189,12 @@ function CardDialog({ card, onClose }: { card: SavedCard; onClose: () => void })
         </Box>
       </Box>
     </DialogContent>
-  </Dialog>
+  </ParchmentDialog>
 }
+
+/** #501: image notices in ink on the sheet, framed like its other controls, instead of MUI's light-blue info tint. */
+const inkNoticeSx = { bgcolor: 'transparent', color: 'text.primary', border: '1px solid', borderColor: 'interaction.border',
+  '& .MuiAlert-icon': { color: 'text.secondary' } } as const
 
 function CardImage({ face }: { face: CardFace }) {
   const [failed, setFailed] = useState(false)
@@ -191,7 +202,7 @@ function CardImage({ face }: { face: CardFace }) {
   return src && !failed
     ? <Box component="img" src={src} alt={`Vollständige Karte: ${face.name}`} onError={() => setFailed(true)}
       sx={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '488 / 680', objectFit: 'contain' }} />
-    : <Alert severity="info">{failed ? 'Kartenbild konnte nicht geladen werden.' : 'Kein Kartenbild gespeichert.'}</Alert>
+    : <Alert severity="info" sx={inkNoticeSx}>{failed ? 'Kartenbild konnte nicht geladen werden.' : 'Kein Kartenbild gespeichert.'}</Alert>
 }
 
 function ChevronIcon() {
@@ -246,7 +257,7 @@ function TokenImage({ token, label }: { token: RelatedToken; label: string }) {
     ? <Box component="img" ref={image} src={src} alt={label} onError={() => setFailed(true)}
       sx={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '488 / 680', objectFit: 'contain' }} />
     // An image-shaped stand-in (not a live alert) keeps the entry, its name and position in the list.
-    : <Alert severity="info" role="img" aria-label={`${label}. ${message}`}>
+    : <Alert severity="info" role="img" aria-label={`${label}. ${message}`} sx={inkNoticeSx}>
       <Typography component="span" sx={{ display: 'block', fontWeight: 700, overflowWrap: 'break-word' }}>{token.name}</Typography>
       {message}
     </Alert>

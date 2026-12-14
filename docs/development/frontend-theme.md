@@ -83,7 +83,7 @@ letters (#353). Alerts without an action keep MUI's single-row layout.
 editor's player cards (#382), playgroup, game and deck list cards (#415), the
 member cards on the members page (#429), flat
 date/outcome sheets (#418), the 2026-12-08 extension to the editor header
-and hints, the notice sheet (#441, `frontend/src/shared/ui/ParchmentNotice.tsx`), the invitation dialog (#456, `frontend/src/shared/ui/ParchmentDialog.tsx`, which shares the sheet's paint through `parchmentPaper`), the playgroup and profile-claim dialogs (#457) and the game, deck and editor-leave dialogs (#462). In a parchment dialog, `DialogSeal` stamps a main-action seal once per opening after the unroll, `sealActionsSx` (`parchmentDialogSx.ts`, wrapped by `DialogSealActions`) centres it above the ink buttons, and `useRetained` keeps a dialog's cleared subject shown while the sheet rolls up. See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
+and hints, the notice sheet (#441, `frontend/src/shared/ui/ParchmentNotice.tsx`), the invitation dialog (#456, `frontend/src/shared/ui/ParchmentDialog.tsx`, which shares the sheet's paint through `parchmentPaper`), the playgroup and profile-claim dialogs (#457), the game, deck and editor-leave dialogs (#462) and the full card view (#501). In a parchment dialog, `DialogSeal` stamps a main-action seal once per opening after the unroll, `sealActionsSx` (`parchmentDialogSx.ts`, wrapped by `DialogSealActions`) centres it above the ink buttons, and `useRetained` keeps a dialog's cleared subject shown while the sheet rolls up. See the [card rules](../product/visual-design-guidelines.md#approved-parchment-playgroup-game-and-deck-cards)
 and [sheet rules](../product/visual-design-guidelines.md#approved-parchment-sheets-in-the-game-editor).
 For cards, use the shared `ParchmentCard` (`frontend/src/shared/ui/`) rather
 than rebuilding the sheet: it paints grain, torn edge and, with `barrel`, the rolled
@@ -93,9 +93,10 @@ edge, and provides `parchmentTheme` to its content. `parchmentSx.ts` holds
 `wash` and `washPressed` are translucent ink overlays (6% and 10%) for that
 feedback, so the grain stays visible; the opaque `hover`/`pressed` tones remain
 for small controls such as the grip and the member cards' actions button (#429:
-ink 8.79 / 7.46:1 and `interaction.border` 4.34 / 3.68:1 on `hover` / `pressed`). Dialogs and other page-level surfaces
-opened from a sheet must render with `appTheme` again (as `FullCardView` does),
-because React context reaches portaled content. On the sheet, `interaction.primaryHover` maps to the
+ink 8.79 / 7.46:1 and `interaction.border` 4.34 / 3.68:1 on `hover` / `pressed`). Dark dialogs and other page-level surfaces
+opened from a sheet must render with `appTheme` again, because React context
+reaches portaled content; a `ParchmentDialog` (such as `FullCardView`, #501)
+provides `parchmentTheme` itself, whatever surface its trigger sits on. On the sheet, `interaction.primaryHover` maps to the
 darker `burgundyHover`, so a contained primary button visibly reacts to hover.
 Artwork slots use `interaction.border` (4.25:1 on the grain) rather than
 `divider` (`rim`, 2.40:1), which is too weak for a control boundary.

@@ -17,13 +17,17 @@ test('content on the parchment sheet is written in dark ink (#415)', () => {
   expect(screen.getByText('Page text')).not.toHaveStyle({ color: parchmentTheme.palette.text.primary })
 })
 
-test('a card dialog opened from a parchment card keeps the dark app theme (#415)', () => {
+test('the card dialog is a parchment sheet whether opened from a parchment card or the dark page (#501)', () => {
   vi.stubGlobal('fetch', vi.fn())
   const card = { ...savedCommander('Atraxa, Praetors’ Voice'), cardFaces: null }
-  render(<AppThemeProvider><ParchmentCard><FullCardView card={card} /></ParchmentCard></AppThemeProvider>)
-  fireEvent.click(screen.getByRole('button', { name: `Karte anzeigen: ${card.name}` }))
-  const dialog = screen.getByRole('dialog', { name: card.name })
-  expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)).toHaveStyle({ color: appTheme.palette.text.primary })
+  for (const onSheet of [true, false]) {
+    const view = render(<AppThemeProvider>{onSheet ? <ParchmentCard><FullCardView card={card} /></ParchmentCard> : <FullCardView card={card} />}</AppThemeProvider>)
+    fireEvent.click(screen.getByRole('button', { name: `Karte anzeigen: ${card.name}` }))
+    const dialog = screen.getByRole('dialog', { name: card.name })
+    expect(dialog.closest('[data-parchment-dialog]')).not.toBeNull()
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)).toHaveStyle({ color: parchmentTheme.palette.text.primary })
+    view.unmount()
+  }
   expect(appTheme.palette.text.primary).not.toBe(parchmentTheme.palette.text.primary)
   vi.unstubAllGlobals()
 })

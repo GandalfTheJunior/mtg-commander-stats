@@ -85,7 +85,7 @@ and game-recording entry actions, the
 parchment dialogs of the playgroup and profile-claim areas with their wax-seal
 main actions, the personal deck editor’s stone backdrop, parchment surfaces and
 wax-seal actions, the stone wall, parchment sheets and wax-seal main actions of the
-public sign-in, invitation and claim pages, the Mana liquid channels of the statistics reports, which adopt
+public sign-in, invitation and claim pages, the parchment full card view, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
 teasers, the overview spotlight, the report chooser and the four reports.
 
@@ -155,8 +155,9 @@ All of them use the shared `ParchmentCard` (`frontend/src/shared/ui/`), which
   under reduced motion); press responds immediately.
 - **Unchanged:** the page background (no wood on these pages), loading
   placeholders, empty-state cards, the "Statistik im Fokus" card, dialogs,
-  alerts and every other card. A card's dialog, such as the full card view
-  opened from a deck card, stays dark.
+  alerts and every other card. A card's dialog keeps its own style; the full
+  card view opened from a deck or game card was later moved to parchment by
+  [#501](#approved-parchment-full-card-view).
 - **Not approved:** drag and drop for these cards, the wood backdrop, wax
   seals (except the playgroup cards' record seal, later approved in
   [#471](#approved-wax-seals-for-selected-entry-actions)), marble or other
@@ -930,7 +931,8 @@ every close path, reduced motion, forced colours, `ParchmentDialog`) applies.
 - **Unchanged:** wording, behaviour, focus handling, validation and error
   handling of every dialog.
 - **Not approved:** game, deck and editor dialogs (a separate issue), the
-  artwork gallery, the full card view, menus, popovers and notices; seals for
+  artwork gallery, the full card view (later approved by
+  [#501](#approved-parchment-full-card-view)), menus, popovers and notices; seals for
   any other action and other wax colours.
 
 ## Approved: parchment scroll for the member actions menu
@@ -1014,8 +1016,38 @@ and forced-colours rules apply unchanged.
   with a recorded deck closes only the member sheet.
 - **Scope:** the dialogs listed above; the playgroup and profile-claim dialogs
   follow [their own rules](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas)
-  (#457). The artwork gallery, the full card view, menus, popovers and notices
-  keep their current style until their own PO decision.
+  (#457). The full card view follows [its own rules](#approved-parchment-full-card-view)
+  (#501). The artwork gallery, menus, popovers and notices keep their current
+  style until their own PO decision.
+
+## Approved: parchment full card view
+
+On 2026-12-14 the PO decided that the full card view (the dialog showing a
+saved Commander or Companion with image, name, type line, rules text and
+related tokens, opened from deck cards and the game details page) becomes a
+parchment dialog, specified in
+[#501](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/501).
+This replaces the #415 rule that the card dialog stays dark.
+
+- **Material and motion:** the shared parchment dialog: paper, dark ink, the
+  roll resting on the top edge; the sheet unrolls from bottom to top (450 ms)
+  and every close path (X, Escape, backdrop) rolls it up from top to bottom
+  (350 ms) before it leaves, with the non-modal, inert roll-up of #462.
+- **Content:** title, divider, face name, type line, rules text, the
+  "Vorderseite/Rückseite" flip control, face selection and the token
+  accordion use the parchment ink controls. Notices for a missing or failed
+  card or token image are written in ink with an `interaction.border` frame
+  instead of MUI's light-blue info tint.
+- **No seal:** the dialog has no main action; the top-right X stays.
+- **Unchanged:** the #239 layout and image sizing, the ~350 ms card turn,
+  face selection, the #235 token accordion (collapsed, lazy images),
+  preloading, the live region and the trigger styles. Each opening starts
+  afresh at the preferred face with collapsed tokens. Unfinished token
+  downloads are released once the sheet has rolled up and left.
+- **Reduced motion and forced colours:** as for every parchment dialog; the
+  card turn also stays instant under reduced motion.
+- **Not approved:** parchment or seals for the artwork gallery, the deck and
+  game cards that open the view, or other dialogs.
 
 ## Approved: player cards unroll on entry to the new-game editor
 
