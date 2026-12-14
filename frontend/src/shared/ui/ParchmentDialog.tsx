@@ -1,34 +1,59 @@
-import { createContext, useContext, useState, type MouseEvent, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import Dialog, { type DialogProps } from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import { ThemeProvider, type SxProps, type Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
 import { parchmentPaper } from './parchmentPaper'
-import { concealDown, revealUp, rollDown, rollUp, topRollSx } from './parchmentUnroll'
+import { UNROLL_EASING, rollTrackSx, concealDown, revealUp, rollDown, rollUp, topRollSx } from './parchmentUnroll'
 import { sealActionsSx } from './parchmentDialogSx'
 import { WaxSealButton, type WaxSealButtonProps } from './WaxSealButton'
 
 export const UNROLL_DURATION = 450
 export const ROLL_UP_DURATION = 350
-/** Ease-out of the unroll, shared with the parchment menu (#468). */
-export const UNROLL_EASING = 'cubic-bezier(.2, .7, .3, 1)'
-const closingEasing = 'cubic-bezier(.5, 0, .75, .4)'
+const closingEasing = 'cubic-bezier(.36, 0, .66, .72)'
+const rollSelector = '& > [data-roll-track] > [data-parchment-roll]'
 
-const paperSx = (open: boolean) => (theme: Theme) => {
+const paperSx = (theme: Theme) => {
   const paper = parchmentPaper(theme)
   return {
     position: 'relative', isolation: 'isolate', overflow: 'visible', color: 'text.primary',
     ...paper,
     '&::before': { ...paper['&::before'], zIndex: -1 },
-    '& > [data-parchment-roll]': {
-      ...topRollSx, left: -1, right: -1, overflow: 'clip',
-      animation: open ? `${rollUp} ${UNROLL_DURATION}ms ${UNROLL_EASING}` : `${rollDown} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
+    '& > [data-roll-track]': rollTrackSx,
+    animation: `${revealUp} ${UNROLL_DURATION}ms ${UNROLL_EASING}`,
+    [rollSelector]: { ...topRollSx, left: -1, right: -1, overflow: 'clip', animation: `${rollUp} ${UNROLL_DURATION}ms ${UNROLL_EASING}` },
+    '&[data-rolling-up]': {
+      animation: `${concealDown} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
+      [rollSelector]: { animation: `${rollDown} ${ROLL_UP_DURATION}ms ${closingEasing} forwards` },
     },
-    animation: open ? `${revealUp} ${UNROLL_DURATION}ms ${UNROLL_EASING}` : `${concealDown} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
-    '@media (prefers-reduced-motion: reduce)': { animation: 'none', '& > [data-parchment-roll]': { animation: 'none' } },
-    '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, & > [data-parchment-roll]': { display: 'none' } },
+    '@media (prefers-reduced-motion: reduce)': {
+      '&&': { animation: 'none', [rollSelector]: { animation: 'none' } },
+    },
+    '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, & > [data-roll-track] > [data-parchment-roll]': { display: 'none' } },
   } as const
+}
+
+// Read the outgoing animation only on reversal, before switching keyframes.
+// The paper and roll share the same lifetime, including a cancelled exit.
+function DialogRoll({ open }: { open: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const roll = ref.current!
+    const paper = roll.parentElement!.parentElement!
+    if (paper.hasAttribute('data-rolling-up') === !open) return
+    const clip = getComputedStyle(paper).clipPath
+    const offset = getComputedStyle(roll).transform
+    if (clip && clip !== 'none' && offset && offset !== 'none') {
+      paper.style.setProperty('--roll-clip', clip)
+      roll.style.setProperty('--roll-offset', offset)
+    } else {
+      paper.style.removeProperty('--roll-clip')
+      roll.style.removeProperty('--roll-offset')
+    }
+    paper.toggleAttribute('data-rolling-up', !open)
+  }, [open])
+  return <span data-roll-track=""><span ref={ref} data-parchment-roll="" aria-hidden="true" /></span>
 }
 
 export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDuration' | 'TransitionComponent'> & {
@@ -74,10 +99,10 @@ export function ParchmentDialog({ paperSx: extra, covered = false, onExited, onE
           inert, 'aria-hidden': inert || undefined,
           // Also guard synthetic clicks dispatched directly to a stale control.
           onClickCapture: inert ? (event: MouseEvent) => event.stopPropagation() : undefined,
-          sx: [paperSx(props.open), ...(Array.isArray(extra) ? extra : [extra])],
+          sx: [paperSx, ...(Array.isArray(extra) ? extra : [extra])],
         },
       }}>
-      <span data-parchment-roll="" aria-hidden="true" />
+      <DialogRoll open={props.open} />
       <Opening key={opening.count}>{children}</Opening>
     </Dialog>
   </ThemeProvider>

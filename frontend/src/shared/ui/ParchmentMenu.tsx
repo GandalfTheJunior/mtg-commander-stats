@@ -5,9 +5,9 @@ import Paper, { type PaperProps } from '@mui/material/Paper'
 import { ThemeProvider, type Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
-import { UNROLL_DURATION, UNROLL_EASING } from './ParchmentDialog'
+import { UNROLL_DURATION } from './ParchmentDialog'
 import { parchmentPaper } from './parchmentPaper'
-import { revealUp, rollUp, topRollSx } from './parchmentUnroll'
+import { UNROLL_EASING, rollTrackSx, revealUp, rollUp, topRollSx } from './parchmentUnroll'
 
 /** Closing keeps the existing quiet exit: the sheet fades without scaling. */
 export const MENU_EXIT_DURATION = 150
@@ -29,12 +29,13 @@ const paperSx = (theme: Theme) => {
     },
     // A heading is read on the paper itself; it does not stick with a solid fill over scrolled options.
     '& .MuiListSubheader-root': { position: 'static', bgcolor: 'transparent', overflowWrap: 'break-word' },
+    '& > [data-roll-track]': rollTrackSx,
     animation: `${revealUp} ${UNROLL_DURATION}ms ${UNROLL_EASING}`,
-    '& > [data-parchment-roll]': {
+    '& > [data-roll-track] > [data-parchment-roll]': {
       ...topRollSx, left: -3, right: -3, animation: `${rollUp} ${UNROLL_DURATION}ms ${UNROLL_EASING}`,
     },
-    '@media (prefers-reduced-motion: reduce)': { animation: 'none', '& > [data-parchment-roll]': { animation: 'none' } },
-    '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, & > [data-parchment-roll]': { display: 'none' } },
+    '@media (prefers-reduced-motion: reduce)': { animation: 'none', '& > [data-roll-track] > [data-parchment-roll]': { animation: 'none' } },
+    '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, & > [data-roll-track] > [data-parchment-roll]': { display: 'none' } },
   } as const
 }
 
@@ -43,7 +44,7 @@ const paperSx = (theme: Theme) => {
 function ScrollPaper({ children, ref, ...props }: PaperProps & { ref?: Ref<HTMLDivElement> }) {
   return <Paper ref={ref} {...props}>
     {children}
-    <span data-parchment-roll="" aria-hidden="true" />
+    <span data-roll-track=""><span data-parchment-roll="" aria-hidden="true" /></span>
   </Paper>
 }
 

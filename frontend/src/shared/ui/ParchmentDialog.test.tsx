@@ -62,6 +62,26 @@ test('the dialog stays while its sheet rolls up and then reports that it has lef
   expect(onExited).toHaveBeenCalledOnce()
 })
 
+test('reversing a close cancels the pending exit and clears the previous direction (#507)', () => {
+  vi.useFakeTimers()
+  const onExited = vi.fn()
+  const { rerender } = render(<Sample onExited={onExited} />)
+  const paper = screen.getByRole('dialog')
+  rerender(<Sample open={false} onExited={onExited} />)
+  expect(paper).toHaveAttribute('data-rolling-up')
+  act(() => { vi.advanceTimersByTime(100) })
+  rerender(<Sample open onExited={onExited} />)
+  act(() => { vi.advanceTimersByTime(UNROLL_DURATION) })
+  expect(screen.getByRole('dialog')).toBe(paper)
+  expect(paper).not.toHaveAttribute('data-rolling-up')
+  expect(paper).not.toHaveAttribute('inert')
+  expect(onExited).not.toHaveBeenCalled()
+  rerender(<Sample open={false} onExited={onExited} />)
+  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 50) })
+  expect(onExited).toHaveBeenCalledOnce()
+  expect(paper).not.toBeInTheDocument()
+})
+
 test('under reduced motion the dialog leaves at once (#456)', () => {
   reduceMotion()
   vi.useFakeTimers()

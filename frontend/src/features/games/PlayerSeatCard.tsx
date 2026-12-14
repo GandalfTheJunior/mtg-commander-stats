@@ -56,7 +56,7 @@ const EXPAND_MS = 200
 export function PlayerSeatCard(props: PlayerSeatCardProps) {
   const { seatKey, position, name, busy, unroll = false, onUnrolled } = props
   return <ParchmentCard component="section" barrel unroll={unroll} data-seat-key={seatKey} aria-label={`Spieler ${position}`}
-    // Only the sheet's own clip ends the unroll; the roll's `::after` and animations inside the card (ripples) do not.
+    // Only the sheet's own clip ends the unroll; the roll and animations inside the card (ripples) do not.
     onAnimationEnd={event => { if (unroll && event.target === event.currentTarget && !event.pseudoElement) onUnrolled?.() }} sx={theme => ({
     overflowWrap: 'break-word',
     // Outrank the editor's descendant rules, which resolve against the dark theme.

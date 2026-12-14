@@ -241,7 +241,7 @@ async function scrollState(page: Page, at?: number) {
     const animations = paper.getAnimations({ subtree: true }).filter(animation => [paper, roll].includes((animation.effect as KeyframeEffect).target as HTMLElement))
     if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
     const sheet = paper.getBoundingClientRect(), barrel = roll.getBoundingClientRect(), item = paper.querySelector('[role="menuitem"]')!.getBoundingClientRect()
-    return { count: animations.length, rollTop: parseFloat(getComputedStyle(roll).top), rollHeight: barrel.height, rollWidth: barrel.width, width: sheet.width,
+    return { count: animations.length, rollTop: barrel.top - roll.parentElement!.getBoundingClientRect().top, rollHeight: barrel.height, rollWidth: barrel.width, width: sheet.width,
       height: sheet.height, clip: getComputedStyle(paper).clipPath, transform: getComputedStyle(paper).transform, itemHeight: item.height, itemWidth: item.width }
   }, at)
 }

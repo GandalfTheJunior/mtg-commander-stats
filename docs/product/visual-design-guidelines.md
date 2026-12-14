@@ -920,8 +920,14 @@ This supersedes the pilot's right-to-left motion.
   and shadow in view even on narrow and landscape phones. Content uses `parchmentTheme`: dark ink in
   system sans-serif and the existing parchment ink controls. No other
   materials besides the wax seals below. The dark backdrop behind the dialog stays.
+- **Shared motion (#507):** dialogs, the members menu and the initial player
+  cards start gently, gather speed, then slow to a single 2 px overshoot at
+  360 ms and settle by 450 ms. The roll stays attached to the reveal edge.
+  Keep text and artwork stationary. Dialogs reverse from the visible position
+  on interruption and close without rebound. Preserve the menu fade, entry-only
+  player cards and immediate reduced-motion behavior.
 - **Opening:** the roll starts at the bottom edge and travels to its resting
-  place at the top in **450 ms** (ease-out). The sheet and its content become
+  place at the top in **450 ms**. The sheet and its content become
   visible behind it. The sheet's layout does not change while it unrolls, and
   the dialog is focused, named and usable from the start.
 - **Closing:** the roll travels from the top edge back to the bottom in
@@ -1006,7 +1012,7 @@ supersedes the #429 rule that kept this menu dark.
   control tones (hover wash, darker pressed wash) and the dark ink focus
   outline inside the sheet. No other material or typography.
 - **Opening:** the roll starts at the bottom edge and travels to its resting
-  place along the top in **450 ms** (ease-out), the dialog's rhythm; the sheet
+  place along the top in **450 ms**, the dialog's rhythm; the sheet
   and options become visible behind it. Nothing scales or stretches, and the
   menu is focused, named and operable from the start. Every opening unrolls
   afresh, also when reopened quickly on another member.
@@ -1126,8 +1132,8 @@ keep the original horizontal motion of the
   the ready editor after a successful retry is positioned once. Editing an
   existing game keeps its current entry and heading focus.
 - **Opening motion:** each initial card's roll starts at the right edge and
-  travels to its resting place on the left in **450 ms** (ease-out,
-  `cubic-bezier(.2, .7, .3, 1)`), revealing the sheet behind it. Only the
+  travels to its resting place on the left in **450 ms** with the shared
+  weighted motion (#507), revealing the sheet behind it. Only the
   visible area is clipped: nothing scales or stretches and the cards keep
   their final layout space. It plays once per entry; selections, expanding
   details, reordering, picker return and added cards do not replay it.
