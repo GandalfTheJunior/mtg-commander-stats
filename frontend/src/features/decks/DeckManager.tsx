@@ -3,7 +3,6 @@ import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import ButtonBase from '@mui/material/ButtonBase'
-import Card from '@mui/material/Card'
 import InputAdornment from '@mui/material/InputAdornment'
 import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
@@ -11,6 +10,8 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { SEAL_COMPACT, SEAL_PROMINENT, WaxSealButton } from '../../shared/ui/WaxSealButton'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { sheetFieldOutline } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
 import { listDecks, type Deck } from './api'
@@ -21,7 +22,14 @@ import { useArtworkGallery } from './useArtworkGallery'
 /** Collection context retained in App memory while the owner visits the editor (#201). */
 export type CollectionMemory = { query: string; archiveOpen: boolean; searchVisible: boolean; scrollY: number }
 
-const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
+// Explicit pixels: MUI reads a bare 1 as 100%, which widened the heading sheet's positioned status (#503).
+const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
+/** #503: the load error as an ink presentation on its parchment sheet, like the public pages' alerts (#490). */
+const inkAlert = {
+  bgcolor: 'transparent', color: 'text.primary', border: '1px solid', borderLeftWidth: 4, borderColor: 'error.main',
+  '& .MuiAlert-icon': { color: 'error.main', opacity: 1 },
+  '@media (forced-colors: active)': { borderColor: 'CanvasText' },
+} as const
 const byName = (left: Deck, right: Deck) => {
   const name = left.name.localeCompare(right.name, 'de', { sensitivity: 'base' })
   return name || (left.id.toLowerCase() < right.id.toLowerCase() ? -1 : left.id.toLowerCase() > right.id.toLowerCase() ? 1 : 0)
@@ -76,6 +84,7 @@ export default function DeckManager({ onUnauthorized, onOpen, takeMemory }: {
   const shownActive = active.filter(deck => matches(deck, needle))
   const shownArchived = archived.filter(deck => matches(deck, needle))
   const searching = needle !== ''
+  const noMatches = searching && shownActive.length + shownArchived.length === 0
   const archiveExpanded = searching ? searchArchive ?? shownArchived.length > 0 : archiveOpen
   const loaded = state.status === 'loaded'
 
@@ -105,7 +114,9 @@ export default function DeckManager({ onUnauthorized, onOpen, takeMemory }: {
   const card = (deck: Deck) => <SavedDeckCard key={deck.id} deck={deck} onOpenArtwork={openArtwork} onOpen={() => open(deck.id)} />
 
   return <Stack component="section" aria-labelledby="decks-heading" sx={{ gap: 2, minWidth: 0, maxWidth: 720, mx: 'auto' }}>
-    {/* Heading, create action and search share one parchment sheet (#437). */}
+    {/* #503: the stone wall with firelight, as on the playgroup pages; nothing sits directly on the stone. */}
+    <StoneBackdrop />
+    {/* Heading, create action, search and the immediate list status share one parchment sheet (#437, #503). */}
     <ParchmentSheet><Stack sx={{ gap: 2 }}>
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
       <Typography component="h2" variant="h4" id="decks-heading" tabIndex={-1}>Meine Decks</Typography>
@@ -116,38 +127,41 @@ export default function DeckManager({ onUnauthorized, onOpen, takeMemory }: {
       slotProps={{ htmlInput: { 'aria-label': 'Deckname oder Commander suchen' }, input: { sx: sheetFieldOutline, startAdornment: <InputAdornment position="start">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6" /><path d="M15 15l6 6" /></svg>
       </InputAdornment> } }} />}
-    </Stack></ParchmentSheet>
-
-    {state.status === 'loading' && <Stack component="ul" aria-busy="true" aria-label="Decks werden geladen" sx={{ p: 0, m: 0, listStyle: 'none', gap: 2 }}>
-      <Typography role="status" sx={visuallyHidden}>Decks werden geladen…</Typography>
-      {[0, 1, 2].map(index => <Card component="li" key={index} aria-hidden="true" sx={{ display: 'grid', gridTemplateColumns: '112px minmax(0, 1fr)', gap: 1.5, p: 1.5 }}>
-        <Skeleton variant="rounded" width={112} height={84} />
-        <Stack sx={{ gap: 1 }}><Skeleton width="80%" height={28} /><Skeleton width="50%" /><Skeleton width="40%" /></Stack>
-      </Card>)}
-    </Stack>}
-
-    {state.status === 'error' && <Alert severity="error" role="alert" action={<Button color="inherit" onClick={() => {
-      setState({ status: 'loading', decks: [] }); setRevision(value => value + 1)
-    }}>Erneut versuchen</Button>}>Deine Decks konnten nicht geladen werden.</Alert>}
-
-    {loaded && state.decks.length === 0 && <Stack sx={{ gap: 2, alignItems: 'start', py: 2 }}>
+    {state.status === 'loading' && <Typography role="status" sx={visuallyHidden}>Decks werden geladen…</Typography>}
+    {loaded && state.decks.length > 0 && noMatches && <Box role="status">
+      <Typography>Keine passenden Decks gefunden</Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Suche nach einem Decknamen oder Commander.</Typography>
+    </Box>}
+    {loaded && state.decks.length === 0 && <Stack sx={{ gap: 2, alignItems: 'start' }}>
       <Typography>Noch keine Decks vorhanden. Lege dein erstes Deck an, um es in Spielen auszuwählen.</Typography>
       <WaxSealButton symbol="create" label="Erstes Deck erstellen" caption="Erstes Deck erstellen" size={SEAL_PROMINENT} onClick={() => open()} />
     </Stack>}
+    </Stack></ParchmentSheet>
+
+    {state.status === 'loading' && <Stack component="ul" aria-busy="true" aria-label="Decks werden geladen" sx={{ p: 0, m: 0, listStyle: 'none', gap: 2 }}>
+      {[0, 1, 2].map(index => <ParchmentCard component="li" key={index} aria-hidden="true" sx={{ display: 'grid', gridTemplateColumns: '112px minmax(0, 1fr)', gap: 1.5, p: 1.5 }}>
+        <Skeleton variant="rounded" width={112} height={84} />
+        <Stack sx={{ gap: 1 }}><Skeleton width="80%" height={28} /><Skeleton width="50%" /><Skeleton width="40%" /></Stack>
+      </ParchmentCard>)}
+    </Stack>}
+
+    {state.status === 'error' && <ParchmentSheet><Alert severity="error" role="alert" sx={inkAlert} action={<Button color="inherit" onClick={() => {
+      setState({ status: 'loading', decks: [] }); setRevision(value => value + 1)
+    }}>Erneut versuchen</Button>}>Deine Decks konnten nicht geladen werden.</Alert></ParchmentSheet>}
 
     {loaded && state.decks.length > 0 && <Box ref={list} sx={{ display: 'grid', gap: 2 }}>
-      {searching && shownActive.length + shownArchived.length === 0 ? <Box role="status" sx={{ py: 2 }}>
-        <Typography>Keine passenden Decks gefunden</Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>Suche nach einem Decknamen oder Commander.</Typography>
-      </Box> : <>
-        <Box component="section" aria-labelledby="active-decks-heading">
-          <Typography component="h3" variant="h6" id="active-decks-heading" sx={{ mb: 1 }}>Aktive Decks</Typography>
-          {active.length === 0 ? <Typography sx={{ color: 'text.secondary' }}>Keine aktiven Decks vorhanden.</Typography>
-            : shownActive.length === 0 ? <Typography sx={{ color: 'text.secondary' }}>Keine passenden aktiven Decks.</Typography>
-              : <Stack component="ul" aria-label="Aktive Decks" sx={{ p: 0, m: 0, listStyle: 'none', gap: 2 }}>{shownActive.map(card)}</Stack>}
+      {!noMatches && <>
+        <Box component="section" aria-labelledby="active-decks-heading" sx={{ display: 'grid', gap: 2 }}>
+          {/* #503: the section heading and its inline status share one compact label sheet. */}
+          <ParchmentSheet compact>
+            <Typography component="h3" variant="h6" id="active-decks-heading">Aktive Decks</Typography>
+            {active.length === 0 ? <Typography sx={{ color: 'text.secondary' }}>Keine aktiven Decks vorhanden.</Typography>
+              : shownActive.length === 0 && <Typography sx={{ color: 'text.secondary' }}>Keine passenden aktiven Decks.</Typography>}
+          </ParchmentSheet>
+          {shownActive.length > 0 && <Stack component="ul" aria-label="Aktive Decks" sx={{ p: 0, m: 0, listStyle: 'none', gap: 2 }}>{shownActive.map(card)}</Stack>}
         </Box>
         {archived.length > 0 && (!searching || shownArchived.length > 0) && <Box component="section" aria-label="Archivierte Decks">
-          <Card>
+          <ParchmentCard>
             <ButtonBase aria-expanded={archiveExpanded} aria-controls={archiveId} onClick={() => {
               if (searching) setSearchArchive(!archiveExpanded); else setArchiveOpen(value => !value)
             }} sx={{ width: '100%', minHeight: 56, px: 2, gap: 2, justifyContent: 'flex-start', textAlign: 'left',
@@ -157,13 +171,14 @@ export default function DeckManager({ onUnauthorized, onOpen, takeMemory }: {
               <Typography component="h3" variant="h6" sx={{ flex: 1 }}>Archivierte Decks</Typography>
               <Box component="span" aria-hidden="true" sx={{ fontSize: 28, lineHeight: 1, transform: archiveExpanded ? 'rotate(90deg)' : 'none' }}>›</Box>
             </ButtonBase>
-          </Card>
+          </ParchmentCard>
           <Box id={archiveId} hidden={!archiveExpanded} sx={{ mt: 2 }}>
             {archiveExpanded && <Stack component="ul" aria-label="Archivierte Decks" sx={{ p: 0, m: 0, listStyle: 'none', gap: 2 }}>{shownArchived.map(card)}</Stack>}
           </Box>
         </Box>}
       </>}
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Illustrationen © Wizards of the Coast · Scryfall</Typography>
+      {/* #503: the attribution on a small, plain parchment surface. */}
+      <ParchmentSheet compact><Typography variant="body2" sx={{ color: 'text.secondary' }}>Illustrationen © Wizards of the Coast · Scryfall</Typography></ParchmentSheet>
     </Box>}
     {gallery}
   </Stack>

@@ -119,7 +119,8 @@ test.each(['/decks/new', `/decks/${deck.id}/edit`])('direct authenticated route 
   expect(screen.getByRole('heading', { name: path.endsWith('/new') ? 'Deck erstellen' : 'Deck bearbeiten' })).toHaveFocus()
   fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
   await screen.findByRole('heading', { name: 'Meine Decks' })
-  expect(document.querySelector('[data-stone-backdrop]')).toBeNull()
+  // The collection keeps the wall too (#503): exactly one, without a second copy left over from the editor.
+  expect(document.querySelectorAll('[data-stone-backdrop]')).toHaveLength(1)
   expect(api.writes()).toHaveLength(0)
 })
 test.each(['/decks/new', `/decks/${deck.id}/edit`])('signed out route %s resumes only after login with fresh empty draft/origin', async path => {

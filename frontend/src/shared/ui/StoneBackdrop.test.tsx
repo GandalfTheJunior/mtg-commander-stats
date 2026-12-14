@@ -46,6 +46,7 @@ test.each([
   ['group Statistics', groupUrl(group.id, 'statistics'), group.name],
   ['Statistics chooser', `${groupUrl(group.id, 'statistics')}/reports`, group.name],
   ['Statistics report', `${groupUrl(group.id, 'statistics')}/reports/players`, group.name],
+  ['personal deck collection (#503)', '/decks', 'Meine Decks'],
 ])('the %s lies on the decorative stone wall (#421)', async (_screen, path, heading) => {
   setup()
   renderApp(<App />, path)
@@ -80,10 +81,10 @@ test('the wall stays behind every group tab while switching between them (#421)'
   expect(rootColor()).toBe(stoneRoot)
 })
 
-test('pages outside the playgroups list and group tabs never show the wall (#421)', async () => {
+test('pages without an approved wall never show it, such as the game editor (#421)', async () => {
   setup()
-  renderApp(<App />, '/decks')
-  await screen.findByRole('heading', { name: 'Meine Decks', level: 2 })
+  renderApp(<App />, `${groupUrl(group.id, 'games')}/new`)
+  await screen.findByRole('form', { name: 'Spiel erfassen' })
   expect(stone()).toBeNull()
   expect(rootColor()).not.toBe(stoneRoot)
 })
@@ -179,8 +180,9 @@ test('the stone wall is lit by firelight layers behind the content that leave wi
   for (const edge of edges) expect(styleText(edge)).toContain('url("blob:bright-wall")')
   expect(rasterizeTile).toHaveBeenCalledWith(expect.stringMatching(/^data:image\/svg\+xml,/), { width: 1024, height: 3059 })
 
-  fireEvent.click(screen.getByRole('link', { name: 'Decks' }))
-  await screen.findByRole('heading', { name: 'Meine Decks', level: 2 })
+  // The game editor has no wall (#392): the firelight leaves with it.
+  fireEvent.click(screen.getByRole('link', { name: `Spiel erfassen: ${group.name}, ${group.id}` }))
+  await screen.findByRole('form', { name: 'Spiel erfassen' })
   expect(document.querySelector('[data-stone-firelight]')).toBeNull()
 })
 

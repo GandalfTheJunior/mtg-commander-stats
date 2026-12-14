@@ -136,7 +136,8 @@ for (const width of [320, 390]) {
     await cancel(page).click()
     await leave.getByRole('button', { name: 'Änderungen verwerfen' }).click()
     await expect(page).toHaveURL(/\/decks$/)
-    await expect(page.locator(stone)).toHaveCount(0)
+    // The collection keeps the one shared wall (#503).
+    await expect(page.locator(stone)).toHaveCount(1)
     expect(state.writes).toBe(0)
   })
 }
@@ -148,7 +149,7 @@ test('creates a personal deck once through the submit seal', async ({ page }) =>
   await choose(page, 'Commander', 'Partner', first.name)
   await seal(page, 'Deck erstellen').click()
   await expect(page).toHaveURL(/\/decks$/)
-  await expect(page.locator(stone)).toHaveCount(0)
+  await expect(page.locator(stone)).toHaveCount(1)
   expect(state.writes).toBe(1)
   expect(state.deck.name).toBe('New deck')
 })
@@ -186,7 +187,8 @@ test.describe('desktop personal deck editor', () => {
     await page.getByRole('link', { name: 'Zur Deckübersicht' }).click()
     await page.getByRole('dialog', { name: 'Änderungen verwerfen?' }).getByRole('button', { name: 'Änderungen verwerfen' }).click()
     await expect(page).toHaveURL(/\/decks$/)
-    await expect(page.locator(stone)).toHaveCount(0)
+    // The collection keeps the one shared wall (#503).
+    await expect(page.locator(stone)).toHaveCount(1)
   })
 
   test('busy save and uncertain reconciliation keep native submit eligibility', async ({ page }) => {
@@ -199,7 +201,8 @@ test.describe('desktop personal deck editor', () => {
     await expect(cancel(page)).toBeEnabled()
     await cancel(page).click()
     await expect(page).toHaveURL(/\/decks$/)
-    await expect(page.locator(stone)).toHaveCount(0)
+    // The collection keeps the one shared wall (#503).
+    await expect(page.locator(stone)).toHaveCount(1)
     expect(state.writes).toBe(0)
     await page.goto(editPath)
     await nameInput(page).fill('Updated deck')
