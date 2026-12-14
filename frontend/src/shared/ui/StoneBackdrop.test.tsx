@@ -47,6 +47,7 @@ test.each([
   ['Statistics chooser', `${groupUrl(group.id, 'statistics')}/reports`, group.name],
   ['Statistics report', `${groupUrl(group.id, 'statistics')}/reports/players`, group.name],
   ['personal deck collection (#503)', '/decks', 'Meine Decks'],
+  ['member deck page (#505)', `${groupUrl(group.id, 'members')}/${uid(4)}/decks`, 'Fourths Decks'],
 ])('the %s lies on the decorative stone wall (#421)', async (_screen, path, heading) => {
   setup()
   renderApp(<App />, path)

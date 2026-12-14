@@ -60,7 +60,7 @@ const wall = (stone: Stone, image: string) => tiled(height =>
 
 /**
  * Stone wall behind the playgroups list and group pages (#421), the personal deck editor (#473),
- * the public pages (#490) and the personal deck collection (#503),
+ * the public pages (#490), the personal deck collection (#503) and member deck pages (#505),
  * lit by a flickering off-screen fireplace (#451).
  *
  * Like the wood table (#392), the wall is the document (`:root`) background: it scrolls with

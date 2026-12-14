@@ -86,6 +86,30 @@ async function expectSinglePageScroller(page: Page) {
     getComputedStyle(element).overflowY === 'visible' && element.scrollHeight <= element.clientHeight + 1)).toBe(true)
 }
 const deckUrl = (member: Member) => `/playgroups/${groupId}/members/${member.userId}/decks`
+/** #505: the page lies on the stone wall, and every visible text and control sits on a parchment sheet or card. */
+async function expectOnStoneWithParchment(page: Page) {
+  await expect(page.locator('[data-stone-backdrop]')).toHaveCount(1)
+  await expect(page.locator('[data-stone-firelight]')).toHaveCount(1)
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage.includes('url('))).toBe(true)
+  const loose = await page.locator('section[aria-labelledby="member-decks-heading"]').evaluate(section => {
+    const onParchment = (element: Element | null) => Boolean(element?.closest('[data-parchment-sheet], [data-parchment-card]'))
+    const visible = (element: Element) => {
+      const box = element.getBoundingClientRect()
+      return box.width > 1 && box.height > 1 && getComputedStyle(element).visibility !== 'hidden'
+    }
+    const found: string[] = []
+    const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement
+      if (node.textContent?.trim() && parent && visible(parent) && !onParchment(parent)) found.push(node.textContent.trim())
+    }
+    for (const control of section.querySelectorAll('a[href],button,input,svg,img')) {
+      if (visible(control) && !onParchment(control)) found.push(control.outerHTML.slice(0, 80))
+    }
+    return found
+  })
+  expect(loose).toEqual([])
+}
 
 for (const width of [320, 390, 1280]) {
   test(`member decks, search and empty/unavailable states at ${width}px`, async ({ page }, info) => {
@@ -114,6 +138,7 @@ for (const width of [320, 390, 1280]) {
       expect(box.height).toBeGreaterThanOrEqual(44)
     }
     expect(await noHorizontalOverflow(page)).toBe(true)
+    await expectOnStoneWithParchment(page)
     await shot(page, info, `member-decks-01-overview-${width}`)
 
     // Artwork opens the shared full-card viewer; closing returns focus to the artwork.
@@ -126,17 +151,15 @@ for (const width of [320, 390, 1280]) {
     await expect(dialog).toHaveCount(0)
     await expect(thrasios).toBeFocused()
 
-    // 02a: the complete list makes the page scroll, so search appears and stays sticky above the cards (#319).
+    // 02a: the complete list makes the page scroll, so search appears in the heading sheet (#319, #505).
     await page.goto(`/playgroups/${groupId}/members/${id(3)}/decks`)
     const longList = page.getByRole('list', { name: 'Decks von Aragorn' })
     await expect(longList.getByRole('listitem')).toHaveCount(long.length)
     const search = page.getByRole('searchbox', { name: 'Deckname oder Commander suchen' })
     await expect(search).toBeVisible()
     await expectSinglePageScroller(page)
-    await page.evaluate(() => window.scrollTo(0, 260))
-    await expect(search).toBeInViewport()
     expect(await noHorizontalOverflow(page)).toBe(true)
-    await page.evaluate(() => window.scrollTo(0, 0))
+    await expectOnStoneWithParchment(page)
     await shot(page, info, `member-decks-02a-long-list-${width}`)
     // The shared viewer leaves the page's scroll position untouched.
     const scrolledArt = longList.getByRole('button', { name: 'Karte anzeigen: Tymna the Weaver' })
@@ -156,6 +179,7 @@ for (const width of [320, 390, 1280]) {
     // 02c: no results.
     await search.fill('Meerjungfrau')
     await expect(page.getByText('Keine Decks gefunden')).toBeVisible()
+    await expectOnStoneWithParchment(page)
     await shot(page, info, `member-decks-02c-no-results-${width}`)
     await page.getByRole('button', { name: 'Suche zurücksetzen' }).click()
     await expect(search).toHaveValue('')
@@ -166,20 +190,25 @@ for (const width of [320, 390, 1280]) {
     await page.goto(deckUrl(quick))
     await expect(page.getByText('Keine verfügbaren Decks')).toBeVisible()
     await expect(page.getByRole('button', { name: /Deck erstellen/ })).toHaveCount(0)
+    // #505: the heading sheet's back control is the only back action.
+    await expect(page.getByRole('button', { name: 'Zurück zu Mitglieder' })).toHaveCount(1)
     expect(await noHorizontalOverflow(page)).toBe(true)
+    await expectOnStoneWithParchment(page)
     await shot(page, info, `member-decks-03a-empty-${width}`)
 
     // 03b: target no longer in the fresh roster.
     await page.goto(`/playgroups/${groupId}/members/${id(9)}/decks`)
     await expect(page.getByText('Mitglied nicht mehr verfügbar')).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Mitglieder-Decks' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Zurück zu Mitglieder' })).toHaveCount(1)
+    await expectOnStoneWithParchment(page)
     await shot(page, info, `member-decks-03b-unavailable-${width}`)
   })
 }
 
 // #319: approximate iPhone Safari layout viewports with toolbars shown (and a 320px phone), plus desktop.
 for (const [width, height] of [[320, 568], [375, 548], [390, 664], [1280, 800]]) {
-  test(`many decks use the page as single scroller with sticky search at ${width}x${height}`, async ({ page }, info) => {
+  test(`many decks use the page as single scroller with search in the heading sheet at ${width}x${height}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height })
     await mockApi(page, { [id(3)]: long })
     await page.goto(`/playgroups/${groupId}/members/${id(3)}/decks`)
@@ -191,27 +220,13 @@ for (const [width, height] of [[320, 568], [375, 548], [390, 664], [1280, 800]])
     const nav = page.getByRole('navigation', { name: 'Main navigation' })
     const fixedNav = await nav.evaluate(element => getComputedStyle(element).position === 'fixed')
     const navTop = fixedNav ? (await nav.boundingBox())!.y : height
-    // Mid-list, the heading has scrolled away; search sticks to the top and cards fill the rest of the screen.
+    // #505: the search belongs to the heading sheet and scrolls away with it instead of sticking to the top.
+    expect(await search.evaluate(element => Boolean(element.closest('[data-parchment-sheet]')?.contains(
+      document.querySelector('#member-decks-heading'))))).toBe(true)
     await page.evaluate(() => window.scrollTo(0, 500))
     await expect(page.getByRole('heading', { level: 2, name: 'Aragorns Decks' })).not.toBeInViewport()
-    const searchBox = (await search.boundingBox())!
-    expect(searchBox.y).toBeGreaterThanOrEqual(0)
-    expect(searchBox.y).toBeLessThan(16)
-    expect(navTop - (searchBox.y + searchBox.height)).toBeGreaterThan(0.6 * height - (fixedNav ? 80 : 0))
+    await expect(search).not.toBeInViewport()
     await shot(page, info, `member-decks-04a-scrolled-${width}x${height}`)
-    // Raised card layers (Companion artwork) scroll below the sticky search, like Commander artwork.
-    const companionArt = list.getByRole('button', { name: 'Companion anzeigen: Lurrus of the Dream-Den' })
-    const companionBox = (await companionArt.boundingBox())!
-    await page.evaluate(offset => window.scrollBy(0, offset), companionBox.y + companionBox.height / 2 - (searchBox.y + searchBox.height / 2))
-    await expect(async () => {
-      const art = (await companionArt.boundingBox())!
-      const field = (await search.boundingBox())!
-      const point = { x: art.x + art.width / 2, y: field.y + field.height / 2 }
-      expect(point.y).toBeGreaterThan(art.y)
-      expect(point.y).toBeLessThan(art.y + art.height)
-      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('#member-decks-results') === null, point)).toBe(true)
-    }).toPass({ timeout: 2000 })
-    await shot(page, info, `member-decks-04c-companion-under-search-${width}x${height}`)
     // The last deck and the image credit end above the fixed navigation.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
     const last = (await list.getByRole('listitem').last().boundingBox())!
@@ -219,8 +234,9 @@ for (const [width, height] of [[320, 568], [375, 548], [390, 664], [1280, 800]])
     const credit = (await page.getByText('Illustrationen © Wizards of the Coast · Scryfall').boundingBox())!
     expect(credit.y + credit.height).toBeLessThanOrEqual(navTop)
     expect(await noHorizontalOverflow(page)).toBe(true)
+    await expectOnStoneWithParchment(page)
     await shot(page, info, `member-decks-04b-end-${width}x${height}`)
-    // Keyboard focus on a card control is never hidden behind the sticky search or the fixed navigation.
+    // Keyboard focus on a card control is never hidden above the viewport or behind the fixed navigation.
     const focusStaysClear = async (key: string) => {
       let checked = 0
       for (let step = 0; step < long.length + 2; step++) {
@@ -228,14 +244,13 @@ for (const [width, height] of [[320, 568], [375, 548], [390, 664], [1280, 800]])
         const inList = await page.evaluate(() => Boolean(document.activeElement!.closest('#member-decks-results')))
         if (!inList) continue
         checked++
-        // Focus scrolling can still be in progress (WebKit): re-read focus and search geometry until it settles.
+        // Focus scrolling can still be in progress (WebKit): re-read the focus geometry until it settles.
         await expect(async () => {
           const focused = await page.evaluate(() => {
             const box = document.activeElement!.getBoundingClientRect()
             return { top: box.top, bottom: box.bottom }
           })
-          const searchBottom = (await search.boundingBox())!
-          expect(focused.top).toBeGreaterThanOrEqual(Math.max(0, searchBottom.y + searchBottom.height) - 1)
+          expect(focused.top).toBeGreaterThanOrEqual(-1)
           expect(focused.bottom).toBeLessThanOrEqual(navTop + 1)
         }).toPass({ timeout: 2000 })
       }

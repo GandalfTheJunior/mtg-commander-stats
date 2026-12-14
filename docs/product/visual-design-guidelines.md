@@ -727,9 +727,10 @@ the implementation; those two tabs may get other backdrops later.
   statistics channels and seals, alerts, dialogs, the tab bar and all
   behavior.
 - **Not approved:** stone or firelight beyond these pages, the personal deck editor, the
-  [personal deck collection](#approved-stone-wall-and-parchment-on-the-personal-deck-collection) and the
+  [personal deck collection](#approved-stone-wall-and-parchment-on-the-personal-deck-collection), the
+  [member deck pages](#approved-stone-wall-and-parchment-on-member-deck-pages) and the
   [public pages](#approved-stone-parchment-and-wax-on-the-public-pages) (for example game
-  details, the game editor and member deck pages), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
+  details, the game editor and the standalone quick-profile editor), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
   own PO decision.
 
 Colors come from the `stone` palette entry described in the
@@ -755,9 +756,10 @@ applies to `/decks/new` and `/decks/:deckId/edit`.
   editing, for both the signed-in player and quick profiles. The game editor
   keeps its wood backdrop, playgroup heading and explanatory text. The form
   uses the owner-specific title and the existing save and cancel flow.
-- Member deck pages and the standalone quick-profile editor keep their
-  respective page designs. The personal deck collection has its
-  [own approval](#approved-stone-wall-and-parchment-on-the-personal-deck-collection). Existing dialog decisions apply separately.
+- The standalone quick-profile editor keeps its page design. The personal deck
+  collection and member deck pages have their own approvals
+  ([collection](#approved-stone-wall-and-parchment-on-the-personal-deck-collection),
+  [member deck pages](#approved-stone-wall-and-parchment-on-member-deck-pages)). Existing dialog decisions apply separately.
 
 ## Approved: stone, parchment and wax on the public pages
 
@@ -826,8 +828,35 @@ archive and the collection memory are unchanged.
     cards;
   - **Aktive Decks** and its inline status share one compact label sheet;
   - the artwork attribution sits on a small plain sheet below the list.
-- **Not approved:** stone or firelight on member deck pages or the standalone
-  quick-profile editor, firelight on surfaces, and any other Lounge element.
+- **Not approved:** stone or firelight on the standalone quick-profile editor,
+  firelight on surfaces, and any other Lounge element. Member deck pages have
+  their [own approval](#approved-stone-wall-and-parchment-on-member-deck-pages).
+
+## Approved: stone wall and parchment on member deck pages
+
+[#505](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/505)
+(PO decisions of 2026-12-14) applies to a member's read-only deck page
+(`/playgroups/:groupId/members/:memberId/decks`) in all its states. Data
+loading, access handling, search matching and the back navigation are
+unchanged.
+
+- **Wall and firelight:** the shared `StoneBackdrop`, unchanged, with the
+  playgroup wall's scrolling, Safari overscroll, firelight and accessibility
+  settings. Only the wall is lit.
+- **Surfaces:** nothing sits directly on the stone; related elements are grouped:
+  - one heading sheet holds **Zurück zu Mitglieder**, the possessive heading
+    with its ID suffix, **Playgroup: …**, the search field when it is shown,
+    the loading announcement, and the **Mitglied nicht mehr verfügbar**,
+    **Keine verfügbaren Decks** and **Keine Decks gefunden** states;
+  - the load error with **Erneut versuchen** is an ink-framed alert on its own
+    sheet;
+  - loading placeholders are parchment cards;
+  - the artwork attribution sits on a small plain sheet below the list.
+- **Simplified:** the search scrolls with the heading sheet instead of sticking
+  to the top; the subtitle "Decks dieses Playgroup-Mitglieds" and the divider
+  are gone; the empty and unavailable states no longer repeat the back action.
+- **Not approved:** a shared playgroup header or tab bar on this page, wax
+  seals, firelight on surfaces, and any other Lounge element.
 
 ## Approved: parchment app notice
 
