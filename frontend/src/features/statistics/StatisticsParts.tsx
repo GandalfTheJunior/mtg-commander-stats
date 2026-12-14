@@ -42,15 +42,36 @@ export function SkeletonLines({ rows = 3 }: { rows?: number }) {
   </Stack>
 }
 /**
- * Report-shaped bronze placeholders (#446, #495): one plate per report, its placeholder entries
- * separated by engraved lines; `compact` uses the tighter padding of the Mana rows.
+ * Report-shaped bronze placeholders (#446, #495, #496): one plate per report, its placeholder entries
+ * separated by engraved lines and shaped like the compact entries: a seal row (players, Mana
+ * colours), an artwork row (decks) or a table-size section of upright channels (starting seats).
  */
-export function SkeletonCards({ count, rows = 1, compact = false }: { count: number; rows?: number; compact?: boolean }) {
+export function SkeletonCards({ count, shape = 'row' }: { count: number; shape?: 'row' | 'deck' | 'seats' }) {
   return <BronzePlate seed="skeleton-list" aria-hidden="true">
-    {Array.from({ length: count }, (_, index) => <Box key={index} sx={{ ...(compact ? { px: 1.5, py: 1.25 } : { p: 2 }), ...(index > 0 && engraved.top) }}>
-      <SkeletonLines rows={rows} />
+    {Array.from({ length: count }, (_, index) => <Box key={index} sx={{ px: 2, py: shape === 'seats' ? 2 : 1.25, ...(index > 0 && engraved.top) }}>
+      {shape === 'seats' ? <SkeletonSeats /> : <SkeletonRow artwork={shape === 'deck'} />}
     </Box>)}
   </BronzePlate>
+}
+
+function SkeletonRow({ artwork }: { artwork: boolean }) {
+  return <Stack direction="row" sx={{ gap: 1.5, alignItems: artwork ? 'flex-start' : 'center' }}>
+    {artwork ? <Skeleton variant="rounded" width={40} height={50} sx={reducedMotion} /> : <Skeleton variant="circular" width={30} height={30} sx={reducedMotion} />}
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Skeleton variant="text" width="55%" sx={reducedMotion} />
+      {artwork && <Skeleton variant="text" width="40%" sx={reducedMotion} />}
+      <Skeleton variant="rounded" height={8} sx={{ ...reducedMotion, mt: 0.75 }} />
+    </Box>
+  </Stack>
+}
+
+function SkeletonSeats() {
+  return <>
+    <Skeleton variant="text" width="45%" sx={reducedMotion} />
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', justifyItems: 'center', mt: 1.5 }}>
+      {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} variant="rounded" width={14} height={88} sx={reducedMotion} />)}
+    </Box>
+  </>
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
@@ -103,9 +124,9 @@ export function IdentityDisclosure({ id, open, onToggle, label, lines }: {
   </Box>
 }
 
-/** Commander name(s) as the dominant deck title; every Commander wraps on its own line. */
-export function CommanderTitle({ deck, component = 'span' }: { deck: DeckStatistics; component?: 'span' | 'h4' }) {
-  return <Typography component={component} sx={{ fontWeight: 700, fontSize: '1.0625rem', m: 0, minWidth: 0, overflowWrap: 'break-word' }}>
+/** Commander name(s) as the dominant deck title; every Commander wraps on its own line. `dense` tightens the lines (the compact report rows, #496). */
+export function CommanderTitle({ deck, component = 'span', dense = false }: { deck: DeckStatistics; component?: 'span' | 'h4'; dense?: boolean }) {
+  return <Typography component={component} sx={{ fontWeight: 700, fontSize: '1.0625rem', m: 0, minWidth: 0, overflowWrap: 'break-word', ...(dense && { lineHeight: 1.3 }) }}>
     {deck.commanders.map(commander => <Box component="span" key={commander.position} sx={{ display: 'block' }}>{commander.name}</Box>)}
   </Typography>
 }

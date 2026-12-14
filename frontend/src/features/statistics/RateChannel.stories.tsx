@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Card, Stack, Typography } from '@mui/material'
-import { DeckSeals, RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
+import { CountsFigure, DeckSeals, RateChannel, RateFigure, StatisticsSeal, UnobservedChannel } from './RateChannel'
 
 /** Mana liquid channels and seals of the statistics reports (#411). */
 const meta = {
@@ -38,5 +38,17 @@ export const DecksAndNeutral: Story = {
       <StatisticsSeal label="M" />
       <Stack sx={{ flex: 1 }}><RateChannel value={41.67} liquid="neutral" seed="player" /></Stack>
     </Stack>
+  </Stack>,
+}
+
+/** Upright seat channels (#496): measured rates, a measured 0 % and a seat without observations. */
+export const UprightSeats: Story = {
+  render: () => <Stack direction="row" sx={{ gap: 3 }}>
+    {([[1, 50, 1, 2], [2, 0, 0, 2], [3, null, 0, 0]] as const).map(([seat, rate, wins, games]) => <Stack key={seat} sx={{ alignItems: 'center', gap: 0.25 }}>
+      <Stack sx={{ height: 88, mb: 1 }}>{rate === null ? <UnobservedChannel /> : <RateChannel upright value={rate} liquid="neutral" seed={`seat-${seat}`} bubbles />}</Stack>
+      <Typography variant="body2" sx={{ fontWeight: 700 }}>Platz {seat}</Typography>
+      {rate === null ? <Typography variant="body2">–</Typography> : <RateFigure value={rate} size="0.875rem" />}
+      <CountsFigure wins={wins} games={games} />
+    </Stack>)}
   </Stack>,
 }

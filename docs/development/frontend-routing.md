@@ -116,10 +116,11 @@ navigates to the landing page; browser history is otherwise untouched.
   chooser's history-entry state: a fresh entry starts collapsed, and both the
   visible Back of a chooser-opened report and browser Back restore them.
 - `StatisticsReportPage` renders one report with the shared native-radio
-  **Spielerzahl** control (3 × 2 at 360px or less). Player/deck reports use cards
-  with an explicit sort selector and direction on phones, and sortable semantic
-  tables with `aria-sort` from the theme's `md` breakpoint. Seat sections and the
-  compact Mana list never offer sorting. **Kennung anzeigen** appears only for
+  **Spielerzahl** control (3 × 2 at 360px or less). Player/deck reports use
+  compact rows with a column picker and a direction button in the plate head on
+  phones (#496), and sortable semantic tables with `aria-sort` from the theme's
+  `md` breakpoint, where the combined "Siege / Spiele" header holds both sort
+  buttons. Seat sections and the compact Mana list never offer sorting. **Kennung anzeigen** appears only for
   visible rows whose displayed identity collides, keyed by stable UUIDs.
 
 Filter and player/deck sorts are in-memory presentation (`statisticsState.ts`),

@@ -87,13 +87,13 @@ const decimals = (rate: number) => {
 }
 
 /**
- * Drives one statistics row: `row` moves by FLIP, `fill` (a width in percent) and
+ * Drives one statistics row: `row` moves by FLIP, `fill` (a width, or with `axis` a height, in percent) and
  * `counter` (aria-hidden text) interpolate independently from what was on screen,
  * with a cubic ease-out over 605ms on the bounded frame clock. Accessible text is
  * rendered separately and is always exact. A null rate has no fill and is
  * forgotten, so it never animates as a measured 0 %.
  */
-export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string, value: number | null) {
+export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string, value: number | null, axis: 'width' | 'height' = 'width') {
   const store = useContext(MotionContext)
   const rowRef = useRef<Row>(null)
   const fillRef = useRef<HTMLElement>(null)
@@ -111,7 +111,7 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
   useLayoutEffect(() => {
     if (!store) return
     const paint = (fill: number, counter: number) => {
-      if (fillRef.current) fillRef.current.style.width = `${fill}%`
+      if (fillRef.current) fillRef.current.style[axis] = `${fill}%`
       if (counterRef.current) counterRef.current.textContent = formatRate(counter)
       store.fills.set(key, fill)
       store.counters.set(key, counter)
@@ -183,6 +183,6 @@ export function useRateMotion<Row extends HTMLElement = HTMLElement>(key: string
       stop?.()
       land()
     }
-  }, [store, key, value, generation])
+  }, [store, key, value, generation, axis])
   return { rowRef, fillRef, counterRef }
 }

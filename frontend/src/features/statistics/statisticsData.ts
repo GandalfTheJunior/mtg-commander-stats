@@ -9,6 +9,11 @@ const percent = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 })
 export const formatRate = (value: number) => `${percent.format(value)} %`
 export const countsText = (games: number, wins: number) =>
   `${games} ${games === 1 ? 'Spiel' : 'Spiele'} · ${wins} ${wins === 1 ? 'Sieg' : 'Siege'}`
+/** The compact visible counts of the reports, "wins/games" (#496). */
+export const shortCounts = (wins: number, games: number) => `${wins}/${games}`
+/** The full wording of the compact counts for assistive technology (#496). */
+export const fullCounts = (wins: number, games: number) =>
+  `${wins} ${wins === 1 ? 'Sieg' : 'Siege'} aus ${games} ${games === 1 ? 'Spiel' : 'Spielen'}`
 
 /** One authorized statistics read per group/filter/retry. A changed key shows
  * loading at once; aborts and the key check keep retired responses (including

@@ -654,7 +654,12 @@ highlights, `seal*` the neutral seal and the ink on seals. The components
 `RateChannel`, `RateFigure`, `StatisticsSeal` and `DeckSeals` live in
 `frontend/src/features/statistics/RateChannel.tsx` (Storybook:
 `Patterns/Rate channel`); bubbles are opt-in (`bubbles`, report rows only), so
-teaser channels stay static. The motion is `useRateMotion` in
+teaser channels stay static. `upright` stands a channel up for the starting
+seats (#496): it fills from the bottom, its shading runs across it and its
+bubbles rise straight up; `useRateMotion(key, value, 'height')` then animates the
+fill's height. `UnobservedChannel` is the dashed, hatched channel of a seat
+without observations, and `CountsFigure` shows the compact "wins/games" with
+the full wording visually hidden. The motion is `useRateMotion` in
 `statisticsMotion.ts`, driven by the shared bounded frame clock in
 `frontend/src/shared/motion/boundedFrameClock.ts`. Channels and seals are
 `aria-hidden`; the exact rate is a visually hidden text next to the animated
@@ -727,7 +732,8 @@ each other. In forced-colours mode the plate shows `Canvas` with a `CanvasText` 
 Measured with the WCAG formula over every pixel of the bare plate field (content
 hidden, 6px shadowed edges cropped) in Chromium at 390px: the three landing plates,
 the three chooser plates and the expanded group category, every plate of the four
-phone reports, the overview spotlight and, at 1280px, the two desktop table plates.
+phone reports (for players and decks also with the direction button of the plate
+head hovered, #496), the overview spotlight and, at 1280px, the two desktop table plates.
 Each plate with a link or button is measured again with it hovered (its content
 hidden, its sheen painted). The three `bronze plates hold …` browser tests in
 `frontend/e2e/statistics.pw.ts` repeat these checks; `MTG_MEASURE=1` prints the values.
@@ -744,6 +750,8 @@ lightest 0.447–0.502: the `wash` only lightens, so no hovered point is darker 
 | --- | ---: |
 | `focus` outline vs flat `surface` | 6.17:1 |
 | `rimShade` (plate border, engraved lines) vs flat `surface` | 3.30:1 |
+| `rimShade` as the frame of the "Archiviert" mark and the dashed outline and hatching of an unobserved seat (#496) vs flat `surface` | 3.30:1 |
+| `inkSecondary` as the frame of the plate-head column picker and direction button (#496) vs flat `surface` / darkest point | 6.07 / 4.62:1 |
 | `surface` against the stone tones | 2.97–3.58:1 |
 
 Computed on the flat token colours of `bronze.statistics`:
@@ -757,6 +765,11 @@ Computed on the flat token colours of `bronze.statistics`:
 | Fill vs. groove: neutral patina (upper / lower end) | 4.47 / 3.82:1 |
 | Fill vs. groove: Mana-black stand-in (upper / lower end) | 4.77 / 3.68:1 |
 | Blended deck colours (all 26 multicolour identities) vs. groove | 6.01:1 (BR) to 10.72:1 (WG) |
+
+The text of the "Archiviert" mark and the plate-head sort controls is the engraved
+`inkSecondary` and `ink` measured above; the small identity seals of the compact deck
+rows (#496) are the deck seals at 18px with the unchanged seal inks. The upright seat
+fills keep 3.37–3.49:1 against the groove 3px above them (`MTG_MEASURE=1`, 390px).
 
 The flat pairs overstate the rendered edge: the liquid's gloss and `shade` overlay and
 the groove's gradient and inner shadow meet at the fill's lower part, where the fill is

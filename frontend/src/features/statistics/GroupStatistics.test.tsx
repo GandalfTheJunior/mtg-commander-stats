@@ -255,7 +255,10 @@ test('a fresh direct report URL starts with Alle and the default sort and return
   show(reportUrl('players'))
   const table = await screen.findByRole('table', { name: 'Spielerstatistiken' })
   expect(radio('Alle')).toBeChecked()
-  expect(within(table).getByRole('columnheader', { name: 'Spiele' })).toHaveAttribute('aria-sort', 'descending')
+  // "Siege / Spiele" is one header with two sort buttons (#496); the active one states its direction.
+  expect(within(table).getByRole('columnheader', { name: /^Siege.*Spiele/ })).toHaveAttribute('aria-sort', 'descending')
+  expect(within(table).getByRole('button', { name: 'Spiele, absteigend sortiert' })).toBeInTheDocument()
+  expect(within(table).getByRole('button', { name: 'Siege' })).toBeInTheDocument()
   expect(within(table).getAllByRole('rowheader').map(cell => spoken(cell.firstChild as Element)))
     .toEqual(['Alex', 'Gelöschtes Profil 2', 'Mara', 'Alex', 'Sam'])
   expect(screen.getByRole('link', { name: 'Zurück zu Statistiken' })).toHaveAttribute('href', landing)
@@ -277,6 +280,19 @@ test('player report lists every played player, sorts by all columns and directio
   expect(names()).toEqual(['Alex', 'Alex', 'Gelöschtes Profil 2', 'Mara', 'Sam'])
   fireEvent.click(within(table).getByRole('button', { name: 'Siege' }))
   expect(names()).toEqual(['Alex', 'Mara', 'Alex', 'Gelöschtes Profil 2', 'Sam'])
+  expect(within(table).getByRole('columnheader', { name: /^Siege.*Spiele/ })).toHaveAttribute('aria-sort', 'descending')
+  expect(within(table).getByRole('button', { name: 'Siege, absteigend sortiert' })).toBeInTheDocument()
+  // The seals rank the rows in the displayed order; counts read "wins/games" and are spoken in full (#496).
+  const rows = within(table).getAllByRole('row').slice(1)
+  expect(rows.map(row => row.querySelector('[data-seal]')!.textContent)).toEqual(['1', '2', '3', '4', '5'])
+  expect(rows.map(row => row.querySelector('[data-counts]')!.textContent)).toEqual(['10/24', '9/18', '5/14', '2/18', '1/1'])
+  expect(spoken(rows[4])).toContain('1 Sieg aus 1 Spiel')
+  fireEvent.click(within(table).getByRole('button', { name: 'Spiele' }))
+  expect(within(table).getByRole('button', { name: 'Spiele, absteigend sortiert' })).toBeInTheDocument()
+  fireEvent.click(within(table).getByRole('button', { name: 'Spiele, absteigend sortiert' }))
+  expect(within(table).getByRole('columnheader', { name: /^Siege.*Spiele/ })).toHaveAttribute('aria-sort', 'ascending')
+  expect(names()).toEqual(['Sam', 'Alex', 'Gelöschtes Profil 2', 'Mara', 'Alex'])
+  fireEvent.click(within(table).getByRole('button', { name: 'Siege' }))
   const disclosures = within(table).getAllByRole('button', { name: /Kennung anzeigen/ })
   expect(disclosures).toHaveLength(2)
   expect(screen.queryByText(uid(6), { exact: false })).not.toBeInTheDocument()
@@ -284,7 +300,7 @@ test('player report lists every played player, sorts by all columns and directio
   expect(screen.getByText(`Spielerkennung: ${uid(7)}`)).toBeInTheDocument()
   // The disclosure stays with the same stable identity after re-sorting.
   fireEvent.click(within(table).getByRole('button', { name: /Siege/ }))
-  expect(within(within(table).getAllByRole('row').find(row => row.textContent!.includes(uid(7)))!).getByText('14')).toBeInTheDocument()
+  expect(within(within(table).getAllByRole('row').find(row => row.textContent!.includes(uid(7)))!).getByText('5 Siege aus 14 Spielen')).toBeInTheDocument()
 })
 
 test('a filter that leaves one namesake visible removes its disclosure; empty filtered subsets name the table size', async () => {
@@ -354,31 +370,44 @@ test('mobile reports use cards, explicit sort controls and independent per-repor
   fireEvent.click(screen.getByRole('link', { name: 'Gesamtsiegquote pro Spieler' }))
   await screen.findByRole('list', { name: 'Spielerstatistiken' })
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  // Sorting sits in the head of the report plate (#496): a column picker and a direction button.
+  const plate = screen.getByRole('list', { name: 'Spielerstatistiken' }).closest('[data-bronze-plate]')!
+  expect(plate).toContainElement(screen.getByLabelText('Sortieren nach'))
   expect(screen.getByLabelText('Sortieren nach')).toHaveValue('games')
-  expect(screen.getByLabelText('Reihenfolge')).toHaveValue('descending')
+  expect(within(plate as HTMLElement).getByRole('button', { name: 'Reihenfolge: absteigend' })).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Sortieren nach'), { target: { value: 'name' } })
-  fireEvent.change(screen.getByLabelText('Reihenfolge'), { target: { value: 'ascending' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Reihenfolge: absteigend' }))
+  expect(screen.getByRole('button', { name: 'Reihenfolge: aufsteigend' })).toBeInTheDocument()
   expect(cardTitles('Spielerstatistiken')).toEqual(['Alex', 'Alex', 'Gelöschtes Profil 2', 'Mara', 'Sam'])
+  // Two-line entries: rank seal, name and rate, then the channel and "wins/games", spoken in full.
+  const players = within(screen.getByRole('list', { name: 'Spielerstatistiken' })).getAllByRole('listitem')
+  expect(players.map(row => row.querySelector('[data-seal]')!.textContent)).toEqual(['1', '2', '3', '4', '5'])
+  expect(spoken(players[3])).toBe('Mara50 %9 Siege aus 18 Spielen')
+  expect(players[3].querySelector('[data-counts]')).toHaveTextContent('9/18')
   expect(within(screen.getByRole('list', { name: 'Spielerstatistiken' })).getAllByRole('button', { name: /Kennung anzeigen/ })).toHaveLength(2)
   fireEvent.click(screen.getByRole('link', { name: 'Zurück zu Statistiken' }))
   fireEvent.click(await screen.findByRole('link', { name: 'Gesamtsiegquote pro Deck' }))
   await screen.findByRole('list', { name: 'Deckstatistiken' })
   expect(screen.getByLabelText('Sortieren nach')).toHaveValue('winRate')
   expect(cardTitles('Deckstatistiken')).toEqual(['Yuriko', 'Atraxa, Praetors\' Voice', 'Tymna the WeaverKraum, Ludevic\'s Opus', 'Muldrotha, the Gravetide'])
-  const archived = within(screen.getByRole('list', { name: 'Deckstatistiken' })).getAllByRole('listitem')[3]
-  expect(archived).toHaveTextContent('Archiviert')
-  expect(archived).toHaveTextContent('Deck: Friedhof')
-  expect(archived).toHaveTextContent('Besitzer: Sam')
-  expect(within(screen.getByRole('list', { name: 'Deckstatistiken' })).getAllByRole('listitem')[2]).toHaveTextContent('Besitzer: Gelöschtes Profil 2')
+  const deckRows = within(screen.getByRole('list', { name: 'Deckstatistiken' })).getAllByRole('listitem')
+  const archived = deckRows[3]
+  // Artwork, Commander and rate; deck name · owner with the identity seals and the archived mark; channel and counts (#496).
+  expect(spoken(archived)).toBe('Muldrotha, the Gravetide25 %Deck: Friedhof, Besitzer: SamArchiviert3 Siege aus 12 Spielen')
+  expect(archived.querySelector('[data-counts]')).toHaveTextContent('3/12')
+  expect(deckRows.every(row => row.querySelector('[data-deck-seals]') && !row.querySelector('[data-seal]:not([data-deck-seals] *)'))).toBe(true)
+  expect(deckRows.every(row => row.querySelector('img, [role="img"]')!.closest('[aria-hidden="true"]'))).toBe(true)
+  expect(deckRows[2]).toHaveTextContent('Besitzer: Gelöschtes Profil 2')
+  expect(screen.queryByText('Commander')).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Sortieren nach'), { target: { value: 'name' } })
-  fireEvent.change(screen.getByLabelText('Reihenfolge'), { target: { value: 'ascending' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Reihenfolge: absteigend' }))
   expect(cardTitles('Deckstatistiken')[0]).toBe('Muldrotha, the Gravetide') // Saved deck name "Friedhof" sorts first.
   await act(async () => { await history.navigate(groupUrl(group.id, 'members')) })
   await screen.findByRole('list', { name: 'Aktive Mitglieder' })
   await act(async () => { await history.navigate(reportUrl('players'), { state: { statisticsOrigin: { kind: 'chooser', expanded: ['players'] } } }) })
   await screen.findByRole('list', { name: 'Spielerstatistiken' })
   expect(screen.getByLabelText('Sortieren nach')).toHaveValue('name')
-  expect(screen.getByLabelText('Reihenfolge')).toHaveValue('ascending')
+  expect(screen.getByRole('button', { name: 'Reihenfolge: aufsteigend' })).toBeInTheDocument()
   expect(api.statsCalls().every(url => allFilters.includes(url))).toBe(true)
 })
 
@@ -386,7 +415,7 @@ const plates = () => Array.from(document.querySelectorAll('[data-bronze-plate]')
 test.each([
   ['players', 3, 'Spielerstatistiken', 'Noch keine Spielerstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'],
   ['decks', 3, 'Deckstatistiken', 'Noch keine Deckstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'],
-  ['starting-seats', 4, null, 'Noch keine Startplätze aufgezeichnet.'],
+  ['starting-seats', 2, null, 'Noch keine Startplätze aufgezeichnet.'],
   ['mana-colors', 6, 'Siegrate nach Manafarbe', 'Noch keine Manafarben aufgezeichnet.'],
 ])('the phone %s report is one bronze plate while loading, with data and when empty (#495)', async (report, placeholders, list, empty) => {
   mobile()
@@ -440,10 +469,16 @@ test('starting seats show separate observed table sizes in seat order, with no-o
   show(reportUrl('starting-seats'))
   const sections = await screen.findAllByRole('region', { name: /Spieler ·/ })
   expect(sections.map(section => within(section).getByRole('heading').textContent)).toEqual(['3 Spieler · 12 Partien', '4 Spieler · 12 Partien'])
-  expect(within(sections[1]).getAllByRole('listitem').map(spoken)).toEqual([
-    'Startplatz 125 %12 Spiele · 3 Siege', 'Startplatz 216,67 %12 Spiele · 2 Siege', 'Startplatz 38,33 %12 Spiele · 1 Sieg', 'Startplatz 4Keine Beobachtung0 Spiele · 0 Siege'])
-  // Only observed seats get a liquid channel; the unobserved seat has none.
-  expect(within(sections[1]).getAllByRole('listitem').map(row => row.querySelector('[data-rate-channel]') !== null)).toEqual([true, true, true, false])
+  const seatItems = within(sections[1]).getAllByRole('listitem')
+  expect(seatItems.map(spoken)).toEqual([
+    'Platz 125 %3 Siege aus 12 Spielen', 'Platz 216,67 %2 Siege aus 12 Spielen', 'Platz 38,33 %1 Sieg aus 12 Spielen', 'Platz 4Keine Beobachtung0 Siege aus 0 Spielen'])
+  // Upright channels side by side (#496); the unobserved seat has a hatched empty channel, no fill and "–".
+  expect(seatItems.map(row => row.querySelector('[data-rate-channel="upright"]') !== null)).toEqual([true, true, true, false])
+  expect(seatItems.map(row => row.querySelector('[data-unobserved-channel]') !== null)).toEqual([false, false, false, true])
+  expect(seatItems[3].querySelector('[data-rate-fill], [data-rate-counter]')).toBeNull()
+  expect(seatItems[3]).toHaveTextContent('Platz 4–')
+  expect(seatItems.map(row => row.querySelector('[data-counts]')!.textContent)).toEqual(['3/12', '2/12', '1/12', '0/0'])
+  expect((seatItems[0].querySelector('[data-rate-fill]') as HTMLElement).style.height).toBe('25%')
   expect(screen.queryByLabelText('Sortieren nach')).not.toBeInTheDocument()
   fireEvent.click(radio('3'))
   await screen.findByRole('heading', { name: '3 Spieler · 5 Partien' })
@@ -460,8 +495,8 @@ test('Mana colors list only observed colors in ranked order with names and lette
   const list = await screen.findByRole('list', { name: 'Siegrate nach Manafarbe' })
   const rows = within(list).getAllByRole('listitem')
   expect(rows.map(spoken)).toEqual([
-    'Weiß58,33 %12 Spiele · 7 Siege', 'Blau52,38 %21 Spiele · 11 Siege', 'Grün43,75 %16 Spiele · 7 Siege',
-    'Schwarz33,33 %18 Spiele · 6 Siege', 'Farblos0 %4 Spiele · 0 Siege'])
+    'Weiß58,33 %7 Siege aus 12 Spielen', 'Blau52,38 %11 Siege aus 21 Spielen', 'Grün43,75 %7 Siege aus 16 Spielen',
+    'Schwarz33,33 %6 Siege aus 18 Spielen', 'Farblos0 %0 Siege aus 4 Spielen'])
   // Each row carries its decorative Mana seal with the letter.
   expect(rows.map(row => row.querySelector('[data-seal]')!.textContent)).toEqual(['W', 'U', 'G', 'B', 'C'])
   expect(within(list).queryByRole('link')).not.toBeInTheDocument()
@@ -524,6 +559,7 @@ test('with reduced motion a player-count change shows the final values at once',
 })
 
 const fillWidth = (row: Element) => (row.querySelector('[data-rate-fill]') as HTMLElement).style.width
+const fillHeight = (row: Element) => (row.querySelector('[data-rate-fill]') as HTMLElement).style.height
 const counterText = (row: Element) => row.querySelector('[data-rate-counter]')!.textContent
 
 test('only rows visible in the previous result animate from it: a seat after an empty table size fills from empty with its exact rate', async () => {
@@ -538,8 +574,8 @@ test('only rows visible in the previous result animate from it: a seat after an 
   await screen.findByRole('heading', { name: '4 Spieler · 12 Partien' })
   // The seat in that place had no observation: no 41,67 % from two filters ago.
   expect(counterText(first())).toBe('25 %')
-  expect(fillWidth(first())).toBe('0%')
-  await waitFor(() => expect(fillWidth(first())).toBe('25%'), settled)
+  expect(fillHeight(first())).toBe('0%')
+  await waitFor(() => expect(fillHeight(first())).toBe('25%'), settled)
 })
 
 test('sorting during a player-count transition settles every row on its exact value', async () => {

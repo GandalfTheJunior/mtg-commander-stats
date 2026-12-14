@@ -109,7 +109,8 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
   not the deck name. The deck picker uses the same tile. (A diagonal split was
   tried and rejected.) The tile is the shared `DeckArtwork` component
   (`frontend/src/shared/ui/DeckArtwork.tsx`) so other views can reuse it;
-  adopting it in a further view is decided per view.
+  adopting it in a further view is decided per view. The statistics deck rows
+  use it reduced to 40×50px ([#496](#approved-compact-statistics-report-rows)).
 - **Kept from the existing foundations:** system sans-serif typography,
   the left drag grip, the chevron toggle and the editing
   behavior. Moving up/down moved from card buttons into a menu opened by
@@ -360,9 +361,11 @@ One continuous sheet holds each group of elements:
   anzeigen**.
 - **Statistics chooser and reports:** The chooser's back link and title share
   a sheet. Each report's back link, title, subtitle, **Spielerzahl** filter and
-  any chart explanation share a sheet. The mobile sort fields share the sheet
-  below the feedback slot, keeping the error retry ahead of them in keyboard
-  order. The desktop sort actions are on the bronze tables.
+  any chart explanation share a sheet. Since
+  [#496](#approved-compact-statistics-report-rows) the phone sort controls head
+  the report's bronze plate and appear with its result, after the feedback slot,
+  so an error retry always precedes them in keyboard order. The desktop sort
+  actions are on the bronze tables.
 - **Members tab:** **Mitglieder**, **Spieler einladen**, **Schnellprofil
   erstellen** and the three filters. The member search keeps its sticky
   positioning on its own small sheet directly below; the pending
@@ -527,7 +530,9 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
 - **Seals:** the colour letter (Mana), one small seal per identity colour
   (decks), the seat number (seats) and the initial of the display name
   (players). Seals and counters are decorative; names and exact values remain
-  text.
+  text. Since [#496](#approved-compact-statistics-report-rows) the player
+  seals show the rank and the seat reports show no seals (the teasers keep
+  theirs).
 - **Motion:** only a change of the Spielerzahl filter animates: counters and
   fills interpolate from the values on screen with a cubic ease-out over
   605ms and rows move to their new rank; interim counters keep the endpoints'
@@ -541,13 +546,9 @@ implemented in [#411](https://github.com/GandalfTheJunior/mtg-commander-stats/is
   immediately and settles a running transition on the exact values. Initial
   loads and retries paint the final state. Reduced motion, hidden tabs and forced colours show
   the final state without bubbles.
-- **Layout:** the desktop player and deck tables and their sorting stay; only
-  the win-rate cell gets the channel. In the phone cards, the seat rows and the
-  Mana rows the channel spans the full row width below the name, counts and
-  rate, for one consistent look across the reports; the Mana list uses the
-  full content width. Phone deck cards put the identity seals on their own
-  line below the Commander name, so five seals and the archived chip never
-  squeeze the label at 320px.
+- **Layout:** superseded for the reports by the
+  [compact report rows](#approved-compact-statistics-report-rows) of #496; the
+  teasers keep a full-width channel below name, counts and rate.
 - **Teasers (added 2026-12-03):** the three statistics landing teasers and the
   "Statistik im Fokus" card in the playgroup overview use the same seals and
   channels, statically (they have no filter, so no motion and no bubbles).
@@ -585,7 +586,8 @@ plaque are mood references only; the material is drawn in code.
   starting-seat report is one plate in which each table size is a section with
   an engraved heading, sections are separated by a deeper **double engraving**
   (vertical between the two side-by-side desktop columns, horizontal between
-  stacked sections) and seats by single engraved lines; each desktop player and
+  stacked sections) and the seats stand side by side as upright channels
+  ([#496](#approved-compact-statistics-report-rows)); each desktop player and
   deck table, including its sortable header row, sits on one plate; each
   report's loading skeleton and empty state is one plate. The teaser, spotlight
   and chooser cards keep one plate per card.
@@ -614,15 +616,65 @@ plaque are mood references only; the material is drawn in code.
   buttons (sortable table headers, "Kennung anzeigen") react, in dark ink with a
   light sheen on hover and press. No ripple; no transition under reduced
   motion. Forced colours show `Canvas` with a `CanvasText` border.
-- **Unchanged:** headings, back links, notes, the player-count filter, the mobile
-  sort selects and alerts outside the plates, the parchment heading sheets, the
-  stone wall, all behavior, motion and wording.
+- **Unchanged:** headings, back links, notes, the player-count filter and alerts
+  outside the plates, the parchment heading sheets, the stone wall, all behavior,
+  motion and wording. (The phone sort controls moved into the plate head with
+  [#496](#approved-compact-statistics-report-rows).)
 - **Not approved:** bronze on any other page or element (headings, report
   controls outside the plates, buttons, app shell, dialogs), raised cast lettering, figurative relief,
   ornaments, animated light or photo textures. Each needs its own PO decision.
 
 Colors come from the `bronze` palette entry and the nested `bronzeTheme`
 described in the [theme guidance](../development/frontend-theme.md#bronze-plates).
+
+## Approved: compact statistics report rows
+
+On 2026-12-14 the PO approved compact rows for the four statistics reports,
+without losing information, specified in
+[#496](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/496) and
+the wireframes W2–W6 in [`docs/design/496/`](../design/496/). It builds on the
+[one plate per report](#approved-bronze-plates-for-the-statistics-cards) of #495;
+material, ink, inlays, colours and interaction of the plates are unchanged.
+
+- **Counts:** shown as "wins/games" (for example "7/12"); assistive technology
+  hears the full wording ("7 Siege aus 12 Spielen").
+- **Players (phone):** two lines: rank seal, name and rate; then the channel
+  with "wins/games" to its right. The seal shows the position in the displayed
+  order (1…n) and follows every sort and filter change; the list position
+  carries the rank for assistive technology.
+- **Decks (phone):** the shared `DeckArtwork` tile reduced to 40×50px (partners
+  split, no companion badge: the statistics read no companion) replaces the
+  "Commander" overline and the large seals. Line 1 Commander title and rate;
+  line 2 deck name · owner, the identity as small seals and "Archiviert" as a
+  small engraved text mark instead of the outlined chip; line 3 channel and
+  "wins/games". Decks have no rank seal. Long titles and names wrap.
+- **Mana colours:** the players' two-line row with the colour seal (no rank);
+  the vertical rank motion is unchanged.
+- **Starting seats:** within each table-size section the seats stand side by side
+  as upright channels with "Platz n", rate and "wins/games" below; fill, bubbles
+  and counters rise and fall with the same timing as before. A seat without
+  observations shows a dashed, hatched empty channel and "–" (announced as
+  "Keine Beobachtung"), distinct from the empty groove of a measured 0 %. Six
+  seats fit at 320px: where the columns are too narrow, the seat texts shrink
+  with the column width (13px at most). Desktop keeps the two section columns.
+- **Sorting:** on phones a sort row heads the report plate: "Sortieren nach",
+  a column picker and a direction button (its name states the current
+  direction), at least 44px tall, with the plate buttons' bronze feedback;
+  the separate parchment sheet is gone. All sort columns remain.
+- **Desktop tables:** players: rank seal and name | "Siege / Spiele" | channel
+  and rate on one line. Decks: "Deckname" (artwork, Commander title, deck name,
+  identity seals, archived mark; sorts by deck name) | "Besitzer" | "Siege /
+  Spiele" | channel and rate. The "Siege / Spiele" header holds two sort
+  buttons; `aria-sort` and the active button's name ("…, absteigend sortiert")
+  expose the active key and direction.
+- **Loading:** the skeletons follow the compact shapes (seal or artwork rows,
+  upright channels).
+- **Unchanged:** data, filter, sort options and memory, the identity disclosure,
+  motion, reduced motion, forced colours, loading/error/retry and empty texts,
+  the landing teasers, "Statistik im Fokus" and the chooser.
+
+Contrast of the new elements is recorded in the
+[theme guidance](../development/frontend-theme.md#bronze-plates).
 
 ## Approved: stone wall backdrop on the playgroups and group pages
 

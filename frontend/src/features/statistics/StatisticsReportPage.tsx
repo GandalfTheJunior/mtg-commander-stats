@@ -1,23 +1,24 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { useLocation } from 'react-router'
-import { Box, Button, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material'
-import type { DeckStatistics, GroupStatistics, ManaStatistics, PlayerCount, PlayerStatistics } from './api'
+import { Box, Button, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material'
+import type { DeckStatistics, GroupStatistics, ManaStatistics, PlayerCount, PlayerStatistics, SeatStatistics } from './api'
 import { groupUrl } from '../groups/groupNavigation'
-import { countsText, useAllGroupStatistics } from './statisticsData'
+import { useAllGroupStatistics } from './statisticsData'
 import {
-  ambiguousDecks, ambiguousPlayers, observedSections, ownerLabel, playerLabel, rankedColors, sealInitial, sectionGames, sortDecks, sortPlayers,
-  type DeckColumn, type PlayerColumn, type ReportSort, type SortDirection,
+  ambiguousDecks, ambiguousPlayers, observedSections, ownerLabel, playerLabel, rankedColors, sectionGames, sortDecks, sortPlayers,
+  type DeckColumn, type PlayerColumn, type ReportSort,
 } from './statisticsOrder'
 import { chooserState, reportOrigin, reportTitles, statisticsUrl, useStatisticsMemory, type StatisticsPresentation, type StatisticsReport } from './statisticsState'
 import type { Theme } from '@mui/material/styles'
 import { BronzePlate } from './BronzePlate'
-import { doubleEngraved, engraved, movingBacking } from './bronzeSx'
-import { BackLink, CommanderTitle, EmptyState, IdentityDisclosure, LoadFeedback, PlayerCountControl, SeatRow, SkeletonCards } from './StatisticsParts'
-import { DeckSeals, RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
+import { bronzePress, doubleEngraved, engraved, movingBacking } from './bronzeSx'
+import { BackLink, CommanderTitle, EmptyState, IdentityDisclosure, LoadFeedback, PlayerCountControl, SkeletonCards } from './StatisticsParts'
+import { CountsFigure, DeckSeals, RateChannel, RateFigure, StatisticsSeal, UnobservedChannel } from './RateChannel'
 import { deckIdentity, type Liquid } from './statisticsColors'
 import { createMotionStore, useRateMotion } from './statisticsMotion'
 import { StatisticsMotionScope } from './StatisticsMotionScope'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { DeckArtwork } from '../../shared/ui/DeckArtwork'
 
 const subtitles: Record<StatisticsReport, string> = {
   players: 'Alle Spieler mit aufgezeichneten Partien',
@@ -82,50 +83,87 @@ export default function StatisticsReportPage({ groupId, report, onAccessError }:
 }
 
 type Column<Name extends string> = { column: Name; label: string; numeric: boolean }
-const numeric = [{ column: 'games', label: 'Spiele', numeric: true }, { column: 'wins', label: 'Siege', numeric: true }, { column: 'winRate', label: 'Siegrate', numeric: true }] as const
-const playerColumns: Column<PlayerColumn>[] = [{ column: 'name', label: 'Spieler', numeric: false }, ...numeric]
-const deckColumns: Column<DeckColumn>[] = [{ column: 'name', label: 'Deckname', numeric: false }, { column: 'owner', label: 'Besitzer', numeric: false }, ...numeric]
-const selectStyle = {
-  width: '100%', minWidth: 0, minHeight: 48, px: 1, border: '1px solid', borderColor: 'text.secondary', borderRadius: 1, font: 'inherit',
-  color: 'text.primary', bgcolor: 'background.paper', colorScheme: 'light', '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 },
+const games = { column: 'games', label: 'Spiele', numeric: true } as const
+const wins = { column: 'wins', label: 'Siege', numeric: true } as const
+const winRate = { column: 'winRate', label: 'Siegrate', numeric: true } as const
+const playerName: Column<PlayerColumn> = { column: 'name', label: 'Spieler', numeric: false }
+const deckName: Column<DeckColumn> = { column: 'name', label: 'Deckname', numeric: false }
+const deckOwner: Column<DeckColumn> = { column: 'owner', label: 'Besitzer', numeric: false }
+const playerColumns: Column<PlayerColumn>[] = [playerName, games, wins, winRate]
+const deckColumns: Column<DeckColumn>[] = [deckName, deckOwner, games, wins, winRate]
+const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', p: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 } as const
+const directionText = { ascending: 'aufsteigend', descending: 'absteigend' } as const
+
+/** The next sort after activating a column: an active column reverses, another starts in its natural direction. */
+function nextSort<Name extends string>(column: Column<Name>, sort: ReportSort<Name>): ReportSort<Name> {
+  return sort.column === column.column
+    ? { column: column.column, direction: sort.direction === 'ascending' ? 'descending' : 'ascending' }
+    : { column: column.column, direction: column.numeric ? 'descending' : 'ascending' }
 }
 
-/** Mobile sorting: explicit column selector and direction control. */
-function SortControls<Name extends string>({ id, columns, sort, onSort }: { id: string; columns: Column<Name>[]; sort: ReportSort<Name>; onSort: (sort: ReportSort<Name>) => void }) {
-  return <ParchmentSheet><Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5,
-    '@media (max-width: 360px)': { gridTemplateColumns: 'minmax(0, 1fr)', gap: 1 } }}>
-    <Box sx={{ display: 'grid', gap: 0.5, minWidth: 0 }}>
-      <Typography component="label" htmlFor={`${id}-column`} variant="body2">Sortieren nach</Typography>
-      <Box component="select" id={`${id}-column`} value={sort.column} onChange={event => onSort({ ...sort, column: event.target.value as Name })} sx={selectStyle}>
+// The column picker on the plate: engraved ink in an engraved frame, with the plate buttons' feedback (#446).
+const plateSelect = {
+  flex: '1 1 0', width: '100%', minWidth: 0, minHeight: 44, px: 1, border: '1px solid', borderColor: 'text.secondary', borderRadius: 1, font: 'inherit',
+  color: 'text.primary', bgcolor: 'transparent', colorScheme: 'light', cursor: 'pointer', ...bronzePress,
+  '& option': { color: '#140A04', bgcolor: '#F3DFC7' },
+  '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 },
+} as const
+
+/**
+ * Phone sorting in the head of the report plate (#496): a column picker and a direction button
+ * whose accessible name states the current direction. The plate's first entry follows the head's engraved line.
+ */
+function PlateSortHead<Name extends string>({ id, columns, sort, onSort }: { id: string; columns: Column<Name>[]; sort: ReportSort<Name>; onSort: (sort: ReportSort<Name>) => void }) {
+  return <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, rowGap: 0.5, px: 2, py: 1.25, ...engraved.bottom }}>
+    <Typography component="label" htmlFor={`${id}-column`} variant="body2" sx={{ flexShrink: 0 }}>Sortieren nach</Typography>
+    <Box sx={{ display: 'flex', gap: 1, flex: '1 1 9rem', minWidth: 0 }}>
+      <Box component="select" id={`${id}-column`} value={sort.column} onChange={event => onSort({ ...sort, column: event.target.value as Name })} sx={plateSelect}>
         {columns.map(column => <option key={column.column} value={column.column}>{column.label}</option>)}
       </Box>
+      <Button color="secondary" aria-label={`Reihenfolge: ${directionText[sort.direction]}`}
+        onClick={() => onSort({ ...sort, direction: sort.direction === 'ascending' ? 'descending' : 'ascending' })}
+        sx={{ flexShrink: 0, minWidth: 44, minHeight: 44, px: 1, border: '1px solid', borderColor: 'text.secondary', fontSize: '1.125rem' }}>
+        <Box component="span" aria-hidden="true">{sort.direction === 'ascending' ? '↑' : '↓'}</Box>
+      </Button>
     </Box>
-    <Box sx={{ display: 'grid', gap: 0.5, minWidth: 0 }}>
-      <Typography component="label" htmlFor={`${id}-direction`} variant="body2">Reihenfolge</Typography>
-      <Box component="select" id={`${id}-direction`} value={sort.direction} onChange={event => onSort({ ...sort, direction: event.target.value as SortDirection })} sx={selectStyle}>
-        <option value="descending">Absteigend</option>
-        <option value="ascending">Aufsteigend</option>
-      </Box>
-    </Box>
-  </Box></ParchmentSheet>
+  </Box>
+}
+
+/**
+ * A desktop sort button. With `announce`, the active button's accessible name also states the
+ * direction, for headers that hold more than one sort ("Siege / Spiele", #496).
+ */
+function SortButton<Name extends string>({ column, sort, onSort, announce = false }: { column: Column<Name>; sort: ReportSort<Name>; onSort: (sort: ReportSort<Name>) => void; announce?: boolean }) {
+  const active = sort.column === column.column
+  return <Button color="secondary" onClick={() => onSort(nextSort(column, sort))} sx={{ p: 0.5, minWidth: 0, textAlign: 'left', justifyContent: 'flex-start' }}>
+    {column.label}{active && <Box component="span" aria-hidden="true">{sort.direction === 'ascending' ? ' ↑' : ' ↓'}</Box>}
+    {active && announce && <Box component="span" sx={visuallyHidden}>, {directionText[sort.direction]} sortiert</Box>}
+  </Button>
 }
 
 /** Desktop sorting: semantic sortable header buttons with aria-sort. */
 function SortHeader<Name extends string>({ column, sort, onSort, width }: { column: Column<Name>; sort: ReportSort<Name>; onSort: (sort: ReportSort<Name>) => void; width?: string }) {
-  const active = sort.column === column.column
+  return <TableCell component="th" scope="col" aria-sort={sort.column === column.column ? sort.direction : undefined} sx={{ width }}>
+    <SortButton column={column} sort={sort} onSort={onSort} />
+  </TableCell>
+}
+
+/** The combined "Siege / Spiele" header (#496): two sort buttons, so both sorts remain. */
+function CountsHeader<Name extends string>({ columns, sort, onSort, width }: { columns: [Column<Name>, Column<Name>]; sort: ReportSort<Name>; onSort: (sort: ReportSort<Name>) => void; width: string }) {
+  const active = columns.some(column => column.column === sort.column)
   return <TableCell component="th" scope="col" aria-sort={active ? sort.direction : undefined} sx={{ width }}>
-    <Button color="secondary" onClick={() => onSort(active
-      ? { column: column.column, direction: sort.direction === 'ascending' ? 'descending' : 'ascending' }
-      : { column: column.column, direction: column.numeric ? 'descending' : 'ascending' })}
-      sx={{ p: 0.5, minWidth: 0, textAlign: 'left', justifyContent: 'flex-start' }}>
-      {column.label}{active && <Box component="span" aria-hidden="true">{sort.direction === 'ascending' ? ' ↑' : ' ↓'}</Box>}
-    </Button>
+    <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+      <SortButton column={columns[0]} sort={sort} onSort={onSort} announce />
+      <Box component="span" aria-hidden="true" sx={{ px: 0.25 }}>/</Box>
+      <SortButton column={columns[1]} sort={sort} onSort={onSort} announce />
+    </Stack>
   </TableCell>
 }
 
 // Rows are separated by engraved lines: the dark cell border, and a light edge on top of the next row's cells (#446).
 const tableStyle = {
-  width: '100%', tableLayout: 'fixed', '& th, & td': { px: 1, py: 1.5, verticalAlign: 'top', borderColor: 'divider', overflowWrap: 'break-word' }, '& td': { fontVariantNumeric: 'tabular-nums' },
+  width: '100%', tableLayout: 'fixed', '& th, & td': { px: 1, py: 1.25, verticalAlign: 'middle', borderColor: 'divider', overflowWrap: 'break-word' }, '& td': { fontVariantNumeric: 'tabular-nums' },
+  '& thead th': { verticalAlign: 'bottom' },
   '& tbody tr > *': { boxShadow: (theme: Theme) => `inset 0 1px 0 ${theme.palette.bronze.engraveLight}` }, '& tbody tr:last-of-type > *': { borderBottom: 0 },
 } as const
 const plateList = { listStyle: 'none', p: 0, m: 0, gap: 0, minWidth: 0 } as const
@@ -135,14 +173,40 @@ const plateList = { listStyle: 'none', p: 0, m: 0, gap: 0, minWidth: 0 } as cons
  */
 const plateEntry = (plate: string, first: boolean, padding: { px: number; py: number }) =>
   ({ ...padding, minWidth: 0, ...(!first && engraved.top), ...movingBacking(plate) })
+// The compact entries of #496: two lines (players, Mana colours) or three beside the artwork (decks).
+const entryPadding = { px: 2, py: 1 }
 const playerPlate = 'players-list'
 const deckPlate = 'decks-list'
+// Counts get a fixed width, so the channels beside them end in one line.
+const countsWidth = '3.75em'
 
-/** Exact rate above the liquid channel; both follow the row's motion. */
+/** The second line of a compact entry (#496): the channel with the "wins/games" figure to its right. */
+function ChannelLine({ value, liquid, seed, fillRef, counts }: { value: number; liquid: Liquid; seed: string; fillRef: Ref<HTMLElement>; counts: { wins: number; games: number } }) {
+  return <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', mt: 0.5, lineHeight: 1 }}>
+    <Box sx={{ flex: 1, minWidth: 0 }}><RateChannel value={value} liquid={liquid} seed={seed} fill={fillRef} bubbles /></Box>
+    <Box sx={{ minWidth: countsWidth, textAlign: 'right', lineHeight: 1.15 }}><CountsFigure wins={counts.wins} games={counts.games} /></Box>
+  </Stack>
+}
+
+/** The first line of a compact entry: seal, name and rate. */
+function EntryHead({ seal, name, rate }: { seal: ReactNode; name: ReactNode; rate: ReactNode }) {
+  return <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
+    {seal}
+    <Box sx={{ flex: 1, minWidth: 0 }}>{name}</Box>
+    {rate}
+  </Stack>
+}
+
+const entryName = { fontWeight: 700, fontSize: '1.0625rem', lineHeight: 1.3, m: 0, minWidth: 0, overflowWrap: 'break-word' } as const
+const sealSize = 26
+
+/** Desktop rate: the channel and the exact rate on one line (#496). */
 function RateCell({ value, liquid, seed, fillRef, counterRef }: { value: number; liquid: Liquid; seed: string; fillRef: Ref<HTMLElement>; counterRef: Ref<HTMLElement> }) {
   return <TableCell>
-    <Box sx={{ mb: 0.75 }}><RateFigure value={value} counter={counterRef} /></Box>
-    <RateChannel value={value} liquid={liquid} seed={seed} fill={fillRef} bubbles />
+    <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center' }}>
+      <Box sx={{ flex: 1, minWidth: 0 }}><RateChannel value={value} liquid={liquid} seed={seed} fill={fillRef} bubbles /></Box>
+      <Box sx={{ minWidth: '4.5em', textAlign: 'right' }}><RateFigure value={value} counter={counterRef} /></Box>
+    </Stack>
   </TableCell>
 }
 
@@ -156,6 +220,7 @@ function useDesktop() {
   return useMediaQuery(theme.breakpoints.up('md'))
 }
 
+/** Players are ranked by their position in the displayed order (#496); the seal is decorative, the list position carries the rank. */
 function PlayerReport({ groupId, load, loading, playerCount, sort, onSort, disclosed, onToggle }: RowReport<PlayerStatistics, PlayerColumn>) {
   const desktop = useDesktop()
   const rows = load ? sortPlayers(load, sort) : []
@@ -167,51 +232,67 @@ function PlayerReport({ groupId, load, loading, playerCount, sort, onSort, discl
       lines={[['Spielerkennung', player.userId]]} />
   }
   return <>
-    {!desktop && <SortControls id={`statistics-players-${groupId}`} columns={playerColumns} sort={sort} onSort={onSort} />}
     {loading && <SkeletonCards count={3} />}
     {load && (rows.length === 0 ? <EmptyState>{playerCount ? `Keine Spielerstatistiken ${subset(playerCount)}vorhanden.` : 'Noch keine Spielerstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'}</EmptyState>
       : desktop ? <BronzePlate seed="players-table" p={1}><Table aria-label="Spielerstatistiken" sx={tableStyle}>
-        <TableHead><TableRow>{playerColumns.map(column => <SortHeader key={column.column} column={column} sort={sort} onSort={onSort} width={column.column === 'name' ? '40%' : column.column === 'winRate' ? '24%' : undefined} />)}</TableRow></TableHead>
-        <TableBody>{rows.map((player, index) => <PlayerTableRow key={player.userId} player={player} disclosure={disclosure(player, index)} />)}</TableBody>
+        <TableHead><TableRow>
+          <SortHeader column={playerName} sort={sort} onSort={onSort} width="42%" />
+          <CountsHeader columns={[wins, games]} sort={sort} onSort={onSort} width="20%" />
+          <SortHeader column={winRate} sort={sort} onSort={onSort} />
+        </TableRow></TableHead>
+        <TableBody>{rows.map((player, index) => <PlayerTableRow key={player.userId} player={player} rank={index + 1} disclosure={disclosure(player, index)} />)}</TableBody>
       </Table></BronzePlate>
-      : <BronzePlate seed={playerPlate}><Stack component="ul" aria-label="Spielerstatistiken" sx={plateList}>
-        {rows.map((player, index) => <PlayerCard key={player.userId} player={player} first={index === 0} disclosure={disclosure(player, index)} />)}
-      </Stack></BronzePlate>)}
+      : <BronzePlate seed={playerPlate}>
+        <PlateSortHead id={`statistics-players-${groupId}`} columns={playerColumns} sort={sort} onSort={onSort} />
+        <Stack component="ul" aria-label="Spielerstatistiken" sx={plateList}>
+          {rows.map((player, index) => <PlayerEntry key={player.userId} player={player} rank={index + 1} first={index === 0} disclosure={disclosure(player, index)} />)}
+        </Stack>
+      </BronzePlate>)}
   </>
 }
 
-function PlayerTableRow({ player, disclosure }: { player: PlayerStatistics; disclosure: ReactNode }) {
+function PlayerTableRow({ player, rank, disclosure }: { player: PlayerStatistics; rank: number; disclosure: ReactNode }) {
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLTableRowElement>(`player-${player.userId}`, player.winRatePercent)
-  const label = playerLabel(player)
   return <TableRow ref={rowRef}>
     <TableCell component="th" scope="row" sx={{ fontWeight: 600 }}>
-      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}><StatisticsSeal label={sealInitial(label)} size={32} /><Box sx={{ minWidth: 0 }}>{label}</Box></Stack>
+      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}><StatisticsSeal label={String(rank)} size={32} /><Box sx={{ minWidth: 0 }}>{playerLabel(player)}</Box></Stack>
       {disclosure}
     </TableCell>
-    <TableCell>{player.games}</TableCell><TableCell>{player.wins}</TableCell>
+    <TableCell><CountsFigure wins={player.wins} games={player.games} size="1rem" tone="primary" /></TableCell>
     <RateCell value={player.winRatePercent} liquid="neutral" seed={player.userId} fillRef={fillRef} counterRef={counterRef} />
   </TableRow>
 }
 
-function PlayerCard({ player, first, disclosure }: { player: PlayerStatistics; first: boolean; disclosure: ReactNode }) {
+function PlayerEntry({ player, rank, first, disclosure }: { player: PlayerStatistics; rank: number; first: boolean; disclosure: ReactNode }) {
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`player-${player.userId}`, player.winRatePercent)
-  const label = playerLabel(player)
-  return <Box component="li" ref={rowRef} sx={plateEntry(playerPlate, first, { px: 2, py: 2 })}>
-    <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center' }}>
-      <StatisticsSeal label={sealInitial(label)} />
-      <Stack direction="row" sx={{ flex: 1, minWidth: 0, gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <Typography component="h4" variant="h6" sx={{ fontSize: '1.125rem', minWidth: 0, overflowWrap: 'break-word' }}>{label}</Typography>
-        <RateFigure value={player.winRatePercent} counter={counterRef} size="1.125rem" />
-      </Stack>
-    </Stack>
-    <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 1 }}>{countsText(player.games, player.wins)}</Typography>
-    <RateChannel value={player.winRatePercent} liquid="neutral" seed={player.userId} fill={fillRef} bubbles />
+  return <Box component="li" ref={rowRef} sx={plateEntry(playerPlate, first, entryPadding)}>
+    <EntryHead seal={<StatisticsSeal label={String(rank)} size={sealSize} />}
+      name={<Typography component="h4" sx={entryName}>{playerLabel(player)}</Typography>}
+      rate={<RateFigure value={player.winRatePercent} counter={counterRef} size="1.0625rem" />} />
+    <ChannelLine value={player.winRatePercent} liquid="neutral" seed={player.userId} fillRef={fillRef} counts={player} />
     {disclosure}
   </Box>
 }
 
-function ArchivedChip() {
-  return <Chip size="small" label="Archiviert" variant="outlined" sx={{ flexShrink: 0, color: 'text.secondary', borderColor: 'text.secondary' }} />
+/** "Archiviert" as a small engraved text mark (#496). */
+function ArchivedMark() {
+  return <Box component="span" sx={{ display: 'inline-block', px: 0.5, fontSize: '0.75rem', lineHeight: 1.5, whiteSpace: 'nowrap', color: 'text.secondary',
+    border: '1px solid', borderColor: 'divider', borderRadius: 0.5, boxShadow: (theme: Theme) => `inset 0 1px 0 ${theme.palette.bronze.engraveLight}, 0 1px 0 ${theme.palette.bronze.engraveLight}`,
+    '@media (forced-colors: active)': { borderColor: 'CanvasText' } }}>Archiviert</Box>
+}
+
+/**
+ * The deck's second line (#496): saved deck name (and, on phones, the owner), then its colour
+ * identity as small seals and the archived mark. The labels "Deck" and "Besitzer" are spoken only.
+ */
+function DeckLine({ deck, owner }: { deck: DeckStatistics; owner: boolean }) {
+  return <Typography variant="body2" component="div" sx={{ color: 'text.secondary', overflowWrap: 'break-word', mt: 0.25 }}>
+    <Box component="span" sx={visuallyHidden}>Deck: </Box>{deck.name}
+    {owner && <><Box component="span" aria-hidden="true"> · </Box><Box component="span" sx={visuallyHidden}>, Besitzer: </Box>{ownerLabel(deck)}</>}
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, ml: 0.75, verticalAlign: 'middle' }}>
+      <DeckSeals identity={deckIdentity(deck)} size={18} />{deck.archived && <ArchivedMark />}
+    </Box>
+  </Typography>
 }
 
 function DeckReport({ groupId, load, loading, playerCount, sort, onSort, disclosed, onToggle }: RowReport<DeckStatistics, DeckColumn>) {
@@ -225,53 +306,56 @@ function DeckReport({ groupId, load, loading, playerCount, sort, onSort, disclos
       lines={[['Deckkennung', deck.deckId], ['Besitzerkennung', deck.ownerUserId]]} />
   }
   return <>
-    {!desktop && <SortControls id={`statistics-decks-${groupId}`} columns={deckColumns} sort={sort} onSort={onSort} />}
-    {loading && <SkeletonCards count={3} rows={1} />}
+    {loading && <SkeletonCards count={3} shape="deck" />}
     {load && (rows.length === 0 ? <EmptyState>{playerCount ? `Keine Deckstatistiken ${subset(playerCount)}vorhanden.` : 'Noch keine Deckstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'}</EmptyState>
       : desktop ? <BronzePlate seed="decks-table" p={1}><Table aria-label="Deckstatistiken" sx={tableStyle}>
-        <TableHead><TableRow>{deckColumns.map(column => <SortHeader key={column.column} column={column} sort={sort} onSort={onSort}
-          width={column.column === 'name' ? '34%' : column.column === 'owner' ? '18%' : column.column === 'winRate' ? '20%' : undefined} />)}</TableRow></TableHead>
+        <TableHead><TableRow>
+          <SortHeader column={deckName} sort={sort} onSort={onSort} width="42%" />
+          <SortHeader column={deckOwner} sort={sort} onSort={onSort} width="16%" />
+          <CountsHeader columns={[wins, games]} sort={sort} onSort={onSort} width="16%" />
+          <SortHeader column={winRate} sort={sort} onSort={onSort} />
+        </TableRow></TableHead>
         <TableBody>{rows.map((deck, index) => <DeckTableRow key={deck.deckId} deck={deck} disclosure={disclosure(deck, index)} />)}</TableBody>
       </Table></BronzePlate>
-      : <BronzePlate seed={deckPlate}><Stack component="ul" aria-label="Deckstatistiken" sx={plateList}>
-        {rows.map((deck, index) => <DeckCard key={deck.deckId} deck={deck} first={index === 0} disclosure={disclosure(deck, index)} />)}
-      </Stack></BronzePlate>)}
+      : <BronzePlate seed={deckPlate}>
+        <PlateSortHead id={`statistics-decks-${groupId}`} columns={deckColumns} sort={sort} onSort={onSort} />
+        <Stack component="ul" aria-label="Deckstatistiken" sx={plateList}>
+          {rows.map((deck, index) => <DeckEntry key={deck.deckId} deck={deck} first={index === 0} disclosure={disclosure(deck, index)} />)}
+        </Stack>
+      </BronzePlate>)}
   </>
 }
 
 function DeckTableRow({ deck, disclosure }: { deck: DeckStatistics; disclosure: ReactNode }) {
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLTableRowElement>(`deck-${deck.deckId}`, deck.winRatePercent)
-  const identity = deckIdentity(deck)
   return <TableRow ref={rowRef}>
     <TableCell component="th" scope="row">
-      <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'flex-start' }}><CommanderTitle deck={deck} />{deck.archived && <ArchivedChip />}</Stack>
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>Deck: {deck.name}</Typography>
-      <Box sx={{ mt: 0.75 }}><DeckSeals identity={identity} size={22} /></Box>
+      <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
+        <DeckArtwork deck={deck} size="small" />
+        <Box sx={{ minWidth: 0 }}><CommanderTitle deck={deck} dense /><DeckLine deck={deck} owner={false} /></Box>
+      </Stack>
       {disclosure}
     </TableCell>
-    <TableCell>{ownerLabel(deck)}</TableCell><TableCell>{deck.games}</TableCell><TableCell>{deck.wins}</TableCell>
-    <RateCell value={deck.winRatePercent} liquid={identity} seed={deck.deckId} fillRef={fillRef} counterRef={counterRef} />
+    <TableCell>{ownerLabel(deck)}</TableCell>
+    <TableCell><CountsFigure wins={deck.wins} games={deck.games} size="1rem" tone="primary" /></TableCell>
+    <RateCell value={deck.winRatePercent} liquid={deckIdentity(deck)} seed={deck.deckId} fillRef={fillRef} counterRef={counterRef} />
   </TableRow>
 }
 
-function DeckCard({ deck, first, disclosure }: { deck: DeckStatistics; first: boolean; disclosure: ReactNode }) {
+function DeckEntry({ deck, first, disclosure }: { deck: DeckStatistics; first: boolean; disclosure: ReactNode }) {
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`deck-${deck.deckId}`, deck.winRatePercent)
-  const identity = deckIdentity(deck)
-  return <Box component="li" ref={rowRef} sx={plateEntry(deckPlate, first, { px: 2, py: 2 })}>
-    <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
-      <Typography variant="overline" sx={{ color: 'text.secondary', lineHeight: 1.5 }}>Commander</Typography>
-      {deck.archived && <ArchivedChip />}
+  return <Box component="li" ref={rowRef} sx={plateEntry(deckPlate, first, entryPadding)}>
+    <Stack direction="row" sx={{ gap: 1.5, alignItems: 'flex-start', minWidth: 0 }}>
+      <DeckArtwork deck={deck} size="small" />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <CommanderTitle deck={deck} component="h4" dense />
+          <RateFigure value={deck.winRatePercent} counter={counterRef} size="1.0625rem" />
+        </Stack>
+        <DeckLine deck={deck} owner />
+        <ChannelLine value={deck.winRatePercent} liquid={deckIdentity(deck)} seed={deck.deckId} fillRef={fillRef} counts={deck} />
+      </Box>
     </Stack>
-    <CommanderTitle deck={deck} component="h4" />
-    {/* Own line: up to five seals never squeeze the label or the title on narrow cards. */}
-    <Box sx={{ mt: 0.75 }}><DeckSeals identity={identity} /></Box>
-    <Typography sx={{ color: 'text.secondary', mt: 1, overflowWrap: 'break-word' }}>Deck: {deck.name}</Typography>
-    <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'break-word' }}>Besitzer: {ownerLabel(deck)}</Typography>
-    <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline', mt: 1.5, mb: 0.75 }}>
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(deck.games, deck.wins)}</Typography>
-      <RateFigure value={deck.winRatePercent} counter={counterRef} size="1.125rem" />
-    </Stack>
-    <RateChannel value={deck.winRatePercent} liquid={identity} seed={deck.deckId} fill={fillRef} bubbles />
     {disclosure}
   </Box>
 }
@@ -281,27 +365,57 @@ type ChartReport = { data: GroupStatistics | null; loading: boolean; playerCount
 /**
  * Separate sections per observed table size, seats in natural order; never pooled. All sections
  * share one plate (#495): a double engraving between sections (vertical between the two desktop
- * columns, horizontal between stacked sections), a single engraved line between seats.
+ * columns, horizontal between stacked sections). Within a section the seats stand side by side
+ * as upright channels (#496).
  */
 function SeatReport({ data, loading, playerCount }: ChartReport) {
   const sections = data ? observedSections(data.startPositions) : []
   return <>
-    {loading && <SkeletonCards count={4} />}
+    {loading && <SkeletonCards count={2} shape="seats" />}
     {data && (sections.length === 0 ? <EmptyState>{playerCount ? `Keine Startplatzdaten ${subset(playerCount)}vorhanden.` : 'Noch keine Startplätze aufgezeichnet.'}</EmptyState>
       : <BronzePlate seed="starting-seats"><Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
         {sections.map((section, slot) => <Box key={section.playerCount} component="section" aria-labelledby={`seat-section-${section.playerCount}`}
-          sx={(theme: Theme) => ({ p: 2, minWidth: 0,
+          sx={(theme: Theme) => ({ px: { xs: 0, sm: 2 }, py: 2, minWidth: 0,
             [theme.breakpoints.down('md')]: doubleEngraved({ top: slot > 0 }),
             [theme.breakpoints.up('md')]: doubleEngraved({ top: slot >= 2, left: slot % 2 === 1 }) })}>
-          <Typography component="h4" variant="h6" id={`seat-section-${section.playerCount}`} sx={{ pb: 1, mb: 1.5, ...engraved.bottom }}>
+          <Typography component="h4" variant="h6" id={`seat-section-${section.playerCount}`} sx={{ pb: 1, mb: 1.5, mx: { xs: 2, sm: 0 }, ...engraved.bottom }}>
             {section.playerCount} Spieler · {sectionGames(section)} Partien
           </Typography>
-          <Stack component="ul" aria-label={`Startplätze bei ${section.playerCount} Spielern`} sx={{ ...plateList, '& > li + li': { mt: 1.5, pt: 1.5, ...engraved.top } }}>
-            {section.seats.map(seat => <SeatRow key={seat.startPosition} slot={slot} tableSize={section.playerCount} seat={seat} bubbles />)}
-          </Stack>
+          <Box component="ul" aria-label={`Startplätze bei ${section.playerCount} Spielern`}
+            sx={{ ...plateList, display: 'grid', gridTemplateColumns: `repeat(${section.seats.length}, minmax(0, 1fr))`, containerType: 'inline-size' }}>
+            {section.seats.map(seat => <SeatColumn key={seat.startPosition} slot={slot} tableSize={section.playerCount} seat={seat} size={seatTextSize(section.seats.length)} />)}
+          </Box>
         </Box>)}
       </Box></BronzePlate>)}
   </>
+}
+
+/**
+ * The seat texts' size: 13px, or smaller where the seats' columns are too narrow for the widest text,
+ * a rate such as "16,67 %" (about 4.2 times its font size), so six seats fit side by side at 320px.
+ */
+const seatTextSize = (seats: number) => `min(0.8125rem, ${(23 / seats).toFixed(2)}cqi)`
+
+/**
+ * One seat as an upright channel with its seat, rate and counts below (#496). The fill, bubbles and
+ * counter rise and fall with the seat's motion, which follows the visual place (section slot and
+ * seat), not the table size. A seat without observations shows a hatched, empty channel and "–",
+ * never a measured 0 %, and is announced as "Keine Beobachtung".
+ */
+function SeatColumn({ slot, tableSize, seat, size }: { slot: number; tableSize: PlayerCount; seat: SeatStatistics; size: string }) {
+  const seatText = { fontSize: size, lineHeight: 1.4, whiteSpace: 'nowrap' } as const
+  const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`seat-${slot}-${seat.startPosition}`, seat.winRatePercent, 'height')
+  const rate = seat.winRatePercent
+  return <Box component="li" ref={rowRef} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0, textAlign: 'center' }}>
+    <Box sx={{ height: 88, mb: 1 }}>
+      {rate === null ? <UnobservedChannel /> : <RateChannel upright value={rate} liquid="neutral" seed={`${tableSize}-${seat.startPosition}`} fill={fillRef} bubbles />}
+    </Box>
+    <Typography sx={{ ...seatText, fontWeight: 700 }}>Platz {seat.startPosition}</Typography>
+    {rate === null
+      ? <Typography component="span" sx={{ ...seatText, fontWeight: 700 }}><span aria-hidden="true">–</span><Box component="span" sx={visuallyHidden}>Keine Beobachtung</Box></Typography>
+      : <RateFigure value={rate} counter={counterRef} size={size} />}
+    <CountsFigure wins={seat.wins} games={seat.games} size={size} />
+  </Box>
 }
 
 const colorNames: Record<ManaStatistics['color'], string> = { W: 'Weiß', U: 'Blau', B: 'Schwarz', R: 'Rot', G: 'Grün', C: 'Farblos' }
@@ -310,7 +424,7 @@ const colorNames: Record<ManaStatistics['color'], string> = { W: 'Weiß', U: 'Bl
 function ManaReport({ data, loading, playerCount }: ChartReport) {
   const colors = data ? rankedColors(data.manaColors).filter(row => row.games > 0) : []
   return <>
-    {loading && <SkeletonCards count={6} rows={1} compact />}
+    {loading && <SkeletonCards count={6} />}
     {data && (colors.length === 0 ? <EmptyState>{playerCount ? `Keine Manafarben ${subset(playerCount)}vorhanden.` : 'Noch keine Manafarben aufgezeichnet.'}</EmptyState>
       : <BronzePlate seed={manaPlate}><Stack component="ul" aria-label="Siegrate nach Manafarbe" sx={plateList}>
         {colors.map((row, index) => <ManaRow key={row.color} row={row} first={index === 0} />)}
@@ -321,24 +435,18 @@ function ManaReport({ data, loading, playerCount }: ChartReport) {
 const manaPlate = 'mana-colors'
 
 /**
- * One colour row on the shared Mana plate (#446), below the previous row's engraved line.
- * Transparent at rest; while it moves to a new rank it carries an opaque copy of the plate.
+ * One colour row on the shared Mana plate (#446), below the previous row's engraved line, in the
+ * players' two-line pattern (#496) with the colour seal. Transparent at rest; while it moves to a
+ * new rank it carries an opaque copy of the plate.
  */
 function ManaRow({ row, first }: { row: ManaStatistics; first: boolean }) {
   // Only observed colors are listed, so the rate is present.
   const rate = row.winRatePercent!
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`mana-${row.color}`, rate)
-  return <Box component="li" ref={rowRef} data-color={row.color} sx={plateEntry(manaPlate, first, { px: 1.5, py: 1.25 })}>
-    <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
-      <StatisticsSeal label={row.color} tone={row.color} size={40} />
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Typography sx={{ fontWeight: 600 }}>{colorNames[row.color]}</Typography>
-          <RateFigure value={rate} counter={counterRef} />
-        </Stack>
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>{countsText(row.games, row.wins)}</Typography>
-      </Box>
-    </Stack>
-    <Box sx={{ mt: 0.75 }}><RateChannel value={rate} liquid={[row.color]} seed={row.color} fill={fillRef} bubbles /></Box>
+  return <Box component="li" ref={rowRef} data-color={row.color} sx={plateEntry(manaPlate, first, entryPadding)}>
+    <EntryHead seal={<StatisticsSeal label={row.color} tone={row.color} size={sealSize} />}
+      name={<Typography sx={entryName}>{colorNames[row.color]}</Typography>}
+      rate={<RateFigure value={rate} counter={counterRef} size="1.0625rem" />} />
+    <ChannelLine value={rate} liquid={[row.color]} seed={row.color} fillRef={fillRef} counts={row} />
   </Box>
 }

@@ -177,10 +177,11 @@ opens with three fixed, unfiltered, linked teaser cards for player win rates,
 deck win rates and starting-seat performance. **Alle Statistiken anzeigen**
 opens a request-free category chooser. Four focused reports cover players,
 decks, starting seats and Mana colors. A shared Spielerzahl control
-(Alle, 2–6) filters each report. Player and deck reports show responsive
-row cards on phones and sortable semantic tables on desktop, with separate
-per-report column/direction choices; starting-seat and Mana-color reports
-show fixed-order lists without sorting. The statistics landing, chooser and
+(Alle, 2–6) filters each report. Player and deck reports show compact rows
+on phones (sorting in the head of the report) and sortable semantic tables on
+desktop, with separate per-report column/direction choices; starting-seat and
+Mana-color reports show fixed-order lists without sorting (seats as upright
+channels per table size). The statistics landing, chooser and
 reports retain the group heading, tabs and independently verified membership.
 
 Report sorts and the shared table-size filter are temporary in-memory

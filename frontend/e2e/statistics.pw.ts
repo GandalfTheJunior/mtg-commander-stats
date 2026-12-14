@@ -110,6 +110,17 @@ for (const width of [320, 375, 390, 1280]) {
       const box = (await option.locator('xpath=..').boundingBox())!
       expect(box.height).toBeGreaterThanOrEqual(44)
     }
+    if (width < 1280) {
+      // #496: sorting in the plate head with touch targets of at least 44px; compact two-line entries.
+      const plate = page.locator('[data-bronze-plate]')
+      for (const control of [plate.getByLabel('Sortieren nach'), plate.getByRole('button', { name: /^Reihenfolge/ })]) {
+        const box = (await control.boundingBox())!
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+      }
+      const entries = plate.getByRole('list', { name: 'Spielerstatistiken' }).getByRole('listitem')
+      // Sam: one short name, no disclosure.
+      expect((await entries.nth(3).boundingBox())!.height).toBeLessThanOrEqual(72)
+    }
     await capture(page, 'players', width)
     await page.getByRole('link', { name: 'Zurück zu Statistiken' }).click()
     await expect(page.getByRole('button', { name: 'Decks' })).toHaveAttribute('aria-expanded', 'true')
@@ -117,11 +128,16 @@ for (const width of [320, 375, 390, 1280]) {
     await page.getByRole('link', { name: 'Gesamtsiegquote pro Deck' }).click()
     await expect(page.getByText('Kraum, Ludevic\'s Opus')).toBeVisible()
     await expect(page.getByText('Archiviert')).toBeVisible()
-    // An archived five-colour deck keeps the "Commander" label on one line (seals have their own line).
+    // #496: the reduced artwork (about 40×50) replaces the "Commander" overline; compact entries.
+    const decks = page.getByRole('list', { name: 'Deckstatistiken' }).getByRole('listitem')
     if (width < 1280) {
-      const labels = page.getByRole('list', { name: 'Deckstatistiken' }).getByText('Commander', { exact: true })
-      await expect(labels).toHaveCount(stats.decks.length)
-      for (const label of await labels.all()) expect((await label.boundingBox())!.height).toBeLessThan(30)
+      await expect(page.getByText('Commander', { exact: true })).toHaveCount(0)
+      await expect(decks.locator('[data-deck-seals]')).toHaveCount(stats.decks.length)
+      const tile = (await decks.first().locator('[aria-hidden="true"]').first().boundingBox())!
+      expect([tile.width, tile.height]).toEqual([40, 50])
+      // The Ur-Dragon: a one-line Commander; its five colour seals and the archived mark wrap below the
+      // deck name, so three lines become four (formerly about 200px per deck). Longer titles wrap too.
+      if (width > 320) expect((await decks.nth(3).boundingBox())!.height).toBeLessThanOrEqual(116)
     }
     await capture(page, 'decks', width)
     await page.goBack()
@@ -332,7 +348,7 @@ test('starting seats animate to the values of the table size that takes their pl
     Object.assign(window, { seatWidths: widths })
     const sample = () => {
       const fill = document.querySelector<HTMLElement>('ul[aria-label^="Startplätze bei"] li [data-rate-fill]')
-      if (fill) widths.push(parseFloat(fill.style.width))
+      if (fill) widths.push(parseFloat(fill.style.height)) // Upright channels fill upwards (#496).
       requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)
@@ -407,8 +423,12 @@ async function fieldExtremes(page: Page, plate: Locator, keep?: Locator) {
   }, shot.toString('base64'))
 }
 
-/** Lowest contrast, row by row, between a channel's fill and the groove beside its leading edge (bubbles hidden). */
+/**
+ * Lowest contrast, line by line, between a channel's fill and the groove beside its leading edge (bubbles
+ * hidden): row by row for a lying channel, column by column above the fill of an upright one (#496).
+ */
 async function fillEdgeRatio(page: Page, channel: Locator) {
+  if (await channel.getAttribute('data-rate-channel') === 'upright') return uprightFillEdgeRatio(page, channel)
   // Hide the bubbles and fixed overlays (the bottom navigation), which a screenshot would include.
   const toggle = (hidden: boolean) => channel.evaluate((el, hide) => {
     const fixed = Array.from(document.querySelectorAll<HTMLElement>('body *')).filter(node => getComputedStyle(node).position === 'fixed')
@@ -434,6 +454,33 @@ async function fillEdgeRatio(page: Page, channel: Locator) {
     }
     return min
   }, { png: shot.toString('base64'), width })
+}
+
+async function uprightFillEdgeRatio(page: Page, channel: Locator) {
+  const toggle = (hidden: boolean) => channel.evaluate((el, hide) => {
+    const fixed = Array.from(document.querySelectorAll<HTMLElement>('body *')).filter(node => getComputedStyle(node).position === 'fixed')
+    for (const node of [...Array.from(el.querySelectorAll<HTMLElement>('[data-rate-fill] i')), ...fixed]) node.style.visibility = hide ? 'hidden' : ''
+  }, hidden)
+  const height = await channel.locator('[data-rate-fill]').evaluate(el => el.getBoundingClientRect().height)
+  await toggle(true)
+  const shot = await channel.screenshot()
+  await toggle(false)
+  return page.evaluate(async ({ png, height }) => {
+    const image = new Image(); image.src = `data:image/png;base64,${png}`; await image.decode()
+    const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height
+    const context = canvas.getContext('2d')!; context.drawImage(image, 0, 0)
+    const linear = (value: number) => { const v = value / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+    const at = (x: number, y: number) => { const [r, g, b] = context.getImageData(x, y, 1, 1).data; return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) }
+    // The fill's middle against the groove 3px above its rounded end, on every pixel column inside the 1px border.
+    const scale = devicePixelRatio, bottom = image.height - scale
+    const fill = Math.round(bottom - (height / 2) * scale), groove = Math.round(bottom - (height + 3) * scale)
+    let min = Infinity
+    for (let x = 2 * scale; x < image.width - 2 * scale; x++) {
+      const a = at(x, fill), b = at(x, groove)
+      min = Math.min(min, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05))
+    }
+    return min
+  }, { png: shot.toString('base64'), height })
 }
 
 /** `MTG_MEASURE=1` prints every measured plate (at rest and hovered) and fill edge for the theme guidance. */
@@ -514,8 +561,14 @@ test('each phone report is one bronze plate with engraved entry lines; every fil
     }
     const disclosure = plates(page).getByRole('button', { name: /^Kennung anzeigen/ }).first()
     await engravedOn(page, name, plates(page).first(), await disclosure.count() ? disclosure : undefined)
+    // The sort controls in the plate head (#496): engraved ink, AA at rest and with the direction button hovered.
+    const direction = plates(page).getByRole('button', { name: /^Reihenfolge/ })
+    if (await direction.count()) {
+      expect(luminance(rgb(await plates(page).getByLabel('Sortieren nach').evaluate(el => getComputedStyle(el).color)))).toBeLessThan(0.02)
+      await engravedOn(page, `${name} sort`, plates(page).first(), direction)
+    }
     for (const channel of await page.locator('[data-rate-channel]').all()) {
-      const width = parseFloat((await channel.locator('[data-rate-fill]').getAttribute('style'))!.replace('width:', ''))
+      const width = parseFloat((await channel.locator('[data-rate-fill]').getAttribute('style'))!.match(/[\d.]+/)![0])
       if (width < 3 || width > 90) continue // Too little fill, or too little groove beside it, to sample.
       const edge = await fillEdgeRatio(page, channel)
       measure(`${name} fill at ${width}%: ${edge.toFixed(2)}:1`)
@@ -546,8 +599,10 @@ test(`starting-seat sections share one plate, separated by a double engraving, i
   const stacked = await edges(seatSections(page).nth(1))
   expect(stacked).toMatchObject({ top: 'double', left: 'none', topWidth: '4px' })
   expect(stacked.color).not.toBe('rgba(0, 0, 0, 0)')
-  const seats = await seatSections(page).nth(1).getByRole('listitem').evaluateAll(rows => rows.map(row => getComputedStyle(row).borderTopStyle))
-  expect(seats).toEqual(['none', 'solid', 'solid', 'solid'])
+  // The seats of a section stand side by side as upright channels (#496).
+  const seats = await Promise.all((await seatSections(page).nth(1).getByRole('listitem').all()).map(seat => seat.boundingBox()))
+  expect(new Set(seats.map(box => Math.round(box!.y))).size).toBe(1)
+  expect(seats.every((box, index) => index === 0 || box!.x > seats[index - 1]!.x + seats[index - 1]!.width - 1)).toBe(true)
   // Desktop: two columns inside the one plate, a vertical double engraving between them.
   await page.setViewportSize({ width: 1280, height: 900 })
   await expect.poll(() => edges(seatSections(page).nth(1))).toMatchObject({ top: 'none', left: 'double' })
@@ -601,6 +656,10 @@ test('the plates\' buttons answer like bronze: immediate under reduced motion, s
   const disclosure = page.getByRole('listitem').getByRole('button', { name: /^Kennung anzeigen/ }).first()
   await expect.poll(() => immediate(disclosure)).toBe(true)
   expect(await pressed(disclosure)).toContain('inset')
+  // The direction button in the plate head answers the same way (#496).
+  const direction = page.getByRole('button', { name: /^Reihenfolge/ })
+  expect(await immediate(direction)).toBe(true)
+  expect(await pressed(direction)).toContain('inset')
   // Without reduced motion the hover sheen still fades in briefly.
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   expect(await immediate(disclosure)).toBe(false)
@@ -680,5 +739,42 @@ for (const width of [320, 390]) test(`an unbroken long playgroup name wraps with
   expect((await title.boundingBox())!.height).toBeGreaterThan(60) // The overlong word wraps inside its line.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await expectNoMidWordBreaks(page, [name]) // Only the overlong name may break; the fixed interface text stays whole.
+  expect(errors).toEqual([])
+})
+
+// #496: six seats stand side by side at 320px; a seat without observations is a hatched, empty channel.
+for (const [mode, media] of [['default colours', {}], ['forced colours', { forcedColors: 'active' }]] as const)
+test(`six upright seats fit at 320px and an unobserved seat stays distinct from 0 %, in ${mode}`, async ({ page }) => {
+  await page.emulateMedia(media)
+  await page.setViewportSize({ width: 320, height: 844 })
+  const errors = await serve(page)
+  const six = { playerCount: 6, seats: [[6, 1], [6, 0], [6, 1], [0, 0], [6, 4], [0, 0]]
+    .map(([games, wins], index) => ({ startPosition: index + 1, games, wins, winRatePercent: games ? rate(wins, games) : null })) }
+  await page.route(url => url.pathname.endsWith('/statistics') && url.searchParams.get('playerCount') === '6', route => route.fulfill({ json: { ...stats, startPositions: [six] } }))
+  await page.goto(`${base}/reports/starting-seats`)
+  await page.getByRole('radio', { name: '6' }).check()
+  const seats = page.getByRole('list', { name: 'Startplätze bei 6 Spielern' }).getByRole('listitem')
+  await expect(seats).toHaveCount(6)
+  // The exact rates; the decorative counters settle at the end of the filter change's motion.
+  await expect(seats.nth(0)).toContainText('16,67 %')
+  await expect(seats.nth(0).locator('[data-rate-counter]')).toHaveText('16,67 %')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  // Side by side, and every column's text stays inside its own column.
+  const boxes = await Promise.all((await seats.all()).map(seat => seat.boundingBox()))
+  expect(new Set(boxes.map(box => Math.round(box!.y))).size).toBe(1)
+  for (const seat of await seats.all()) {
+    expect(await seat.evaluate(el => Array.from(el.children).every(child => child.scrollWidth <= el.clientWidth + 1))).toBe(true)
+  }
+  await expectNoMidWordBreaks(page)
+  // Measured 0 % has an empty groove; no observation has the dashed, hatched channel, "–" and full accessible text.
+  await expect(seats.nth(1).locator('[data-rate-channel="upright"]')).toHaveCount(1)
+  await expect(seats.nth(3).locator('[data-rate-channel]')).toHaveCount(0)
+  const empty = seats.nth(3).locator('[data-unobserved-channel]')
+  await expect(empty).toBeVisible()
+  expect(await empty.evaluate(el => getComputedStyle(el).borderTopStyle)).toBe('dashed')
+  await expect(seats.nth(3)).toContainText('–')
+  await expect(seats.nth(3)).toContainText('Keine Beobachtung')
+  await expect(seats.nth(3).getByText('–')).toHaveAttribute('aria-hidden', 'true')
+  if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/statistics-six-seats-${mode.replace(' ', '-')}-320.png`, fullPage: true })
   expect(errors).toEqual([])
 })

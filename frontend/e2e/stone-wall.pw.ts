@@ -349,18 +349,21 @@ for (const width of [320, 375, 1280]) {
         const result = page.locator(populated)
         const error = page.getByText('Die Statistiken konnten nicht geladen werden.')
         await view.open(route, {}, result)
+        // #496: on phones the sort controls head the report's bronze plate instead of a parchment sheet.
+        if (width < 600 && (report === 'players' || report === 'decks')) {
+          await expect(page.locator('[data-bronze-plate]').getByLabel('Sortieren nach')).toBeVisible()
+          await expect(page.locator(sheet).filter({ has: page.getByLabel('Sortieren nach') })).toHaveCount(0)
+        }
         await view.open(route, { stats: 'empty' }, page.getByText(empty, { exact: false }))
         await view.open(route, { stats: 'loading' }, page.locator('.MuiSkeleton-root'))
         await view.open(route, { stats: 'error' }, error)
         if (width < 600 && (report === 'players' || report === 'decks')) {
+          // Without a result there is no plate and so no sort controls; the retry follows the filter.
           const retry = page.getByRole('button', { name: 'Erneut versuchen' })
-          const column = page.getByLabel('Sortieren nach')
-          await expect(page.locator(sheet).filter({ has: column })).toContainText('Reihenfolge')
+          await expect(page.getByLabel('Sortieren nach')).toHaveCount(0)
           await page.getByRole('radio', { name: 'Alle', exact: true }).focus()
           await page.keyboard.press('Tab')
           await expect(retry).toBeFocused()
-          await page.keyboard.press('Tab')
-          await expect(column).toBeFocused()
           await expectWallClear(page)
         }
         await view.open(route, { backgroundError: true }, result)
