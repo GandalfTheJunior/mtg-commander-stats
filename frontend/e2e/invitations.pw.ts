@@ -207,7 +207,8 @@ test('the roll settles once and a partial reveal closes from its current edge (#
   let release!: () => void
   const pending = new Promise<void>(resolve => { release = resolve })
   await page.route(`**${base}/invitations`, async route => { await pending; await route.fallback() })
-  await page.addStyleTag({ content: '.MuiDialog-paper, [data-parchment-roll] { animation-play-state: paused !important }' })
+  // #509: pause the travel only; the closed roll's hold must still end for the travel to start.
+  await page.addStyleTag({ content: '.MuiDialog-paper[data-phase="travel"], [data-phase="travel"] [data-parchment-roll] { animation-play-state: paused !important }' })
   await page.getByRole('button', { name: /Spieler einladen/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
   await expect(dialog.getByText('Einladung wird erstellt…')).toBeAttached()
