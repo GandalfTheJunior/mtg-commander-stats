@@ -160,14 +160,16 @@ test('the session retry card and its sign-in form are separate sheets', async ({
 
 test('the backdrop leaves with the entry after sign-in and returns after sign-out', async ({ page }) => {
   await mockApi(page)
-  // A signed-out deep link to the deck collection, which has no stone wall, returns there after sign-in.
-  await page.goto('/decks')
+  // A signed-out deep link to a member's deck page, which has no stone wall (#503), returns there after sign-in.
+  const memberDecks = '/playgroups/dddddddd-dddd-4ddd-8ddd-000000000001/members/dddddddd-dddd-4ddd-8ddd-000000000002/decks'
+  await page.goto(memberDecks)
   await expect(page.getByRole('heading', { name: 'Willkommen zurück!' })).toBeVisible()
   expect(await stoneShown(page)).toBe(true)
   await page.locator('#auth-login-email').fill('frodo@example.test')
   await page.locator('#auth-login-password').fill('correct horse battery')
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Meine Decks' })).toBeVisible()
+  await expect(page).toHaveURL(memberDecks)
+  await expect(page.locator('section[aria-labelledby="member-decks-heading"]')).toBeVisible()
   await expect(page.locator('[data-stone-backdrop]')).toHaveCount(0)
   await expect(page.locator('[data-stone-firelight]')).toHaveCount(0)
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage)).toBe('none')

@@ -84,7 +84,7 @@ with its share and copy wax seals, the wax seals of the selected create, invite
 and game-recording entry actions, the
 parchment dialogs of the playgroup and profile-claim areas with their wax-seal
 main actions, the personal deck editor’s stone backdrop, parchment surfaces and
-wax-seal actions, the stone wall, parchment sheets and wax-seal main actions of the
+wax-seal actions, the stone wall and parchment surfaces of the personal deck collection, the stone wall, parchment sheets and wax-seal main actions of the
 public sign-in, invitation and claim pages, the parchment full card view, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
 teasers, the overview spotlight, the report chooser and the four reports.
@@ -340,7 +340,8 @@ One continuous sheet holds each group of elements:
   messages join this sheet. Default-entry loading has a short status sheet,
   and the list failure uses a recovery sheet for the guidance, alert and retry.
 - **Decks (`/decks`):** **Meine Decks** with its **+** seal and the search
-  field when it is shown.
+  field when it is shown. Since [#503](#approved-stone-wall-and-parchment-on-the-personal-deck-collection)
+  the sheet also holds the empty collection and the no-match status.
 - **Playgroup page (every tab):** **Zurück zu Playgroups** directly above the
   playgroup name, **Spiel erfassen** with its caption on their right spanning
   both (#482, compacted in #488), and the four tabs below. The sheet uses
@@ -725,9 +726,10 @@ the implementation; those two tabs may get other backdrops later.
 - **Unchanged:** app header and navigation, cards (parchment and dark),
   statistics channels and seals, alerts, dialogs, the tab bar and all
   behavior.
-- **Not approved:** stone or firelight beyond these pages, the personal deck editor and the
+- **Not approved:** stone or firelight beyond these pages, the personal deck editor, the
+  [personal deck collection](#approved-stone-wall-and-parchment-on-the-personal-deck-collection) and the
   [public pages](#approved-stone-parchment-and-wax-on-the-public-pages) (for example game
-  details, the game editor, Decks and member deck pages), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
+  details, the game editor and member deck pages), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
   own PO decision.
 
 Colors come from the `stone` palette entry described in the
@@ -753,8 +755,9 @@ applies to `/decks/new` and `/decks/:deckId/edit`.
   editing, for both the signed-in player and quick profiles. The game editor
   keeps its wood backdrop, playgroup heading and explanatory text. The form
   uses the owner-specific title and the existing save and cancel flow.
-- Deck collections, member deck pages and the standalone quick-profile editor
-  keep their respective page designs. Existing dialog decisions apply separately.
+- Member deck pages and the standalone quick-profile editor keep their
+  respective page designs. The personal deck collection has its
+  [own approval](#approved-stone-wall-and-parchment-on-the-personal-deck-collection). Existing dialog decisions apply separately.
 
 ## Approved: stone, parchment and wax on the public pages
 
@@ -801,6 +804,30 @@ flows and focus handling are unchanged.
 - **Not approved:** felt, embroidery, wood, the window or other Lounge elements
   on these pages, entry or unroll animations for their sheets, and a global
   button theme.
+
+## Approved: stone wall and parchment on the personal deck collection
+
+[#503](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/503)
+(PO decisions of 2026-12-14) applies to the personal deck collection
+(`/decks`, **Meine Decks**) in all its states. Behavior, copy, search, the
+archive and the collection memory are unchanged.
+
+- **Wall and firelight:** the shared `StoneBackdrop`, unchanged, with the
+  playgroup wall's scrolling, Safari overscroll, firelight and accessibility
+  settings. Only the wall is lit.
+- **Surfaces:** every text that sat directly on the page has a parchment
+  surface; related messages are grouped:
+  - the heading sheet (#437) also holds the loading announcement, the empty
+    collection with its **Erstes Deck erstellen** seal and the no-match status
+    below the search field;
+  - the load error with **Erneut versuchen** is an ink-framed alert on its own
+    sheet, as on the public pages;
+  - loading placeholders and the **Archivierte Decks** toggle are parchment
+    cards;
+  - **Aktive Decks** and its inline status share one compact label sheet;
+  - the artwork attribution sits on a small plain sheet below the list.
+- **Not approved:** stone or firelight on member deck pages or the standalone
+  quick-profile editor, firelight on surfaces, and any other Lounge element.
 
 ## Approved: parchment app notice
 

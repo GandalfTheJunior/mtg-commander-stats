@@ -170,3 +170,41 @@ test('logout retires owner links and late list responses cannot restore links in
   await act(async () => pending.resolve(response([{ ...deck, manaBoxUrl: 'https://manabox.app/decks/Retired' }])))
   expect(screen.queryByRole('link', { name: /ManaBox/ })).not.toBeInTheDocument()
 })
+
+// #503: the stone wall lies behind every state, and nothing sits directly on the stone.
+const decksSection = () => screen.getByRole('heading', { name: 'Meine Decks' }).closest('section')!
+function expectAllTextOnParchment() {
+  expect(document.querySelectorAll('[data-stone-backdrop]')).toHaveLength(1)
+  const walker = document.createTreeWalker(decksSection(), NodeFilter.SHOW_TEXT)
+  const loose: string[] = []
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.textContent?.trim() && !node.parentElement?.closest('[data-parchment-sheet], [data-parchment-card]')) loose.push(node.textContent)
+  }
+  expect(loose).toEqual([])
+}
+test('loading, error, empty and loaded collections lie on the stone wall with every text on parchment', async () => {
+  const api = deckApi([]), pending = deferred(); api.next('/api/decks', () => pending.promise)
+  const view = showDeckApp(); await screen.findByText('Decks werden geladen…')
+  expectAllTextOnParchment()
+  await act(async () => pending.resolve(response({}, 500)))
+  await screen.findByText('Deine Decks konnten nicht geladen werden.')
+  expectAllTextOnParchment()
+  fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+  await screen.findByText(/Noch keine Decks vorhanden/)
+  expectAllTextOnParchment()
+  view.unmount()
+  expect(document.querySelector('[data-stone-backdrop]')).toBeNull()
+  api.state.decks = [named(111, 'Active'), named(112, 'Shelved', 'Karn', { archived: true })]; showDeckApp('/decks')
+  fireEvent.click(await screen.findByRole('button', { name: 'Archivierte Decks', expanded: false }))
+  expect(screen.getByText('Illustrationen © Wizards of the Coast · Scryfall')).toBeInTheDocument()
+  expectAllTextOnParchment()
+})
+test('no search match and an empty active section keep their status texts on parchment', async () => {
+  vi.mocked(collectionOverflows).mockReturnValue(true)
+  deckApi([named(113, 'Shelved', 'Karn', { archived: true })]); showDeckApp()
+  expect(await screen.findByText('Keine aktiven Decks vorhanden.')).toBeInTheDocument()
+  expectAllTextOnParchment()
+  fireEvent.change(search(), { target: { value: 'nothing like this' } })
+  expect(screen.getByRole('status')).toHaveTextContent('Keine passenden Decks gefunden')
+  expectAllTextOnParchment()
+})

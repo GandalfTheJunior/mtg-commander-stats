@@ -29,7 +29,7 @@ export type ParchmentCardProps = Omit<CardProps, 'sx'> & {
  */
 export function ParchmentCard({ barrel = false, unroll = false, sx, children, ...props }: ParchmentCardProps) {
   return <ThemeProvider theme={parchmentTheme}>
-    <Card {...props} data-parchment-unroll={barrel && unroll ? '' : undefined} sx={theme => ({
+    <Card {...props} data-parchment-card="" data-parchment-unroll={barrel && unroll ? '' : undefined} sx={theme => ({
       position: 'relative', minWidth: 0, overflow: 'visible', color: 'text.primary',
       ...parchmentPaper(theme),
       // Rolled edge overhanging into the left gutter; it follows the card height without squashing its caps.

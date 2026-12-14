@@ -366,8 +366,9 @@ to the glaze over the tile drawn with dim edge light (energy 0.03) as an SVG dat
 URL (about 140 KB, generated once per theme), `max(100vw, 760px)` wide, centred and
 repeated downwards, so the wall scrolls with the page and fills Safari's bar and
 overscroll areas like the wood. It marks the page with `data-page-backdrop` and
-`data-stone-backdrop`. `GroupManager`, `GroupPage` (all tabs) and the personal
-`DeckEditor` route host mount it. Do not
+`data-stone-backdrop`. `GroupManager`, `GroupPage` (all tabs), the personal
+deck collection (`DeckManager`, #503), the personal `DeckEditor` route host and
+the public pages (#490) mount it. Do not
 reuse `stone` on other pages without a PO decision.
 
 Since [#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453),
