@@ -49,7 +49,9 @@ async function expectEverythingOnParchment(page: Page) {
       .map(element => element.outerHTML.slice(0, 80))
   })
   expect(loose).toEqual([])
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  // Compare against the configured viewport: an overflowing element can widen the layout viewport itself on phones.
+  const configured = page.viewportSize()!.width
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth])).toEqual([configured, configured])
 }
 
 async function shot(page: Page, info: TestInfo, name: string) {

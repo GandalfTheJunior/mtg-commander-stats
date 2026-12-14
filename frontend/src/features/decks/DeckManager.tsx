@@ -22,7 +22,8 @@ import { useArtworkGallery } from './useArtworkGallery'
 /** Collection context retained in App memory while the owner visits the editor (#201). */
 export type CollectionMemory = { query: string; archiveOpen: boolean; searchVisible: boolean; scrollY: number }
 
-const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
+// Explicit pixels: MUI reads a bare 1 as 100%, which widened the heading sheet's positioned status (#503).
+const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
 /** #503: the load error as an ink presentation on its parchment sheet, like the public pages' alerts (#490). */
 const inkAlert = {
   bgcolor: 'transparent', color: 'text.primary', border: '1px solid', borderLeftWidth: 4, borderColor: 'error.main',

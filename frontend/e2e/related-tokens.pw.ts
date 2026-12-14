@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { parchmentDialogsLeft } from './animations.ts'
+import { parchmentDialogsLeft, transitionsFinished } from './animations.ts'
 
 // #235 browser coverage. Synthetic snapshots modelled on the PO's acceptance examples; images are labelled SVG stand-ins.
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -64,8 +64,11 @@ async function fixture(page: Page) {
   return { apiRequests, tokenImages }
 }
 
-/** Wait for the accordion's collapse/chevron transitions so captures and scroll positions reflect the final state. */
-const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== 'running'))
+/**
+ * Wait for the accordion's collapse/chevron transitions so captures and scroll positions reflect the final state.
+ * The never-ending firelight of the stone wall on `/decks` (#503) is skipped.
+ */
+const settled = transitionsFinished
 
 async function capture(page: Page, info: TestInfo, name: string) {
   await settled(page)
