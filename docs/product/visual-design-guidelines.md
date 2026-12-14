@@ -575,13 +575,20 @@ plaque are mood references only; the material is drawn in code.
   Fokus" card on the playgroup overview and the three category cards of the
   report chooser (`BronzePlate` in `frontend/src/features/statistics/`), one
   plate per card. After reviewing the first implementation the PO extended the
-  scope (same day) to the **four reports**: every phone player and deck card and
-  every seat section is a plate; each desktop player and deck table, including
-  its sortable header row, sits on one plate; the Mana report's colour list is
-  one plate with engraved lines between the rows (while rows change places,
-  each moving row carries the bronze opaquely, so crossing rows never show their
-  text over each other); the reports' loading skeletons and empty states are
-  plates too.
+  scope (same day) to the **four reports**. Since
+  [#495](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/495)
+  (PO decisions 2026-12-13/14, wireframe in [`docs/design/495/`](../design/495/))
+  **each report is one plate**: the phone player and deck lists and the Mana
+  colour list are one plate each, their entries separated by single engraved
+  lines (while entries change places, each moving entry carries the bronze
+  opaquely, so crossing entries never show their text over each other); the
+  starting-seat report is one plate in which each table size is a section with
+  an engraved heading, sections are separated by a deeper **double engraving**
+  (vertical between the two side-by-side desktop columns, horizontal between
+  stacked sections) and seats by single engraved lines; each desktop player and
+  deck table, including its sortable header row, sits on one plate; each
+  report's loading skeleton and empty state is one plate. The teaser, spotlight
+  and chooser cards keep one plate per card.
 - **Material:** matte, finely brushed bronze with subtle cloudy patina, close to
   machined bronze; only a soft broad highlight and a matte horizontal sheen, no
   specular gloss and no animated light. The texture phase varies per card.

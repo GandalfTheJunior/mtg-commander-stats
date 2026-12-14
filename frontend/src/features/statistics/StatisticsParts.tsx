@@ -41,15 +41,16 @@ export function SkeletonLines({ rows = 3 }: { rows?: number }) {
     </Box>)}
   </Stack>
 }
-/** Report-shaped bronze placeholders (#446): plates for player/deck rows or a section, or one plate with compact color rows. */
+/**
+ * Report-shaped bronze placeholders (#446, #495): one plate per report, its placeholder entries
+ * separated by engraved lines; `compact` uses the tighter padding of the Mana rows.
+ */
 export function SkeletonCards({ count, rows = 1, compact = false }: { count: number; rows?: number; compact?: boolean }) {
-  const indices = Array.from({ length: count }, (_, index) => index)
-  if (compact) return <BronzePlate seed="skeleton-list" aria-hidden="true">
-    {indices.map(index => <Box key={index} sx={{ px: 1.5, py: 1.25, ...(index > 0 && engraved.top) }}><SkeletonLines rows={rows} /></Box>)}
+  return <BronzePlate seed="skeleton-list" aria-hidden="true">
+    {Array.from({ length: count }, (_, index) => <Box key={index} sx={{ ...(compact ? { px: 1.5, py: 1.25 } : { p: 2 }), ...(index > 0 && engraved.top) }}>
+      <SkeletonLines rows={rows} />
+    </Box>)}
   </BronzePlate>
-  return <Stack aria-hidden="true" sx={{ gap: 2 }}>
-    {indices.map(index => <BronzePlate key={index} seed={`skeleton-${index}`} p={2}><SkeletonLines rows={rows} /></BronzePlate>)}
-  </Stack>
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {

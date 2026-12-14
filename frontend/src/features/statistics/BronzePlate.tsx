@@ -11,7 +11,7 @@ export type BronzePlateProps = {
   children: ReactNode
   /** Padding of the recessed field in theme spacing units; links and buttons that fill the field bring their own. */
   p?: number
-  /** The plate is the element that moves in the reports' row animation. */
+  /** The plate's root element. */
   ref?: Ref<HTMLElement>
   [data: `data-${string}` | `aria-${string}`]: string | number | undefined
 }
