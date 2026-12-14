@@ -38,7 +38,8 @@ test('the rolled edge is decorative and sits beside the list, not among the opti
   fireEvent.click(screen.getByRole('button', { name: 'Aktionen' }))
   const roll = document.querySelector('[data-parchment-roll]')!
   expect(roll).toHaveAttribute('aria-hidden', 'true')
-  expect(roll.parentElement).toHaveClass('MuiMenu-paper')
+  expect(roll.parentElement).toHaveAttribute('data-roll-track')
+  expect(roll.parentElement?.parentElement).toHaveClass('MuiMenu-paper')
   expect(screen.getByRole('menu').contains(roll)).toBe(false)
 })
 

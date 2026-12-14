@@ -198,6 +198,31 @@ for (const width of [320, 1280]) {
   })
 }
 
+test('the roll settles once and a partial reveal closes from its current edge (#507)', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(`/playgroups/${groupId}/members`)
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  await page.route(`**${base}/invitations`, async route => { await pending; await route.fallback() })
+  await page.addStyleTag({ content: '.MuiDialog-paper, [data-parchment-roll] { animation-play-state: paused !important }' })
+  await page.getByRole('button', { name: /Spieler einladen/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
+  await expect(dialog.getByText('Einladung wird erstellt…')).toBeAttached()
+  const pendingHeight = (await unrollAt(dialog, 150)).height
+  release()
+  await expect(dialog.getByText('Einladung erstellt')).toBeAttached()
+  expect(Math.abs((await unrollAt(dialog, 150)).height - pendingHeight)).toBeLessThan(2)
+  expect((await unrollAt(dialog, 360)).rollTop).toBeCloseTo(-9, 1)
+  expect((await unrollAt(dialog, 449)).rollTop).toBeCloseTo(-7, 1)
+  const partial = await unrollAt(dialog, 150)
+  expect(partial.rollTop).toBeGreaterThan(0)
+  const closing = await rollUp(dialog)
+  expect(closing.start).toBeCloseTo(partial.rollTop, 1)
+  expect(closing.middle).toBeGreaterThan(closing.start)
+  expect(closing.end).toBeGreaterThan(closing.middle)
+  await expect(page.locator('[data-parchment-dialog]')).toHaveCount(0)
+})
+
 // #456: share and copy seals are stamped on once the sheet has unrolled, and only once per opening.
 const sealAnimations = (page: Page) => page.getByRole('dialog').evaluate(dialog =>
   Array.from(dialog.querySelectorAll('.wax-seal')).map(seal => seal.getAnimations().map(animation => ({

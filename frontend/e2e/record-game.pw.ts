@@ -746,8 +746,8 @@ test.describe('entry at the player cards (#469)', () => {
           if (!(node instanceof Element)) continue
           for (const card of [node, ...node.querySelectorAll('*')].filter(element => element.hasAttribute('data-parchment-unroll'))) {
             frozen.unrolls++
-            // The roll's `::after` animation counts too; WebKit can create it a frame later, so freeze again then.
-            const freeze = () => card.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === card)
+            // Freeze both layers before sampling either one.
+            const freeze = () => [...card.getAnimations(), ...card.querySelector('[data-roll-track] > span')?.getAnimations() ?? []]
               .forEach(animation => { animation.pause(); animation.currentTime = 0 })
             freeze()
             requestAnimationFrame(freeze)
@@ -772,10 +772,13 @@ test.describe('entry at the player cards (#469)', () => {
     return placed
   }
   const unrollState = (page: Page, slot: number, at?: number) => seat(page, slot).evaluate((card, time) => {
-    const animations = card.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === card)
+    const animations = [...card.getAnimations(), ...card.querySelector('[data-roll-track] > span')?.getAnimations() ?? []]
     if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
     const box = card.getBoundingClientRect()
-    return { count: animations.length, rollLeft: parseFloat(getComputedStyle(card, '::after').left), width: box.width, top: box.top, height: box.height,
+    const roll = card.querySelector('[data-roll-track] > span')
+    const rollLeft = roll ? roll.getBoundingClientRect().left - roll.parentElement!.getBoundingClientRect().left
+      : parseFloat(getComputedStyle(card, '::after').left)
+    return { count: animations.length, rollLeft, width: box.width, top: box.top, height: box.height,
       clip: getComputedStyle(card).clipPath, unrolling: card.hasAttribute('data-parchment-unroll') }
   }, at)
   const finishUnrolls = (page: Page) => page.evaluate(() => document.querySelectorAll('[data-parchment-unroll]')
@@ -790,8 +793,12 @@ test.describe('entry at the player cards (#469)', () => {
       await page.setViewportSize({ width, height })
       await freezeUnrolls(page)
       await mockApi(page)
-      // Entry from the playgroup's games tab, like a user.
+      // Pause the editor's 900ms fallback as well as the animations. Otherwise it can
+      // remove the frozen roll before a slow browser has inspected its first frame.
+      await page.clock.install()
       await page.goto(`/playgroups/${group.id}/games`)
+      await page.getByRole('link', { name: 'Spiel erfassen' }).first().waitFor()
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000))
       await page.getByRole('link', { name: 'Spiel erfassen' }).first().click()
       await expect(page.getByRole('heading', { level: 3, name: 'Spieler' })).toBeFocused()
       await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -801,13 +808,14 @@ test.describe('entry at the player cards (#469)', () => {
       expect(await unrolls(page)).toBe(4)
       const start = await unrollState(page, 1, 0)
       expect(start.count).toBe(2)
-      expect(start.rollLeft).toBeGreaterThan(start.width - 20)
+      expect(start.rollLeft).toBeCloseTo(start.width - 13, 0)
       const middle = await unrollState(page, 1, 225)
       expect(middle.rollLeft).toBeGreaterThan(-7)
       expect(middle.rollLeft).toBeLessThan(start.rollLeft)
       await capture(page, info, `record-entry-unroll-middle-${width}x${height}`)
       await finishUnrolls(page)
       await expect(page.locator('[data-parchment-unroll]')).toHaveCount(0)
+      await page.clock.resume()
       const rest = await unrollState(page, 1)
       expect(rest).toMatchObject({ count: 0, rollLeft: -7, clip: 'none', unrolling: false })
       // The cards kept their final layout space throughout: neither their size nor their place changed.

@@ -270,7 +270,7 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await shot(page, info, `members-rest-${width}`)
     // Freeze the two CSS animations before the asynchronous list response can change the deck sheet's height.
-    await page.addStyleTag({ content: '[aria-labelledby^="deck-picker"], [aria-labelledby^="deck-picker"] > [data-parchment-roll] { animation-play-state: paused !important }' })
+    await page.addStyleTag({ content: '[aria-labelledby^="deck-picker"], [aria-labelledby^="deck-picker"] > [data-roll-track] > [data-parchment-roll] { animation-play-state: paused !important }' })
     await members.getByRole('button', { name: /^Aragorn · / }).click()
     await expect(decks.getByRole('button', { name: /Commander Aragorn/ })).toBeAttached()
     await expect(page.getByRole('dialog')).toHaveCount(1)

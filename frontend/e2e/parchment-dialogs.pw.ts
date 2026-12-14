@@ -229,7 +229,7 @@ test('an error response that clears the claim preview still rolls the confirmati
   await finish(dialog)
   await dialog.getByRole('button', { name: 'Jetzt übernehmen' }).click()
   await expect(dialog.getByRole('button', { name: 'Übernahme läuft…' })).toBeDisabled()
-  // Installs a watch on the sheet's closing style (its class changes when it closes) before releasing the response,
+  // Installs a watch on the sheet's closing style (its direction changes when it closes) before releasing the response,
   // then reads the roll-up at fixed points (as the pilot's test does). A frame-based wait could miss it in WebKit
   // (see `rollsUp`).
   await dialog.evaluate(paper => {
@@ -241,12 +241,12 @@ test('an error response that clears the claim preview still rolls the confirmati
         observer.disconnect()
         const rollAt = (time: number) => {
           for (const animation of animations) { animation.pause(); animation.currentTime = time }
-          return parseFloat(getComputedStyle(barrel).top)
+          return barrel.getBoundingClientRect().top - barrel.parentElement!.getBoundingClientRect().top
         }
         resolve({ start: rollAt(0), middle: rollAt(175), name: paper.textContent ?? '' })
       }
       const observer = new MutationObserver(check)
-      observer.observe(paper, { attributes: true, attributeFilter: ['class'] })
+      observer.observe(paper, { attributes: true, attributeFilter: ['data-rolling-up'] })
       setTimeout(() => { observer.disconnect(); reject(new Error('no roll-up')) }, 5000)
     })
   })

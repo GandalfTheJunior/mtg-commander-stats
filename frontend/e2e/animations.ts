@@ -32,7 +32,7 @@ export function unrollAt(dialog: Locator, at?: number) {
     const animations = [...paper.getAnimations(), ...roll.getAnimations()]
     if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
     const sheet = paper.getBoundingClientRect(), barrel = roll.getBoundingClientRect()
-    return { count: animations.length, rollTop: parseFloat(getComputedStyle(roll).top), height: sheet.height,
+    return { count: animations.length, rollTop: barrel.top - roll.parentElement!.getBoundingClientRect().top, height: sheet.height,
       width: sheet.width, rollWidth: barrel.width, rollHeight: barrel.height, viewportTop: barrel.top, clip: getComputedStyle(paper).clipPath }
   }, at)
 }
@@ -46,7 +46,7 @@ export function rollUp(dialog: Locator) {
     const animations = [...paper.getAnimations(), ...roll.getAnimations()]
     const rollAt = (time: number) => {
       for (const animation of animations) { animation.pause(); animation.currentTime = time }
-      return parseFloat(getComputedStyle(roll).top)
+      return roll.getBoundingClientRect().top - roll.parentElement!.getBoundingClientRect().top
     }
     return { count: animations.length, start: rollAt(0), middle: rollAt(175), end: rollAt(349), inert: paper.hasAttribute('inert'),
       mounted: paper.isConnected, height: paper.getBoundingClientRect().height }

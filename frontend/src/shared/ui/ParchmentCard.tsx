@@ -4,8 +4,8 @@ import { ThemeProvider, type Theme } from '@mui/material/styles'
 import type { SystemStyleObject } from '@mui/system'
 import { parchmentTheme } from '../../theme/theme'
 import { barrelLayers, parchmentPaper } from './parchmentPaper'
-import { UNROLL_DURATION, UNROLL_EASING } from './ParchmentDialog'
-import { unrollBarrel, unrollSheet } from './parchmentUnroll'
+import { UNROLL_DURATION } from './ParchmentDialog'
+import { UNROLL_EASING, rollTrackSx, unrollBarrel, unrollSheet } from './parchmentUnroll'
 
 const roll = { content: '""', position: 'absolute', left: -7, top: -3, bottom: -3, width: 18, pointerEvents: 'none', background: barrelLayers } as const
 
@@ -33,17 +33,22 @@ export function ParchmentCard({ barrel = false, unroll = false, sx, children, ..
       position: 'relative', minWidth: 0, overflow: 'visible', color: 'text.primary',
       ...parchmentPaper(theme),
       // Rolled edge overhanging into the left gutter; it follows the card height without squashing its caps.
-      ...(barrel && {
+      ...(barrel && !unroll && {
         '&::after': roll,
       }),
       // While it travels the roll lies on top of the content, as on the dialog; at rest it stays below.
       ...(barrel && unroll && {
+        // A real child resolves container units against the track even in WebKit.
+        '& > [data-roll-track]': rollTrackSx,
         animation: `${unrollSheet} ${UNROLL_DURATION}ms ${UNROLL_EASING}`,
-        '&::after': { ...roll, zIndex: 2, animation: `${unrollBarrel} ${UNROLL_DURATION}ms ${UNROLL_EASING}` },
-        '@media (prefers-reduced-motion: reduce), (forced-colors: active)': { animation: 'none', '&::after': { animation: 'none' } },
+        '& > [data-roll-track] > span': { ...roll, animation: `${unrollBarrel} ${UNROLL_DURATION}ms ${UNROLL_EASING}` },
+        '@media (prefers-reduced-motion: reduce), (forced-colors: active)': { animation: 'none', '& > [data-roll-track] > span': { animation: 'none' } },
       }),
       '& > *': { position: 'relative', zIndex: 1 },
       ...(typeof sx === 'function' ? sx(theme) : sx),
-    })}>{children}</Card>
+    })}>
+      {children}
+      {barrel && unroll && <span data-roll-track="" aria-hidden="true"><span /></span>}
+    </Card>
   </ThemeProvider>
 }

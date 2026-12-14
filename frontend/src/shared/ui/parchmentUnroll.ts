@@ -1,25 +1,59 @@
 import { keyframes } from '@emotion/react'
 import { barrelLayers } from './parchmentPaper'
 
-// The roll is 18px wide and overhangs the left edge by 7px at rest, like the cards' barrel (#415). It starts
-// mirrored at the right edge, so the sheet is revealed from right to left behind it. The clip's left edge
-// follows the roll's left edge; the generous outer margins keep the shadow and the roll's caps visible.
-const rollStart = 'calc(100% - 11px)'
-/** The player cards keep their horizontal unroll (#469). */
-export const unrollSheet = keyframes({
-  from: { clipPath: `inset(-24px -24px -24px ${rollStart})` },
-  to: { clipPath: 'inset(-24px -24px -24px -7px)' },
-})
-/** The roll's travel during the unroll; it belongs on the sheet's `::after` barrel. */
-export const unrollBarrel = keyframes({ from: { left: rollStart }, to: { left: '-7px' } })
+// The 18px roll overhangs its resting edge by 7px. Mirror that position
+// across the padding box. Clip coordinates include the sheet's 1px border.
+const farEdge = 'calc(100% - 12px)'
+const nearEdge = '-6px'
+const travel = 'translateY(calc(100cqh - 4px))'
 
-// #468, #480: the same geometry turned on its side. Keep the caps and shadow outside the moving clip edge.
-const rolled = { clipPath: `inset(${rollStart} -24px -24px -24px)` }
-const unrolled = { clipPath: 'inset(-7px -24px -24px -24px)' }
-export const revealUp = keyframes({ from: rolled, to: unrolled })
-export const concealDown = keyframes({ from: unrolled, to: rolled })
-export const rollUp = keyframes({ from: { top: rollStart }, to: { top: '-7px' } })
-export const rollDown = keyframes({ from: { top: '-7px' }, to: { top: rollStart } })
+// Both layers pass the resting edge by just 2px, independent of sheet
+// size, then settle once. Each segment starts and ends at rest.
+export const UNROLL_EASING = 'cubic-bezier(.32, 0, .28, 1)'
+const up = (edge: string) => `inset(${edge} -24px -24px -24px)`
+const left = (edge: string) => `inset(-24px -24px -24px ${edge})`
+
+export const unrollSheet = keyframes({
+  from: { clipPath: left(farEdge) },
+  '80%': { clipPath: left('-8px') },
+  to: { clipPath: left(nearEdge) },
+})
+export const unrollBarrel = keyframes({
+  from: { transform: 'translateX(calc(100cqw - 4px))' },
+  '80%': { transform: 'translateX(-2px)' },
+  to: { transform: 'translateX(0)' },
+})
+
+// Dialogs can change direction before reaching either edge (#507).
+export const revealUp = keyframes({
+  from: { clipPath: `var(--roll-clip, ${up(farEdge)})` },
+  '80%': { clipPath: up('-8px') },
+  to: { clipPath: up(nearEdge) },
+})
+// The SVG shaft has a translucent leading edge. Back it while moving
+// so letters cannot show through ahead of the roll. Leave the caps clear.
+const movingRoll = (transform: string) => ({
+  transform, background: 'linear-gradient(#9B703D, #9B703D) center top / calc(100% - 18px) 3px no-repeat',
+})
+export const rollUp = keyframes({
+  from: movingRoll(`var(--roll-offset, ${travel})`),
+  '80%': movingRoll('translateY(-2px)'),
+  to: movingRoll('translateY(0)'),
+})
+export const concealDown = keyframes({
+  from: { clipPath: `var(--roll-clip, ${up(nearEdge)})` },
+  to: { clipPath: up(farEdge) },
+})
+export const rollDown = keyframes({
+  from: movingRoll('var(--roll-offset, translateY(0))'),
+  to: movingRoll(travel),
+})
+
+// A separate size container lets the transform follow changes in sheet
+// height without imposing size containment on the content itself.
+export const rollTrackSx = {
+  position: 'absolute', inset: 0, containerType: 'size', pointerEvents: 'none', zIndex: 2,
+} as const
 
 // Rotate the upright three-part artwork inside a size container. The caps keep their shape at any sheet width.
 export const topRollSx = {

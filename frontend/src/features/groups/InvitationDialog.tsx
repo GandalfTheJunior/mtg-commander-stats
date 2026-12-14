@@ -89,12 +89,19 @@ export default function InvitationDialog({ open = true, state, busy, onRetry, on
   const sharing = useLinkSharing(state.status === 'ready' ? invitationUrl(state.invitation.code) : null, 'Playgroup-Einladung')
   const { url, shareable, share, copyLink } = sharing
 
-  // #456: the pilot of the parchment dialog that unrolls from right to left and rolls up again on closing.
+  // #456: the pilot of the parchment dialog that unrolls from bottom to top and rolls up again on closing.
   return <ParchmentDialog open={open} onClose={onClose} onExited={onExited} aria-labelledby="invite-title" fullWidth maxWidth="xs" scroll="paper"
     paperSx={{ m: 2, width: 'calc(100% - 32px)', maxHeight: 'calc(100% - 32px)' }}>
     <DialogTitle id="invite-title" sx={{ pr: 7, fontWeight: 600 }}>Spieler einladen</DialogTitle>
     <IconButton aria-label="Schließen" onClick={onClose} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}><CloseIcon /></IconButton>
-    <DialogContent sx={{ display: 'grid', gap: 2, pb: 3 }}>
+    <DialogContent sx={{
+      display: 'grid', gap: 2, pb: 3,
+      // Reserve the collapsed result's usual content height while the request runs (#507).
+      // A flex height can shrink on short screens. The actual result always sizes itself.
+      ...(state.status === 'creating' && {
+        '@media (prefers-reduced-motion: no-preference)': { height: '18.625rem', alignContent: 'start' },
+      }),
+    }}>
       {state.status === 'creating' && <Typography role="status">Einladung wird erstellt…</Typography>}
       {state.status === 'failed' && <Stack sx={{ alignItems: 'center', textAlign: 'center', gap: 1.5 }}>
         <Box component="svg" aria-hidden="true" focusable="false" width={48} height={48} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.25} sx={{ color: 'text.secondary' }}>

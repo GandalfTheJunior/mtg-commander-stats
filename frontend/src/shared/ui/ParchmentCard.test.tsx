@@ -39,7 +39,7 @@ test('only a barrelled card unrolls, with the dialog motion, and it rests once t
   </AppThemeProvider>)
   const rolled = screen.getByTestId('rolled')
   expect(rolled).toHaveAttribute('data-parchment-unroll')
-  expect(getComputedStyle(rolled).animation).toMatch(/450ms cubic-bezier\(\.2, \.7, \.3, 1\)/)
+  expect(getComputedStyle(rolled).animation).toMatch(/450ms cubic-bezier\(\.32, 0, \.28, 1\)/)
   expect(screen.getByTestId('flat')).not.toHaveAttribute('data-parchment-unroll')
   view.rerender(<AppThemeProvider><ParchmentCard barrel data-testid="rolled">Rolled</ParchmentCard></AppThemeProvider>)
   expect(screen.getByTestId('rolled')).not.toHaveAttribute('data-parchment-unroll')
