@@ -49,6 +49,8 @@ const travelling = { animationTimingFunction: 'cubic-bezier(.5, 0, .2, 1)' }
 const settling = { animationTimingFunction: 'cubic-bezier(.45, 0, .55, 1)' }
 export const closedSheetClip = up(farEdge)
 export const closedRoll = movingRoll(travel)
+// #509: an invisible wait while the content is still being prepared, bounded by its duration.
+export const waitPrepared = keyframes({ from: { opacity: 0 }, to: { opacity: 0 } })
 // Holds the closed roll in place; its end tells that the closed state has been on screen for the hold.
 export const holdClosed = keyframes({ from: { clipPath: up(farEdge) }, to: { clipPath: up(farEdge) } })
 export const sheetUp = keyframes({

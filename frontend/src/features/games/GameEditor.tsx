@@ -650,12 +650,13 @@ function useOverflow(content: string) {
 type Lingers = { open?: boolean; onExited?: () => void }
 
 /** #462: a parchment dialog without a seal; choosing a list entry is its main action. */
-function PickerDialog({ id, title, subtitle, hint, search, onClose, children, actions, locked = false, covered, open = true, onExited }: {
+function PickerDialog({ id, title, subtitle, hint, search, onClose, children, actions, locked = false, covered, pending, open = true, onExited }: {
   id: string; title: string; subtitle: string; hint: string; search?: ReactNode; onClose: () => void; children: ReactNode; actions?: ReactNode; locked?: boolean; covered?: boolean
+  pending?: boolean
 } & Lingers) {
   // A picker reopened during its roll-up briefly coexists with its closing copy: keep the ids unique.
   const unique = `${id}${useId()}`
-  return <ParchmentDialog open={open} covered={covered} onExited={onExited} onClose={() => { if (!locked) onClose() }} aria-labelledby={`${unique}-title`} aria-describedby={`${unique}-subtitle`}
+  return <ParchmentDialog open={open} covered={covered} pending={pending} onExited={onExited} onClose={() => { if (!locked) onClose() }} aria-labelledby={`${unique}-title`} aria-describedby={`${unique}-subtitle`}
     fullWidth maxWidth="xs" scroll="paper" disableRestoreFocus paperSx={dialogPaper}>
     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, p: 2, pb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -724,7 +725,8 @@ function DeckPicker({ name, kind, decks, selectedId, historicalId, status, error
   const needle = query.trim().toLocaleLowerCase('de')
   const shown = decks.filter(deck => `${commanderNames(deck)} ${deck.name}`.toLocaleLowerCase('de').includes(needle))
   return <PickerDialog id="deck-picker" title="Deck auswählen" subtitle={`${name} · ${kind}`}
-    hint="Deck antippen → Spielerkarte wird kompakt." onClose={onClose} {...lingers}
+    // A member chosen just now: the sheet waits briefly for the decks, so it unrolls to the size of the list.
+    hint="Deck antippen → Spielerkarte wird kompakt." onClose={onClose} pending={status === 'loading'} {...lingers}
     search={overflow && <TextField type="search" size="small" fullWidth label="Deck suchen" value={query} onChange={event => setQuery(event.target.value)} />}
     actions={mayCreate && status === 'ready' && <Button variant="outlined" color="secondary" onClick={onCreate}>
       <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>+</Box>Deck erstellen

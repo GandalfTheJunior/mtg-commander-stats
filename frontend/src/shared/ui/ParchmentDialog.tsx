@@ -5,7 +5,7 @@ import { ThemeProvider, type SxProps, type Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
 import { parchmentPaper } from './parchmentPaper'
-import { closedRoll, closedSheetClip, concealDown, holdClosed, inkIn, inkOut, rollDown, rollTrackSx, sealOff, sheetRollUp, sheetUp, topRollSx } from './parchmentUnroll'
+import { closedRoll, closedSheetClip, concealDown, holdClosed, inkIn, waitPrepared, inkOut, rollDown, rollTrackSx, sealOff, sheetRollUp, sheetUp, topRollSx } from './parchmentUnroll'
 import { sealActionsSx } from './parchmentDialogSx'
 import { WaxSealButton, type WaxSealButtonProps } from './WaxSealButton'
 import { INK_FADE, REVEALED_AT_REST, RevealedAt, useStampDelay } from './dialogStamp'
@@ -14,6 +14,12 @@ export { INK_FADE }
 
 /** The unroll of the members menu and the initial player cards (#507); dialogs follow their own sequence (#509). */
 export const UNROLL_DURATION = 450
+/**
+ * The longest a dialog whose content is still being prepared (`pending`) waits, invisible behind the dimming backdrop,
+ * before its closed roll appears anyway. Content ready by then is in place before the sheet takes its bounds, so the
+ * sheet unrolls straight to its final size.
+ */
+export const PREPARE_LIMIT = 500
 /** #509: the dimming backdrop and the closed roll at the bottom, shown before the sheet starts to travel. */
 export const CLOSED_HOLD = 100
 /** #509: 550 ms of travel and 100 ms of settling of the blank sheet. */
@@ -29,8 +35,8 @@ const ink = '& > :not([data-roll-track])'
  * #509: every ordinary opening runs `closed` (a closed roll at the bottom) → `travel` (the blank sheet unrolls and
  * settles) → `reveal` (the content fades in) → `open`. Under reduced motion a dialog opens at `open`.
  */
-type Phase = 'closed' | 'travel' | 'reveal' | 'open'
-const hidden = (phase: Phase) => phase === 'closed' || phase === 'travel'
+type Phase = 'waiting' | 'closed' | 'travel' | 'reveal' | 'open'
+const hidden = (phase: Phase) => phase === 'waiting' || phase === 'closed' || phase === 'travel'
 
 const paperSx = (theme: Theme) => {
   const paper = parchmentPaper(theme)
@@ -41,8 +47,9 @@ const paperSx = (theme: Theme) => {
     '& > [data-roll-track]': rollTrackSx,
     [rollSelector]: { ...topRollSx, left: -1, right: -1, overflow: 'clip' },
     // Blank until settled: nothing shows through or takes the pointer.
-    '&[data-phase="closed"], &[data-phase="travel"]': { [ink]: { opacity: 0, pointerEvents: 'none' } },
-    '&[data-phase="closed"]': { clipPath: closedSheetClip, [rollSelector]: closedRoll },
+    '&[data-phase="waiting"], &[data-phase="closed"], &[data-phase="travel"]': { [ink]: { opacity: 0, pointerEvents: 'none' } },
+    '&[data-phase="waiting"]': { opacity: 0 },
+    '&[data-phase="waiting"], &[data-phase="closed"]': { clipPath: closedSheetClip, [rollSelector]: closedRoll },
     '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, & > [data-roll-track] > [data-parchment-roll]': { display: 'none' } },
   } as const
 }
@@ -51,6 +58,7 @@ const coveredSx = { '& ~ [data-parchment-dialog] > .MuiBackdrop-root': { backgro
 
 /** The motion of every phase; under reduced motion a dialog opens at rest and none of it applies. */
 const motionSx = {
+  '&[data-phase="waiting"]': { animation: `${waitPrepared} ${PREPARE_LIMIT}ms` },
   '&[data-phase="closed"]': { animation: `${holdClosed} ${CLOSED_HOLD}ms` },
   '&[data-phase="travel"]': {
     animation: `${sheetUp} ${TRAVEL_DURATION}ms both`,
@@ -91,20 +99,23 @@ function DialogRoll({ open, phase, onPhase }: { open: boolean; phase: Phase; onP
     }
     sheet.toggleAttribute('data-rolling-up', !open)
   }, [open])
-  // Keep the bounds the sheet had when it appeared until it has settled: content that arrives meanwhile is laid out
-  // inside them and cannot resize, restart or skip the unroll. The settled sheet takes its content's size.
-  const locked = hidden(phase)
+  // Keep the bounds the sheet had when its closed roll appeared until it has settled: content that arrives meanwhile is
+  // laid out inside them and cannot resize, restart or skip the unroll. The settled sheet takes its content's size.
+  // While it still waits for its content, the invisible sheet follows the content's size.
+  const locked = phase === 'closed' || phase === 'travel'
   useLayoutEffect(() => {
     const sheet = paper()
     if (!locked) {
-      for (const property of ['box-sizing', 'width', 'height']) sheet.style.removeProperty(property)
+      for (const property of ['box-sizing', 'width', 'height', 'max-width', 'max-height']) sheet.style.removeProperty(property)
       return
     }
     if (sheet.style.height) return
     const { width, height } = sheet.getBoundingClientRect()
+    // Border-box bounds: the sheet's own maximum sizes apply to its content box and must not shrink them.
     sheet.style.setProperty('box-sizing', 'border-box')
-    sheet.style.setProperty('width', `${width}px`)
-    sheet.style.setProperty('height', `${height}px`)
+    for (const [property, value] of [['width', width], ['height', height], ['max-width', width], ['max-height', height]] as const) {
+      sheet.style.setProperty(property, `${value}px`)
+    }
   }, [locked])
   useEffect(() => {
     if (!open || phase === 'open') return
@@ -113,7 +124,8 @@ function DialogRoll({ open, phase, onPhase }: { open: boolean; phase: Phase; onP
     // test's fake clock cannot stall one. The timer only covers an animation that never reports its end (no
     // animation support, or none started).
     const sheet = paper()
-    const [animation, next, duration] = phase === 'closed' ? [holdClosed.name, 'travel', CLOSED_HOLD] as const
+    const [animation, next, duration] = phase === 'waiting' ? [waitPrepared.name, 'closed', PREPARE_LIMIT] as const
+      : phase === 'closed' ? [holdClosed.name, 'travel', CLOSED_HOLD] as const
       : phase === 'travel' ? [sheetUp.name, 'reveal', TRAVEL_DURATION] as const : [inkIn.name, 'open', INK_FADE] as const
     const targets = phase === 'reveal' ? Array.from(sheet.children).filter(child => !child.hasAttribute('data-roll-track')) : [sheet]
     const ended = (event: AnimationEvent) => {
@@ -148,6 +160,11 @@ export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDu
   onExited?: () => void
   /** Called once the dialog has opened, for example to move the initial focus (#462). */
   onEntered?: () => void
+  /**
+   * The content is still being prepared, for example while a list loads: an opening waits invisibly, at most
+   * `PREPARE_LIMIT`, so the sheet unrolls to the size of the prepared content instead of changing size once settled.
+   */
+  pending?: boolean
 }
 
 /**
@@ -163,24 +180,24 @@ export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDu
  * requests ignored, so a stale click, Escape or backdrop click can never repeat the action that closed it. The fading
  * backdrop still takes pointer input until the dialog has left.
  */
-export function ParchmentDialog({ paperSx: extra, covered = false, onExited, onEntered, onClose, children, ...props }: ParchmentDialogProps) {
+export function ParchmentDialog({ paperSx: extra, covered = false, pending = false, onExited, onEntered, onClose, children, ...props }: ParchmentDialogProps) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   const inert = !props.open || covered
   // #462: each opening gets its own content. #509: a closed dialog that is still rolling down reverses from where
   // it is instead of starting from the closed roll again.
   const [opening, setOpening] = useState({ open: props.open, count: 0, present: props.open })
-  const [phase, setPhase] = useState<Phase>(props.open && !reducedMotion ? 'closed' : 'open')
+  const [phase, setPhase] = useState<Phase>(props.open && !reducedMotion ? pending ? 'waiting' : 'closed' : 'open')
   const [revealedAt, setRevealedAt] = useState<number | null>(props.open && reducedMotion ? REVEALED_AT_REST : null)
   if (opening.open !== props.open) {
     setOpening({ open: props.open, count: opening.count + (props.open ? 1 : 0), present: opening.present || props.open })
     if (props.open) {
-      setPhase(reducedMotion ? 'open' : opening.present ? 'travel' : 'closed')
+      setPhase(reducedMotion ? 'open' : opening.present ? 'travel' : pending ? 'waiting' : 'closed')
       setRevealedAt(reducedMotion ? REVEALED_AT_REST : null)
     }
   } else if (reducedMotion && phase !== 'open') {
     setPhase('open')
     setRevealedAt(REVEALED_AT_REST)
-  }
+  } else if (phase === 'waiting' && !pending) setPhase('closed')
   const [advance] = useState(() => (next: Phase) => {
     setPhase(next)
     if (next === 'reveal') setRevealedAt(performance.now())

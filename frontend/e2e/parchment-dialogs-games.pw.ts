@@ -305,7 +305,7 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await shot(page, info, `members-rest-${width}`)
 
-    // The deck list answers only while the blank sheet travels.
+    // The deck list answers only while the blank sheet travels: later than the sheet waits for it.
     const recording = recordOpening(page)
     await members.getByRole('button', { name: /^Aragorn · / }).click()
     await expect(decks).toHaveAttribute('data-phase', 'travel')
@@ -318,9 +318,12 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     await expect(members).toHaveAttribute('inert')
     expect(await unrollAt(members)).toEqual(rest)
 
-    // Every phase in order, starting from a closed roll at the bottom that the browser displayed.
+    // Every phase in order: an invisible bounded wait for the decks, then a closed roll at the bottom that the browser
+    // displayed.
     const phases = frames.map(frame => frame.phase).filter((phase, i, all) => phase !== all[i - 1])
-    expect(phases).toEqual(['closed', 'travel', 'reveal', 'open'])
+    expect(phases).toEqual(['waiting', 'closed', 'travel', 'reveal', 'open'])
+    const waiting = frames.filter(frame => frame.phase === 'waiting')
+    expect(waiting.at(-1)!.t - waiting[0].t).toBeLessThan(500 + 150)
     const closed = frames.filter(frame => frame.phase === 'closed'), travel = frames.filter(frame => frame.phase === 'travel')
     expect(closed[0].rollTop).toBeGreaterThan(closed[0].height - 20)
     // Blank and with stable bounds while it travels and settles, although the list arrived meanwhile.
@@ -360,6 +363,29 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     await page.clock.runFor(600)
     await leftAll(page)
     await expect(page.getByRole('button', { name: 'Deck auswählen' })).toBeFocused()
+  })
+}
+
+for (const [width, height] of [[390, 844], [1280, 844]]) {
+  test(`a deck sheet whose decks answer promptly unrolls straight to the size of the list at ${width}×${height}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await mockApi(page, { memberDecks: () => new Promise<void>(resolve => setTimeout(resolve, 150)) })
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
+    const members = page.locator('[aria-labelledby^="member-picker"]')
+    await unrolled(members)
+    const recording = recordOpening(page)
+    await members.getByRole('button', { name: /^Aragorn · / }).click()
+    const frames = await recording
+    const phases = frames.map(frame => frame.phase).filter((phase, i, all) => phase !== all[i - 1])
+    expect(phases).toEqual(['waiting', 'closed', 'travel', 'reveal', 'open'])
+    // The list is in place when the closed roll appears; from then on the sheet never changes its bounds.
+    const shown = frames.filter(frame => frame.phase !== 'waiting')
+    const rest = shown.at(-1)!
+    for (const frame of shown) {
+      expect(frame.list).toBe(true)
+      expect(frame).toMatchObject({ top: rest.top, height: rest.height, width: rest.width })
+    }
   })
 }
 

@@ -3,9 +3,9 @@ import { afterEach, expect, test, vi } from 'vitest'
 import Button from '@mui/material/Button'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
-import { CLOSE_DURATION, CLOSED_HOLD, DialogSeal, DialogSealActions, INK_FADE, ROLL_UP_DURATION, ParchmentDialog, TRAVEL_DURATION } from './ParchmentDialog'
+import { CLOSE_DURATION, CLOSED_HOLD, DialogSeal, DialogSealActions, INK_FADE, ROLL_UP_DURATION, ParchmentDialog, PREPARE_LIMIT, TRAVEL_DURATION } from './ParchmentDialog'
 import { useRetained } from './useRetained'
-import { holdClosed, inkIn, sheetRollUp, sheetUp } from './parchmentUnroll'
+import { holdClosed, inkIn, sheetRollUp, sheetUp, waitPrepared } from './parchmentUnroll'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { parchmentTheme } from '../../theme/theme'
 
@@ -120,6 +120,47 @@ test('a slow sheet keeps travelling until its own animation ends; without animat
   }
 })
 
+function Pending({ pending, text }: { pending: boolean; text: string }) {
+  return <AppThemeProvider>
+    <ParchmentDialog open pending={pending} aria-labelledby="pending-title">
+      <DialogTitle id="pending-title">Deck auswählen</DialogTitle>
+      <DialogContent>{text}</DialogContent>
+    </ParchmentDialog>
+  </AppThemeProvider>
+}
+
+test('a sheet waits invisibly for content being prepared and takes its bounds only from the closed roll on', () => {
+  vi.useFakeTimers()
+  let size = { width: 320, height: 120 }
+  const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ ...size, x: 0, y: 0, top: 0, left: 0, right: size.width, bottom: size.height, toJSON() {} }))
+  try {
+    const { rerender } = render(<Pending pending text="Decks werden geladen…" />)
+    const sheet = screen.getByRole('dialog', { name: 'Deck auswählen' })
+    // Waiting: named and focused, but nothing of the sheet shows and its bounds follow the content.
+    expect(phase(sheet)).toBe('waiting')
+    expect(sheet).toHaveStyle({ opacity: '0' })
+    expect(getComputedStyle(sheet).animation).toContain(`${PREPARE_LIMIT}ms`)
+    expect(sheet.contains(document.activeElement)).toBe(true)
+    expect(sheet.style.height).toBe('')
+    // The content is ready: the closed roll appears with the bounds of the prepared content.
+    size = { width: 320, height: 420 }
+    rerender(<Pending pending={false} text="Liste" />)
+    expect(phase(sheet)).toBe('closed')
+    expect(sheet).toHaveStyle({ height: '420px' })
+    settle(sheet)
+    // Content that is still loading after the limit does not hold the sheet back.
+    cleanup()
+    render(<Pending pending text="Decks werden geladen…" />)
+    const slow = screen.getByRole('dialog')
+    ended(slow, waitPrepared)
+    expect(phase(slow)).toBe('closed')
+    cleanup()
+    render(<Pending pending text="Decks werden geladen…" />)
+    act(() => { vi.advanceTimersByTime(PREPARE_LIMIT + 100) })
+    expect(phase(screen.getByRole('dialog'))).toBe('closed')
+  } finally { measure.mockRestore() }
+})
+
 test('the sheet keeps its bounds until it has settled, whatever content arrives meanwhile (#509)', () => {
   vi.useFakeTimers()
   let size = { width: 320, height: 180 }
@@ -127,15 +168,14 @@ test('the sheet keeps its bounds until it has settled, whatever content arrives 
   try {
     render(<Sample />)
     const sheet = screen.getByRole('dialog')
-    expect(sheet).toHaveStyle({ width: '320px', height: '180px', boxSizing: 'border-box' })
+    expect(sheet).toHaveStyle({ width: '320px', height: '180px', maxWidth: '320px', maxHeight: '180px', boxSizing: 'border-box' })
     size = { width: 320, height: 420 }
     startTravel(sheet)
     expect(sheet).toHaveStyle({ height: '180px' })
     ended(sheet, sheetUp)
     // Settled: the sheet takes its content's size again before the content fades in.
     expect(phase(sheet)).toBe('reveal')
-    expect(sheet.style.height).toBe('')
-    expect(sheet.style.width).toBe('')
+    for (const property of ['height', 'width', 'maxHeight', 'maxWidth', 'boxSizing'] as const) expect(sheet.style[property]).toBe('')
   } finally { measure.mockRestore() }
 })
 

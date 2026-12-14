@@ -941,9 +941,15 @@ This supersedes the pilot's right-to-left motion.
      fades in.
   4. **Seals:** wax seals are stamped after the content has appeared, once per
      opening.
+  A dialog whose content is still being prepared (the deck picker while a
+  newly chosen member's decks load) first waits invisibly behind the dimming
+  backdrop for at most **500 ms**, so its closed roll appears with the bounds
+  of the prepared content and the sheet unrolls straight to its final size
+  instead of changing size once settled. Content that is ready earlier ends the
+  wait at once; cached content does not wait.
   The phases follow the sheet's actual animation, so a slow first frame cannot
-  consume the opening. The sheet keeps the bounds it had when it appeared until
-  it has settled: content that arrives meanwhile (a response, search field,
+  consume the opening. The sheet keeps the bounds it had when its closed roll
+  appeared until it has settled: content that arrives meanwhile (a response, search field,
   image or list) is laid out inside them and cannot resize, restart, skip or
   interrupt the unroll. A slow request does not hold a blank sheet: once
   settled, the sheet shows its current loading, ready, empty or error state and

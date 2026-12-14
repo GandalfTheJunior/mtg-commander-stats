@@ -804,8 +804,10 @@ test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers 
   await dialogsSettled()
   await selectGameMember(1, name(1))
   const decks = screen.getByRole('dialog', { name: 'Deck auswählen' })
-  expect(decks).toHaveAttribute('data-phase', 'closed')
+  // While the member's decks load, the deck sheet waits invisibly, so it unrolls straight to the list's size.
+  expect(decks).toHaveAttribute('data-phase', 'waiting')
   const choose = await within(decks).findByRole('button', { name: /Deck 1/ })
+  expect(decks).not.toHaveAttribute('data-phase', 'waiting')
   const close = within(decks).getByRole('button', { name: 'Schließen' })
   const create = within(decks).getByRole('button', { name: 'Deck erstellen' })
   await dialogsSettled()
