@@ -21,3 +21,14 @@ test('partners share the tile in two halves and a companion adds one badge image
   expect([...container.querySelectorAll('img')].map(image => image.getAttribute('src')))
     .toEqual(['https://cards.scryfall.io/1.jpg', 'https://cards.scryfall.io/2.jpg', 'https://cards.scryfall.io/4.jpg'])
 })
+
+test('the small tile of the statistics rows is 40×50px for every deck shape (#496)', () => {
+  const sizes = [undefined, { commanders: [card('A')] }, { commanders: [card('A'), card('B', 2)] }].map(deck => {
+    const { container, unmount } = render(<DeckArtwork deck={deck} size="small" />)
+    const tile = container.firstElementChild as HTMLElement
+    const size = [getComputedStyle(tile).width, getComputedStyle(tile).height]
+    unmount()
+    return size.join('x')
+  })
+  expect(new Set(sizes)).toEqual(new Set(['40pxx50px']))
+})

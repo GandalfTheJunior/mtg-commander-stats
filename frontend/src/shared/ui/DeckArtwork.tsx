@@ -9,9 +9,11 @@ export type DeckArtworkSource = {
   companion?: Artwork | null
 }
 
-const TILE_WIDTH = 52
-const TILE_HEIGHT = 64
-const BADGE = 24
+const sizes = {
+  regular: { width: 52, height: 64, badge: 24 },
+  // The compact statistics rows (#496).
+  small: { width: 40, height: 50, badge: 18 },
+}
 
 /**
  * Read-only saved artwork in one fixed portrait tile (#382): one Commander fills it, partners
@@ -21,10 +23,11 @@ const BADGE = 24
  *
  * Decorative (`aria-hidden`): the surrounding text must name the commanders and companion.
  * It reads its surface colours from the theme, so it fits dark surfaces and nested themes
- * such as the parchment player cards alike.
+ * such as the parchment player cards alike. `size="small"` reduces the tile to 40×50px.
  */
-export function DeckArtwork({ deck }: { deck?: DeckArtworkSource }) {
-  const tile = { position: 'relative', width: TILE_WIDTH, height: TILE_HEIGHT, flexShrink: 0 } as const
+export function DeckArtwork({ deck, size = 'regular' }: { deck?: DeckArtworkSource; size?: keyof typeof sizes }) {
+  const { width, height, badge } = sizes[size]
+  const tile = { position: 'relative', width, height, flexShrink: 0 } as const
   const frame = { position: 'absolute', inset: 0, display: 'flex', borderRadius: '6px', overflow: 'hidden', bgcolor: 'background.raised', border: '1px solid', borderColor: 'divider' } as const
   if (!deck) return <Box aria-hidden="true" sx={tile}><Box sx={frame} /></Box>
   return <Box aria-hidden="true" sx={tile}>
@@ -35,7 +38,7 @@ export function DeckArtwork({ deck }: { deck?: DeckArtworkSource }) {
         <CommanderArtwork commander={commander} compact />
       </Box>)}
     </Box>
-    {deck.companion && <Box sx={{ position: 'absolute', right: -6, bottom: -6, width: BADGE, height: BADGE, borderRadius: '50%', overflow: 'hidden',
+    {deck.companion && <Box sx={{ position: 'absolute', right: -6, bottom: -6, width: badge, height: badge, borderRadius: '50%', overflow: 'hidden',
       border: '2px solid', borderColor: 'background.paper', bgcolor: 'background.raised', boxShadow: '0 1px 2px rgb(0 0 0 / .3)',
       '& [role="img"]:not(img)': { p: 0, fontSize: 0 } }}>
       <CommanderArtwork commander={deck.companion} compact />
