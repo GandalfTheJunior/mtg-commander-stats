@@ -114,10 +114,13 @@ const plateSelect = {
  * whose accessible name states the current direction. The plate's first entry follows the head's engraved line.
  */
 function PlateSortHead<Name extends string>({ id, columns, sort, onSort }: { id: string; columns: Column<Name>[]; sort: ReportSort<Name>; onSort: (sort: ReportSort<Name>) => void }) {
+  // The picker never gets narrower than its longest label plus padding, border and the native arrow,
+  // so the controls wrap below "Sortieren nach" before a selected label could be clipped.
+  const picker = `calc(${Math.max(...columns.map(column => column.label.length)) + 1}ch + 2px + 2.5rem)`
   return <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, rowGap: 0.5, px: 2, py: 1.25, ...engraved.bottom }}>
     <Typography component="label" htmlFor={`${id}-column`} variant="body2" sx={{ flexShrink: 0 }}>Sortieren nach</Typography>
-    <Box sx={{ display: 'flex', gap: 1, flex: '1 1 9rem', minWidth: 0 }}>
-      <Box component="select" id={`${id}-column`} value={sort.column} onChange={event => onSort({ ...sort, column: event.target.value as Name })} sx={plateSelect}>
+    <Box sx={{ display: 'flex', gap: 1, flex: `1 0 calc(${picker} + 52px)`, minWidth: 0 }}>
+      <Box component="select" id={`${id}-column`} value={sort.column} onChange={event => onSort({ ...sort, column: event.target.value as Name })} sx={{ ...plateSelect, minWidth: picker }}>
         {columns.map(column => <option key={column.column} value={column.column}>{column.label}</option>)}
       </Box>
       <Button color="secondary" aria-label={`Reihenfolge: ${directionText[sort.direction]}`}
@@ -383,7 +386,7 @@ function SeatReport({ data, loading, playerCount }: ChartReport) {
           </Typography>
           <Box component="ul" aria-label={`Startplätze bei ${section.playerCount} Spielern`}
             sx={{ ...plateList, display: 'grid', gridTemplateColumns: `repeat(${section.seats.length}, minmax(0, 1fr))`, containerType: 'inline-size' }}>
-            {section.seats.map(seat => <SeatColumn key={seat.startPosition} slot={slot} tableSize={section.playerCount} seat={seat} size={seatTextSize(section.seats.length)} />)}
+            {section.seats.map(seat => <SeatColumn key={seat.startPosition} slot={slot} tableSize={section.playerCount} seat={seat} size={seatTextSize(section.seats)} />)}
           </Box>
         </Box>)}
       </Box></BronzePlate>)}
@@ -391,10 +394,15 @@ function SeatReport({ data, loading, playerCount }: ChartReport) {
 }
 
 /**
- * The seat texts' size: 13px, or smaller where the seats' columns are too narrow for the widest text,
- * a rate such as "16,67 %" (about 4.2 times its font size), so six seats fit side by side at 320px.
+ * The seat texts' size: 13px, or smaller where the seats' columns are too narrow for the section's
+ * widest line, so six seats fit side by side at 320px. A line is a rate such as "16,67 %" (seven
+ * characters, about 4.2 times the font size) or one part of the counts, which break after the slash
+ * ("1000/" and "6000").
  */
-const seatTextSize = (seats: number) => `min(0.8125rem, ${(23 / seats).toFixed(2)}cqi)`
+function seatTextSize(seats: SeatStatistics[]) {
+  const characters = Math.max(7, ...seats.flatMap(seat => [`${seat.wins}/`.length, `${seat.games}`.length]))
+  return `min(0.8125rem, ${(161 / (seats.length * characters)).toFixed(2)}cqi)`
+}
 
 /**
  * One seat as an upright channel with its seat, rate and counts below (#496). The fill, bubbles and
@@ -414,7 +422,7 @@ function SeatColumn({ slot, tableSize, seat, size }: { slot: number; tableSize: 
     {rate === null
       ? <Typography component="span" sx={{ ...seatText, fontWeight: 700 }}><span aria-hidden="true">–</span><Box component="span" sx={visuallyHidden}>Keine Beobachtung</Box></Typography>
       : <RateFigure value={rate} counter={counterRef} size={size} />}
-    <CountsFigure wins={seat.wins} games={seat.games} size={size} />
+    <CountsFigure wins={seat.wins} games={seat.games} size={size} breakable />
   </Box>
 }
 

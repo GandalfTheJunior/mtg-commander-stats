@@ -778,3 +778,62 @@ test(`six upright seats fit at 320px and an unobserved seat stays distinct from 
   if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/statistics-six-seats-${mode.replace(' ', '-')}-320.png`, fullPage: true })
   expect(errors).toEqual([])
 })
+
+// Review of #500: four-digit counts at 320px stay inside their seat columns (they may break after the slash).
+test('four-digit seat counts at 320px stay inside their own columns', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  const errors = await serve(page)
+  const six = { playerCount: 6, seats: [[6000, 1000], [6000, 999], [6000, 1001], [0, 0], [6000, 2000], [5999, 1999]]
+    .map(([games, wins], index) => ({ startPosition: index + 1, games, wins, winRatePercent: games ? rate(wins, games) : null })) }
+  await page.route(url => url.pathname.endsWith('/statistics') && url.searchParams.get('playerCount') === '6', route => route.fulfill({ json: { ...stats, startPositions: [six] } }))
+  await page.goto(`${base}/reports/starting-seats`)
+  await page.getByRole('radio', { name: '6' }).check()
+  const seats = page.getByRole('list', { name: 'Startplätze bei 6 Spielern' }).getByRole('listitem')
+  await expect(seats.nth(0).locator('[data-rate-counter]')).toHaveText('16,67 %')
+  // Every visible text line of a column, counts included, lies within that column's box.
+  const outside = await seats.evaluateAll(items => items.flatMap((item, index) => {
+    const box = item.getBoundingClientRect()
+    const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT)
+    const found: string[] = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (getComputedStyle(node.parentElement!).position === 'absolute') continue // Visually hidden text.
+      const range = document.createRange(); range.selectNodeContents(node)
+      for (const rect of range.getClientRects()) if (rect.width && (rect.left < box.left - 0.5 || rect.right > box.right + 0.5)) found.push(`${index + 1}: ${node.textContent}`)
+    }
+    return found
+  }))
+  expect(outside).toEqual([])
+  await expect(seats.nth(0).locator('[data-counts]')).toContainText('1000/6000')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await expectNoMidWordBreaks(page)
+  expect(errors).toEqual([])
+})
+
+// Review of #500: the selected column label is never clipped, also just above the width where the controls wrap.
+test('the plate-head column picker never clips its selected label, at every phone width', async ({ page }) => {
+  const errors = await serve(page)
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto(`${base}/reports/decks`)
+  const column = page.getByLabel('Sortieren nach')
+  await column.selectOption('name')
+  for (let width = 320; width <= 560; width += 4) {
+    await page.setViewportSize({ width, height: 844 })
+    const fit = await column.evaluate(select => {
+      const style = getComputedStyle(select as HTMLSelectElement)
+      const probe = document.createElement('span')
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${style.font}`
+      probe.textContent = (select as HTMLSelectElement).selectedOptions[0].text
+      document.body.append(probe)
+      const text = probe.getBoundingClientRect().width
+      probe.remove()
+      // The native arrow takes about 24px inside the padding box.
+      return { text, room: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 24 }
+    })
+    expect(fit.text, `at ${width}px`).toBeLessThanOrEqual(fit.room)
+    for (const control of [column, page.getByRole('button', { name: /^Reihenfolge/ })]) {
+      const box = (await control.boundingBox())!
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+    }
+  }
+  expect(errors).toEqual([])
+})

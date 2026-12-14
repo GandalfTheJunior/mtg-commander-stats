@@ -659,7 +659,9 @@ seats (#496): it fills from the bottom, its shading runs across it and its
 bubbles rise straight up; `useRateMotion(key, value, 'height')` then animates the
 fill's height. `UnobservedChannel` is the dashed, hatched channel of a seat
 without observations, and `CountsFigure` shows the compact "wins/games" with
-the full wording visually hidden. The motion is `useRateMotion` in
+the full wording visually hidden; with `breakable` (the seats) it may break
+after the slash, and the seat texts shrink with the section's widest count so
+four-digit counts stay inside their columns at 320px. The motion is `useRateMotion` in
 `statisticsMotion.ts`, driven by the shared bounded frame clock in
 `frontend/src/shared/motion/boundedFrameClock.ts`. Channels and seals are
 `aria-hidden`; the exact rate is a visually hidden text next to the animated

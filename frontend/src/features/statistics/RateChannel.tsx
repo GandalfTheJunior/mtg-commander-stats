@@ -96,10 +96,15 @@ export function RateFigure({ value, counter, size = '1rem' }: { value: number; c
 }
 
 
-/** Counts as the compact "wins/games" (#496), aria-hidden, with the full wording for assistive technology. */
-export function CountsFigure({ wins, games, size = '0.875rem', tone = 'secondary' }: { wins: number; games: number; size?: string; tone?: 'primary' | 'secondary' }) {
-  return <Typography component="span" sx={{ color: `text.${tone}`, fontSize: size, lineHeight: 'inherit', flexShrink: 0, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-    <span aria-hidden="true" data-counts="">{shortCounts(wins, games)}</span>
+/**
+ * Counts as the compact "wins/games" (#496), aria-hidden, with the full wording for assistive technology.
+ * `breakable` lets narrow columns (the upright seats) break the figure after the slash.
+ */
+export function CountsFigure({ wins, games, size = '0.875rem', tone = 'secondary', breakable = false }: {
+  wins: number; games: number; size?: string; tone?: 'primary' | 'secondary'; breakable?: boolean
+}) {
+  return <Typography component="span" sx={{ color: `text.${tone}`, fontSize: size, lineHeight: 'inherit', flexShrink: 0, whiteSpace: breakable ? 'normal' : 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+    <span aria-hidden="true" data-counts="">{breakable ? <>{wins}/<wbr />{games}</> : shortCounts(wins, games)}</span>
     <Box component="span" sx={visuallyHidden}>{fullCounts(wins, games)}</Box>
   </Typography>
 }
