@@ -40,6 +40,32 @@ export const rollUp = keyframes({
   '80%': movingRoll('translateY(-2px)'),
   to: movingRoll('translateY(0)'),
 })
+
+// #509: a dialog's blank sheet waits as a closed roll at the bottom, travels
+// up with gentle acceleration and weight, then settles once past its edge.
+// 550 ms of travel and 100 ms of settling; the menu keeps `revealUp`/`rollUp`.
+const settled = '84.6%'
+const travelling = { animationTimingFunction: 'cubic-bezier(.5, 0, .2, 1)' }
+const settling = { animationTimingFunction: 'cubic-bezier(.45, 0, .55, 1)' }
+export const closedSheetClip = up(farEdge)
+export const closedRoll = movingRoll(travel)
+// Holds the closed roll in place; its end tells that the closed state has been on screen for the hold.
+export const holdClosed = keyframes({ from: { clipPath: up(farEdge) }, to: { clipPath: up(farEdge) } })
+export const sheetUp = keyframes({
+  from: { clipPath: `var(--roll-clip, ${up(farEdge)})`, ...travelling },
+  [settled]: { clipPath: up('-8px'), ...settling },
+  to: { clipPath: up(nearEdge) },
+})
+export const sheetRollUp = keyframes({
+  from: { ...movingRoll(`var(--roll-offset, ${travel})`), ...travelling },
+  [settled]: { ...movingRoll('translateY(-2px)'), ...settling },
+  to: movingRoll('translateY(0)'),
+})
+// Ink fades in on the settled sheet and out again before it rolls down;
+// seals lift off the paper while the ink fades.
+export const inkIn = keyframes({ from: { opacity: 0 } })
+export const inkOut = keyframes({ to: { opacity: 0 } })
+export const sealOff = keyframes({ to: { opacity: 0, transform: 'translateY(-8px) scale(1.12)' } })
 export const concealDown = keyframes({
   from: { clipPath: `var(--roll-clip, ${up(nearEdge)})` },
   to: { clipPath: up(farEdge) },

@@ -98,8 +98,11 @@ const withShare = (page: Page) => page.addInitScript(() => {
   Object.defineProperty(Navigator.prototype, 'share', { value: (data: unknown) => { shared.push(data); return Promise.resolve() }, configurable: true })
   Object.defineProperty(Navigator.prototype, 'canShare', { value: () => true, configurable: true })
 })
-/** #457: a closed parchment dialog leaves after its 350ms roll-up (the clock drives MUI's exit timer). */
-const closing = 400
+/**
+ * #457, #509: a closed parchment dialog leaves after its 120ms content fade and 350ms roll-down (the clock drives MUI's
+ * exit timer).
+ */
+const closing = 520
 async function touchTargets(controls: Locator[]) {
   for (const control of controls) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 }

@@ -1,7 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { rollUp, unrollAt } from './animations.ts'
+import { rollUp, unrollAt, unrolled } from './animations.ts'
 
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const name = 'Esika, God of the Tree // The Prismatic Bridge'
@@ -248,17 +248,20 @@ for (const [width, height] of [[320, 568], [1280, 900], [844, 390]] as const) {
     await expect(dialog).toBeAttached()
     expect(await dialog.evaluate(paper => !!paper.closest('[data-parchment-dialog]'))).toBe(true)
     const start = await unrollAt(dialog, 0)
-    expect(start.count).toBe(2)
+    expect(start).toMatchObject({ count: 2, phase: 'travel', ink: 0 })
     expect(start.rollTop).toBeGreaterThan(start.height - 20)
-    const middle = await unrollAt(dialog, 225)
+    const middle = await unrollAt(dialog, 300)
     expect(middle.rollTop).toBeGreaterThan(-7)
     expect(middle.rollTop).toBeLessThan(start.rollTop)
+    // #509: the blank sheet unrolls first; the card shows only once it has settled.
+    expect(middle.ink).toBe(0)
     const image = dialog.getByRole('img', { name: 'Vollständige Karte: Esika, God of the Tree' })
     await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true)
-    // The revealed content is clipped, never scaled: the card keeps its native ratio mid-unroll.
+    // The hidden content keeps its layout, never scaled: the card keeps its native ratio mid-unroll.
     const box = (await image.boundingBox())!
     expect(Math.abs(box.width / box.height - 488 / 680)).toBeLessThan(0.01)
     await capture(page, info, `card-unroll-middle-${width}x${height}`, { atRest: false })
+    await unrolled(dialog)
     await dialog.evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
     const rest = await unrollAt(dialog)
     expect(rest).toMatchObject({ count: 0, rollTop: -7, clip: 'none' })
@@ -270,7 +273,7 @@ for (const [width, height] of [[320, 568], [1280, 900], [844, 390]] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await capture(page, info, `card-parchment-${width}x${height}`)
     const rolling = await rollUp(dialog)
-    expect(rolling).toMatchObject({ count: 2, inert: true, mounted: true })
+    expect(rolling).toMatchObject({ count: 2, inert: true, mounted: true, delay: 120 })
     expect(rolling.start).toBe(-7)
     expect(rolling.middle).toBeGreaterThan(rolling.start)
     expect(rolling.end).toBeGreaterThan(rolling.middle)

@@ -1,9 +1,9 @@
 import { EditorGuard } from '../../app/editorGuard'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { allowMotion, preferReducedMotion } from '../../test/motion'
+import { allowMotion, dialogsSettled, preferReducedMotion } from '../../test/motion'
 import GameEditor from './GameEditor'
-import { ROLL_UP_DURATION, UNROLL_DURATION } from '../../shared/ui/ParchmentDialog'
+import { CLOSE_DURATION, ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
 import { renderApp } from '../../test/renderApp'
 import { MemoryRouter } from 'react-router'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
@@ -800,15 +800,19 @@ test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers 
   fireEvent.click(card(1).getByRole('button', { name: 'Spieler 1 auswählen' }))
   const members = screen.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
   const other = within(members).getByRole('button', { name: /^Fourth/ })
+  // #509: a member can be chosen only once the member sheet has unrolled and shows its list.
+  await dialogsSettled()
   await selectGameMember(1, name(1))
   const decks = screen.getByRole('dialog', { name: 'Deck auswählen' })
+  expect(decks).toHaveAttribute('data-phase', 'closed')
   const choose = await within(decks).findByRole('button', { name: /Deck 1/ })
   const close = within(decks).getByRole('button', { name: 'Schließen' })
   const create = within(decks).getByRole('button', { name: 'Deck erstellen' })
+  await dialogsSettled()
   for (const sheet of [members, decks]) {
     expect(sheet.closest('[data-parchment-dialog]')).toBeInTheDocument()
     expect(sheet.querySelector('.wax-seal')).not.toBeInTheDocument()
-    expect(getComputedStyle(sheet).animation).toContain(`${UNROLL_DURATION}ms`)
+    expect(sheet).toHaveAttribute('data-phase', 'open')
   }
   expect(members).toHaveAttribute('inert')
   expect(decks).not.toHaveAttribute('inert')
@@ -824,14 +828,18 @@ test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers 
     fireEvent.click(backdrop)
   } else fireEvent.click(action === 'create' ? create : action === 'choose' ? choose : close)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  // Both revealed sheets fade their content and roll down on the same schedule.
   for (const sheet of [members, decks]) {
     expect(sheet).toHaveAttribute('inert')
+    expect(sheet).toHaveAttribute('data-rolling-up')
     expect(getComputedStyle(sheet).animation).toContain(`${ROLL_UP_DURATION}ms`)
   }
   for (const stale of [other, choose, close, create]) fireEvent.click(stale)
   if (action === 'create') expect(screen.getByRole('heading', { name: 'Deck für Owner erstellen' })).toBeInTheDocument()
   else expect(card(1).getByRole('button', { name: action === 'choose' ? 'Spieler 1 bearbeiten' : 'Deck auswählen' })).toHaveFocus()
-  act(() => vi.advanceTimersByTime(ROLL_UP_DURATION + 1))
+  act(() => vi.advanceTimersByTime(CLOSE_DURATION - 1))
+  expect([members, decks].every(sheet => sheet.isConnected)).toBe(true)
+  act(() => vi.advanceTimersByTime(2))
   expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
   if (action === 'create') {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))

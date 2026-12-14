@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import jsQRModule from 'jsqr'
 import { expectNoClippedText, expectNoMidWordBreaks } from './wordBreaks.ts'
-import { rollUp, transitionsFinished, unrollAt } from './animations.ts'
+import { rollUp, stampsAfterInk, transitionsFinished, unrollAt, unrolled } from './animations.ts'
 
 // jsqr is CommonJS; its typings describe only the default export it also provides at runtime.
 const jsQR = (jsQRModule as unknown as { default: (data: Uint8ClampedArray, width: number, height: number) => { data: string } | null }).default
@@ -178,14 +178,17 @@ for (const width of [320, 1280]) {
     const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
     await expect(dialog).toBeAttached()
     const start = await unrollAt(dialog, 0)
-    expect(start.count).toBe(2)
+    expect(start).toMatchObject({ count: 2, phase: 'travel', ink: 0 })
     expect(start.rollTop).toBeGreaterThan(start.height - 20)
-    const middle = await unrollAt(dialog, 225)
+    const middle = await unrollAt(dialog, 300)
     expect(middle.rollTop).toBeGreaterThan(-7)
     expect(middle.rollTop).toBeLessThan(start.rollTop)
-    await expect(dialog.getByText('Einladung erstellt')).toBeVisible()
+    // #509: the sheet stays blank while it travels, whatever the invitation request has delivered meanwhile.
+    expect(middle.ink).toBe(0)
+    await expect(dialog.getByText('Einladung erstellt')).toBeAttached()
     await page.screenshot({ path: info.outputPath(`invite-unroll-middle-${width}.png`) })
     if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/invite-unroll-middle-${width}.png` })
+    await unrolled(dialog)
     await page.locator('.MuiDialog-paper').evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
     const rest = await unrollAt(dialog)
     expect(rest).toMatchObject({ count: 0, rollTop: -7, clip: 'none' })
@@ -212,8 +215,9 @@ test('the roll settles once and a partial reveal closes from its current edge (#
   release()
   await expect(dialog.getByText('Einladung erstellt')).toBeAttached()
   expect(Math.abs((await unrollAt(dialog, 150)).height - pendingHeight)).toBeLessThan(2)
-  expect((await unrollAt(dialog, 360)).rollTop).toBeCloseTo(-9, 1)
-  expect((await unrollAt(dialog, 449)).rollTop).toBeCloseTo(-7, 1)
+  // #509: 550 ms of travel to the single overshoot, then 100 ms of settling.
+  expect((await unrollAt(dialog, 550)).rollTop).toBeCloseTo(-9, 1)
+  expect((await unrollAt(dialog, 649)).rollTop).toBeCloseTo(-7, 1)
   const partial = await unrollAt(dialog, 150)
   expect(partial.rollTop).toBeGreaterThan(0)
   const closing = await rollUp(dialog)
@@ -223,12 +227,12 @@ test('the roll settles once and a partial reveal closes from its current edge (#
   await expect(page.locator('[data-parchment-dialog]')).toHaveCount(0)
 })
 
-// #456: share and copy seals are stamped on once the sheet has unrolled, and only once per opening.
+// #456: share and copy seals are stamped on once the content shows on the unrolled sheet (#509), and only once per opening.
 const sealAnimations = (page: Page) => page.getByRole('dialog').evaluate(dialog =>
   Array.from(dialog.querySelectorAll('.wax-seal')).map(seal => seal.getAnimations().map(animation => ({
     delay: animation.effect!.getTiming().delay as number, state: animation.playState }))))
 
-test('the seals are stamped once after the sheet has unrolled; closing rolls the sheet up', async ({ page }, info) => {
+test('the seals are stamped once after the content has appeared; closing rolls the sheet up', async ({ page }, info) => {
   await withShare(page)
   await mockApi(page)
   await page.goto(`/playgroups/${groupId}/members`)
@@ -237,13 +241,15 @@ test('the seals are stamped once after the sheet has unrolled; closing rolls the
   const share = dialog.getByRole('button', { name: 'Link teilen' })
   const copy = dialog.getByRole('button', { name: 'Link kopieren' })
   await expect(copy).toBeAttached()
-  const [shareStamp, copyStamp] = await sealAnimations(page)
-  expect(shareStamp).toHaveLength(1)
-  // Stamped after the 450ms unroll (less the time the invitation took), the copy seal shortly after the share seal.
-  expect(shareStamp[0].delay).toBeLessThanOrEqual(450)
-  expect(copyStamp[0].delay).toBeGreaterThan(shareStamp[0].delay)
+  // #509: nothing is stamped on the blank sheet; once the content has faded in, the share seal is stamped and the
+  // copy seal shortly after it.
+  expect((await sealAnimations(page)).flat()).toEqual([])
+  const after = await stampsAfterInk(dialog)
+  expect(after.stamps).toHaveLength(2)
+  expect(after.stamps[0]).toBeGreaterThanOrEqual(-1)
+  expect(after.stamps[1]).toBeGreaterThan(after.stamps[0])
   await page.getByRole('dialog').evaluate(dialog => dialog.getAnimations({ subtree: true }).forEach(animation => {
-    animation.pause(); animation.currentTime = 450 + 150
+    animation.pause(); animation.currentTime = Number(animation.effect!.getTiming().delay) + 150
   }))
   await page.screenshot({ path: info.outputPath('invite-stamp-middle.png') })
   if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/invite-stamp-middle.png` })
@@ -259,7 +265,7 @@ test('the seals are stamped once after the sheet has unrolled; closing rolls the
   await shot(page, info, 'invite-seals-qr-390')
 
   const rolling = await rollUp(dialog)
-  expect(rolling).toMatchObject({ count: 2, start: -7, mounted: true })
+  expect(rolling).toMatchObject({ count: 2, start: -7, mounted: true, delay: 120 })
   expect(rolling.middle).toBeGreaterThan(-7)
   expect(rolling.end).toBeGreaterThan(rolling.middle)
   expect(rolling.end).toBeLessThanOrEqual(rolling.height - 11)

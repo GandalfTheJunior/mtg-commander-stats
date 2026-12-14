@@ -1,4 +1,5 @@
-import { vi } from 'vitest'
+import { waitFor } from '@testing-library/react'
+import { expect, vi } from 'vitest'
 
 const motion = window.matchMedia
 
@@ -14,4 +15,12 @@ export function preferReducedMotion() {
 
 export function allowMotion() {
   vi.stubGlobal('matchMedia', motion)
+}
+
+/**
+ * #509: waits until every parchment dialog has unrolled its blank sheet and shown its content (jsdom has no CSS
+ * animations, so the sheet follows its timers). Until then the content is transparent and takes no pointer input.
+ */
+export async function dialogsSettled() {
+  await waitFor(() => expect(document.querySelector('[data-parchment-dialog] [data-phase]:not([data-phase="open"])')).toBeNull(), { timeout: 3000 })
 }

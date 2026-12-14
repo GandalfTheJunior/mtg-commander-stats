@@ -920,30 +920,56 @@ This supersedes the pilot's right-to-left motion.
   and shadow in view even on narrow and landscape phones. Content uses `parchmentTheme`: dark ink in
   system sans-serif and the existing parchment ink controls. No other
   materials besides the wax seals below. The dark backdrop behind the dialog stays.
-- **Shared motion (#507):** dialogs, the members menu and the initial player
-  cards start gently, gather speed, then slow to a single 2 px overshoot at
-  360 ms and settle by 450 ms. The roll stays attached to the reveal edge.
-  Keep text and artwork stationary. Dialogs reverse from the visible position
-  on interruption and close without rebound. Preserve the menu fade, entry-only
-  player cards and immediate reduced-motion behavior.
-- **Opening:** the roll starts at the bottom edge and travels to its resting
-  place at the top in **450 ms**. The sheet and its content become
-  visible behind it. The sheet's layout does not change while it unrolls, and
-  the dialog is focused, named and usable from the start.
-- **Closing:** the roll travels from the top edge back to the bottom in
-  **350 ms** (ease-in), then the dialog disappears while
-  the backdrop fades out. Every close path (×, "Schließen", Escape, backdrop)
-  does this; the owner keeps the dialog mounted until it has left.
+- **Shared motion (#507):** the members menu and the initial player cards
+  start gently, gather speed, then slow to a single 2 px overshoot at 360 ms
+  and settle by 450 ms, revealing their content behind the roll. The roll
+  stays attached to the reveal edge. Keep text and artwork stationary.
+  Preserve the menu fade, entry-only player cards and immediate
+  reduced-motion behavior. Dialogs no longer reveal content behind the roll;
+  they follow their own sequence below (#509).
+- **Opening sequence (#509, approved option B):** every opening of a
+  parchment dialog, including repeated openings and cached content, runs
+  through four phases:
+  1. **Closed roll (~100 ms):** the backdrop dims and a closed roll waits at
+     the bottom of the sheet's final position. Travel starts only after the
+     browser has displayed this state.
+  2. **Blank travel and settling (550 ms + 100 ms):** the blank sheet unrolls
+     upwards with gentle acceleration and weight, passes its resting edge by
+     2 px once and settles. The roll stays attached to the paper edge. No
+     text, artwork, controls, loading indicators or seals show through.
+  3. **Content (120 ms):** once the sheet has settled, its content softly
+     fades in.
+  4. **Seals:** wax seals are stamped after the content has appeared, once per
+     opening.
+  The phases follow the sheet's actual animation, so a slow first frame cannot
+  consume the opening. The sheet keeps the bounds it had when it appeared until
+  it has settled: content that arrives meanwhile (a response, search field,
+  image or list) is laid out inside them and cannot resize, restart, skip or
+  interrupt the unroll. A slow request does not hold a blank sheet: once
+  settled, the sheet shows its current loading, ready, empty or error state and
+  takes its content's size; later changes update the content without replaying
+  the opening. The dialog is focused and named from the start, but its hidden
+  content takes no pointer input and Enter or Space cannot activate an
+  invisible control; Escape and the backdrop still close it.
+- **Closing:** the seals lift off and the content fades out (120 ms), then the
+  blank sheet rolls back down in **350 ms** (ease-in), then the dialog
+  disappears while the backdrop fades out. Every close path (×, "Schließen",
+  Escape, backdrop) does this; the owner keeps the dialog mounted until it has
+  left and the focus returns at once. Closing during the opening rolls the
+  blank sheet down from its visible position at once, without showing its
+  content; reopening a sheet that is still rolling down reverses it from its
+  visible position (#507).
 - **Wax seals:** "Link kopieren" and, where the browser offers native sharing,
   "Link teilen" are 72px `WaxSealButton`s side by side with a copy / share relief
   symbol and a short visible caption below ("Link kopieren", "Link teilen").
-  Once the sheet has unrolled, each seal is **stamped** on: it comes down larger
+  Once the content has appeared on the settled sheet (#509), each seal is
+  **stamped** on: it comes down larger
   with a raised shadow, squashes briefly and rests flat (260 ms; the copy seal
   follows the share seal by half of that). This happens once per opening, not
-  when the QR code is toggled; seals that appear after the unroll are stamped
+  when the QR code is toggled; seals that appear after the content are stamped
   at once.
-- **Reduced motion:** the dialog appears at rest, the seals are not stamped and
-  the dialog leaves at once. Forced
+- **Reduced motion:** the dialog appears at rest with its content, skipping
+  every delay; the seals are not stamped and the dialog leaves at once. Forced
   colours replace the paper and roll with a system border.
 - **Shared component:** `ParchmentDialog` (`frontend/src/shared/ui/`) wraps the
   MUI dialog; the global dialog theme is unchanged.
@@ -959,8 +985,9 @@ This supersedes the pilot's right-to-left motion.
 On 2026-12-10 the PO extended the [pilot](#approved-parchment-dialog-with-unroll-animation-pilot)
 to the dialogs of the playgroup and profile-claim areas, specified in
 [#457](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/457).
-Every rule of the pilot (material, unroll in 450 ms, roll-up in 350 ms through
-every close path, reduced motion, forced colours, `ParchmentDialog`) applies.
+Every rule of the pilot (material, the [opening sequence and closing](#approved-parchment-dialog-with-unroll-animation-pilot)
+of #509 through every close path, reduced motion, forced colours,
+`ParchmentDialog`) applies.
 
 - **Dialogs and seals** (caption = accessible name, symbol):
   "Playgroup erstellen" (Erstellen, plus); "Was bedeutet das?" (Verstanden,
@@ -978,8 +1005,9 @@ every close path, reduced motion, forced colours, `ParchmentDialog`) applies.
 - **Profilübernahme einladen:** only "Teilen" and "Link kopieren" in the
   active-invitation state are seals, with the share and copy symbols, as in the
   pilot. Every other control in every state keeps its form on parchment.
-- **Stamp:** each seal is stamped on once per opening after the sheet has
-  unrolled; a seal that appears later is stamped at once.
+- **Stamp:** each seal is stamped on once per opening after the content has
+  appeared on the settled sheet (#509); a seal that appears later is stamped
+  at once.
 - **Layout:** the seal is centred; secondary actions follow below it as ink
   buttons, so the seal now precedes them in the focus order.
 - **Destructive dialogs:** the seal is the action the dialog is about. The
@@ -1012,8 +1040,9 @@ supersedes the #429 rule that kept this menu dark.
   control tones (hover wash, darker pressed wash) and the dark ink focus
   outline inside the sheet. No other material or typography.
 - **Opening:** the roll starts at the bottom edge and travels to its resting
-  place along the top in **450 ms**, the dialog's rhythm; the sheet
-  and options become visible behind it. Nothing scales or stretches, and the
+  place along the top in **450 ms** with the shared motion of #507; the sheet
+  and options become visible behind it. The dialogs' blank-sheet sequence of
+  #509 does not apply to the menu. Nothing scales or stretches, and the
   menu is focused, named and operable from the start. Every opening unrolls
   afresh, also when reopened quickly on another member.
 - **Closing:** unchanged quiet exit, a short fade (150 ms) without a roll-up.
@@ -1034,8 +1063,8 @@ On 2026-12-10 the PO decided to roll the
 out to the dialogs of the game and deck areas and the editor-leave guard,
 specified in
 [#462](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/462).
-The pilot's material, unroll (450 ms), roll-up (350 ms), stamp, reduced-motion
-and forced-colours rules apply unchanged.
+The pilot's material, opening sequence and closing (#509), stamp,
+reduced-motion and forced-colours rules apply unchanged.
 
 - **Dialogs and seals:** each main action is a 72px `WaxSealButton` with a
   relief symbol and a short visible caption that equals its accessible name:
@@ -1072,8 +1101,13 @@ and forced-colours rules apply unchanged.
   the backdrop or starting deck creation rolls both sheets down together.
   "Anderes Mitglied auswählen" closes only the deck sheet and restores the
   member list with its filter, scroll position and focus on the chosen entry.
-  From a standalone deck picker the deck sheet leaves before the member sheet
-  opens. Direct deck changes and returns from cancelled deck creation open a
+  The member sheet stays still and inert beneath the deck sheet, only slightly
+  dimmed: the deck sheet's backdrop dims at 25 % instead of the usual 50 %
+  (#509). A member can be chosen only once the member sheet shows its
+  content, so a deck sheet never covers a sheet that is still opening; the deck
+  sheet then runs the whole opening sequence, also when the member's decks are
+  already loaded. Both sheets close on the same schedule. From a standalone
+  deck picker the deck sheet leaves before the member sheet opens. Direct deck changes and returns from cancelled deck creation open a
   single deck sheet. Creating a quick profile or choosing a former member
   with a recorded deck closes only the member sheet.
 - **Scope:** the dialogs listed above; the playgroup and profile-claim dialogs
@@ -1092,9 +1126,11 @@ parchment dialog, specified in
 This replaces the #415 rule that the card dialog stays dark.
 
 - **Material and motion:** the shared parchment dialog: paper, dark ink, the
-  roll resting on the top edge; the sheet unrolls from bottom to top (450 ms)
-  and every close path (X, Escape, backdrop) rolls it up from top to bottom
-  (350 ms) before it leaves, with the non-modal, inert roll-up of #462.
+  roll resting on the top edge; the blank sheet unrolls from bottom to top and
+  the card appears once it has settled, and every close path (X, Escape,
+  backdrop) fades the content and rolls the sheet down before it leaves, with
+  the [dialog sequence](#approved-parchment-dialog-with-unroll-animation-pilot)
+  of #509 and the non-modal, inert roll-up of #462.
 - **Content:** title, divider, face name, type line, rules text, the
   "Vorderseite/Rückseite" flip control, face selection and the token
   accordion use the parchment ink controls. Notices for a missing or failed
@@ -1133,7 +1169,8 @@ keep the original horizontal motion of the
   existing game keeps its current entry and heading focus.
 - **Opening motion:** each initial card's roll starts at the right edge and
   travels to its resting place on the left in **450 ms** with the shared
-  weighted motion (#507), revealing the sheet behind it. Only the
+  weighted motion (#507), revealing the sheet behind it. The dialogs'
+  blank-sheet sequence of #509 does not apply to the cards. Only the
   visible area is clipped: nothing scales or stretches and the cards keep
   their final layout space. It plays once per entry; selections, expanding
   details, reordering, picker return and added cards do not replay it.

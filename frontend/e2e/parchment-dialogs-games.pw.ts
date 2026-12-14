@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { parchmentDialogsLeft, rollUp, unrollAt, unrolled } from './animations.ts'
+import { parchmentDialogsLeft, rollUp, stampsAfterInk, unrollAt, unrolled } from './animations.ts'
 import { expectNoClippedText, expectNoMidWordBreaks } from './wordBreaks.ts'
 
 // #462: the game, deck and editor-leave dialogs on the unrolling parchment sheet with stamped wax seals.
@@ -20,7 +20,7 @@ const game = { id: id(20), groupId: group.id, creatorId: id(1), recordedAt: '202
     deckId: id(100 + n), deck: { ...deck(n), archived: false, manaBoxUrl: null, companion: null } })) }
 const ownDeck = { ...deck(1), companion: null, everUsed: false, archived: false, manaBoxUrl: null }
 
-async function mockApi(page: Page, { holdDeckWrites = false, members = group.members } = {}) {
+async function mockApi(page: Page, { holdDeckWrites = false, members = group.members, memberDecks = (): Promise<void> | void => undefined } = {}) {
   await page.route('**/api/**', async route => {
     const request = route.request(), pathname = new URL(request.url()).pathname, method = request.method()
     if (pathname === '/api/me') return route.fulfill({ json: { id: id(1), username: 'Aragorn' } })
@@ -28,6 +28,7 @@ async function mockApi(page: Page, { holdDeckWrites = false, members = group.mem
     if (pathname === `/api/groups/${group.id}`) return route.fulfill({ json: { ...group, members } })
     const member = pathname.match(/\/members\/([^/]+)\/decks$/)
     if (member) {
+      await memberDecks()
       const n = Number(member[1].slice(-2))
       return route.fulfill({ json: n <= people.length ? [deck(n)] : [] })
     }
@@ -56,18 +57,25 @@ const stamps = (sheet: Locator) => sheet.evaluate(paper => Array.from(paper.quer
   .map(seal => seal.getAnimations().map(animation => animation.effect!.getTiming().delay as number)))
 const finish = (sheet: Locator) => sheet.evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
 
-/** Unrolls from the bottom, stamps its one seal once after the unroll, lays out seal above ink buttons, and rolls up. */
+/**
+ * Unrolls a blank sheet from the bottom, fades in its content, stamps its one seal once after that, lays out the seal
+ * above the ink buttons, and rolls up (#509).
+ */
 async function expectSealedSheet(page: Page, sheet: Locator, seal: string, inkButtons: string[], info: TestInfo, name: string) {
   const start = await unrollAt(sheet, 0)
-  expect(start.count).toBe(2)
+  expect(start).toMatchObject({ count: 2, phase: 'travel', ink: 0 })
   expect(start.rollTop).toBeGreaterThan(start.height - 20)
-  const middle = await unrollAt(sheet, 225)
+  const middle = await unrollAt(sheet, 300)
   expect(middle.rollTop).toBeGreaterThan(-7)
   expect(middle.rollTop).toBeLessThan(start.rollTop)
-  const [stamp] = await stamps(sheet)
-  expect(stamp).toHaveLength(1)
-  expect(stamp[0]).toBeGreaterThan(0)
-  expect(stamp[0]).toBeLessThanOrEqual(450)
+  expect(middle.ink).toBe(0)
+  // Nothing is stamped while the sheet is blank; the seal comes down once its content has faded in.
+  expect((await stamps(sheet)).flat()).toEqual([])
+  const after = await stampsAfterInk(sheet)
+  expect(after.inks).toBeGreaterThan(0)
+  expect(after.stamps).toHaveLength(1)
+  expect(after.stamps[0]).toBeGreaterThanOrEqual(-1)
+  await unrolled(sheet)
   await finish(sheet)
   expect(await unrollAt(sheet)).toMatchObject({ count: 0, rollTop: -7, clip: 'none' })
   const sealButton = sheet.getByRole('button', { name: seal })
@@ -87,7 +95,8 @@ async function expectSealedSheet(page: Page, sheet: Locator, seal: string, inkBu
 
 async function expectRollUp(sheet: Locator) {
   const rolling = await rollUp(sheet)
-  expect(rolling).toMatchObject({ count: 2, start: -7, inert: true })
+  // #509: a revealed sheet first lifts its seals and fades its content, then rolls down.
+  expect(rolling).toMatchObject({ count: 2, start: -7, inert: true, delay: 120 })
   expect(rolling.middle).toBeGreaterThan(-7)
   expect(rolling.end).toBeGreaterThan(rolling.middle)
   expect(rolling.end).toBeLessThanOrEqual(rolling.height - 11)
@@ -150,7 +159,7 @@ for (const width of [320, 1280]) {
     await expect(members.getByRole('button', { name: /^Gandalf · / })).toBeVisible()
     expect((await unrollAt(members, 0)).count).toBe(2)
     expect(await members.locator('.wax-seal').count()).toBe(0)
-    await finish(members)
+    await unrolled(members)
     await shot(page, info, `picker-member-${width}`)
     await expectRollUp(members)
     await leftAll(page)
@@ -254,38 +263,87 @@ for (const [action, seal, done] of [['Archivieren', 'Deck archivieren', 'archivi
   })
 }
 
+/**
+ * #509: records the stacked deck sheet every frame from the moment it exists until its content rests, together with
+ * the member sheet beneath it, in real time: no animation is paused or finished.
+ */
+const recordOpening = (page: Page) => page.evaluate(async () => {
+  const frames: { t: number; phase: string | null; top: number; height: number; width: number; rollTop: number; ink: number; list: boolean; under: string }[] = []
+  let deck: Element | null = null
+  const started = performance.now()
+  while (performance.now() - started < 5000) {
+    await new Promise(requestAnimationFrame)
+    deck ??= document.querySelector('[aria-labelledby^="deck-picker"]')
+    if (!deck) continue
+    const members = document.querySelector('[aria-labelledby^="member-picker"]')!
+    const box = deck.getBoundingClientRect(), roll = deck.querySelector('[data-parchment-roll]')!.getBoundingClientRect()
+    const ink = Array.from(deck.children).filter(child => !child.hasAttribute('data-roll-track'))
+    const under = members.getBoundingClientRect()
+    frames.push({ t: performance.now(), phase: deck.getAttribute('data-phase'), top: box.top, height: box.height, width: box.width, rollTop: roll.top - box.top,
+      ink: Math.max(...ink.map(child => Number(getComputedStyle(child).opacity))), list: !!deck.querySelector('[aria-label^="Decks von"]'),
+      under: `${under.top},${under.height},${members.getAttribute('data-phase')},${members.hasAttribute('inert')}` })
+    if (deck.getAttribute('data-phase') === 'open') break
+  }
+  return frames
+})
+
 for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
-  test(`deck unrolls over the resting member sheet and both roll down together at ${width}×${height}px (#480)`, async ({ page }, info) => {
+  test(`deck unrolls blank over the resting member sheet in real time and both roll down together at ${width}×${height}px (#480, #509)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height })
-    await mockApi(page)
+    let release = () => {}
+    let held = true
+    await mockApi(page, { memberDecks: () => held ? new Promise<void>(resolve => { release = resolve }) : undefined })
     await page.goto(`/playgroups/${group.id}/games/new`)
     await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
     const members = page.locator('[aria-labelledby^="member-picker"]')
     const decks = page.locator('[aria-labelledby^="deck-picker"]')
     await unrolled(members)
     const rest = await unrollAt(members)
-    expect(rest).toMatchObject({ count: 0, rollTop: -7, clip: 'none' })
+    expect(rest).toMatchObject({ count: 0, rollTop: -7, clip: 'none', phase: 'open', ink: 1 })
     expect(rest.viewportTop).toBeGreaterThanOrEqual(8)
     expect(rest.rollWidth).toBeCloseTo(rest.width, 0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await shot(page, info, `members-rest-${width}`)
-    // Freeze the two CSS animations before the asynchronous list response can change the deck sheet's height.
-    await page.addStyleTag({ content: '[aria-labelledby^="deck-picker"], [aria-labelledby^="deck-picker"] > [data-roll-track] > [data-parchment-roll] { animation-play-state: paused !important }' })
+
+    // The deck list answers only while the blank sheet travels.
+    const recording = recordOpening(page)
     await members.getByRole('button', { name: /^Aragorn · / }).click()
-    await expect(decks.getByRole('button', { name: /Commander Aragorn/ })).toBeAttached()
+    await expect(decks).toHaveAttribute('data-phase', 'travel')
+    await page.waitForTimeout(200)
+    held = false
+    release()
+    const frames = await recording
+    await expect(decks.getByRole('button', { name: /Commander Aragorn/ })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(1)
     await expect(members).toHaveAttribute('inert')
     expect(await unrollAt(members)).toEqual(rest)
-    const start = await unrollAt(decks, 0)
-    expect(start.count).toBe(2)
-    expect(start.rollTop).toBeGreaterThan(start.height - 20)
-    const middle = await unrollAt(decks, 90)
-    expect(middle.rollTop).toBeGreaterThan(0)
-    expect(middle.rollTop).toBeLessThan(start.rollTop)
-    await shot(page, info, `stack-opening-${width}`)
-    await unrolled(decks)
-    expect((await unrollAt(decks)).viewportTop).toBeGreaterThanOrEqual(8)
+
+    // Every phase in order, starting from a closed roll at the bottom that the browser displayed.
+    const phases = frames.map(frame => frame.phase).filter((phase, i, all) => phase !== all[i - 1])
+    expect(phases).toEqual(['closed', 'travel', 'reveal', 'open'])
+    const closed = frames.filter(frame => frame.phase === 'closed'), travel = frames.filter(frame => frame.phase === 'travel')
+    expect(closed[0].rollTop).toBeGreaterThan(closed[0].height - 20)
+    // Blank and with stable bounds while it travels and settles, although the list arrived meanwhile.
+    expect(travel.some(frame => !frame.list) && travel.some(frame => frame.list)).toBe(true)
+    for (const frame of [...closed, ...travel]) {
+      expect(frame.ink).toBe(0)
+      expect(frame).toMatchObject({ top: closed[0].top, height: closed[0].height, width: closed[0].width })
+    }
+    // The roll travels continuously upwards, then settles at the top edge.
+    const rolls = travel.map(frame => frame.rollTop)
+    expect(rolls.at(-1)).toBeLessThan(0)
+    expect(rolls.filter((roll, i) => i && roll > rolls[i - 1] + 3)).toEqual([])
+    // The member sheet stays still and inert beneath it the whole time, only slightly dimmed by the deck's backdrop.
+    expect(new Set(frames.map(frame => frame.under)).size).toBe(1)
+    expect(await decks.evaluate(paper => getComputedStyle(paper.closest('[data-parchment-dialog]')!.querySelector(':scope > .MuiBackdrop-root')!).backgroundColor))
+      .toBe('rgba(0, 0, 0, 0.25)')
+    const opening = frames.at(-1)!.t - closed[0].t
+    const intervals = travel.slice(1).map((frame, i) => frame.t - travel[i].t)
+    info.annotations.push({ type: 'deck opening', description: `${Math.round(opening)} ms; travel frames ${travel.length}, longest interval ${Math.round(Math.max(...intervals))} ms` })
+    expect(opening).toBeGreaterThanOrEqual(100 + 650 + 120 - 50)
+    expect(opening).toBeLessThan(3000)
     await shot(page, info, `stack-rest-${width}`)
+
     // Stop the exit timer while inspecting both sheets and capturing the same point in their motion.
     await page.clock.install()
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000))
@@ -294,16 +352,94 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     for (const sheet of [members, decks]) {
       await expect(sheet).toHaveAttribute('inert')
       expect(await unrollAt(sheet, 0)).toMatchObject({ count: 2, rollTop: -7 })
-      const closing = await unrollAt(sheet, 240)
+      const closing = await unrollAt(sheet, 120 + 240)
       expect(closing.rollTop).toBeGreaterThan(0)
       expect(closing.rollTop).toBeLessThan(closing.height - 11)
     }
     await shot(page, info, `stack-closing-${width}`)
-    await page.clock.runFor(400)
+    await page.clock.runFor(600)
     await leftAll(page)
     await expect(page.getByRole('button', { name: 'Deck auswählen' })).toBeFocused()
   })
 }
+
+/**
+ * Starts watching for a parchment dialog and returns how to read the state it was first committed in, observed before
+ * the browser painted it.
+ */
+async function watchFirstState(page: Page, selector: string) {
+  await page.evaluate(found => {
+    (window as unknown as { firstState: Promise<unknown> }).firstState = new Promise(resolve => {
+      const observer = new MutationObserver(() => {
+        const paper = document.querySelector(found)
+        if (!paper) return
+        observer.disconnect()
+        resolve({ phase: paper.getAttribute('data-phase'), list: !!paper.querySelector('[aria-label^="Decks von"]'),
+          ink: Math.max(...Array.from(paper.children).filter(child => !child.hasAttribute('data-roll-track')).map(child => Number(getComputedStyle(child).opacity))) })
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
+  }, selector)
+  return () => page.evaluate(() => (window as unknown as { firstState: Promise<unknown> }).firstState)
+}
+
+test('repeated and cached openings run the whole sequence; closing during the opening never shows the content (#509)', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(`/playgroups/${group.id}/games/new`)
+  await choose(page, 1, 1)
+  for (const round of [1, 2]) {
+    await page.getByRole('button', { name: 'Spieler 1 bearbeiten' }).click()
+    const first = await watchFirstState(page, '[aria-labelledby^="deck-picker"]')
+    await page.getByRole('button', { name: 'Deck ändern' }).click()
+    // The member's decks are cached: the list is ready at once, yet the sheet opens blank from the closed roll.
+    const decks = page.getByRole('dialog', { name: 'Deck auswählen' })
+    expect(await first(), `round ${round}`).toEqual({ phase: 'closed', list: true, ink: 0 })
+    await unrolled(decks)
+    if (round === 1) {
+      await decks.getByRole('button', { name: /Commander Aragorn/ }).click()
+      await leftAll(page)
+      continue
+    }
+    // Closing a revealed sheet: the content has faded before the roll leaves the top edge.
+    const frames = await decks.evaluate(async paper => {
+      const roll = paper.querySelector('[data-parchment-roll]')!
+      paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      const seen: { rollTop: number; ink: number }[] = []
+      while (paper.isConnected) {
+        seen.push({ rollTop: roll.getBoundingClientRect().top - paper.getBoundingClientRect().top,
+          ink: Math.max(...Array.from(paper.children).filter(child => !child.hasAttribute('data-roll-track')).map(child => Number(getComputedStyle(child).opacity))) })
+        await new Promise(requestAnimationFrame)
+      }
+      return seen
+    })
+    const top = frames[0].rollTop
+    expect(frames[0].ink).toBe(1)
+    expect(frames.some(frame => frame.rollTop > top + 20)).toBe(true)
+    for (const frame of frames.filter(frame => frame.rollTop > top + 1)) expect(frame.ink).toBe(0)
+    await expect(page.getByRole('button', { name: 'Deck ändern' })).toBeFocused()
+  }
+  // Escape while the blank sheet travels: it rolls down from where it is, its content never shows.
+  await page.getByRole('button', { name: 'Spieler 2 auswählen' }).click()
+  const members = page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+  await expect(members).toHaveAttribute('data-phase', 'travel')
+  const closing = await members.evaluate(async paper => {
+    paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    const inks: number[] = []
+    while (paper.isConnected) {
+      inks.push(Math.max(...Array.from(paper.children).filter(child => !child.hasAttribute('data-roll-track')).map(child => Number(getComputedStyle(child).opacity))))
+      await new Promise(requestAnimationFrame)
+    }
+    return inks
+  })
+  expect(Math.max(...closing)).toBe(0)
+  await expect(page.getByRole('button', { name: 'Spieler 2 auswählen' })).toBeFocused()
+  // Reopened at once by keyboard: one fresh opening, no stale sheet left behind.
+  await page.keyboard.press('Enter')
+  await expect(members).toHaveAttribute('data-phase', 'closed')
+  await unrolled(members)
+  await expect(page.locator('[data-parchment-dialog]')).toHaveCount(1)
+  await expect(members.getByRole('button', { name: /^Gandalf · / })).toBeVisible()
+})
 
 test('another member returns to the same filtered list, scroll position and choice (#480)', async ({ page }) => {
   const many = [...group.members, ...Array.from({ length: 12 }, (_, i) => ({ userId: id(40 + i), username: `Hobbit ${i + 1}`, role: 'MEMBER', quickProfile: false }))]

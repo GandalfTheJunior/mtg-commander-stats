@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { Box, Button, DialogContent, DialogTitle, Divider, IconButton, Stack, TextField, Typography } from '@mui/material'
-import { ParchmentDialog, UNROLL_DURATION } from '../../shared/ui/ParchmentDialog'
+import { ParchmentDialog } from '../../shared/ui/ParchmentDialog'
+import { useStampDelay } from '../../shared/ui/dialogStamp'
 import { STAMP_DURATION, WaxSealButton } from '../../shared/ui/WaxSealButton'
 import { CloseIcon } from './MembersDirectory'
 import { formatExpiry, invitationUrl, qrGeometry } from './invitationLink'
@@ -60,16 +61,15 @@ export function InvitationQr({ url, id }: { url: string; id?: string }) {
 }
 
 /**
- * #456: share and copy as wax seals, stamped on once the sheet has unrolled. The row stays mounted while the QR
- * code is toggled, so the seals are stamped only once per opening; seals that appear later are stamped at once.
+ * #456: share and copy as wax seals, stamped on once the content has appeared on the unrolled sheet (#509). The row
+ * stays mounted while the QR code is toggled, so the seals are stamped only once per opening; seals that appear
+ * later are stamped at once.
  */
-function SealRow({ unrolledAt, shareable, onShare, onCopy }: {
-  unrolledAt: number; shareable: boolean; onShare: () => void; onCopy: () => void
-}) {
-  const [delay] = useState(() => Math.max(0, Math.round(unrolledAt - performance.now())))
+function SealRow({ shareable, onShare, onCopy }: { shareable: boolean; onShare: () => void; onCopy: () => void }) {
+  const delay = useStampDelay()
   return <Box sx={{ display: 'flex', justifyContent: 'center', gap: 4, flexWrap: 'wrap' }}>
     {shareable && <WaxSealButton symbol="share" label="Link teilen" caption="Link teilen" stampDelay={delay} onClick={onShare} />}
-    <WaxSealButton symbol="copy" label="Link kopieren" caption="Link kopieren" stampDelay={shareable ? delay + STAMP_DURATION / 2 : delay} onClick={onCopy} />
+    <WaxSealButton symbol="copy" label="Link kopieren" caption="Link kopieren" stampDelay={shareable && delay !== undefined ? delay + STAMP_DURATION / 2 : delay} onClick={onCopy} />
   </Box>
 }
 
@@ -85,7 +85,6 @@ export default function InvitationDialog({ open = true, state, busy, onRetry, on
 }) {
   const [qrOpen, setQrOpen] = useState(false)
   const qrId = useId()
-  const [unrolledAt] = useState(() => performance.now() + UNROLL_DURATION)
   const sharing = useLinkSharing(state.status === 'ready' ? invitationUrl(state.invitation.code) : null, 'Playgroup-Einladung')
   const { url, shareable, share, copyLink } = sharing
 
@@ -126,7 +125,7 @@ export default function InvitationDialog({ open = true, state, busy, onRetry, on
           <InvitationQr url={url} id={qrId} />
           <Button variant="outlined" color="secondary" aria-expanded aria-controls={qrId} onClick={() => setQrOpen(false)} sx={{ minHeight: 48 }}>QR-Code ausblenden</Button>
         </>}
-        <SealRow unrolledAt={unrolledAt} shareable={shareable} onShare={() => { void share() }} onCopy={() => { void copyLink() }} />
+        <SealRow shareable={shareable} onShare={() => { void share() }} onCopy={() => { void copyLink() }} />
         {!qrOpen && <>
           <Divider />
           <Button color="secondary" aria-expanded={false} onClick={() => setQrOpen(true)}
