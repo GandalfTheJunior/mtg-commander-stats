@@ -54,7 +54,7 @@ export function plateBackground(bronze: Bronze, seed: string, at = { x: '0px', y
 }
 
 /**
- * A row on a shared plate (the Mana list) is transparent at rest. While it moves (`data-moving`,
+ * A row on a shared plate (every phone report list, #495) is transparent at rest. While it moves (`data-moving`,
  * set by the row motion) it paints an exact, opaque copy of the plate beneath it and rises above
  * its neighbours, so crossing rows never show their text on
  * top of each other.
@@ -88,3 +88,19 @@ export const engraved = {
   top: { borderTop: '1px solid', borderColor: 'divider', boxShadow: (theme: Theme) => `inset 0 1px 0 ${theme.palette.bronze.engraveLight}` },
   bottom: { borderBottom: '1px solid', borderColor: 'divider', boxShadow: (theme: Theme) => `0 1px 0 ${theme.palette.bronze.engraveLight}` },
 } as const
+
+/**
+ * A deeper, double engraving on the top and/or left edge (#495): two dark cuts close together with
+ * a light inner edge, between the seat sections of one plate. Visibly deeper than the single row
+ * line; in forced colours the double border stays as a system-colour line.
+ */
+export function doubleEngraved({ top = false, left = false }: { top?: boolean; left?: boolean }) {
+  if (!top && !left) return {}
+  return {
+    ...(top && { borderTop: '4px double' }),
+    ...(left && { borderLeft: '4px double' }),
+    borderColor: 'divider',
+    boxShadow: (theme: Theme) => [top && `inset 0 1px 0 ${theme.palette.bronze.engraveLight}`, left && `inset 1px 0 0 ${theme.palette.bronze.engraveLight}`]
+      .filter(Boolean).join(', '),
+  }
+}

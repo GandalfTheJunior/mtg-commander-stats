@@ -680,7 +680,7 @@ shading only and is not relied on for the fill boundary.
 
 `palette.bronze` holds the matte bronze plates of the statistics landing teasers,
 the "Statistik im Fokus" card, the report chooser categories and the four reports
-(cards, seat sections, desktop tables, the Mana list, loading and empty states)
+(one plate per report, #495; desktop tables; loading and empty states)
 only (#446, see the
 [visual design guidelines](../product/visual-design-guidelines.md#approved-bronze-plates-for-the-statistics-cards)).
 `surface` is the plate colour; `brush` and `patina` tint the texture; `rimLight`
@@ -712,12 +712,14 @@ broad, translucent light gradients add the matte sheen. The helpers live in
 shift the tile, `plateBackground` paints the plate (or, placed by offset and plate size,
 an exact copy of it on an element inside the plate), `bronzePress` gives links
 and buttons the hover sheen and the sunken press; `engraved.rule` and
-`engraved.top`/`engraved.bottom` draw engraved dividers and row separators; the
+`engraved.top`/`engraved.bottom` draw engraved dividers and row separators;
+`doubleEngraved` draws the deeper double engraving (a 4px double border with a light
+inner edge) between the seat sections of the one starting-seat plate (#495); the
 desktop tables add the light edge on top of each body row's cells. Ripples are off.
 `bronzeTheme` extends the shared MUI button style with a theme variant: the sort and
 "Kennung anzeigen" buttons fade their hover sheen in 150 ms (immediately under reduced
-motion) and sink with the `recess` shadow while pressed. The Mana rows share one plate
-and are transparent at rest; while the row motion moves one (`data-moving`, with its
+motion) and sink with the `recess` shadow while pressed. The phone player and deck
+entries and the Mana rows each share their report's plate (#495) and are transparent at rest; while the row motion moves one (`data-moving`, with its
 offset in the plate and the plate's size as CSS variables), `movingBacking` gives it an
 opaque copy of the plate and raises it, so crossing rows never paint their text over
 each other. In forced-colours mode the plate shows `Canvas` with a `CanvasText` border.

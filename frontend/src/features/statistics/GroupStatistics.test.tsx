@@ -382,6 +382,44 @@ test('mobile reports use cards, explicit sort controls and independent per-repor
   expect(api.statsCalls().every(url => allFilters.includes(url))).toBe(true)
 })
 
+const plates = () => Array.from(document.querySelectorAll('[data-bronze-plate]'))
+test.each([
+  ['players', 3, 'Spielerstatistiken', 'Noch keine Spielerstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'],
+  ['decks', 3, 'Deckstatistiken', 'Noch keine Deckstatistiken. Erfasst ein Spiel in dieser Gruppe, um Ergebnisse zu sehen.'],
+  ['starting-seats', 4, null, 'Noch keine Startplätze aufgezeichnet.'],
+  ['mana-colors', 6, 'Siegrate nach Manafarbe', 'Noch keine Manafarben aufgezeichnet.'],
+])('the phone %s report is one bronze plate while loading, with data and when empty (#495)', async (report, placeholders, list, empty) => {
+  mobile()
+  const api = setup(), pending = deferred()
+  api.next(apiPath, () => pending.promise)
+  const view = show(reportUrl(report))
+  await screen.findByText('Statistiken werden geladen…')
+  expect(plates()).toHaveLength(1)
+  expect(plates()[0]).toHaveAttribute('aria-hidden', 'true')
+  // Placeholder entries are separated by single engraved lines; none above the first.
+  const entries = Array.from(plates()[0].querySelector('[data-bronze-field]')!.children)
+  expect(entries.map(entry => getComputedStyle(entry).borderTopStyle)).toEqual(Array.from({ length: placeholders }, (_, index) => index === 0 ? 'none' : 'solid'))
+  await act(async () => pending.resolve(response(richStatistics())))
+  await screen.findByText('Statistiken geladen.')
+  expect(plates()).toHaveLength(1)
+  if (list) {
+    // Every entry sits on the report's one plate; the sort controls and filter stay outside it.
+    const entries = within(screen.getByRole('list', { name: list })).getAllByRole('listitem')
+    expect(entries.length).toBeGreaterThan(1)
+    expect(entries.every(entry => entry.closest('[data-bronze-plate]') === plates()[0] && !entry.hasAttribute('data-bronze-plate'))).toBe(true)
+  } else {
+    const sections = screen.getAllByRole('region', { name: /Spieler ·/ })
+    expect(sections).toHaveLength(2)
+    expect(sections.every(section => section.closest('[data-bronze-plate]') === plates()[0] && !section.hasAttribute('data-bronze-plate'))).toBe(true)
+  }
+  expect(screen.getByRole('group', { name: 'Spielerzahl' }).closest('[data-bronze-plate]')).toBeNull()
+  view.unmount()
+  setup(emptyStatistics())
+  show(reportUrl(report))
+  expect(await screen.findByText(empty)).toBeInTheDocument()
+  expect(plates()).toHaveLength(1)
+})
+
 test('duplicate deck identities get disclosures only when Commanders, name and owner all collide', async () => {
   const data = richStatistics()
   data.decks = [data.decks[1], { ...data.decks[1], deckId: uid(105), ownerUserId: uid(15) }, { ...data.decks[1], deckId: uid(106), ownerUsername: 'Other owner' }]

@@ -497,20 +497,23 @@ test('bronze plates hold the landing teasers and the chooser, with AA ink at res
   expect(errors).toEqual([])
 })
 
-test('bronze plates hold every phone report card, seat section and the Mana list; every fill stands off its groove', async ({ page }) => {
+test('each phone report is one bronze plate with engraved entry lines; every fill stands off its groove', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const errors = await serve(page)
-  // One plate per player, deck and seat section; one plate for the whole Mana list. Every fill keeps
+  // One plate per report (#495), its entries separated by engraved lines. Every fill keeps
   // 3:1 against the groove beside it along its whole height, shaded lower part included.
-  const phone = { players: stats.players.length, decks: stats.decks.length, 'starting-seats': 2, 'mana-colors': 1 }
-  for (const [name, count] of Object.entries(phone)) {
+  const phone = { players: 'Spielerstatistiken', decks: 'Deckstatistiken', 'starting-seats': null, 'mana-colors': 'Siegrate nach Manafarbe' }
+  for (const [name, list] of Object.entries(phone)) {
     await page.goto(`${base}/reports/${name}`)
     await expect(page.locator('[data-rate-channel]').first()).toBeVisible()
-    await expect(plates(page)).toHaveCount(count)
-    for (const [index, plate] of (await plates(page).all()).entries()) {
-      const disclosure = plate.getByRole('button', { name: /^Kennung anzeigen/ })
-      await engravedOn(page, `${name} ${index + 1}`, plate, await disclosure.count() ? disclosure : undefined)
+    await expect(plates(page)).toHaveCount(1)
+    if (list) {
+      const entries = plates(page).getByRole('list', { name: list }).getByRole('listitem')
+      const lines = await entries.evaluateAll(rows => rows.map(row => getComputedStyle(row).borderTopStyle))
+      expect(lines).toEqual(lines.map((_, index) => index === 0 ? 'none' : 'solid'))
     }
+    const disclosure = plates(page).getByRole('button', { name: /^Kennung anzeigen/ }).first()
+    await engravedOn(page, name, plates(page).first(), await disclosure.count() ? disclosure : undefined)
     for (const channel of await page.locator('[data-rate-channel]').all()) {
       const width = parseFloat((await channel.locator('[data-rate-fill]').getAttribute('style'))!.replace('width:', ''))
       if (width < 3 || width > 90) continue // Too little fill, or too little groove beside it, to sample.
@@ -520,6 +523,36 @@ test('bronze plates hold every phone report card, seat section and the Mana list
     }
   }
   await expect(plates(page).locator('[data-color]')).toHaveCount(6)
+  expect(errors).toEqual([])
+})
+
+const seatSections = (page: Page) => page.locator('section[aria-labelledby^="seat-section-"]')
+const edges = (section: Locator) => section.evaluate(el => {
+  const style = getComputedStyle(el)
+  return { top: style.borderTopStyle, left: style.borderLeftStyle, topWidth: style.borderTopWidth, color: style.borderTopColor }
+})
+
+for (const [mode, media] of [['default colours', {}], ['forced colours', { forcedColors: 'active' }]] as const)
+test(`starting-seat sections share one plate, separated by a double engraving, in ${mode} (#495)`, async ({ page }) => {
+  await page.emulateMedia(media)
+  const errors = await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`${base}/reports/starting-seats`)
+  await expect(seatSections(page)).toHaveCount(2)
+  await expect(plates(page)).toHaveCount(1)
+  await expect(plates(page).locator('section')).toHaveCount(2)
+  // Phone: stacked sections, a horizontal double engraving above the second; seats below single lines.
+  expect(await edges(seatSections(page).first())).toMatchObject({ top: 'none', left: 'none' })
+  const stacked = await edges(seatSections(page).nth(1))
+  expect(stacked).toMatchObject({ top: 'double', left: 'none', topWidth: '4px' })
+  expect(stacked.color).not.toBe('rgba(0, 0, 0, 0)')
+  const seats = await seatSections(page).nth(1).getByRole('listitem').evaluateAll(rows => rows.map(row => getComputedStyle(row).borderTopStyle))
+  expect(seats).toEqual(['none', 'solid', 'solid', 'solid'])
+  // Desktop: two columns inside the one plate, a vertical double engraving between them.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect.poll(() => edges(seatSections(page).nth(1))).toMatchObject({ top: 'none', left: 'double' })
+  const [left, right] = await Promise.all([0, 1].map(index => seatSections(page).nth(index).boundingBox()))
+  expect(Math.round(left!.y)).toBe(Math.round(right!.y))
   expect(errors).toEqual([])
 })
 
@@ -574,41 +607,61 @@ test('the plates\' buttons answer like bronze: immediate under reduced motion, s
   expect(errors).toEqual([])
 })
 
-test('crossing Mana rows occlude each other: the moving row carries an opaque copy of the plate (#446)', async ({ page }) => {
+/**
+ * Serves player and deck rows that change their order at four players (#495): the players' games
+ * and the decks' win rates are reversed, so every row crosses others on its way to its new place.
+ */
+async function serveReordered(page: Page) {
+  const errors = await serve(page)
+  const most = Math.max(...stats.players.map(row => row.games)) + 1
+  const reordered = { ...stats, startPositions: stats.startPositions.filter(section => section.playerCount === 4),
+    players: stats.players.map(row => ({ ...row, games: most - row.games, wins: 0, winRatePercent: 0 })),
+    decks: stats.decks.map(row => ({ ...row, wins: row.games - row.wins, winRatePercent: rate(row.games - row.wins, row.games) })) }
+  await page.route(url => url.pathname.endsWith('/statistics') && url.searchParams.get('playerCount') === '4', route => route.fulfill({ json: reordered }))
+  return errors
+}
+
+// #446, #495: rows on a shared plate (the Mana list, the phone player and deck lists) occlude each
+// other while they cross.
+for (const [report, list, serveReport] of [['mana-colors', 'Siegrate nach Manafarbe', serveMana], ['players', 'Spielerstatistiken', serveReordered],
+  ['decks', 'Deckstatistiken', serveReordered]] as const)
+test(`crossing ${report} rows occlude each other: the moving row carries an opaque copy of the plate`, async ({ page }) => {
   // Tall enough that the whole list stays clear of the bottom navigation.
-  await page.setViewportSize({ width: 390, height: 1400 })
-  const errors = await serveMana(page)
-  await page.goto(`${base}/reports/mana-colors`)
-  await expect(white(page).locator('[data-rate-counter]')).toHaveText('58,33 %')
+  await page.setViewportSize({ width: 390, height: 2400 })
+  const errors = await serveReport(page)
+  await page.goto(`${base}/reports/${report}`)
+  const rows = page.getByRole('list', { name: list }).getByRole('listitem')
+  await expect(rows.locator('[data-rate-channel]').first()).toBeVisible()
+  const before = await rows.allInnerTexts()
   // On every frame: for each pair of rows that overlap, which row paints on top in the middle of the
   // overlap. Whole rows overlap for most of the move, so slow CI frames still sample crossings.
-  await page.evaluate(() => {
-    const crossings: { top: string | null; moving: boolean; opaque: boolean }[] = []
+  await page.evaluate(list => {
+    const crossings: { top: boolean; moving: boolean; opaque: boolean }[] = []
     Object.assign(window, { crossings })
     const sample = () => {
-      const rows = Array.from(document.querySelectorAll<HTMLElement>('li[data-color]'))
+      const rows = Array.from(document.querySelectorAll<HTMLElement>(`ul[aria-label="${list}"] > li`))
       const boxes = rows.map(row => row.getBoundingClientRect())
       boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => {
         const left = Math.max(a.left, b.left), right = Math.min(a.right, b.right), top = Math.max(a.top, b.top), bottom = Math.min(a.bottom, b.bottom)
         if (right - left < 1 || bottom - top < 1) return
         const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
         if (!hit?.closest('[data-bronze-plate]')) return // Outside the plate's clipped field.
-        const row = hit.closest<HTMLElement>('li[data-color]')
-        crossings.push({ top: row?.dataset.color ?? null, moving: row?.hasAttribute('data-moving') ?? false,
+        const row = rows.find(candidate => candidate.contains(hit))
+        crossings.push({ top: row !== undefined, moving: row?.hasAttribute('data-moving') ?? false,
           opaque: row ? getComputedStyle(row).backgroundImage.includes('svg') && getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)' : false })
       }))
       requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)
-  })
+  }, list)
   await page.getByRole('radio', { name: '4' }).check()
-  await expect(page.getByRole('list', { name: 'Siegrate nach Manafarbe' }).getByRole('listitem').last()).toHaveAttribute('data-color', 'W')
-  await expect.poll(() => white(page).evaluate(row => row.getAnimations().length)).toBe(0)
-  const crossings = await page.evaluate(() => (window as unknown as { crossings: { top: string | null; moving: boolean; opaque: boolean }[] }).crossings)
-  expect(crossings.length).toBeGreaterThan(0) // White passes the other rows on its way down.
-  expect(crossings.every(crossing => crossing.top !== null && crossing.moving && crossing.opaque)).toBe(true)
+  await expect.poll(() => rows.allInnerTexts()).not.toEqual(before)
+  await expect.poll(() => rows.evaluateAll(items => items.reduce((sum, row) => sum + row.getAnimations().length, 0))).toBe(0)
+  const crossings = await page.evaluate(() => (window as unknown as { crossings: { top: boolean; moving: boolean; opaque: boolean }[] }).crossings)
+  expect(crossings.length).toBeGreaterThan(0) // Rows pass each other on their way to their new places.
+  expect(crossings.every(crossing => crossing.top && crossing.moving && crossing.opaque)).toBe(true)
   // At rest the rows are transparent again and share the plate's texture.
-  for (const row of await page.locator('li[data-color]').all()) {
+  for (const row of await rows.all()) {
     await expect(row).not.toHaveAttribute('data-moving')
     expect(await row.evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none')
   }

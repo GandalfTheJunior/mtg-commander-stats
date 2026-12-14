@@ -11,7 +11,7 @@ import {
 import { chooserState, reportOrigin, reportTitles, statisticsUrl, useStatisticsMemory, type StatisticsPresentation, type StatisticsReport } from './statisticsState'
 import type { Theme } from '@mui/material/styles'
 import { BronzePlate } from './BronzePlate'
-import { engraved, movingBacking } from './bronzeSx'
+import { doubleEngraved, engraved, movingBacking } from './bronzeSx'
 import { BackLink, CommanderTitle, EmptyState, IdentityDisclosure, LoadFeedback, PlayerCountControl, SeatRow, SkeletonCards } from './StatisticsParts'
 import { DeckSeals, RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
 import { deckIdentity, type Liquid } from './statisticsColors'
@@ -128,7 +128,15 @@ const tableStyle = {
   width: '100%', tableLayout: 'fixed', '& th, & td': { px: 1, py: 1.5, verticalAlign: 'top', borderColor: 'divider', overflowWrap: 'break-word' }, '& td': { fontVariantNumeric: 'tabular-nums' },
   '& tbody tr > *': { boxShadow: (theme: Theme) => `inset 0 1px 0 ${theme.palette.bronze.engraveLight}` }, '& tbody tr:last-of-type > *': { borderBottom: 0 },
 } as const
-const cardList = { listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 } as const
+const plateList = { listStyle: 'none', p: 0, m: 0, gap: 0, minWidth: 0 } as const
+/**
+ * One entry of a report list on its shared plate (#495): below the previous entry's engraved
+ * line, transparent at rest, and carrying an opaque copy of the plate while it moves.
+ */
+const plateEntry = (plate: string, first: boolean, padding: { px: number; py: number }) =>
+  ({ ...padding, minWidth: 0, ...(!first && engraved.top), ...movingBacking(plate) })
+const playerPlate = 'players-list'
+const deckPlate = 'decks-list'
 
 /** Exact rate above the liquid channel; both follow the row's motion. */
 function RateCell({ value, liquid, seed, fillRef, counterRef }: { value: number; liquid: Liquid; seed: string; fillRef: Ref<HTMLElement>; counterRef: Ref<HTMLElement> }) {
@@ -166,9 +174,9 @@ function PlayerReport({ groupId, load, loading, playerCount, sort, onSort, discl
         <TableHead><TableRow>{playerColumns.map(column => <SortHeader key={column.column} column={column} sort={sort} onSort={onSort} width={column.column === 'name' ? '40%' : column.column === 'winRate' ? '24%' : undefined} />)}</TableRow></TableHead>
         <TableBody>{rows.map((player, index) => <PlayerTableRow key={player.userId} player={player} disclosure={disclosure(player, index)} />)}</TableBody>
       </Table></BronzePlate>
-      : <Stack component="ul" aria-label="Spielerstatistiken" sx={cardList}>
-        {rows.map((player, index) => <PlayerCard key={player.userId} player={player} disclosure={disclosure(player, index)} />)}
-      </Stack>)}
+      : <BronzePlate seed={playerPlate}><Stack component="ul" aria-label="Spielerstatistiken" sx={plateList}>
+        {rows.map((player, index) => <PlayerCard key={player.userId} player={player} first={index === 0} disclosure={disclosure(player, index)} />)}
+      </Stack></BronzePlate>)}
   </>
 }
 
@@ -185,10 +193,10 @@ function PlayerTableRow({ player, disclosure }: { player: PlayerStatistics; disc
   </TableRow>
 }
 
-function PlayerCard({ player, disclosure }: { player: PlayerStatistics; disclosure: ReactNode }) {
+function PlayerCard({ player, first, disclosure }: { player: PlayerStatistics; first: boolean; disclosure: ReactNode }) {
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`player-${player.userId}`, player.winRatePercent)
   const label = playerLabel(player)
-  return <BronzePlate component="li" ref={rowRef} seed={player.userId} p={2}>
+  return <Box component="li" ref={rowRef} sx={plateEntry(playerPlate, first, { px: 2, py: 2 })}>
     <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center' }}>
       <StatisticsSeal label={sealInitial(label)} />
       <Stack direction="row" sx={{ flex: 1, minWidth: 0, gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -199,7 +207,7 @@ function PlayerCard({ player, disclosure }: { player: PlayerStatistics; disclosu
     <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 1 }}>{countsText(player.games, player.wins)}</Typography>
     <RateChannel value={player.winRatePercent} liquid="neutral" seed={player.userId} fill={fillRef} bubbles />
     {disclosure}
-  </BronzePlate>
+  </Box>
 }
 
 function ArchivedChip() {
@@ -225,9 +233,9 @@ function DeckReport({ groupId, load, loading, playerCount, sort, onSort, disclos
           width={column.column === 'name' ? '34%' : column.column === 'owner' ? '18%' : column.column === 'winRate' ? '20%' : undefined} />)}</TableRow></TableHead>
         <TableBody>{rows.map((deck, index) => <DeckTableRow key={deck.deckId} deck={deck} disclosure={disclosure(deck, index)} />)}</TableBody>
       </Table></BronzePlate>
-      : <Stack component="ul" aria-label="Deckstatistiken" sx={cardList}>
-        {rows.map((deck, index) => <DeckCard key={deck.deckId} deck={deck} disclosure={disclosure(deck, index)} />)}
-      </Stack>)}
+      : <BronzePlate seed={deckPlate}><Stack component="ul" aria-label="Deckstatistiken" sx={plateList}>
+        {rows.map((deck, index) => <DeckCard key={deck.deckId} deck={deck} first={index === 0} disclosure={disclosure(deck, index)} />)}
+      </Stack></BronzePlate>)}
   </>
 }
 
@@ -246,10 +254,10 @@ function DeckTableRow({ deck, disclosure }: { deck: DeckStatistics; disclosure: 
   </TableRow>
 }
 
-function DeckCard({ deck, disclosure }: { deck: DeckStatistics; disclosure: ReactNode }) {
+function DeckCard({ deck, first, disclosure }: { deck: DeckStatistics; first: boolean; disclosure: ReactNode }) {
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`deck-${deck.deckId}`, deck.winRatePercent)
   const identity = deckIdentity(deck)
-  return <BronzePlate component="li" ref={rowRef} seed={deck.deckId} p={2}>
+  return <Box component="li" ref={rowRef} sx={plateEntry(deckPlate, first, { px: 2, py: 2 })}>
     <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
       <Typography variant="overline" sx={{ color: 'text.secondary', lineHeight: 1.5 }}>Commander</Typography>
       {deck.archived && <ArchivedChip />}
@@ -265,27 +273,34 @@ function DeckCard({ deck, disclosure }: { deck: DeckStatistics; disclosure: Reac
     </Stack>
     <RateChannel value={deck.winRatePercent} liquid={identity} seed={deck.deckId} fill={fillRef} bubbles />
     {disclosure}
-  </BronzePlate>
+  </Box>
 }
 
 type ChartReport = { data: GroupStatistics | null; loading: boolean; playerCount?: PlayerCount }
 
-/** Separate sections per observed table size, seats in natural order; never pooled. */
+/**
+ * Separate sections per observed table size, seats in natural order; never pooled. All sections
+ * share one plate (#495): a double engraving between sections (vertical between the two desktop
+ * columns, horizontal between stacked sections), a single engraved line between seats.
+ */
 function SeatReport({ data, loading, playerCount }: ChartReport) {
   const sections = data ? observedSections(data.startPositions) : []
   return <>
-    {loading && <SkeletonCards count={1} rows={4} />}
+    {loading && <SkeletonCards count={4} />}
     {data && (sections.length === 0 ? <EmptyState>{playerCount ? `Keine Startplatzdaten ${subset(playerCount)}vorhanden.` : 'Noch keine Startplätze aufgezeichnet.'}</EmptyState>
-      : <Box sx={{ display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
-        {sections.map((section, slot) => <BronzePlate key={section.playerCount} component="section" aria-labelledby={`seat-section-${section.playerCount}`} seed={`seats-${slot}`} p={2}>
+      : <BronzePlate seed="starting-seats"><Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
+        {sections.map((section, slot) => <Box key={section.playerCount} component="section" aria-labelledby={`seat-section-${section.playerCount}`}
+          sx={(theme: Theme) => ({ p: 2, minWidth: 0,
+            [theme.breakpoints.down('md')]: doubleEngraved({ top: slot > 0 }),
+            [theme.breakpoints.up('md')]: doubleEngraved({ top: slot >= 2, left: slot % 2 === 1 }) })}>
           <Typography component="h4" variant="h6" id={`seat-section-${section.playerCount}`} sx={{ pb: 1, mb: 1.5, ...engraved.bottom }}>
             {section.playerCount} Spieler · {sectionGames(section)} Partien
           </Typography>
-          <Stack component="ul" aria-label={`Startplätze bei ${section.playerCount} Spielern`} sx={{ ...cardList, gap: 2 }}>
+          <Stack component="ul" aria-label={`Startplätze bei ${section.playerCount} Spielern`} sx={{ ...plateList, '& > li + li': { mt: 1.5, pt: 1.5, ...engraved.top } }}>
             {section.seats.map(seat => <SeatRow key={seat.startPosition} slot={slot} tableSize={section.playerCount} seat={seat} bubbles />)}
           </Stack>
-        </BronzePlate>)}
-      </Box>)}
+        </Box>)}
+      </Box></BronzePlate>)}
   </>
 }
 
@@ -297,7 +312,7 @@ function ManaReport({ data, loading, playerCount }: ChartReport) {
   return <>
     {loading && <SkeletonCards count={6} rows={1} compact />}
     {data && (colors.length === 0 ? <EmptyState>{playerCount ? `Keine Manafarben ${subset(playerCount)}vorhanden.` : 'Noch keine Manafarben aufgezeichnet.'}</EmptyState>
-      : <BronzePlate seed={manaPlate}><Stack component="ul" aria-label="Siegrate nach Manafarbe" sx={{ ...cardList, gap: 0 }}>
+      : <BronzePlate seed={manaPlate}><Stack component="ul" aria-label="Siegrate nach Manafarbe" sx={plateList}>
         {colors.map((row, index) => <ManaRow key={row.color} row={row} first={index === 0} />)}
       </Stack></BronzePlate>)}
   </>
@@ -313,7 +328,7 @@ function ManaRow({ row, first }: { row: ManaStatistics; first: boolean }) {
   // Only observed colors are listed, so the rate is present.
   const rate = row.winRatePercent!
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`mana-${row.color}`, rate)
-  return <Box component="li" ref={rowRef} data-color={row.color} sx={{ px: 1.5, py: 1.25, minWidth: 0, ...(!first && engraved.top), ...movingBacking(manaPlate) }}>
+  return <Box component="li" ref={rowRef} data-color={row.color} sx={plateEntry(manaPlate, first, { px: 1.5, py: 1.25 })}>
     <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
       <StatisticsSeal label={row.color} tone={row.color} size={40} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
