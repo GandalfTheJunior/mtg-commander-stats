@@ -861,10 +861,13 @@ test('Escape while the deck sheet still unrolls closes both pickers together; th
   const decks = screen.getByRole('dialog', { name: 'Deck auswählen' })
   await within(decks).findByRole('button', { name: /Deck 1/ })
   expect(decks).toHaveAttribute('data-phase', 'closed')
-  const held = new Event('animationend', { bubbles: true })
-  Object.defineProperty(held, 'animationName', { value: holdClosed.name })
-  act(() => { decks.dispatchEvent(held) })
-  expect(decks).toHaveAttribute('data-phase', 'travel')
+  // The closed roll's hold ends; its listener is attached by a passive effect, so report the end until it is heard.
+  await waitFor(() => {
+    const held = new Event('animationend', { bubbles: true })
+    Object.defineProperty(held, 'animationName', { value: holdClosed.name })
+    act(() => { decks.dispatchEvent(held) })
+    expect(decks).toHaveAttribute('data-phase', 'travel')
+  })
   vi.useFakeTimers()
   fireEvent.keyDown(decks, { key: 'Escape' })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
