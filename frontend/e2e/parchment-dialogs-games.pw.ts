@@ -267,9 +267,11 @@ for (const [action, seal, done] of [['Archivieren', 'Deck archivieren', 'archivi
 
 /**
  * #509: records the stacked deck sheet every frame from the moment it exists until its content rests, together with
- * the member sheet beneath it, in real time: no animation is paused or finished.
+ * the member sheet beneath it, in real time: no animation is paused or finished. With `releaseOnTravel`, the recorder
+ * calls the page's exposed `releaseDecks` from the first frame the sheet travels, so a held deck response arrives
+ * while the sheet still travels however slowly the browser polls or renders.
  */
-const recordOpening = (page: Page) => page.evaluate(async () => {
+const recordOpening = (page: Page, releaseOnTravel = false) => page.evaluate(async releaseOnTravel => {
   const frames: { t: number; phase: string | null; top: number; height: number; width: number; rollTop: number; ink: number; list: boolean; under: string }[] = []
   let deck: Element | null = null
   const started = performance.now()
@@ -277,6 +279,10 @@ const recordOpening = (page: Page) => page.evaluate(async () => {
     await new Promise(requestAnimationFrame)
     deck ??= document.querySelector('[aria-labelledby^="deck-picker"]')
     if (!deck) continue
+    if (releaseOnTravel && deck.getAttribute('data-phase') === 'travel') {
+      releaseOnTravel = false
+      void (window as unknown as { releaseDecks: () => Promise<void> }).releaseDecks()
+    }
     const members = document.querySelector('[aria-labelledby^="member-picker"]')!
     const box = deck.getBoundingClientRect(), roll = deck.querySelector('[data-parchment-roll]')!.getBoundingClientRect()
     const ink = Array.from(deck.children).filter(child => !child.hasAttribute('data-roll-track'))
@@ -287,7 +293,7 @@ const recordOpening = (page: Page) => page.evaluate(async () => {
     if (deck.getAttribute('data-phase') === 'open') break
   }
   return frames
-})
+}, releaseOnTravel)
 
 for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
   test(`deck unrolls blank over the resting member sheet in real time and both roll down together at ${width}×${height}px (#480, #509)`, async ({ page }, info) => {
@@ -295,6 +301,7 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     let release = () => {}
     let held = true
     await mockApi(page, { memberDecks: () => held ? new Promise<void>(resolve => { release = resolve }) : undefined })
+    await page.exposeFunction('releaseDecks', () => { held = false; release() })
     await page.goto(`/playgroups/${group.id}/games/new`)
     await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
     const members = page.locator('[aria-labelledby^="member-picker"]')
@@ -307,13 +314,10 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await shot(page, info, `members-rest-${width}`)
 
-    // The deck list answers only while the blank sheet travels: later than the sheet waits for it.
-    const recording = recordOpening(page)
+    // The deck list answers only while the blank sheet travels: later than the sheet waits for it. The recorder
+    // releases it from the first travel frame; a release timed from the test process could land after the travel.
+    const recording = recordOpening(page, true)
     await members.getByRole('button', { name: /^Aragorn · / }).click()
-    await expect(decks).toHaveAttribute('data-phase', 'travel')
-    await page.waitForTimeout(200)
-    held = false
-    release()
     const frames = await recording
     await expect(decks.getByRole('button', { name: /Commander Aragorn/ })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(1)
