@@ -1,3 +1,4 @@
+// TEMPORARY (#511): triggers browser burn-in to measure the split jobs; reverted before merge.
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { parchmentDialogsLeft, unrolled } from './animations.ts'
