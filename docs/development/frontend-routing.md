@@ -409,7 +409,7 @@ intercepts native document links, and registers a native `beforeunload` warning
 while dirty or pending. Actual field values are compared with the initial/last
 reviewed values; changing a value back is clean. Native warning presentation is
 browser-controlled. App's session-retirement and confirmed-write navigation
-bypass the guard. The game editor's discard dialog keeps a logout escape; the personal deck editor's discard, archive and delete dialogs show only their two approved actions (#201), so logout there uses the account menu after closing the dialog.
+bypass the guard. The discard dialog in both the game editor and the personal deck editor offers only its two actions, discard and stay (#201, #520); the deck editor's archive and delete dialogs likewise show only their two approved actions. Logout uses the account menu after closing the dialog.
 
 `AppRouter.tsx` installs a POP dispatcher before BrowserRouter's history listener,
 using the insertion phase before layout effects. This ordering is required:

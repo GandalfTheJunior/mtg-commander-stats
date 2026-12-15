@@ -322,7 +322,7 @@ export default function App() {
   if (sessionStatus === 'authenticated' && currentUser) {
     return (
       <StatisticsMemoryContext.Provider value={statisticsContext}>
-      <EditorNavigation key={`navigation-${sessionVersion}`} onLogout={logOut}>
+      <EditorNavigation key={`navigation-${sessionVersion}`}>
         <AppShell user={currentUser} notice={sessionNotice} onDismissNotice={dismissNotice} onLogout={logOut}>
           {location.pathname === '/' || isProtectedPath(location.pathname) ? <Routes>
             {/* #433: the former Dashboard URL keeps working for bookmarks and preserved destinations. */}

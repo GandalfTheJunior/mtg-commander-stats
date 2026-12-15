@@ -80,7 +80,7 @@ const lockedNotice = 'Feld gesperrt – dieses Deck wurde bereits gespielt.'
 const guardOptions: EditorGuardOptions = { copy: {
   description: 'Du hast ungespeicherte Änderungen. Wenn du den Editor verlässt, gehen sie verloren – auch deine Artwork-Auswahl.',
   stay: 'Weiter bearbeiten', discard: 'Änderungen verwerfen',
-}, hideLogout: true }
+} }
 
 /** Build the explicit write: unchanged parts are omitted, removals are explicit (never implicit server clearing). */
 function payloadOf(draft: Draft, saved?: Deck): DeckInput {
