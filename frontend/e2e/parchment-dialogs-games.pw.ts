@@ -538,52 +538,45 @@ test('under forced colours the sheet has a system border and the seal stays visi
   await expect(seal).toBeFocused()
 })
 
-// #522: game details lie on the stone wall, whose firelight flickers on emulated touch screens. Its animation load
-// in WebKit can make the frame sampling below skip the short window this test looks for; the fire rests on a
-// mouse device, so the dialog's own sequence is sampled without it. The activation guard itself is unchanged.
-test.describe('on a mouse device', () => {
-  test.use({ isMobile: false, hasTouch: false })
-
-  test('nothing in a dialog is activated before it shows, not even by a click that skips the hit test (#509)', async ({ page }) => {
-    await mockApi(page)
-    const deletes: string[] = []
-    page.on('request', request => { if (request.method() === 'DELETE') deletes.push(request.url()) })
-    await page.goto(`/playgroups/${group.id}/games/${game.id}`)
-    await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible()
-    // From the click that opens it, every frame until the seal is on the paper, a click is dispatched straight to the
-    // seal in real time.
-    const tried = page.evaluate(async () => {
-      Array.from(document.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Spiel löschen')!.click()
-      const find = () => document.querySelector('[role="dialog"][aria-labelledby="delete-game-title"]')
-      while (!find()) await new Promise(requestAnimationFrame)
-      const paper = find()!
-      const button = paper.querySelector<HTMLButtonElement>('button[aria-label="Endgültig löschen"]')!
-      const wax = button.querySelector('.wax-seal')!
-      const seen: { phase: string | null; seal: number }[] = []
-      for (let seal = Number(getComputedStyle(wax).opacity); paper.getAttribute('data-phase') !== 'open' || seal < 1; seal = Number(getComputedStyle(wax).opacity)) {
-        seen.push({ phase: paper.getAttribute('data-phase'), seal })
-        button.click()
-        await new Promise(requestAnimationFrame)
-      }
-      return seen
-    })
-    const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
-    const seal = sheet.getByRole('button', { name: 'Endgültig löschen' })
-    await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
-    await page.keyboard.press('Shift+Tab')
-    await expect(seal).toBeFocused()
-    // Enter at the start of the content fade, with the seal still transparent.
-    await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.getAttribute('data-phase') === 'reveal', null, { polling: 'raf' })
-    await page.keyboard.press('Enter')
-    const seen = await tried
-    expect(new Set(seen.map(frame => frame.phase))).toEqual(new Set(['closed', 'travel', 'reveal', 'open']))
-    expect(seen.some(frame => frame.phase === 'open' && frame.seal < 1)).toBe(true)
-    await expect(sheet).toHaveAttribute('data-phase', 'open')
-    expect(deletes).toEqual([])
-    // Once the seal shows, the same key deletes the game.
-    await page.keyboard.press('Enter')
-    await expect.poll(() => deletes.length).toBe(1)
+test('nothing in a dialog is activated before it shows, not even by a click that skips the hit test (#509)', async ({ page }) => {
+  await mockApi(page)
+  const deletes: string[] = []
+  page.on('request', request => { if (request.method() === 'DELETE') deletes.push(request.url()) })
+  await page.goto(`/playgroups/${group.id}/games/${game.id}`)
+  await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible()
+  // From the click that opens it, every frame until the seal is on the paper, a click is dispatched straight to the
+  // seal in real time.
+  const tried = page.evaluate(async () => {
+    Array.from(document.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Spiel löschen')!.click()
+    const find = () => document.querySelector('[role="dialog"][aria-labelledby="delete-game-title"]')
+    while (!find()) await new Promise(requestAnimationFrame)
+    const paper = find()!
+    const button = paper.querySelector<HTMLButtonElement>('button[aria-label="Endgültig löschen"]')!
+    const wax = button.querySelector('.wax-seal')!
+    const seen: { phase: string | null; seal: number }[] = []
+    for (let seal = Number(getComputedStyle(wax).opacity); paper.getAttribute('data-phase') !== 'open' || seal < 1; seal = Number(getComputedStyle(wax).opacity)) {
+      seen.push({ phase: paper.getAttribute('data-phase'), seal })
+      button.click()
+      await new Promise(requestAnimationFrame)
+    }
+    return seen
   })
+  const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
+  const seal = sheet.getByRole('button', { name: 'Endgültig löschen' })
+  await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(seal).toBeFocused()
+  // Enter at the start of the content fade, with the seal still transparent.
+  await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.getAttribute('data-phase') === 'reveal', null, { polling: 'raf' })
+  await page.keyboard.press('Enter')
+  const seen = await tried
+  expect(new Set(seen.map(frame => frame.phase))).toEqual(new Set(['closed', 'travel', 'reveal', 'open']))
+  expect(seen.some(frame => frame.phase === 'open' && frame.seal < 1)).toBe(true)
+  await expect(sheet).toHaveAttribute('data-phase', 'open')
+  expect(deletes).toEqual([])
+  // Once the seal shows, the same key deletes the game.
+  await page.keyboard.press('Enter')
+  await expect.poll(() => deletes.length).toBe(1)
 })
 
 test('dismissing while the content fades in never makes ink or an unstamped seal more visible (#509)', async ({ page }) => {
