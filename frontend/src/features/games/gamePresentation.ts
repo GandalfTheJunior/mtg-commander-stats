@@ -1,4 +1,5 @@
-import type { Game } from './api'
+import type { DeckSelection, Game } from './api'
+import { commanderNames } from '../decks/api'
 import type { GroupDetails } from '../groups/api'
 
 export const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
@@ -21,4 +22,8 @@ export function publicName(person: Person, people: Person[]) {
 export function gameSummary(game: Game) {
   const winner = game.participants.find(person => person.userId === game.winnerUserId)
   return winner ? `WIN — ${publicName(winner, game.participants)} · ${winner.deck.name}` : 'Unentschieden'
+}
+
+export function commanderLabel(deck: DeckSelection) {
+  return commanderNames(deck) + (deck.companion ? ` · Companion: ${deck.companion.name}` : '')
 }

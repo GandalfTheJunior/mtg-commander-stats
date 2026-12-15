@@ -23,9 +23,12 @@ function expectVisibleTextInName(link: HTMLElement) {
 }
 
 test.each([
-  ['win', game({}), 'Spieldetails: Ada · Deck: Praetors’ Council · Gespielt am: 14.11.2026'],
+  ['win', game({}), 'Spieldetails: Ada · Atraxa · Gespielt am: 14.11.2026'],
+  ['partners and companion', game({ participants: [{ ...participants[0], deck: { ...participants[0].deck,
+    commanders: [savedCommander('A'), { ...savedCommander('B'), position: 2 }], companion: savedCommander('Lutri') } }] }),
+  'Spieldetails: Ada · A / B · Companion: Lutri · Gespielt am: 14.11.2026'],
   ['draw', game({ result: 'DRAW', winnerUserId: null }), 'Spieldetails: Unentschieden · Gespielt am: 14.11.2026'],
-  ['unknown date', game({ playedOn: null }), 'Spieldetails: Ada · Deck: Praetors’ Council · Spieldatum unbekannt'],
+  ['unknown date', game({ playedOn: null }), 'Spieldetails: Ada · Atraxa · Spieldatum unbekannt'],
 ])('%s card names its link with its visible text (#354)', (_, value, name) => {
   render(<MemoryRouter><CompactGameCard game={value} /></MemoryRouter>)
   const link = screen.getByRole('link', { name })

@@ -8,7 +8,7 @@ import { commanderNames, createDeck, listDecks, type Deck } from '../decks/api'
 import { createQuickProfile, createQuickProfileDeck, listQuickProfileDecks, type GroupDetails, type GroupMember } from '../groups/api'
 import { memberDecks, type DeckSelection, type Game, type GameInput } from './api'
 import { PlayerSeatCard } from './PlayerSeatCard'
-import { DeckArtwork } from '../../shared/ui/DeckArtwork'
+import { CommanderSignet, CommanderText } from '../../shared/ui/CommanderSignet'
 import { WaxSealButton } from '../../shared/ui/WaxSealButton'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import { DialogSeal, DialogSealActions, ParchmentDialog, UNROLL_DURATION } from '../../shared/ui/ParchmentDialog'
@@ -20,7 +20,7 @@ import {
   checkOutcome, gameMode, localToday, outcomeFields, outcomeValue, savedOutcome, withOutcome,
   type OutcomeDraft, type OutcomeMode, type OutcomeValue,
 } from './gameOutcome'
-import { publicName, sameId } from './gamePresentation'
+import { commanderLabel, publicName, sameId } from './gamePresentation'
 import { browserTimeZone, futurePlayedOn, invalidPlayedOn, missingPlayedOnZone } from './playedOn'
 
 type Assignment = { key: number; userId: string; deckId: string; expanded: boolean; added?: boolean; outcome: OutcomeDraft }
@@ -748,12 +748,11 @@ function DeckPicker({ name, kind, decks, selectedId, historicalId, status, error
       {status === 'ready' && decks.length > 0 && (shown.length === 0 ? <Typography role="status" sx={{ p: 2 }}>Kein Deck gefunden.</Typography>
         : <List aria-label={`Decks von ${name}`} disablePadding>
           {shown.map(deck => <ListItemButton key={deck.id} selected={sameId(deck.id, selectedId)} onClick={() => onChoose(deck.id)}
-            aria-label={`${commanderNames(deck)} · ${deck.name}${historicalId && sameId(deck.id, historicalId) ? ' · Erfasste Zuordnung' : ''}`}
+            aria-label={`${commanderLabel(deck)} · ${deck.name}${historicalId && sameId(deck.id, historicalId) ? ' · Erfasste Zuordnung' : ''}`}
             sx={{ gap: 2, minHeight: 80, borderBottom: '1px solid', borderColor: 'divider', '&.Mui-focusVisible': { ...focusOutline, outlineOffset: -3 } }}>
-            <DeckArtwork deck={deck} />
+            <CommanderSignet deck={deck} />
             <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontWeight: 700 }}>{commanderNames(deck)}</Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>{deck.name}</Typography>
+              <CommanderText deck={deck} deckName={deck.name} />
               {historicalId && sameId(deck.id, historicalId) && <Typography variant="body2" sx={{ color: 'text.secondary' }}>Erfasste Zuordnung</Typography>}
             </Box>
             {listArrow}

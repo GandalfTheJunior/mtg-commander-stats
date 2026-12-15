@@ -76,11 +76,11 @@ test('tapping the grip opens a move menu instead of card buttons; a drag does no
   expect(onMoveUp).not.toHaveBeenCalled()
 })
 
-test('a companion is named in italics, announced as Companion, and the deck name is not shown (#382)', () => {
+test('a companion is named in upright text, announced as Companion, and the deck name is not shown (#382)', () => {
   const base = props().deck!
   const { name, oracleId, selectionRef, scryfallCardId, colorIdentity, artworkFaceIndex, artCropUrl, illustrationId, artist, scryfallUri, cardFaces } = savedCommander('Lutri, the Spellchaser')
   render(<PlayerSeatCard {...props({ deck: { ...base, companion: { name, oracleId, selectionRef, scryfallCardId, colorIdentity, artworkFaceIndex, artCropUrl, illustrationId, artist, scryfallUri, cardFaces } } })} />)
   const companion = screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === 'Companion: Lutri, the Spellchaser')
-  expect(companion).toHaveStyle({ fontStyle: 'italic' })
+  expect(companion).toHaveStyle({ fontStyle: 'normal' })
   expect(screen.queryByText('Praetors’ Council')).not.toBeInTheDocument()
 })

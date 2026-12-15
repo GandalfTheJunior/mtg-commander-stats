@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Alert, Box, Button, Skeleton, Stack, Typography } from '@mui/material'
-import type { DeckStatistics, PlayerCount, SeatStatistics } from './api'
+import type { PlayerCount, SeatStatistics } from './api'
 import { RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
 import { BronzePlate } from './BronzePlate'
 import { engraved } from './bronzeSx'
@@ -122,13 +122,6 @@ export function IdentityDisclosure({ id, open, onToggle, label, lines }: {
       {open && lines.map(([name, value]) => <Typography key={name} variant="body2">{name}: {value}</Typography>)}
     </Box>
   </Box>
-}
-
-/** Commander name(s) as the dominant deck title; every Commander wraps on its own line. `dense` tightens the lines (the compact report rows, #496). */
-export function CommanderTitle({ deck, component = 'span', dense = false }: { deck: DeckStatistics; component?: 'span' | 'h4'; dense?: boolean }) {
-  return <Typography component={component} sx={{ fontWeight: 700, fontSize: '1.0625rem', m: 0, minWidth: 0, overflowWrap: 'break-word', ...(dense && { lineHeight: 1.3 }) }}>
-    {deck.commanders.map(commander => <Box component="span" key={commander.position} sx={{ display: 'block' }}>{commander.name}</Box>)}
-  </Typography>
 }
 
 /** A seat row (reports and the landing teaser, #411); a null rate means no observations:
