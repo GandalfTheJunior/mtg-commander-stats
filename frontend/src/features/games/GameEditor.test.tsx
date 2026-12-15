@@ -1,6 +1,6 @@
 import { EditorGuard } from '../../app/editorGuard'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, inject, test, vi } from 'vitest'
 import { allowMotion, animateDialogs, dialogsSettled, preferReducedMotion } from '../../test/motion'
 import GameEditor from './GameEditor'
 import { CLOSE_DURATION, INK_FADE, ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
@@ -303,6 +303,11 @@ test('a missing winner blocks save and the partial dialog cannot bypass it', asy
   expect(screen.getByText(/Bitte den Sieger des Spiels auswählen/)).toBeInTheDocument()
 })
 
+// The two mode-switching tests below fill every result of a four-player game. They take 2.4–3.4 s on a CI runner and
+// exceeded the five-second default on a slower one, so they get ten seconds, never less than the configured default
+// (#472).
+const resultsBudget = Math.max(10_000, inject('testTimeout'))
+
 test('alternate WIN shows shared survivor place 2, needs a survivor for complete mode, and winner-only clears statuses', async () => {
   gameApi(); const { onSubmit } = show()
   await fill(1, 2, 3, 4)
@@ -323,7 +328,7 @@ test('alternate WIN shows shared survivor place 2, needs a survivor for complete
   save()
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Fehlende Platzierungen' })).getByRole('button', { name: 'Spiel ohne Platzierungen speichern' }))
   expect(onSubmit.mock.lastCall![0].participants.slice(1)).toEqual([2, 3, 4].map(n => ({ userId: uid(n), deckId: deckFor(n).id, startPosition: n })))
-})
+}, resultsBudget)
 
 test('DRAW has no winner action, preselects no status, requires every status and at least one survivor', async () => {
   pinClock(); gameApi(); const { onSubmit } = show()
@@ -365,7 +370,7 @@ test('mode round trips restore each mode’s cached results and only the active 
   save()
   expect(onSubmit.mock.lastCall![0]).toEqual(expect.objectContaining({ result: 'WIN', alternateWinCon: false }))
   expect(onSubmit.mock.lastCall![0].participants.map((p: object) => Object.keys(p).filter(key => !['userId', 'deckId', 'startPosition'].includes(key)))).toEqual([['placement'], ['placement'], ['placement']])
-})
+}, resultsBudget)
 
 test('removing the winner compacts seats and requires a new winner; deck-only changes keep results', async () => {
   const api = gameApi()
