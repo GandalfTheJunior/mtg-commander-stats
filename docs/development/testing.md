@@ -67,9 +67,11 @@ repeats every frontend test file the PR adds, modifies or renames:
   the CPU contention of the regular suite, which runs test files side by side.
   A machine with fewer than 4 CPUs runs fewer at a time in more rounds, so the
   total stays at 20 runs.
-- **Playwright** (`browser burn-in (chromium|webkit)`): `--repeat-each=10` for
-  each changed `e2e/**/*.pw.ts` spec, per engine, with the regular single worker
-  and container image. A PR changing more than three specs repeats each 3 times.
+- **Playwright** runs three parallel jobs per engine (Chromium and WebKit).
+  Each job runs every changed `e2e/**/*.pw.ts` spec with one worker in the
+  regular browser container. Jobs 1, 2 and 3 use `--repeat-each` values of
+  4, 3 and 3 respectively, for 10 runs per spec per engine. When more than
+  three specs change, each job runs each spec once, for 3 runs per engine.
   Playwright reads file arguments as regular expressions, so each spec path is
   passed escaped and anchored; a name such as `member (mobile).pw.ts` selects
   exactly that file.
@@ -77,7 +79,7 @@ repeats every frontend test file the PR adds, modifies or renames:
 Every repetition must pass; this is the opposite of a retry. The `changed tests`
 job counts the files and the burn-in jobs are skipped when none changed. They do
 not run on pushes to `main`. A failed browser burn-in uploads
-`browser-burn-in-evidence-<engine>` with reports, traces and videos.
+`browser-burn-in-evidence-<engine>-<part>` with reports, traces and videos.
 
 A burn-in failure means the changed test, or the behavior it exercises, is not
 deterministic. Find and fix the cause before merge; a green rerun is not a fix.
@@ -90,7 +92,11 @@ Reproduce locally against committed changes from the repository root after
 ```bash
 node tools/ci/burn-in.mjs vitest origin/main
 node tools/ci/burn-in.mjs playwright origin/main -- --project=chromium
+BURN_IN_PART=1 node tools/ci/burn-in.mjs playwright origin/main -- --project=webkit
 ```
+
+Set `BURN_IN_PART` to 1, 2 or 3 to reproduce a single job for the selected
+engine. Omit it to run all repetitions sequentially.
 
 The burn-in jobs are not part of the `protect-main` required checks; adding them
 is a PO decision.
@@ -120,13 +126,17 @@ checks remain required even when local verification is limited.
 
 ### Browser tests in CI
 
-The Playwright specs in `frontend/e2e/` run in the `browser (<engine>, <n>/2)`
-jobs: each engine (Chromium, WebKit) is split into two shards with
-`--shard=<n>/2`, and every shard keeps a single worker, because timing-,
-animation- and pixel-sensitive tests must not run in parallel. Each shard
-uploads `browser-evidence-<engine>-<n>-of-2` with the HTML report, failure
-traces/screenshots and videos (14-day retention). The jobs keep a 20-minute
-limit; when a shard approaches it, add a shard rather than raising the limit.
+The Playwright specs in `frontend/e2e/` run in the `browser (<engine>, <n>/<shards>)`
+jobs. Each engine has its own shard count: Chromium runs as two shards
+(`browser (chromium, <n>/2)`, `--shard=<n>/2`) and WebKit, which takes about
+1.4 times as long, as three (`browser (webkit, <n>/3)`, `--shard=<n>/3`, #498).
+Every shard keeps a single worker, because timing-, animation- and
+pixel-sensitive tests must not run in parallel. Each shard uploads
+`browser-evidence-<engine>-<n>-of-<shards>` (for example
+`browser-evidence-chromium-1-of-2` or `browser-evidence-webkit-3-of-3`) with the
+HTML report, failure traces/screenshots and videos (14-day retention). The jobs
+keep a 20-minute limit; when an engine's shards approach it, add a shard for
+that engine rather than raising the limit.
 Locally, `npm run test:browser` runs the complete suite unsharded.
 
 The development-only motion playground is not covered by browser tests (#397);

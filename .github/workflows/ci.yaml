@@ -130,20 +130,25 @@ jobs:
         run: node tools/demo/compose-smoke.mjs
 
   browser:
-    name: browser (${{ matrix.browser }}, ${{ matrix.shard }}/2)
+    name: browser (${{ matrix.browser }}, ${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
-    # Every engine runs as two shards, each with one test worker: timing-,
+    # Every engine runs as several shards, each with one test worker: timing-,
     # animation- and pixel-sensitive tests must not run in parallel. Sharding,
     # not a higher limit, keeps a job bounded as browser tests are added; when
-    # a shard approaches this limit, add a shard instead of raising it.
+    # a shard approaches this limit, add a shard for that engine instead of
+    # raising it. WebKit is slower than Chromium and needs three shards (#498).
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
-        shard: [1, 2]
+        include:
+          - {browser: chromium, shard: 1, shards: 2}
+          - {browser: chromium, shard: 2, shards: 2}
+          - {browser: webkit, shard: 1, shards: 3}
+          - {browser: webkit, shard: 2, shards: 3}
+          - {browser: webkit, shard: 3, shards: 3}
     # Match the pinned test package; browsers/OS libraries are preinstalled.
     # Avoid apt mirror stalls in playwright install --with-deps.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -158,11 +163,11 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm run test:browser -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/2
+      - run: npm run test:browser -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-evidence-${{ matrix.browser }}-${{ matrix.shard }}-of-2
+          name: browser-evidence-${{ matrix.browser }}-${{ matrix.shard }}-of-${{ matrix.shards }}
           path: |
             frontend/playwright-report/
             frontend/test-results/
@@ -212,7 +217,7 @@ jobs:
         run: node ../tools/ci/burn-in.mjs vitest HEAD^1
 
   browser-burn-in:
-    name: browser burn-in (${{ matrix.browser }})
+    name: browser burn-in (${{ matrix.browser }}, ${{ matrix.part }})
     needs: changed-tests
     if: needs.changed-tests.outputs.playwright != '0'
     runs-on: ubuntu-latest
@@ -221,6 +226,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        part: [1, 2, 3]
     # Same image and single worker as the browser job.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
     defaults:
@@ -239,11 +245,13 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - name: Repeat added or changed browser specs
+        env:
+          BURN_IN_PART: ${{ matrix.part }}
         run: node ../tools/ci/burn-in.mjs playwright HEAD^1 -- --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-burn-in-evidence-${{ matrix.browser }}
+          name: browser-burn-in-evidence-${{ matrix.browser }}-${{ matrix.part }}
           path: |
             frontend/playwright-report/
             frontend/test-results/

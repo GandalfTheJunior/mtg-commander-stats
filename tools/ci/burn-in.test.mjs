@@ -50,6 +50,16 @@ test('repeats fewer times only when a change touches many browser specs', () => 
   assert.equal(playwrightRepeatCount(manyFiles + 1), playwrightRepeatsForManyFiles);
 });
 
+test('splits all repetitions across three single-worker jobs per engine', () => {
+  const counts = files => [1, 2, 3].map(part => playwrightRepeatCount(files, part));
+  assert.deepEqual(counts(1), [4, 3, 3]);
+  assert.deepEqual(counts(3), [4, 3, 3]);
+  assert.deepEqual(counts(4), [1, 1, 1]);
+  for (const part of [0, 4, 1.5, NaN]) {
+    assert.throws(() => playwrightRepeatCount(1, part), /BURN_IN_PART/);
+  }
+});
+
 test('runs every file the documented number of times, whatever the CPU count', () => {
   for (const cpus of [1, 2, 3, vitestParallelRuns, 16]) {
     const rounds = vitestRoundSizes(cpus);
@@ -145,6 +155,12 @@ test('counts added, modified and renamed test files since the base, ignoring del
     git('commit', '-q', '-m', 'change');
 
     assert.equal(execFileSync(process.execPath, [script, 'count', 'main'], {encoding: 'utf8'}), 'vitest=3\nplaywright=1\n');
+    write('frontend/node_modules/@playwright/test/cli.js', 'console.log(JSON.stringify(process.argv.slice(2)));');
+    const output = execFileSync(process.execPath, [script, 'playwright', 'main', '--', '--project=webkit'],
+      {encoding: 'utf8', env: {...process.env, BURN_IN_PART: '2'}});
+    assert.deepEqual(JSON.parse(output.trim().split('\n').at(-1)),
+      ['test', '--repeat-each=3', '--project=webkit', playwrightFileFilter('e2e/added.pw.ts')]);
+
     git('checkout', '-q', 'main');
     assert.equal(execFileSync(process.execPath, [script, 'count', 'main'], {encoding: 'utf8'}), 'vitest=0\nplaywright=0\n');
     assert.match(execFileSync(process.execPath, [script, 'vitest', 'main'], {encoding: 'utf8'}), /nothing to burn in/);

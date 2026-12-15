@@ -92,6 +92,15 @@ async function expectDetailsPainted(page: Page, deck: Deck) {
   await expect(page).toHaveURL(/\/decks$/)
 }
 
+// In WebKit, every rendered frame repaints the stone wall's vector drawing, the page background on
+// /decks since #503 (about 210 ms instead of 29 ms per frame). The deck region lies on opaque
+// parchment, so its pixels are identical without the wall (#518); tests that compare those pixels
+// many times drop the wall while comparing to stay within their time budget. Returns the restore.
+async function withoutStoneWall(page: Page) {
+  const style = await page.addStyleTag({ content: ':root { background: none !important }' })
+  return () => style.evaluate(node => node.parentNode?.removeChild(node))
+}
+
 async function capture(page: Page, info: TestInfo, name: string) {
   await expectNoMidWordBreaks(page) // #449: deck names keep their words whole beside the ManaBox link.
   const file = process.env.MTG_SCREENSHOTS
@@ -194,6 +203,7 @@ for (const width of [320, 375, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await fixture(page)
+    const restoreStoneWall = await withoutStoneWall(page)
     for (const deck of decks) {
       await reveal(page, deck)
       const target = region(page, deck).getByText('Deck bearbeiten', { exact: true })
@@ -223,6 +233,7 @@ for (const width of [320, 375, 390]) {
       }
       await expectDetailsPainted(page, deck)
     }
+    await restoreStoneWall() // The evidence screenshot and the taps below see the real page.
     const deck = decks[0]
     await reveal(page, deck)
     await capture(page, info, `personal-deck-mobile-${width}`)
