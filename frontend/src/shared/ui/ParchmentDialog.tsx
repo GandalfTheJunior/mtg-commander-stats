@@ -50,6 +50,8 @@ const paperSx = (theme: Theme) => {
     [rollSelector]: { ...topRollSx, left: -1, right: -1, overflow: 'clip' },
     // Blank until settled: nothing shows through or takes the pointer.
     '&[data-phase="waiting"], &[data-phase="closed"], &[data-phase="travel"]': { [ink]: { opacity: 0, pointerEvents: 'none' } },
+    // Fading in, it is not yet hit by the pointer either (#509: nothing activates before it shows).
+    '&[data-phase="reveal"]': { [ink]: { pointerEvents: 'none' } },
     '&[data-phase="waiting"]': { opacity: 0 },
     '&[data-phase="waiting"], &[data-phase="closed"]': { clipPath: closedSheetClip, [rollSelector]: closedRoll },
     '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, & > [data-roll-track] > [data-parchment-roll]': { display: 'none' } },
