@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 // Id of the stone wall's firelight animations (#451): `FIRELIGHT_ANIMATION` in
 // `src/shared/ui/StoneBackdrop.tsx`, whose unit test pins the same value.
@@ -31,6 +31,17 @@ export async function unrolled(dialog: Locator) {
       await new Promise(resolve => setTimeout(resolve, 10))
     }
   })
+}
+
+/**
+ * #509: waits until a parchment dialog's content rests and its seals are stamped on, without finishing animations or
+ * using the page's timers (it also works under a fake clock). Until then nothing in it can be activated, not even by a
+ * click dispatched straight to a control.
+ */
+export async function readyForInput(dialog: Locator) {
+  await expect(dialog).toHaveAttribute('data-phase', 'open')
+  await expect.poll(() => dialog.evaluate(paper => Array.from(paper.querySelectorAll('.wax-seal'))
+    .every(seal => Number(getComputedStyle(seal).opacity) === 1))).toBe(true)
 }
 
 /**

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { parchmentDialogsLeft, rollUp, stampsAfterInk, unrollAt, unrolled } from './animations.ts'
+import { parchmentDialogsLeft, readyForInput, rollUp, stampsAfterInk, unrollAt, unrolled } from './animations.ts'
 import { expectNoClippedText, expectNoMidWordBreaks } from './wordBreaks.ts'
 
 // #462: the game, deck and editor-leave dialogs on the unrolling parchment sheet with stamped wax seals.
@@ -242,6 +242,7 @@ test('a confirmed game deletion rolls the sheet up before leaving the page', asy
   const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
   await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
   await finish(sheet)
+  await readyForInput(sheet)
   await expectRolledUpBeforeLeaving(sheet, 'Endgültig löschen')
   await expect(page).toHaveURL(new RegExp(`/playgroups/${group.id}/games$`))
   await expect(page.getByText('Spiel gelöscht. Die bisherige Decknutzung bleibt erhalten.')).toBeVisible()
@@ -257,6 +258,7 @@ for (const [action, seal, done] of [['Archivieren', 'Deck archivieren', 'archivi
     const sheet = page.getByRole('dialog', { name: `${seal}?` })
     await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
     await finish(sheet)
+    await readyForInput(sheet)
     await expectRolledUpBeforeLeaving(sheet, seal)
     await expect(page).toHaveURL(/\/decks$/)
     await expect(page.getByText(`${ownDeck.name} wurde ${done}.`)).toBeVisible()
