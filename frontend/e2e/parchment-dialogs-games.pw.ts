@@ -181,7 +181,7 @@ for (const width of [320, 1280]) {
     const leave = page.getByRole('dialog', { name: 'Änderungen verwerfen?' })
     await expect(leave).toBeVisible()
     await expect(leave.getByRole('button', { name: 'Im Editor bleiben' })).toBeFocused()
-    await expectSealedSheet(page, leave, 'Verwerfen und verlassen', ['Im Editor bleiben', 'Log out'], info, `leave-${width}`)
+    await expectSealedSheet(page, leave, 'Verwerfen und verlassen', ['Im Editor bleiben'], info, `leave-${width}`)
     await expectRollUp(leave)
     await leftAll(page)
     await expect(page).toHaveURL(new RegExp(`/games/new$`))
