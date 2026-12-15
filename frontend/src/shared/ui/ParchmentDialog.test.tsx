@@ -1,18 +1,44 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { animateDialogs } from '../../test/motion'
 import Button from '@mui/material/Button'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
-import { DialogSeal, DialogSealActions, ROLL_UP_DURATION, ParchmentDialog, UNROLL_DURATION } from './ParchmentDialog'
+import { CLOSE_DURATION, CLOSED_HOLD, DialogSeal, DialogSealActions, INK_FADE, ROLL_UP_DURATION, ParchmentDialog, PREPARE_LIMIT, TRAVEL_DURATION } from './ParchmentDialog'
 import { useRetained } from './useRetained'
+import { holdClosed, inkIn, inkOut, sealOff, sheetRollUp, sheetUp, waitPrepared } from './parchmentUnroll'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { parchmentTheme } from '../../theme/theme'
 
 const original = window.matchMedia
+// #509: these tests drive the opening phases, which follow the Web Animations API.
+beforeEach(animateDialogs)
 afterEach(() => { window.matchMedia = original; vi.useRealTimers() })
 
 function reduceMotion() {
   window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes('prefers-reduced-motion') })) as typeof window.matchMedia
+}
+
+/** #509: the content of a sheet, every element beside its roll. */
+const ink = (sheet: Element) => Array.from(sheet.children).filter(child => !child.hasAttribute('data-roll-track'))
+const phase = (sheet: Element) => sheet.getAttribute('data-phase')
+/** A CSS animation that has ended, as a browser reports it on its document timeline. */
+function ended(element: Element, animation: { name: string }) {
+  const event = new Event('animationend', { bubbles: true })
+  Object.defineProperty(event, 'animationName', { value: animation.name })
+  act(() => { element.dispatchEvent(event) })
+}
+/** The closed roll's hold has been on screen, so the blank sheet starts to travel. */
+function startTravel(sheet: Element) {
+  ended(sheet, holdClosed)
+  expect(phase(sheet)).toBe('travel')
+}
+/** The sheet's travel and then the content fade report their ends: the content rests. */
+function settle(sheet: Element) {
+  startTravel(sheet)
+  ended(sheet, sheetUp)
+  ended(ink(sheet)[0], inkIn)
+  expect(phase(sheet)).toBe('open')
 }
 
 function Sample({ open = true, onClose = () => {}, onExited, onEntered }: { open?: boolean; onClose?: () => void; onExited?: () => void; onEntered?: () => void }) {
@@ -43,18 +69,231 @@ test('Escape and the backdrop close the dialog (#456)', () => {
   expect(onClose.mock.calls.map(call => call[1])).toEqual(['escapeKeyDown', 'backdropClick'])
 })
 
-test('the dialog stays while its sheet rolls up and then reports that it has left (#456)', () => {
+test('each opening shows a closed roll, unrolls the blank sheet and only then fades in the content (#509)', () => {
+  vi.useFakeTimers()
+  render(<Sample />)
+  const sheet = screen.getByRole('dialog')
+  const roll = sheet.querySelector('[data-parchment-roll]')!
+  expect(roll).toHaveAttribute('aria-hidden', 'true')
+  expect(roll).toHaveStyle({ top: '-7px', height: '18px' })
+  // Closed: the roll waits at the bottom while the backdrop dims; nothing moves and no ink shows.
+  expect(phase(sheet)).toBe('closed')
+  expect(getComputedStyle(sheet).animation).toContain(`${CLOSED_HOLD}ms`)
+  for (const element of ink(sheet)) expect(element).toHaveStyle({ opacity: '0', pointerEvents: 'none' })
+  // The hold ends with its animation, which starts once the browser renders the closed roll.
+  act(() => { vi.advanceTimersByTime(CLOSED_HOLD + 50) })
+  expect(phase(sheet)).toBe('closed')
+  ended(sheet, holdClosed)
+  // Travel and settle: the blank sheet unrolls with its roll attached.
+  expect(phase(sheet)).toBe('travel')
+  for (const element of [sheet, roll]) expect(getComputedStyle(element).animation).toContain(`${TRAVEL_DURATION}ms`)
+  for (const element of ink(sheet)) expect(element).toHaveStyle({ opacity: '0' })
+  // Another element's or another animation's end does not end the travel.
+  ended(roll, sheetRollUp)
+  ended(sheet, inkIn)
+  expect(phase(sheet)).toBe('travel')
+  ended(sheet, sheetUp)
+  // Reveal: the content fades in on the settled sheet, then rests.
+  expect(phase(sheet)).toBe('reveal')
+  for (const element of ink(sheet)) expect(getComputedStyle(element).animation).toContain(`${INK_FADE}ms`)
+  ended(ink(sheet)[0], inkIn)
+  expect(phase(sheet)).toBe('open')
+  for (const element of [sheet, ...ink(sheet)]) expect(getComputedStyle(element).animation).toBe('')
+})
+
+test('a slow sheet keeps travelling until its own animation ends; without animations timers move on (#509)', () => {
+  vi.useFakeTimers()
+  const running = [{ playState: 'running' }] as unknown as Animation[]
+  Element.prototype.getAnimations = () => running
+  try {
+    render(<Sample />)
+    const sheet = screen.getByRole('dialog')
+    startTravel(sheet)
+    act(() => { vi.advanceTimersByTime(TRAVEL_DURATION * 2) })
+    expect(phase(sheet)).toBe('travel')
+    ended(sheet, sheetUp)
+    expect(phase(sheet)).toBe('reveal')
+  } finally { delete (Element.prototype as Partial<Element>).getAnimations }
+  cleanup()
+  render(<Sample />)
+  const sheet = screen.getByRole('dialog')
+  for (const [duration, next] of [[CLOSED_HOLD, 'travel'], [TRAVEL_DURATION, 'reveal'], [INK_FADE, 'open']] as const) {
+    act(() => { vi.advanceTimersByTime(duration + 100) })
+    expect(phase(sheet)).toBe(next)
+  }
+})
+
+function Pending({ pending, text }: { pending: boolean; text: string }) {
+  return <AppThemeProvider>
+    <ParchmentDialog open pending={pending} aria-labelledby="pending-title">
+      <DialogTitle id="pending-title">Deck auswählen</DialogTitle>
+      <DialogContent>{text}</DialogContent>
+    </ParchmentDialog>
+  </AppThemeProvider>
+}
+
+test('a sheet waits invisibly for content being prepared and takes its bounds only from the closed roll on', () => {
+  vi.useFakeTimers()
+  let size = { width: 320, height: 120 }
+  const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ ...size, x: 0, y: 0, top: 0, left: 0, right: size.width, bottom: size.height, toJSON() {} }))
+  try {
+    const { rerender } = render(<Pending pending text="Decks werden geladen…" />)
+    const sheet = screen.getByRole('dialog', { name: 'Deck auswählen' })
+    // Waiting: named and focused, but nothing of the sheet shows and its bounds follow the content.
+    expect(phase(sheet)).toBe('waiting')
+    expect(sheet).toHaveStyle({ opacity: '0' })
+    expect(getComputedStyle(sheet).animation).toContain(`${PREPARE_LIMIT}ms`)
+    expect(sheet.contains(document.activeElement)).toBe(true)
+    expect(sheet.style.height).toBe('')
+    // The content is ready: the closed roll appears with the bounds of the prepared content.
+    size = { width: 320, height: 420 }
+    rerender(<Pending pending={false} text="Liste" />)
+    expect(phase(sheet)).toBe('closed')
+    expect(sheet).toHaveStyle({ height: '420px' })
+    settle(sheet)
+    // Content that is still loading after the limit does not hold the sheet back.
+    cleanup()
+    render(<Pending pending text="Decks werden geladen…" />)
+    const slow = screen.getByRole('dialog')
+    ended(slow, waitPrepared)
+    expect(phase(slow)).toBe('closed')
+    cleanup()
+    render(<Pending pending text="Decks werden geladen…" />)
+    act(() => { vi.advanceTimersByTime(PREPARE_LIMIT + 100) })
+    expect(phase(screen.getByRole('dialog'))).toBe('closed')
+  } finally { measure.mockRestore() }
+})
+
+test('the sheet keeps its bounds until it has settled, whatever content arrives meanwhile (#509)', () => {
+  vi.useFakeTimers()
+  let size = { width: 320, height: 180 }
+  const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ ...size, x: 0, y: 0, top: 0, left: 0, right: size.width, bottom: size.height, toJSON() {} }))
+  try {
+    render(<Sample />)
+    const sheet = screen.getByRole('dialog')
+    expect(sheet).toHaveStyle({ width: '320px', height: '180px', maxWidth: '320px', maxHeight: '180px', boxSizing: 'border-box' })
+    size = { width: 320, height: 420 }
+    startTravel(sheet)
+    expect(sheet).toHaveStyle({ height: '180px' })
+    ended(sheet, sheetUp)
+    // Settled: the sheet takes its content's size again before the content fades in.
+    expect(phase(sheet)).toBe('reveal')
+    for (const property of ['height', 'width', 'maxHeight', 'maxWidth', 'boxSizing'] as const) expect(sheet.style[property]).toBe('')
+  } finally { measure.mockRestore() }
+})
+
+test('until its content shows, Enter and Space cannot activate an invisible control; Escape still closes (#509)', () => {
+  vi.useFakeTimers()
+  const onClose = vi.fn()
+  render(<Sample onClose={onClose} />)
+  const sheet = screen.getByRole('dialog')
+  const button = within(sheet).getByRole('button', { name: 'Link kopieren' })
+  expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(false)
+  expect(fireEvent.keyDown(button, { key: ' ' })).toBe(false)
+  settle(sheet)
+  expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true)
+  cleanup()
+  render(<Sample onClose={onClose} />)
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  expect(onClose).toHaveBeenCalledOnce()
+})
+
+test('nothing is activated before it shows: not during the opening or the content fade, nor a seal before its stamp (#509)', () => {
+  vi.useFakeTimers()
+  const onConfirm = vi.fn()
+  render(<Sealed open onConfirm={onConfirm} />)
+  const sheet = screen.getByRole('dialog')
+  const seal = within(sheet).getByRole('button', { name: 'Endgültig löschen' })
+  // A click dispatched straight to the control skips the hit test that the transparent content already fails.
+  seal.click()
+  startTravel(sheet)
+  seal.click()
+  ended(sheet, sheetUp)
+  expect(phase(sheet)).toBe('reveal')
+  seal.click()
+  expect(fireEvent.keyDown(seal, { key: 'Enter' })).toBe(false)
+  expect(fireEvent.keyUp(seal, { key: ' ' })).toBe(false)
+  expect(onConfirm).not.toHaveBeenCalled()
+  // Escape still closes while the content fades in.
+  expect(fireEvent.keyDown(sheet, { key: 'Escape' })).toBe(true)
+  ended(ink(sheet)[0], inkIn)
+  expect(phase(sheet)).toBe('open')
+  // The content rests, but the seal is still transparent until its stamp brings it onto the paper.
+  const wax = seal.querySelector<SVGElement>('.wax-seal')!
+  wax.style.opacity = '0'
+  seal.click()
+  expect(fireEvent.keyDown(seal, { key: 'Enter' })).toBe(false)
+  expect(onConfirm).not.toHaveBeenCalled()
+  expect(fireEvent.keyDown(within(sheet).getByRole('button', { name: 'Abbrechen' }), { key: 'Enter' })).toBe(true)
+  wax.style.removeProperty('opacity')
+  expect(fireEvent.keyDown(seal, { key: 'Enter' })).toBe(true)
+  seal.click()
+  expect(onConfirm).toHaveBeenCalledOnce()
+})
+
+test('closing while the content fades in leaves from where ink and seals are, never fully visible first (#509)', () => {
+  vi.useFakeTimers()
+  const { rerender } = render(<Sealed open />)
+  const sheet = screen.getByRole('dialog')
+  startTravel(sheet)
+  ended(sheet, sheetUp)
+  expect(phase(sheet)).toBe('reveal')
+  const title = ink(sheet)[0] as HTMLElement
+  const wax = sheet.querySelector<SVGElement>('.wax-seal')!
+  // As a browser shows them a moment into the fade: faint ink and a seal that waits for its stamp.
+  title.style.opacity = '0.2'
+  wax.style.opacity = '0'
+  rerender(<Sealed open={false} />)
+  expect(sheet).toHaveAttribute('data-rolling-up')
+  expect(title.style.getPropertyValue('--fade-from')).toBe('0.2')
+  expect(wax.style.getPropertyValue('--fade-from')).toBe('0')
+  expect(getComputedStyle(title).animation).toContain(inkOut.name)
+  expect(getComputedStyle(wax).animation).toContain(sealOff.name)
+  // The fades start from the captured state, not from the fully visible underlying style.
+  for (const fade of [inkOut, sealOff]) expect(fade.styles).toMatch(/from\{opacity:var\(--fade-from, 1\)/)
+})
+
+function Stacked({ open, closesWithCovered }: { open: boolean; closesWithCovered: boolean }) {
+  return <AppThemeProvider>
+    <ParchmentDialog open={open} covered aria-labelledby="lower-title"><DialogTitle id="lower-title">Gruppenmitglied</DialogTitle></ParchmentDialog>
+    <ParchmentDialog open={open} closesWithCovered={closesWithCovered} aria-labelledby="upper-title"><DialogTitle id="upper-title">Deck</DialogTitle></ParchmentDialog>
+  </AppThemeProvider>
+}
+
+test.each([true, false])('a blank sheet closing with the revealed sheet it covers waits for its fade and leaves with it: %s (#509)', closesWithCovered => {
+  vi.useFakeTimers()
+  const { rerender } = render(<Stacked open closesWithCovered={closesWithCovered} />)
+  const [lower, upper] = screen.getAllByRole('dialog', { hidden: true })
+  settle(lower)
+  startTravel(upper)
+  rerender(<Stacked open={false} closesWithCovered={closesWithCovered} />)
+  expect(getComputedStyle(lower).getPropertyValue('--roll-delay')).toBe(`${INK_FADE}ms`)
+  expect(getComputedStyle(upper).getPropertyValue('--roll-delay')).toBe(closesWithCovered ? `${INK_FADE}ms` : '')
+  expect(upper.hasAttribute('data-hold-blank')).toBe(closesWithCovered)
+  // The upper sheet stays blank while it waits.
+  for (const element of ink(upper)) expect(element).toHaveStyle({ opacity: '0' })
+  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 1) })
+  expect(upper.isConnected).toBe(closesWithCovered)
+  act(() => { vi.advanceTimersByTime(CLOSE_DURATION - ROLL_UP_DURATION - 2) })
+  expect(lower.isConnected).toBe(true)
+  expect(upper.isConnected).toBe(closesWithCovered)
+  act(() => { vi.advanceTimersByTime(2) })
+  expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
+})
+
+test('on close the content fades before the blank sheet rolls down, then the dialog reports that it has left (#456, #509)', () => {
   vi.useFakeTimers()
   const onExited = vi.fn()
   const { rerender } = render(<Sample onExited={onExited} />)
   const sheet = screen.getByRole('dialog')
   const roll = sheet.querySelector('[data-parchment-roll]')!
-  expect(roll).toHaveAttribute('aria-hidden', 'true')
-  expect(roll).toHaveStyle({ top: '-7px', height: '18px' })
-  for (const element of [sheet, roll]) expect(getComputedStyle(element).animation).toContain(`${UNROLL_DURATION}ms`)
+  settle(sheet)
   rerender(<Sample open={false} onExited={onExited} />)
+  expect(sheet).toHaveAttribute('data-rolling-up')
   for (const element of [sheet, roll]) expect(getComputedStyle(element).animation).toContain(`${ROLL_UP_DURATION}ms`)
-  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION - 50) })
+  for (const element of ink(sheet)) expect(getComputedStyle(element).animation).toContain(`${INK_FADE}ms`)
+  expect(getComputedStyle(sheet).getPropertyValue('--roll-delay')).toBe(`${INK_FADE}ms`)
+  act(() => { vi.advanceTimersByTime(CLOSE_DURATION - 50) })
   expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument()
   expect(onExited).not.toHaveBeenCalled()
   act(() => { vi.advanceTimersByTime(100) })
@@ -62,30 +301,62 @@ test('the dialog stays while its sheet rolls up and then reports that it has lef
   expect(onExited).toHaveBeenCalledOnce()
 })
 
-test('reversing a close cancels the pending exit and clears the previous direction (#507)', () => {
+test('closing during the opening rolls the blank sheet down at once, without showing its content (#509)', () => {
+  vi.useFakeTimers()
+  const onExited = vi.fn()
+  const { rerender } = render(<Sample onExited={onExited} />)
+  const sheet = screen.getByRole('dialog')
+  startTravel(sheet)
+  rerender(<Sample open={false} onExited={onExited} />)
+  expect(sheet).toHaveAttribute('data-rolling-up')
+  expect(getComputedStyle(sheet).getPropertyValue('--roll-delay')).toBe('')
+  for (const element of ink(sheet)) expect(element).toHaveStyle({ opacity: '0' })
+  // The interrupted travel never reveals the content.
+  ended(sheet, sheetUp)
+  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION - 20) })
+  expect(phase(sheet)).toBe('travel')
+  expect(onExited).not.toHaveBeenCalled()
+  act(() => { vi.advanceTimersByTime(40) })
+  expect(onExited).toHaveBeenCalledOnce()
+})
+
+test('reversing a close travels up from where the sheet is, cancels the exit and clears the previous direction (#507, #509)', () => {
   vi.useFakeTimers()
   const onExited = vi.fn()
   const { rerender } = render(<Sample onExited={onExited} />)
   const paper = screen.getByRole('dialog')
+  settle(paper)
   rerender(<Sample open={false} onExited={onExited} />)
   expect(paper).toHaveAttribute('data-rolling-up')
-  act(() => { vi.advanceTimersByTime(100) })
+  act(() => { vi.advanceTimersByTime(200) })
   rerender(<Sample open onExited={onExited} />)
-  act(() => { vi.advanceTimersByTime(UNROLL_DURATION) })
-  expect(screen.getByRole('dialog')).toBe(paper)
+  // No second closed roll: the visible sheet turns back and travels up at once.
+  expect(phase(paper)).toBe('travel')
   expect(paper).not.toHaveAttribute('data-rolling-up')
+  act(() => { vi.advanceTimersByTime(CLOSE_DURATION) })
+  expect(screen.getByRole('dialog')).toBe(paper)
   expect(paper).not.toHaveAttribute('inert')
   expect(onExited).not.toHaveBeenCalled()
+  ended(paper, sheetUp)
+  ended(ink(paper)[0], inkIn)
+  expect(phase(paper)).toBe('open')
   rerender(<Sample open={false} onExited={onExited} />)
-  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 50) })
+  act(() => { vi.advanceTimersByTime(CLOSE_DURATION + 50) })
   expect(onExited).toHaveBeenCalledOnce()
   expect(paper).not.toBeInTheDocument()
+  // Once it has left, the next opening starts from the closed roll again.
+  rerender(<Sample open onExited={onExited} />)
+  expect(phase(screen.getByRole('dialog'))).toBe('closed')
 })
 
-test('under reduced motion the dialog leaves at once (#456)', () => {
+test('under reduced motion the dialog opens at rest with its content and leaves at once (#456, #509)', () => {
   reduceMotion()
   vi.useFakeTimers()
   const { rerender } = render(<Sample />)
+  const sheet = screen.getByRole('dialog')
+  expect(phase(sheet)).toBe('open')
+  expect(sheet.style.height).toBe('')
+  for (const element of [sheet, ...ink(sheet)]) expect(getComputedStyle(element).animation).toBe('')
   rerender(<Sample open={false} />)
   act(() => { vi.advanceTimersByTime(1) })
   expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
@@ -137,10 +408,11 @@ test('the main action is a captioned seal above the ink buttons, stamped afresh 
   expect(within(dialog).getAllByRole('button').map(button => button.textContent)).toEqual(['Endgültig löschen', 'Abbrechen'])
   const seal = within(dialog).getByRole('button', { name: 'Endgültig löschen' })
   expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus()
+  settle(dialog)
   fireEvent.click(seal)
   expect(onConfirm).toHaveBeenCalledOnce()
   rerender(<Sealed open={false} onConfirm={onConfirm} />)
-  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 50) })
+  act(() => { vi.advanceTimersByTime(CLOSE_DURATION + 50) })
   rerender(<Sealed open onConfirm={onConfirm} />)
   expect(screen.getByRole('button', { name: 'Endgültig löschen' })).not.toBe(seal)
   // Reopened before it had rolled up: the content, and with it the stamp, starts afresh too.
@@ -175,17 +447,26 @@ const stampDelay = (name: string) => {
   return Number(/(\d+)ms backwards/.exec(getComputedStyle(seal).animation)?.[1])
 }
 
-test('a dialog seal is stamped after the sheet has unrolled, on every opening; a later seal at once (#457)', () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+test('a dialog seal is stamped once the content shows, on every opening; a later seal at once (#457, #509)', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
   const { rerender } = render(<Stamped open />)
-  expect(stampDelay('Verstanden')).toBe(UNROLL_DURATION)
-  act(() => { vi.advanceTimersByTime(UNROLL_DURATION + 100) })
+  const sheet = screen.getByRole('dialog')
+  startTravel(sheet)
+  // Unstamped and hidden while the blank sheet travels; stamped after the content has faded in.
+  expect(Number.isNaN(stampDelay('Verstanden'))).toBe(true)
+  ended(sheet, sheetUp)
+  expect(phase(sheet)).toBe('reveal')
+  expect(stampDelay('Verstanden')).toBe(INK_FADE)
+  act(() => { vi.advanceTimersByTime(INK_FADE + 300) })
   rerender(<Stamped open later />)
   expect(stampDelay('Link kopieren')).toBe(0)
+  expect(stampDelay('Verstanden')).toBe(INK_FADE)
   rerender(<Stamped open={false} later />)
-  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 50) })
+  act(() => { vi.advanceTimersByTime(CLOSE_DURATION + 50) })
   rerender(<Stamped open />)
-  expect(stampDelay('Verstanden')).toBe(UNROLL_DURATION)
+  expect(Number.isNaN(stampDelay('Verstanden'))).toBe(true)
+  settle(screen.getByRole('dialog'))
+  expect(stampDelay('Verstanden')).toBe(INK_FADE)
 })
 
 test('useRetained keeps the last subject while it is cleared (#457)', () => {

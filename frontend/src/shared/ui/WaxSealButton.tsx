@@ -45,13 +45,17 @@ export type WaxSealLinkProps = Omit<LinkProps, 'children' | 'aria-label'> & Pick
 const spin = keyframes({ to: { transform: 'rotate(360deg)' } })
 /** #456: the seal comes down larger with a raised shadow, squashes briefly and rests flat. */
 export const STAMP_DURATION = 260
+/** The share of the stamp after which the seal is fully opaque. */
+const STAMP_OPAQUE = 0.35
 const stamp = (shadow: string) => keyframes({
   '0%': { opacity: 0, transform: 'translateY(-14px) scale(1.35)', filter: `drop-shadow(-9px 18px 10px ${shadow})` },
-  '35%': { opacity: 1 },
+  [`${STAMP_OPAQUE * 100}%`]: { opacity: 1 },
   '72%': { transform: 'translateY(1px) scale(.93)', filter: `drop-shadow(-1px 2px 1px ${shadow})` },
   '100%': { opacity: 1, transform: 'none', filter: `drop-shadow(-3px 5px 3px ${shadow})` },
 })
 const appear = keyframes({ from: { opacity: 0 } })
+/** #509: a seal is not hit by the pointer until its stamp has brought it fully onto the paper. */
+const untouchable = keyframes({ from: { pointerEvents: 'none' }, to: { pointerEvents: 'none' } })
 
 const inactive = ':disabled, &[aria-disabled="true"]'
 
@@ -75,11 +79,12 @@ function sealSx(wax: Theme['palette']['wax'], caption: string | undefined, stamp
     // #462: keep the busy caption legible despite the global disabled-button fade.
     ...(caption && { '&[data-busy]': { opacity: 1 } }),
     ...(stampDelay !== undefined && {
+      animation: `${untouchable} ${stampDelay + STAMP_DURATION * STAMP_OPAQUE}ms`,
       '& > .wax-seal': { animation: `${stamp(wax.dropShadow)} ${STAMP_DURATION}ms cubic-bezier(.55, 0, .7, .4) ${stampDelay}ms backwards` },
       '& > .wax-caption': { animation: `${appear} 120ms ease-out ${stampDelay + STAMP_DURATION * 0.6}ms backwards` },
     }),
     '@media (prefers-reduced-motion: reduce)': {
-      '& .wax-seal, & .wax-caption': { animation: 'none' },
+      '&, & .wax-seal, & .wax-caption': { animation: 'none' },
       '& .wax-seal': { transition: 'none' },
       '&:not(:disabled, [aria-disabled="true"]):active .wax-seal': { transform: 'none' },
       // Static busy state: a full dotted ring instead of a rotating arc.

@@ -1,9 +1,10 @@
 import { EditorGuard } from '../../app/editorGuard'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { allowMotion, preferReducedMotion } from '../../test/motion'
+import { afterEach, beforeEach, describe, expect, inject, test, vi } from 'vitest'
+import { allowMotion, animateDialogs, dialogsSettled, preferReducedMotion } from '../../test/motion'
 import GameEditor from './GameEditor'
-import { ROLL_UP_DURATION, UNROLL_DURATION } from '../../shared/ui/ParchmentDialog'
+import { CLOSE_DURATION, INK_FADE, ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
+import { holdClosed } from '../../shared/ui/parchmentUnroll'
 import { renderApp } from '../../test/renderApp'
 import { MemoryRouter } from 'react-router'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
@@ -302,6 +303,11 @@ test('a missing winner blocks save and the partial dialog cannot bypass it', asy
   expect(screen.getByText(/Bitte den Sieger des Spiels auswählen/)).toBeInTheDocument()
 })
 
+// The two mode-switching tests below fill every result of a four-player game. They take 2.4–3.4 s on a CI runner and
+// exceeded the five-second default on a slower one, so they get ten seconds, never less than the configured default
+// (#472).
+const resultsBudget = Math.max(10_000, inject('testTimeout'))
+
 test('alternate WIN shows shared survivor place 2, needs a survivor for complete mode, and winner-only clears statuses', async () => {
   gameApi(); const { onSubmit } = show()
   await fill(1, 2, 3, 4)
@@ -322,7 +328,7 @@ test('alternate WIN shows shared survivor place 2, needs a survivor for complete
   save()
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Fehlende Platzierungen' })).getByRole('button', { name: 'Spiel ohne Platzierungen speichern' }))
   expect(onSubmit.mock.lastCall![0].participants.slice(1)).toEqual([2, 3, 4].map(n => ({ userId: uid(n), deckId: deckFor(n).id, startPosition: n })))
-})
+}, resultsBudget)
 
 test('DRAW has no winner action, preselects no status, requires every status and at least one survivor', async () => {
   pinClock(); gameApi(); const { onSubmit } = show()
@@ -364,7 +370,7 @@ test('mode round trips restore each mode’s cached results and only the active 
   save()
   expect(onSubmit.mock.lastCall![0]).toEqual(expect.objectContaining({ result: 'WIN', alternateWinCon: false }))
   expect(onSubmit.mock.lastCall![0].participants.map((p: object) => Object.keys(p).filter(key => !['userId', 'deckId', 'startPosition'].includes(key)))).toEqual([['placement'], ['placement'], ['placement']])
-})
+}, resultsBudget)
 
 test('removing the winner compacts seats and requires a new winner; deck-only changes keep results', async () => {
   const api = gameApi()
@@ -796,19 +802,26 @@ test('partial rankings ask on parchment with a focused pencil seal above the win
 
 test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers roll up together on %s and ignore stale actions (#480)', async action => {
   allowMotion()
+  animateDialogs()
   gameApi(); show()
   fireEvent.click(card(1).getByRole('button', { name: 'Spieler 1 auswählen' }))
   const members = screen.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
   const other = within(members).getByRole('button', { name: /^Fourth/ })
+  // #509: a member can be chosen only once the member sheet has unrolled and shows its list.
+  await dialogsSettled()
   await selectGameMember(1, name(1))
   const decks = screen.getByRole('dialog', { name: 'Deck auswählen' })
+  // While the member's decks load, the deck sheet waits invisibly, so it unrolls straight to the list's size.
+  expect(decks).toHaveAttribute('data-phase', 'waiting')
   const choose = await within(decks).findByRole('button', { name: /Deck 1/ })
+  expect(decks).not.toHaveAttribute('data-phase', 'waiting')
   const close = within(decks).getByRole('button', { name: 'Schließen' })
   const create = within(decks).getByRole('button', { name: 'Deck erstellen' })
+  await dialogsSettled()
   for (const sheet of [members, decks]) {
     expect(sheet.closest('[data-parchment-dialog]')).toBeInTheDocument()
     expect(sheet.querySelector('.wax-seal')).not.toBeInTheDocument()
-    expect(getComputedStyle(sheet).animation).toContain(`${UNROLL_DURATION}ms`)
+    expect(sheet).toHaveAttribute('data-phase', 'open')
   }
   expect(members).toHaveAttribute('inert')
   expect(decks).not.toHaveAttribute('inert')
@@ -824,19 +837,52 @@ test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers 
     fireEvent.click(backdrop)
   } else fireEvent.click(action === 'create' ? create : action === 'choose' ? choose : close)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  // Both revealed sheets fade their content and roll down on the same schedule.
   for (const sheet of [members, decks]) {
     expect(sheet).toHaveAttribute('inert')
+    expect(sheet).toHaveAttribute('data-rolling-up')
     expect(getComputedStyle(sheet).animation).toContain(`${ROLL_UP_DURATION}ms`)
   }
   for (const stale of [other, choose, close, create]) fireEvent.click(stale)
   if (action === 'create') expect(screen.getByRole('heading', { name: 'Deck für Owner erstellen' })).toBeInTheDocument()
   else expect(card(1).getByRole('button', { name: action === 'choose' ? 'Spieler 1 bearbeiten' : 'Deck auswählen' })).toHaveFocus()
-  act(() => vi.advanceTimersByTime(ROLL_UP_DURATION + 1))
+  act(() => vi.advanceTimersByTime(CLOSE_DURATION - 1))
+  expect([members, decks].every(sheet => sheet.isConnected)).toBe(true)
+  act(() => vi.advanceTimersByTime(2))
   expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
   if (action === 'create') {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
     expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([screen.getByRole('dialog', { name: 'Deck auswählen' })])
   }
+})
+
+test('Escape while the deck sheet still unrolls closes both pickers together; the deck sheet stays blank (#509)', async () => {
+  allowMotion()
+  animateDialogs()
+  gameApi(); show()
+  fireEvent.click(card(1).getByRole('button', { name: 'Spieler 1 auswählen' }))
+  const members = screen.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+  await selectGameMember(1, name(1))
+  const decks = screen.getByRole('dialog', { name: 'Deck auswählen' })
+  await within(decks).findByRole('button', { name: /Deck 1/ })
+  expect(decks).toHaveAttribute('data-phase', 'closed')
+  // The closed roll's hold ends; its listener is attached by a passive effect, so report the end until it is heard.
+  await waitFor(() => {
+    const held = new Event('animationend', { bubbles: true })
+    Object.defineProperty(held, 'animationName', { value: holdClosed.name })
+    act(() => { decks.dispatchEvent(held) })
+    expect(decks).toHaveAttribute('data-phase', 'travel')
+  })
+  vi.useFakeTimers()
+  fireEvent.keyDown(decks, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  // The member sheet fades its list; the blank deck sheet waits for it, so both roll down and leave together.
+  expect(decks).toHaveAttribute('data-hold-blank')
+  for (const sheet of [members, decks]) expect(getComputedStyle(sheet).getPropertyValue('--roll-delay')).toBe(`${INK_FADE}ms`)
+  act(() => vi.advanceTimersByTime(CLOSE_DURATION - 1))
+  expect([members, decks].every(sheet => sheet.isConnected)).toBe(true)
+  act(() => vi.advanceTimersByTime(2))
+  expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
 })
 
 test('another member uncovers the same sheet and focuses the previous choice (#480)', async () => {
@@ -865,7 +911,8 @@ test('a standalone deck picker exits before a fresh member picker opens (#480)',
   vi.useFakeTimers()
   fireEvent.click(other)
   fireEvent.click(other)
-  act(() => vi.advanceTimersByTime(ROLL_UP_DURATION - 1))
+  // The revealed sheet fades its content before it rolls down.
+  act(() => vi.advanceTimersByTime(CLOSE_DURATION - 1))
   expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([decks])
   expect(decks).toHaveAttribute('inert')
   act(() => vi.advanceTimersByTime(2))

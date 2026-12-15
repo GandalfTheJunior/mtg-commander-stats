@@ -1,18 +1,44 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import Dialog, { type DialogProps } from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import { ThemeProvider, type SxProps, type Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
 import { parchmentPaper } from './parchmentPaper'
-import { UNROLL_EASING, rollTrackSx, concealDown, revealUp, rollDown, rollUp, topRollSx } from './parchmentUnroll'
+import { closedRoll, closedSheetClip, concealDown, holdClosed, inkIn, waitPrepared, inkOut, rollDown, rollTrackSx, sealOff, sheetRollUp, sheetUp, topRollSx } from './parchmentUnroll'
 import { sealActionsSx } from './parchmentDialogSx'
 import { WaxSealButton, type WaxSealButtonProps } from './WaxSealButton'
+import { INK_FADE, REVEALED_AT_REST, RevealedAt, useStampDelay } from './dialogStamp'
 
+export { INK_FADE }
+
+/** The unroll of the members menu and the initial player cards (#507); dialogs follow their own sequence (#509). */
 export const UNROLL_DURATION = 450
+/**
+ * The longest a dialog whose content is still being prepared (`pending`) waits, invisible behind the dimming backdrop,
+ * before its closed roll appears anyway. Content ready by then is in place before the sheet takes its bounds, so the
+ * sheet unrolls straight to its final size.
+ */
+export const PREPARE_LIMIT = 500
+/** #509: the dimming backdrop and the closed roll at the bottom, shown before the sheet starts to travel. */
+export const CLOSED_HOLD = 100
+/** #509: 550 ms of travel and 100 ms of settling of the blank sheet. */
+export const TRAVEL_DURATION = 650
 export const ROLL_UP_DURATION = 350
+/** #509: a revealed dialog fades its content, then rolls down, then leaves. */
+export const CLOSE_DURATION = INK_FADE + ROLL_UP_DURATION
 const closingEasing = 'cubic-bezier(.36, 0, .66, .72)'
 const rollSelector = '& > [data-roll-track] > [data-parchment-roll]'
+const ink = '& > :not([data-roll-track])'
+
+/**
+ * #509: every ordinary opening runs `closed` (a closed roll at the bottom) → `travel` (the blank sheet unrolls and
+ * settles) → `reveal` (the content fades in) → `open`. Under reduced motion a dialog opens at `open`, and so it does
+ * where the opening cannot follow its animations: without the Web Animations API (jsdom has none).
+ */
+type Phase = 'waiting' | 'closed' | 'travel' | 'reveal' | 'open'
+const hidden = (phase: Phase) => phase === 'waiting' || phase === 'closed' || phase === 'travel'
+const followsAnimations = () => typeof document.getAnimations === 'function'
 
 const paperSx = (theme: Theme) => {
   const paper = parchmentPaper(theme)
@@ -21,39 +47,130 @@ const paperSx = (theme: Theme) => {
     ...paper,
     '&::before': { ...paper['&::before'], zIndex: -1 },
     '& > [data-roll-track]': rollTrackSx,
-    animation: `${revealUp} ${UNROLL_DURATION}ms ${UNROLL_EASING}`,
-    [rollSelector]: { ...topRollSx, left: -1, right: -1, overflow: 'clip', animation: `${rollUp} ${UNROLL_DURATION}ms ${UNROLL_EASING}` },
-    '&[data-rolling-up]': {
-      animation: `${concealDown} ${ROLL_UP_DURATION}ms ${closingEasing} forwards`,
-      [rollSelector]: { animation: `${rollDown} ${ROLL_UP_DURATION}ms ${closingEasing} forwards` },
-    },
-    '@media (prefers-reduced-motion: reduce)': {
-      '&&': { animation: 'none', [rollSelector]: { animation: 'none' } },
-    },
+    [rollSelector]: { ...topRollSx, left: -1, right: -1, overflow: 'clip' },
+    // Blank until settled: nothing shows through or takes the pointer.
+    '&[data-phase="waiting"], &[data-phase="closed"], &[data-phase="travel"]': { [ink]: { opacity: 0, pointerEvents: 'none' } },
+    // Fading in, it is not yet hit by the pointer either (#509: nothing activates before it shows).
+    '&[data-phase="reveal"]': { [ink]: { pointerEvents: 'none' } },
+    '&[data-phase="waiting"]': { opacity: 0 },
+    '&[data-phase="waiting"], &[data-phase="closed"]': { clipPath: closedSheetClip, [rollSelector]: closedRoll },
     '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, & > [data-roll-track] > [data-parchment-roll]': { display: 'none' } },
   } as const
 }
 
-// Read the outgoing animation only on reversal, before switching keyframes.
-// The paper and roll share the same lifetime, including a cancelled exit.
-function DialogRoll({ open }: { open: boolean }) {
+const coveredSx = { '& ~ [data-parchment-dialog] > .MuiBackdrop-root': { backgroundColor: 'rgba(0, 0, 0, .25)' } } as const
+
+/** The motion of every phase; under reduced motion a dialog opens at rest and none of it applies. */
+const motionSx = {
+  '&[data-phase="waiting"]': { animation: `${waitPrepared} ${PREPARE_LIMIT}ms` },
+  '&[data-phase="closed"]': { animation: `${holdClosed} ${CLOSED_HOLD}ms` },
+  '&[data-phase="travel"]': {
+    animation: `${sheetUp} ${TRAVEL_DURATION}ms both`,
+    [rollSelector]: { animation: `${sheetRollUp} ${TRAVEL_DURATION}ms both` },
+  },
+  '&[data-phase="reveal"]': { [ink]: { animation: `${inkIn} ${INK_FADE}ms ease-out both` } },
+  '&[data-rolling-up]': {
+    animation: `${concealDown} ${ROLL_UP_DURATION}ms ${closingEasing} var(--roll-delay, 0ms) both`,
+    [rollSelector]: { animation: `${rollDown} ${ROLL_UP_DURATION}ms ${closingEasing} var(--roll-delay, 0ms) both` },
+  },
+  // A revealed sheet first lifts its seals and fades its content; a sheet still blank rolls down at once, unless it
+  // closes together with a revealed sheet beneath it: then it stays blank while that sheet's content fades.
+  '&[data-rolling-up][data-hold-blank]': { '--roll-delay': `${INK_FADE}ms` },
+  '&[data-rolling-up]:is([data-phase="reveal"], [data-phase="open"])': {
+    '--roll-delay': `${INK_FADE}ms`,
+    [ink]: { animation: `${inkOut} ${INK_FADE}ms ease-in forwards` },
+    '& .wax-seal': { animation: `${sealOff} ${INK_FADE}ms ease-in forwards` },
+  },
+} as const
+
+/**
+ * Drives the sheet through its phases once the paper exists (#509) and reverses an interrupted close (#507).
+ * Read the outgoing animation only on reversal, before switching keyframes; the paper and roll share its lifetime.
+ */
+function DialogRoll({ open, phase, onPhase }: { open: boolean; phase: Phase; onPhase: (phase: Phase) => void }) {
   const ref = useRef<HTMLSpanElement>(null)
+  const paper = () => ref.current!.parentElement!.parentElement!
   useLayoutEffect(() => {
     const roll = ref.current!
-    const paper = roll.parentElement!.parentElement!
-    if (paper.hasAttribute('data-rolling-up') === !open) return
-    const clip = getComputedStyle(paper).clipPath
+    const sheet = paper()
+    if (sheet.hasAttribute('data-rolling-up') === !open) return
+    if (!open) {
+      // Ink still fading in and seals not yet stamped leave from where they are instead of jumping back to fully visible.
+      const fading = [...Array.from(sheet.children).filter(child => !child.hasAttribute('data-roll-track')), ...Array.from(sheet.querySelectorAll('.wax-seal'))]
+      for (const element of fading as (HTMLElement | SVGElement)[]) {
+        const style = getComputedStyle(element)
+        element.style.setProperty('--fade-from', style.opacity || '1')
+        if (element.classList.contains('wax-seal')) element.style.setProperty('--seal-from', style.transform || 'none')
+      }
+    }
+    const clip = getComputedStyle(sheet).clipPath
     const offset = getComputedStyle(roll).transform
     if (clip && clip !== 'none' && offset && offset !== 'none') {
-      paper.style.setProperty('--roll-clip', clip)
+      sheet.style.setProperty('--roll-clip', clip)
       roll.style.setProperty('--roll-offset', offset)
     } else {
-      paper.style.removeProperty('--roll-clip')
+      sheet.style.removeProperty('--roll-clip')
       roll.style.removeProperty('--roll-offset')
     }
-    paper.toggleAttribute('data-rolling-up', !open)
+    sheet.toggleAttribute('data-rolling-up', !open)
   }, [open])
+  // Keep the bounds the sheet had when its closed roll appeared until it has settled: content that arrives meanwhile is
+  // laid out inside them and cannot resize, restart or skip the unroll. The settled sheet takes its content's size.
+  // While it still waits for its content, the invisible sheet follows the content's size.
+  const locked = phase === 'closed' || phase === 'travel'
+  useLayoutEffect(() => {
+    const sheet = paper()
+    if (!locked) {
+      for (const property of ['box-sizing', 'width', 'height', 'max-width', 'max-height']) sheet.style.removeProperty(property)
+      return
+    }
+    if (sheet.style.height) return
+    const { width, height } = sheet.getBoundingClientRect()
+    // Border-box bounds: the sheet's own maximum sizes apply to its content box and must not shrink them.
+    sheet.style.setProperty('box-sizing', 'border-box')
+    for (const [property, value] of [['width', width], ['height', height], ['max-width', width], ['max-height', height]] as const) {
+      sheet.style.setProperty(property, `${value}px`)
+    }
+  }, [locked])
+  useEffect(() => {
+    if (!open || phase === 'open') return
+    // Each phase ends with its own CSS animation on the real document timeline: the closed roll's hold (it starts once
+    // the browser renders it), the sheet's travel, the content fade. So a slow frame cannot cut a phase short, and a
+    // test's fake clock cannot stall one. The timer only covers an animation that never reports its end (no
+    // animation support, or none started).
+    const sheet = paper()
+    const [animation, next, duration] = phase === 'waiting' ? [waitPrepared.name, 'closed', PREPARE_LIMIT] as const
+      : phase === 'closed' ? [holdClosed.name, 'travel', CLOSED_HOLD] as const
+      : phase === 'travel' ? [sheetUp.name, 'reveal', TRAVEL_DURATION] as const : [inkIn.name, 'open', INK_FADE] as const
+    const targets = phase === 'reveal' ? Array.from(sheet.children).filter(child => !child.hasAttribute('data-roll-track')) : [sheet]
+    const ended = (event: AnimationEvent) => {
+      if (event.animationName === animation && targets.includes(event.target as Element)) onPhase(next)
+    }
+    sheet.addEventListener('animationend', ended)
+    const timer = window.setTimeout(() => {
+      if (!targets.some(target => target.getAnimations?.().some(running => running.playState !== 'finished'))) onPhase(next)
+    }, duration + 100)
+    return () => { sheet.removeEventListener('animationend', ended); window.clearTimeout(timer) }
+  }, [open, phase, onPhase])
   return <span data-roll-track=""><span ref={ref} data-parchment-roll="" aria-hidden="true" /></span>
+}
+
+const textEntry = 'input:not([type=button], [type=checkbox], [type=radio], [type=submit], [type=reset]), textarea, [contenteditable="true"]'
+
+/** #509: a seal that has not been stamped on yet (still transparent while it waits for or starts its stamp). */
+function unstampedSeal(target: EventTarget | null) {
+  const seal = target instanceof Element ? target.closest('button, a')?.querySelector(':scope > .wax-seal') : null
+  return seal ? Number(getComputedStyle(seal).opacity || 1) < 1 : false
+}
+
+/** #509: Enter and Space activate the focused control; typing a space into a text field does not. */
+function activates(event: KeyboardEvent) {
+  return event.key === 'Enter' || (event.key === ' ' && !(event.target as Element).matches(textEntry))
+}
+
+function swallow(event: KeyboardEvent | MouseEvent) {
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDuration' | 'TransitionComponent'> & {
@@ -65,67 +182,103 @@ export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDu
   onExited?: () => void
   /** Called once the dialog has opened, for example to move the initial focus (#462). */
   onEntered?: () => void
+  /**
+   * The content is still being prepared, for example while a list loads: an opening waits invisibly, at most
+   * `PREPARE_LIMIT`, so the sheet unrolls to the size of the prepared content instead of changing size once settled.
+   */
+  pending?: boolean
+  /**
+   * This sheet covers a revealed parchment sheet and closes together with it (#509): if it closes while still blank, it
+   * waits while that sheet's content fades, so both roll down and leave together. Read when the dialog closes.
+   */
+  closesWithCovered?: boolean
 }
 
 /**
- * A dialog on a parchment sheet with the rolled edge on top (#480). The roll travels up from the bottom
- * to reveal the sheet, then returns to the bottom on close before the
- * dialog disappears (keep it mounted with `open={false}` until `onExited`). Under reduced motion it appears and
- * leaves at once. Content uses `parchmentTheme` (dark ink). Focus handling, Escape and backdrop closing are the MUI
- * dialog's own; the animation only clips the visible area, so the dialog is usable and named from the start.
+ * A dialog on a parchment sheet with the rolled edge on top (#480). Each opening (#509) dims the page and shows a
+ * closed roll at the bottom, unrolls the blank sheet upwards, lets it settle and only then fades in the content; seals
+ * are stamped after that. On close the seals lift off and the content fades before the blank sheet rolls back down,
+ * then the dialog disappears (keep it mounted with `open={false}` until `onExited`). Closing during the opening rolls
+ * the blank sheet down from where it is. Under reduced motion it appears and leaves at once. Content uses
+ * `parchmentTheme` (dark ink). Focus handling, Escape and backdrop closing are the MUI dialog's own; the dialog is
+ * named and focused from the start; until its content rests and its seals are stamped on, no click, Enter or Space
+ * activates anything in it.
  * While the sheet rolls up it is no longer modal (#462): the page is exposed to assistive technology again and the
  * owner may move the focus back at once, while the closing dialog is hidden, its sheet inert and further close
  * requests ignored, so a stale click, Escape or backdrop click can never repeat the action that closed it. The fading
  * backdrop still takes pointer input until the dialog has left.
  */
-export function ParchmentDialog({ paperSx: extra, covered = false, onExited, onEntered, onClose, children, ...props }: ParchmentDialogProps) {
+export function ParchmentDialog({ paperSx: extra, covered = false, pending = false, closesWithCovered = false, onExited, onEntered, onClose, children, ...props }: ParchmentDialogProps) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
+  const atRest = reducedMotion || !followsAnimations()
   const inert = !props.open || covered
-  // #462: each opening gets its own content, which notes when the sheet will have unrolled.
-  const [opening, setOpening] = useState({ open: props.open, count: 0 })
-  if (opening.open !== props.open) setOpening({ open: props.open, count: opening.count + (props.open ? 1 : 0) })
+  // #462: each opening gets its own content. #509: a closed dialog that is still rolling down reverses from where
+  // it is instead of starting from the closed roll again.
+  const [opening, setOpening] = useState({ open: props.open, count: 0, present: props.open, holdBlank: false })
+  const [phase, setPhase] = useState<Phase>(props.open && !atRest ? pending ? 'waiting' : 'closed' : 'open')
+  const [revealedAt, setRevealedAt] = useState<number | null>(props.open && atRest ? REVEALED_AT_REST : null)
+  if (opening.open !== props.open) {
+    setOpening({ open: props.open, count: opening.count + (props.open ? 1 : 0), present: opening.present || props.open,
+      holdBlank: !props.open && closesWithCovered && hidden(phase) })
+    if (props.open) {
+      setPhase(atRest ? 'open' : opening.present ? 'travel' : pending ? 'waiting' : 'closed')
+      setRevealedAt(atRest ? REVEALED_AT_REST : null)
+    }
+  } else if (reducedMotion && phase !== 'open') {
+    setPhase('open')
+    setRevealedAt(REVEALED_AT_REST)
+  } else if (phase === 'waiting' && !pending) setPhase('closed')
+  const [advance] = useState(() => (next: Phase) => {
+    setPhase(next)
+    if (next === 'reveal') setRevealedAt(performance.now())
+  })
+  const revealed = !hidden(phase)
+  const holdBlank = !props.open && opening.holdBlank
+  const closeDuration = reducedMotion ? 0 : revealed || holdBlank ? CLOSE_DURATION : ROLL_UP_DURATION
+  // #509: nothing is activated before it is visible: not during the opening or the content fade, nor a seal before its
+  // stamp. This also covers clicks dispatched straight to a control, which skip the hit test. Escape still closes.
+  const unready = (target: EventTarget | null) => phase !== 'open' || unstampedSeal(target)
   return <ThemeProvider theme={parchmentTheme}>
     <Dialog {...props} data-parchment-dialog="" onClose={(event, reason) => { if (!inert) onClose?.(event, reason) }}
+      // #509: a sheet covered by a later parchment dialog stays still beneath it and is only slightly dimmed.
+      sx={covered ? coveredSx : undefined}
       // #462: on closing the dialog stops being modal at once (the page is no longer hidden from assistive technology
       // and focus may return), while the sheet itself rolls up hidden and inert.
       closeAfterTransition={false}
       // The sheet appears at once and unrolls; only the backdrop fades. On closing the sheet stays opaque while it
       // rolls up (a step at the very end) and the backdrop fades out alongside.
-      transitionDuration={reducedMotion ? 0 : { enter: 0, exit: ROLL_UP_DURATION }}
+      transitionDuration={reducedMotion ? 0 : { enter: 0, exit: closeDuration }}
       slotProps={{
-        transition: { easing: { exit: 'step-end' }, onEntered, onExited },
-        backdrop: { transitionDuration: reducedMotion ? 0 : { enter: 225, exit: ROLL_UP_DURATION } },
+        transition: { easing: { exit: 'step-end' }, onEntered, onExited: () => { setOpening(current => current.open ? current : { ...current, present: false }); onExited?.() } },
+        backdrop: { transitionDuration: reducedMotion ? 0 : { enter: CLOSED_HOLD, exit: closeDuration } },
         paper: {
-          inert, 'aria-hidden': inert || undefined,
-          // Also guard synthetic clicks dispatched directly to a stale control.
-          onClickCapture: inert ? (event: MouseEvent) => event.stopPropagation() : undefined,
-          sx: [paperSx, ...(Array.isArray(extra) ? extra : [extra])],
-        },
+          inert, 'aria-hidden': inert || undefined, 'data-phase': phase, 'data-hold-blank': holdBlank || undefined,
+          onKeyDownCapture: (event: KeyboardEvent) => { if (activates(event) && unready(event.target)) swallow(event) },
+          onKeyUpCapture: (event: KeyboardEvent) => { if (activates(event) && unready(event.target)) swallow(event) },
+          // Also guard synthetic clicks dispatched directly to a stale or hidden control.
+          onClickCapture: (event: MouseEvent) => { if (inert || unready(event.target)) swallow(event) },
+          sx: [paperSx, reducedMotion ? null : motionSx, ...(Array.isArray(extra) ? extra : [extra])],
+        } as object,
       }}>
-      <DialogRoll open={props.open} />
-      <Opening key={opening.count}>{children}</Opening>
+      <DialogRoll open={props.open} phase={phase} onPhase={advance} />
+      <RevealedAt.Provider value={revealedAt}>
+        <Opening key={opening.count}>{children}</Opening>
+      </RevealedAt.Provider>
     </Dialog>
   </ThemeProvider>
 }
 
-/** The moment (`performance.now()`) the current opening's sheet has unrolled (#457, #462). */
-const UnrolledAt = createContext<number | null>(null)
-
-/** Mounts with each opening's content (keyed per opening), so it starts a new clock for each opening. */
+/** Mounts with each opening's content (keyed per opening), so every opening stamps its seals afresh. */
 function Opening({ children }: { children: ReactNode }) {
-  const [unrolledAt] = useState(() => performance.now() + UNROLL_DURATION)
-  return <UnrolledAt.Provider value={unrolledAt}>{children}</UnrolledAt.Provider>
+  return children
 }
 
 /**
- * A wax seal for a parchment dialog's main action (#457, #462): stamped on once per opening after the sheet has
- * unrolled; a seal that appears later is stamped at once. `stampOffset` staggers a second seal. The caption defaults
- * to the accessible name. Outside a parchment dialog it is not stamped.
+ * A wax seal for a parchment dialog's main action (#457, #462): stamped on once per opening after the content has
+ * appeared (#509). `stampOffset` staggers a second seal. The caption defaults to the accessible name.
  */
 export function DialogSeal({ caption, stampOffset = 0, ...props }: Omit<WaxSealButtonProps, 'stampDelay' | 'caption'> & { caption?: string; stampOffset?: number }) {
-  const unrolledAt = useContext(UnrolledAt)
-  const [delay] = useState(() => unrolledAt === null ? undefined : Math.max(0, Math.round(unrolledAt - performance.now())) + stampOffset)
-  return <WaxSealButton {...props} caption={caption ?? props.label} stampDelay={delay} />
+  return <WaxSealButton {...props} caption={caption ?? props.label} stampDelay={useStampDelay(stampOffset)} />
 }
 
 /** #462: the centred seal with the dialog's secondary actions as full-width ink buttons below it (#457 layout). */

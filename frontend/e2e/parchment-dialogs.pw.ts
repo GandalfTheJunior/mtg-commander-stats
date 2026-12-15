@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { expectNoMidWordBreaks } from './wordBreaks.ts'
-import { rollUp, transitionsFinished, unrollAt } from './animations.ts'
+import { rollUp, stampsAfterInk, transitionsFinished, unrollAt, unrolled } from './animations.ts'
 
 // #457: the playgroup and profile-claim dialogs on the parchment sheet with stamped wax-seal main actions,
 // with synthetic, non-sensitive API responses.
@@ -58,17 +58,19 @@ async function shot(page: Page, info: TestInfo, name: string) {
 }
 
 /**
- * The dialog unrolls from bottom to top, its seals (named in order) are stamped once after the unroll,
- * and at rest the sheet fits the viewport without broken words; secondary actions follow below the seal.
+ * The blank sheet unrolls from bottom to top, its content fades in, its seals (named in order) are stamped once after
+ * that (#509), and at rest the sheet fits the viewport without broken words; secondary actions follow below the seal.
  */
 async function opensSealed(page: Page, info: TestInfo, dialog: Locator, seals: string[], name: string, below: string[] = []) {
   await expect(dialog).toBeAttached()
   const start = await unrollAt(dialog, 0)
-  expect(start.count).toBe(2)
+  expect(start).toMatchObject({ count: 2, phase: 'travel', ink: 0 })
   expect(start.rollTop).toBeGreaterThan(start.height - 20)
-  const stamped = await stamps(dialog)
-  expect(stamped).toHaveLength(seals.length)
-  for (const [delay] of stamped) expect(delay).toBeLessThanOrEqual(450)
+  expect((await stamps(dialog)).flat()).toEqual([])
+  const after = await stampsAfterInk(dialog)
+  expect(after.stamps).toHaveLength(seals.length)
+  for (const delay of after.stamps) expect(delay).toBeGreaterThanOrEqual(-1)
+  await unrolled(dialog)
   await finish(dialog)
   expect(await unrollAt(dialog)).toMatchObject({ count: 0, rollTop: -7 })
   for (const label of seals) {
@@ -174,11 +176,9 @@ for (const width of [320, 1280]) {
       await opensSealed(page, info, dialog, [], `dialog-claim-inactive-${width}`)
       await dialog.getByRole('button', { name: 'Einladung erstellen' }).click()
       await expect(dialog.getByText('Neue Einladung erstellt')).toBeVisible()
-      // Seals that appear later wait at most for the rest of the unroll (at once once it has ended), the copy seal
-      // shortly after the share seal.
+      // Seals that appear after the content has shown are stamped at once, the copy seal shortly after the share seal.
       const [share, copy] = await stamps(dialog)
-      expect(share[0]).toBeGreaterThanOrEqual(0)
-      expect(share[0]).toBeLessThan(450)
+      expect(share[0]).toBe(0)
       expect(copy[0]).toBeGreaterThan(share[0])
       await finish(dialog)
       for (const label of ['Teilen', 'Link kopieren']) await expect(dialog.getByRole('button', { name: label }).locator('.wax-seal')).toBeVisible()
@@ -239,8 +239,9 @@ test('an error response that clears the claim preview still rolls the confirmati
         const animations = [...paper.getAnimations(), ...barrel.getAnimations()]
         if (animations.length !== 2) return
         observer.disconnect()
+        // Times count from the roll-down, after the revealed content has faded (#509).
         const rollAt = (time: number) => {
-          for (const animation of animations) { animation.pause(); animation.currentTime = time }
+          for (const animation of animations) { animation.pause(); animation.currentTime = time + Number(animation.effect!.getTiming().delay) }
           return barrel.getBoundingClientRect().top - barrel.parentElement!.getBoundingClientRect().top
         }
         resolve({ start: rollAt(0), middle: rollAt(175), name: paper.textContent ?? '' })

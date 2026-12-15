@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { Route, Routes } from 'react-router'
 import GroupManager from './GroupManager'
 import { renderApp } from '../../test/renderApp'
+import { dialogsSettled } from '../../test/motion'
 
 const id = '11111111-1111-4111-8111-111111111111'
 const otherId = '22222222-2222-4222-8222-222222222222'
@@ -258,6 +259,7 @@ test('exactly empty names show inline feedback without requesting creation', asy
   const input = await screen.findByRole('textbox', { name: 'Name der Playgroup' })
   expect(input).toHaveValue('')
   expect(input).toBeRequired()
+  await dialogsSettled()
   fireEvent.click(screen.getByRole('button', { name: 'Erstellen' }))
   expect(await screen.findByText('Bitte gib einen Namen für die Playgroup ein.')).toBeVisible()
   expect(input).toBeInvalid()

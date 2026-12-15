@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 // Id of the stone wall's firelight animations (#451): `FIRELIGHT_ANIMATION` in
 // `src/shared/ui/StoneBackdrop.tsx`, whose unit test pins the same value.
@@ -15,29 +15,57 @@ export async function transitionsFinished(page: Page) {
 }
 
 /**
- * #462: skips a parchment dialog's unroll. The sheet is usable at once, but while it unrolls its clip hides part of
- * it, so a pointer click would wait for Playwright's hit test to retry. For flows that are not about the animation.
+ * #462, #509: skips a parchment dialog's opening and waits until its content shows at rest and its seals are stamped
+ * on. Until then the content takes no activation, so a click would be swallowed or wait for Playwright's hit test. For flows
+ * that are not about the animation. Needs the page's real timers: the closed roll and the content fade are timed.
  */
 export async function unrolled(dialog: Locator) {
-  await dialog.evaluate(paper => {
+  await dialog.evaluate(async paper => {
     const roll = paper.querySelector('[data-parchment-roll]')!
-    for (const animation of [...paper.getAnimations(), ...roll.getAnimations()]) animation.finish()
+    while (paper.getAttribute('data-phase') !== 'open') {
+      for (const animation of [...paper.getAnimations(), ...roll.getAnimations()]) animation.finish()
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    // A seal takes no activation until its stamp has made it visible (#509).
+    while (Array.from(paper.querySelectorAll('.wax-seal')).some(seal => Number(getComputedStyle(seal).opacity) < 1)) {
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
   })
 }
 
-/** Seek only the dialog's clip and barrel, leaving seal stamps and content transitions alone. */
+/**
+ * #509: waits until a parchment dialog's content rests and its seals are stamped on, without finishing animations or
+ * using the page's timers (it also works under a fake clock). Until then nothing in it can be activated, not even by a
+ * click dispatched straight to a control.
+ */
+export async function readyForInput(dialog: Locator) {
+  await expect(dialog).toHaveAttribute('data-phase', 'open')
+  await expect.poll(() => dialog.evaluate(paper => Array.from(paper.querySelectorAll('.wax-seal'))
+    .every(seal => Number(getComputedStyle(seal).opacity) === 1))).toBe(true)
+}
+
+/**
+ * Seek only the dialog's clip and barrel, leaving seal stamps and content alone. Seeking waits until the blank sheet
+ * travels (#509): the closed roll before it is static.
+ */
 export function unrollAt(dialog: Locator, at?: number) {
-  return dialog.evaluate((paper, time) => {
+  return dialog.evaluate(async (paper, time) => {
     const roll = paper.querySelector('[data-parchment-roll]')!
+    if (time !== undefined) while (paper.getAttribute('data-phase') === 'closed') await new Promise(resolve => setTimeout(resolve, 5))
     const animations = [...paper.getAnimations(), ...roll.getAnimations()]
     if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
     const sheet = paper.getBoundingClientRect(), barrel = roll.getBoundingClientRect()
+    const ink = Array.from(paper.children).filter(child => !child.hasAttribute('data-roll-track'))
     return { count: animations.length, rollTop: barrel.top - roll.parentElement!.getBoundingClientRect().top, height: sheet.height,
-      width: sheet.width, rollWidth: barrel.width, rollHeight: barrel.height, viewportTop: barrel.top, clip: getComputedStyle(paper).clipPath }
+      width: sheet.width, rollWidth: barrel.width, rollHeight: barrel.height, viewportTop: barrel.top, clip: getComputedStyle(paper).clipPath,
+      phase: paper.getAttribute('data-phase'), ink: Math.max(...ink.map(child => Number(getComputedStyle(child).opacity))) }
   }, at)
 }
 
-/** Seek the roll-up in the same page task after React commits. A slow frame can outlast the 350ms exit timer. */
+/**
+ * Seek the roll-down in the same page task after React commits. A slow frame can outlast the exit timer. Times count
+ * from the start of the roll-down, after a revealed sheet has faded its content (#509).
+ */
 export function rollUp(dialog: Locator) {
   return dialog.evaluate(async paper => {
     paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -45,11 +73,12 @@ export function rollUp(dialog: Locator) {
     const roll = paper.querySelector('[data-parchment-roll]')!
     const animations = [...paper.getAnimations(), ...roll.getAnimations()]
     const rollAt = (time: number) => {
-      for (const animation of animations) { animation.pause(); animation.currentTime = time }
+      for (const animation of animations) { animation.pause(); animation.currentTime = time + Number(animation.effect!.getTiming().delay) }
       return roll.getBoundingClientRect().top - roll.parentElement!.getBoundingClientRect().top
     }
+    const delay = Math.max(0, ...animations.map(animation => Number(animation.effect!.getTiming().delay)))
     return { count: animations.length, start: rollAt(0), middle: rollAt(175), end: rollAt(349), inert: paper.hasAttribute('inert'),
-      mounted: paper.isConnected, height: paper.getBoundingClientRect().height }
+      mounted: paper.isConnected, height: paper.getBoundingClientRect().height, delay }
   })
 }
 
@@ -59,4 +88,27 @@ export function rollUp(dialog: Locator) {
  */
 export async function parchmentDialogsLeft(page: Page) {
   await page.waitForFunction(() => !document.querySelector('[data-parchment-dialog]'))
+}
+
+/**
+ * #509: finishes the blank sheet's travel and, as its content starts to fade in, measures for each seal stamp how long
+ * after the content fade ends the stamp begins (ms, on the document timeline). Negative values would mean a stamp
+ * before the ink shows.
+ */
+export function stampsAfterInk(dialog: Locator) {
+  return dialog.evaluate(async paper => {
+    const roll = paper.querySelector('[data-parchment-roll]')!
+    while (paper.getAttribute('data-phase') !== 'reveal') {
+      for (const animation of [...paper.getAnimations(), ...roll.getAnimations()]) animation.finish()
+      await new Promise(resolve => setTimeout(resolve, 5))
+    }
+    const ink = Array.from(paper.children).filter(child => !child.hasAttribute('data-roll-track'))
+      .flatMap(child => child.getAnimations()).filter(animation => animation instanceof CSSAnimation)
+    const stamps = Array.from(paper.querySelectorAll('.wax-seal')).flatMap(seal => seal.getAnimations()).filter(animation => animation instanceof CSSAnimation)
+    await Promise.allSettled([...ink, ...stamps].map(animation => animation.ready))
+    const started = (animation: Animation) => animation.startTime !== null
+    const inkEnd = Math.max(...ink.filter(started).map(animation => Number(animation.startTime) + Number(animation.effect!.getComputedTiming().endTime)))
+    return { inks: ink.filter(started).length,
+      stamps: stamps.filter(started).map(animation => Number(animation.startTime) + Number(animation.effect!.getTiming().delay) - inkEnd) }
+  })
 }
