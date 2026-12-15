@@ -160,16 +160,16 @@ test('the session retry card and its sign-in form are separate sheets', async ({
 
 test('the backdrop leaves with the entry after sign-in and returns after sign-out', async ({ page }) => {
   await mockApi(page)
-  // A signed-out deep link to game details, which have no stone wall (#505 moved member deck pages onto it),
-  // returns there after sign-in.
-  const gameDetails = '/playgroups/dddddddd-dddd-4ddd-8ddd-000000000001/games/dddddddd-dddd-4ddd-8ddd-000000000002'
-  await page.goto(gameDetails)
+  // A signed-out deep link to the standalone quick-profile deck editor, which has no stone wall (#505 and #522
+  // moved member deck pages and game details onto it), returns there after sign-in.
+  const quickProfileDeck = '/playgroups/dddddddd-dddd-4ddd-8ddd-000000000001/members/dddddddd-dddd-4ddd-8ddd-000000000002/decks/new'
+  await page.goto(quickProfileDeck)
   await expect(page.getByRole('heading', { name: 'Willkommen zurück!' })).toBeVisible()
   expect(await stoneShown(page)).toBe(true)
   await page.locator('#auth-login-email').fill('frodo@example.test')
   await page.locator('#auth-login-password').fill('correct horse battery')
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
-  await expect(page).toHaveURL(gameDetails)
+  await expect(page).toHaveURL(quickProfileDeck)
   await expect(page.getByRole('heading', { name: 'Willkommen zurück!' })).toHaveCount(0)
   await expect(page.locator('[data-stone-backdrop]')).toHaveCount(0)
   await expect(page.locator('[data-stone-firelight]')).toHaveCount(0)
