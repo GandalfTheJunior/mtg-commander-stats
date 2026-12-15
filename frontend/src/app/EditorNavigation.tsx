@@ -9,7 +9,7 @@ import { DialogSeal, DialogSealActions, ParchmentDialog } from '../shared/ui/Par
 import { EditorGuard, EditorLeave, EditorPopSubscription, type EditorGuardOptions } from './editorGuard'
 
 /** Scoped Declarative Mode guard. Router push/replace/go and native POP are distinct paths. */
-export function EditorNavigation({ children, onLogout }: { children: ReactNode; onLogout: () => void }) {
+export function EditorNavigation({ children }: { children: ReactNode }) {
   const subscribePop = useContext(EditorPopSubscription)
   const parent = useContext(UNSAFE_NavigationContext)
   const location = useLocation()
@@ -19,7 +19,6 @@ export function EditorNavigation({ children, onLogout }: { children: ReactNode; 
   const stayButton = useRef<HTMLButtonElement>(null)
   const [writePending, setWritePending] = useState(false)
   const [copy, setCopy] = useState<EditorGuardOptions['copy']>(undefined)
-  const [hideLogout, setHideLogout] = useState(false)
   const pending = useRef<(() => void) | null>(null)
   const restoring = useRef(false)
   const allowingPop = useRef(false)
@@ -34,7 +33,6 @@ export function EditorNavigation({ children, onLogout }: { children: ReactNode; 
     pending.current = leave
     setWritePending(requestPending.current)
     setCopy(guardOptions.current?.copy)
-    setHideLogout(Boolean(guardOptions.current?.hideLogout))
     setConfirming(true)
   }, [])
   const register = useCallback((value: boolean, pending = false, options?: EditorGuardOptions) => {
@@ -139,7 +137,6 @@ export function EditorNavigation({ children, onLogout }: { children: ReactNode; 
           leave?.()
         }} />}>
           <Button ref={stayButton} variant="outlined" disabled={!confirming} autoFocus color="secondary" onClick={stay}>{copy?.stay ?? 'Im Editor bleiben'}</Button>
-          {!hideLogout && <Button variant="outlined" color="secondary" onClick={onLogout}>Log out</Button>}
         </DialogSealActions>
       </ParchmentDialog>
     </UNSAFE_NavigationContext.Provider>

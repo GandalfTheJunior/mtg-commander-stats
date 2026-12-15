@@ -354,7 +354,7 @@ test('the leave dialog stamps the discard seal above the ink buttons, keeps focu
   fireEvent.click(screen.getByRole('link', { name: 'Zur Spielehistorie' }))
   const dialog = await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' })
   expect(dialog.closest('[data-parchment-dialog]')).toBeInTheDocument()
-  expect(within(dialog).getAllByRole('button').map(button => button.textContent)).toEqual(['Verwerfen und verlassen', 'Im Editor bleiben', 'Log out'])
+  expect(within(dialog).getAllByRole('button').map(button => button.textContent)).toEqual(['Verwerfen und verlassen', 'Im Editor bleiben'])
   const seal = within(dialog).getByRole('button', { name: 'Verwerfen und verlassen' })
   expect(seal.querySelector('.wax-seal')).toBeInTheDocument()
   await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Im Editor bleiben' })).toHaveFocus())
