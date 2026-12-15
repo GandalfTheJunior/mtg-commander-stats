@@ -89,6 +89,39 @@ public sign-in, invitation and claim pages, the parchment full card view, the Ma
 presentation only and no material, and the bronze plates of the statistics
 teasers, the overview spotlight, the report chooser and the four reports.
 
+## Approved: Commander signet
+
+On 2026-12-15 the PO approved the [#524 wireframes](../design/524/) to keep
+the full saved landscape artwork visible and give every combination the
+same footprint. The shared decorative frame is S (48×35px) on statistics
+landing and report rows and M (64×47px) on player seats, deck picker rows
+and games history. L (112×82px) is reserved for adoption in #525.
+
+Use a quiet recessed theme surface with no dashed line. Scale each image
+to fit without cropping, with a thin ink border, small radius and subtle
+shadow. Keep each slot fixed during loading and on artwork fallback.
+Offsets below are measured from the frame's top left as percentages of
+its width and height. Scale both dimensions by the same fraction.
+
+| Cards | Commander placement in saved order | Companion placement on top |
+| --- | --- | --- |
+| Single | Full frame | — |
+| Single with Companion | 75% at (12.5%, 0%) | 40% at (30%, 60%) |
+| Partners | 48.5% each at x = 0% and 51.5%, vertically centred | — |
+| Partners with Companion | Same widths and x positions, y = 12% | 40% at (30%, 55%) |
+
+Each Commander gets its own bold line. Follow with the Companion if present,
+in upright secondary ink with a drawn, decorative C ring and a screen-reader
+prefix “Companion: ”. Show the quiet deck name only where applicable. Let all
+names wrap. Keep the frame hidden from assistive technology and the existing
+row or card as the target.
+
+- Seats lead with the player and omit the deck name. Picker rows include the
+  deck name and any historical assignment note.
+- History leads with the winner, uses regular Commander lines, omits the deck
+  name and ends with the date. A draw shows a dash in the empty frame.
+- Statistics keep their existing titles and metadata without a Companion (#526).
+
 ## Approved: parchment player cards in the game editor
 
 The PO approved the parchment surface from the Lounge study (#165) for **one
@@ -101,16 +134,9 @@ component only**: the player cards of the game editor ("Spiel erfassen" /
   dark ink text and controls on the light sheet, and a short height animation
   for expanding/collapsing that is immediate under reduced motion. This applies
   to empty, collapsed and expanded cards.
-- **Artwork tile (PO decision during #382):** commander artwork sits in one
-  fixed 52×64px portrait tile; partners share it in two vertical halves,
-  separated by a thin line in the surface colour, each showing the middle of
-  its art. A Companion appears as a small round badge on the lower-right corner
-  and as an italic name line. The card text shows player and commanders only,
-  not the deck name. The deck picker uses the same tile. (A diagonal split was
-  tried and rejected.) The tile is the shared `DeckArtwork` component
-  (`frontend/src/shared/ui/DeckArtwork.tsx`) so other views can reuse it;
-  adopting it in a further view is decided per view. The statistics deck rows
-  use it reduced to 40×50px ([#496](#approved-compact-statistics-report-rows)).
+- **Superseded by [#524](#approved-commander-signet):** the #382 portrait
+  tile (52×64px), split partner crops, round Companion badge and italic
+  Companion line. The decision to omit the deck name on seats still applies.
 - **Kept from the existing foundations:** system sans-serif typography,
   the left drag grip, the chevron toggle and the editing
   behavior. Moving up/down moved from card buttons into a menu opened by
@@ -646,9 +672,9 @@ material, ink, inlays, colours and interaction of the plates are unchanged.
   with "wins/games" to its right. The seal shows the position in the displayed
   order (1…n) and follows every sort and filter change; the list position
   carries the rank for assistive technology.
-- **Decks (phone):** the shared `DeckArtwork` tile reduced to 40×50px (partners
-  split, no companion badge: the statistics read no companion) replaces the
-  "Commander" overline and the large seals. Line 1 Commander title and rate;
+- **Decks:** the [S Commander signet](#approved-commander-signet) replaces the
+  #496 portrait tile on phones and desktop. On phones the first line shows
+  the Commander title and rate;
   line 2 deck name · owner, the identity as small seals and "Archiviert" as a
   small engraved text mark instead of the outlined chip; line 3 channel and
   "wins/games". Decks have no rank seal. Long titles and names wrap.

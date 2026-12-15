@@ -12,13 +12,13 @@ import { chooserState, reportOrigin, reportTitles, statisticsUrl, useStatisticsM
 import type { Theme } from '@mui/material/styles'
 import { BronzePlate } from './BronzePlate'
 import { bronzePress, doubleEngraved, engraved, movingBacking } from './bronzeSx'
-import { BackLink, CommanderTitle, EmptyState, IdentityDisclosure, LoadFeedback, PlayerCountControl, SkeletonCards } from './StatisticsParts'
+import { BackLink, EmptyState, IdentityDisclosure, LoadFeedback, PlayerCountControl, SkeletonCards } from './StatisticsParts'
 import { CountsFigure, DeckSeals, RateChannel, RateFigure, StatisticsSeal, UnobservedChannel } from './RateChannel'
 import { deckIdentity, type Liquid } from './statisticsColors'
 import { createMotionStore, useRateMotion } from './statisticsMotion'
 import { StatisticsMotionScope } from './StatisticsMotionScope'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
-import { DeckArtwork } from '../../shared/ui/DeckArtwork'
+import { CommanderSignet, CommanderText } from '../../shared/ui/CommanderSignet'
 
 const subtitles: Record<StatisticsReport, string> = {
   players: 'Alle Spieler mit aufgezeichneten Partien',
@@ -334,8 +334,8 @@ function DeckTableRow({ deck, disclosure }: { deck: DeckStatistics; disclosure: 
   return <TableRow ref={rowRef}>
     <TableCell component="th" scope="row">
       <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center', minWidth: 0 }}>
-        <DeckArtwork deck={deck} size="small" />
-        <Box sx={{ minWidth: 0 }}><CommanderTitle deck={deck} dense /><DeckLine deck={deck} owner={false} /></Box>
+        <CommanderSignet deck={deck} size="S" />
+        <Box sx={{ minWidth: 0 }}><CommanderText deck={deck} component="span" dense /><DeckLine deck={deck} owner={false} /></Box>
       </Stack>
       {disclosure}
     </TableCell>
@@ -349,10 +349,10 @@ function DeckEntry({ deck, first, disclosure }: { deck: DeckStatistics; first: b
   const { rowRef, fillRef, counterRef } = useRateMotion<HTMLLIElement>(`deck-${deck.deckId}`, deck.winRatePercent)
   return <Box component="li" ref={rowRef} sx={plateEntry(deckPlate, first, entryPadding)}>
     <Stack direction="row" sx={{ gap: 1.5, alignItems: 'flex-start', minWidth: 0 }}>
-      <DeckArtwork deck={deck} size="small" />
+      <CommanderSignet deck={deck} size="S" />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <CommanderTitle deck={deck} component="h4" dense />
+          <CommanderText deck={deck} component="h4" dense />
           <RateFigure value={deck.winRatePercent} counter={counterRef} size="1.0625rem" />
         </Stack>
         <DeckLine deck={deck} owner />

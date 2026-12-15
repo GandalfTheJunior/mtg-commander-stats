@@ -173,6 +173,20 @@ test('only the selected member’s decks are offered; member change clears deck 
   expect(background.queryByText('Deck 4')).not.toBeInTheDocument()
 })
 
+test('the picker names both partners and the Companion before the deck name', async () => {
+  const api = gameApi()
+  const commanders = [savedCommander('Tymna'), { ...savedCommander('Kraum'), position: 2, oracleId: uid(402) }]
+  const deck = { ...deckFor(1), commanders, companion: { ...savedCommander('Lutri'), oracleId: uid(403) } }
+  api.next(`/api/groups/${group.id}/members/${uid(1)}/decks`, () => response([deck]))
+  show()
+  await selectGameMember(1, name(1))
+  const row = await screen.findByRole('button', { name: 'Tymna / Kraum · Companion: Lutri · Deck 1' })
+  expect(within(row).getByText('Lutri')).toBeVisible()
+  fireEvent.click(row)
+  for (const text of ['Tymna', 'Kraum', 'Lutri']) expect(card(1).getByText(text)).toBeVisible()
+  expect(card(1).queryByText(deck.name)).not.toBeInTheDocument()
+})
+
 test('decks fail per member with retry; another account without decks offers only another member', async () => {
   const api = gameApi()
   api.next(`/api/groups/${group.id}/members/${uid(3)}/decks`, () => response({ invalid: [] }))

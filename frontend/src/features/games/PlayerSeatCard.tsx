@@ -1,8 +1,7 @@
 import { useRef, useState, type ComponentProps } from 'react'
 import { Box, Button, CardActionArea, Collapse, IconButton, Menu, MenuItem, Stack, TextField, Typography, useMediaQuery } from '@mui/material'
-import { commanderNames } from '../decks/api'
 import type { DeckSelection } from './api'
-import { DeckArtwork } from '../../shared/ui/DeckArtwork'
+import { CommanderSignet, CommanderText } from '../../shared/ui/CommanderSignet'
 import { outcomeValue, type OutcomeDraft, type OutcomeMode, type OutcomeValue } from './gameOutcome'
 import { ParchmentCard } from '../../shared/ui/ParchmentCard'
 import { DRAG_ACTIVATION_PX } from './seatDragGeometry'
@@ -45,8 +44,6 @@ export type PlayerSeatCardProps = {
   onUnrolled?: () => void
 }
 
-// Screen-reader-only text (same technique as the editor's live region).
-const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
 const focusOutline = { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 }
 // The item that receives focus when the menu opens has tabindex 0, so the global outline rule misses it.
 const menuItem = { minHeight: 48, '&.Mui-focusVisible': { ...focusOutline, outlineOffset: -3 } }
@@ -66,7 +63,7 @@ export function PlayerSeatCard(props: PlayerSeatCardProps) {
     {name === undefined ? <CardActionArea id={`game-${seatKey}-select`} disabled={busy} onClick={props.onSelect}
       aria-label={`Spieler ${position} auswählen`} sx={{ p: 1.5, pl: 2.5, display: 'flex', gap: 1.5, justifyContent: 'flex-start', minHeight: 88,
         borderRadius: 'inherit', '&.Mui-focusVisible': { ...focusOutline, outlineOffset: -3 } }}>
-      <DeckArtwork />
+      <CommanderSignet />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography sx={{ fontWeight: 700 }}>Spieler auswählen</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>Gruppenmitglied und Deck wählen</Typography>
@@ -116,16 +113,10 @@ function SeatContent({ seatKey, position, count, name, deck, done, expanded, for
         <MenuItem disabled={busy || position === 1} aria-label={`Spieler ${position} nach oben`} onClick={() => move(onMoveUp)} sx={menuItem}>Nach oben</MenuItem>
         <MenuItem disabled={busy || position === count} aria-label={`Spieler ${position} nach unten`} onClick={() => move(onMoveDown)} sx={menuItem}>Nach unten</MenuItem>
       </Menu>}
-      <DeckArtwork deck={deck} />
+      <CommanderSignet deck={deck} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography component="h4" sx={{ fontWeight: 700, fontSize: '1.0625rem' }}>{name}</Typography>
-        {/* Compact by PO decision: commanders, then the Companion in italics; the deck name is not shown. */}
-        {deck ? <>
-          <Typography>{commanderNames(deck)}</Typography>
-          {deck.companion && <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-            <Box component="span" sx={visuallyHidden}>Companion: </Box>{deck.companion.name}
-          </Typography>}
-        </> : <Typography variant="body2" sx={{ color: 'text.secondary' }}>Noch kein Deck ausgewählt</Typography>}
+        {deck ? <CommanderText deck={deck} /> : <Typography variant="body2" sx={{ color: 'text.secondary' }}>Noch kein Deck ausgewählt</Typography>}
         {former && <Typography variant="body2" sx={{ color: 'text.secondary' }}>Ehemaliges Mitglied · nur erfasste Zuordnung</Typography>}
         {deck && archived && <Typography variant="body2" sx={{ color: 'text.secondary' }}>Archiviertes Deck · nur erfasste Zuordnung</Typography>}
       </Box>

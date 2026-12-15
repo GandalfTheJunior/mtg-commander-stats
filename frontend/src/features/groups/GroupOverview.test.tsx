@@ -37,7 +37,7 @@ test('Overview shows one compact spotlight and three games with group-scoped des
   const list = await screen.findByRole('list', { name: 'Letzte Spiele' })
   expect(within(list).getAllByRole('listitem')).toHaveLength(3)
   expect(within(list).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(games.slice(0, 3).map(game => `/playgroups/${group.id}/games/${game.id}`))
-  expect(within(list).getAllByText('Deck: Deck 2')).toHaveLength(3)
+  expect(within(list).getAllByText('Commander 2')).toHaveLength(3)
   expect(within(list).getAllByText(/Gespielt am/).map(el => el.textContent)).toEqual(['Gespielt am: 04.11.2026', 'Gespielt am: 03.11.2026', 'Gespielt am: 02.11.2026'])
   expect(within(list).queryByText(/Erfasst am|Teilnehmende/)).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Spiel erfassen' })).toHaveAttribute('href', `/playgroups/${group.id}/games/new`)

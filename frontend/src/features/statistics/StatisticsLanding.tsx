@@ -1,3 +1,4 @@
+import { CommanderSignet, CommanderText } from '../../shared/ui/CommanderSignet'
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Box, Button, CardActionArea, Chip, Divider, Stack, Typography } from '@mui/material'
@@ -7,7 +8,7 @@ import { publicName } from '../games/gamePresentation'
 import { countsText, useGroupStatistics } from './statisticsData'
 import { deckIdentity, distinctSuffix, ownerLabel, playerLabel, sealInitial, sectionGames, spotlightPlayers, teaserDecks, teaserSection } from './statisticsOrder'
 import { originState, statisticsUrl, useStatisticsMemory, type StatisticsReport } from './statisticsState'
-import { CommanderTitle, LoadFeedback, SeatRow, SkeletonLines } from './StatisticsParts'
+import { LoadFeedback, SeatRow, SkeletonLines } from './StatisticsParts'
 import { DeckSeals, RateChannel, RateFigure, StatisticsSeal } from './RateChannel'
 import { BronzePlate } from './BronzePlate'
 import { bronzePress, engraved } from './bronzeSx'
@@ -101,7 +102,8 @@ function DeckRows({ data }: { data: GroupStatistics }) {
       const peers = decks.filter((_, other) => identities[other] === identities[index]).map(peer => peer.deckId)
       return <Box component="li" key={deck.deckId} sx={{ minWidth: 0 }}>
         <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <CommanderTitle deck={deck} />
+          <CommanderSignet deck={deck} size="S" />
+          <Box sx={{ flex: 1, minWidth: 0 }}><CommanderText deck={deck} component="span" /></Box>
           {deck.archived && <Chip size="small" label="Archiviert" variant="outlined" sx={{ flexShrink: 0, color: 'text.secondary', borderColor: 'text.secondary' }} />}
         </Stack>
         <Box sx={{ my: 0.5 }}><DeckSeals identity={colorIdentity(deck)} size={22} /></Box>

@@ -128,13 +128,13 @@ for (const width of [320, 375, 390, 1280]) {
     await page.getByRole('link', { name: 'Gesamtsiegquote pro Deck' }).click()
     await expect(page.getByText('Kraum, Ludevic\'s Opus')).toBeVisible()
     await expect(page.getByText('Archiviert')).toBeVisible()
-    // #496: the reduced artwork (about 40×50) replaces the "Commander" overline; compact entries.
+    // #496: the reduced artwork (48×35) replaces the "Commander" overline; compact entries.
     const decks = page.getByRole('list', { name: 'Deckstatistiken' }).getByRole('listitem')
     if (width < 1280) {
       await expect(page.getByText('Commander', { exact: true })).toHaveCount(0)
       await expect(decks.locator('[data-deck-seals]')).toHaveCount(stats.decks.length)
       const tile = (await decks.first().locator('[aria-hidden="true"]').first().boundingBox())!
-      expect([tile.width, tile.height]).toEqual([40, 50])
+      expect([tile.width, tile.height]).toEqual([48, 35])
       // The Ur-Dragon: a one-line Commander; its five colour seals and the archived mark wrap below the
       // deck name, so three lines become four (formerly about 200px per deck). Longer titles wrap too.
       if (width > 320) expect((await decks.nth(3).boundingBox())!.height).toBeLessThanOrEqual(116)
