@@ -120,13 +120,17 @@ checks remain required even when local verification is limited.
 
 ### Browser tests in CI
 
-The Playwright specs in `frontend/e2e/` run in the `browser (<engine>, <n>/2)`
-jobs: each engine (Chromium, WebKit) is split into two shards with
-`--shard=<n>/2`, and every shard keeps a single worker, because timing-,
-animation- and pixel-sensitive tests must not run in parallel. Each shard
-uploads `browser-evidence-<engine>-<n>-of-2` with the HTML report, failure
-traces/screenshots and videos (14-day retention). The jobs keep a 20-minute
-limit; when a shard approaches it, add a shard rather than raising the limit.
+The Playwright specs in `frontend/e2e/` run in the `browser (<engine>, <n>/<shards>)`
+jobs. Each engine has its own shard count: Chromium runs as two shards
+(`browser (chromium, <n>/2)`, `--shard=<n>/2`) and WebKit, which takes about
+1.4 times as long, as three (`browser (webkit, <n>/3)`, `--shard=<n>/3`, #498).
+Every shard keeps a single worker, because timing-, animation- and
+pixel-sensitive tests must not run in parallel. Each shard uploads
+`browser-evidence-<engine>-<n>-of-<shards>` (for example
+`browser-evidence-chromium-1-of-2` or `browser-evidence-webkit-3-of-3`) with the
+HTML report, failure traces/screenshots and videos (14-day retention). The jobs
+keep a 20-minute limit; when an engine's shards approach it, add a shard for
+that engine rather than raising the limit.
 Locally, `npm run test:browser` runs the complete suite unsharded.
 
 The development-only motion playground is not covered by browser tests (#397);
