@@ -84,7 +84,7 @@ with its share and copy wax seals, the wax seals of the selected create, invite
 and game-recording entry actions, the
 parchment dialogs of the playgroup and profile-claim areas with their wax-seal
 main actions, the personal deck editor’s stone backdrop, parchment surfaces and
-wax-seal actions, the stone wall and parchment surfaces of the personal deck collection, the stone wall, parchment sheets and wax-seal main actions of the
+wax-seal actions, the stone wall and parchment surfaces of the personal deck collection, the stone wall, parchment surfaces and edit/delete wax seals of the game details page, the stone wall, parchment sheets and wax-seal main actions of the
 public sign-in, invitation and claim pages, the parchment full card view, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
 teasers, the overview spotlight, the report chooser and the four reports.
@@ -213,7 +213,8 @@ adopted in [#388](https://github.com/GandalfTheJunior/mtg-commander-stats/issues
   the main actions of the [playgroup and profile-claim dialogs](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas), #457,
   the main actions of the [game, deck and editor-leave dialogs](#approved-parchment-dialogs-with-wax-seal-main-actions-in-the-game-deck-and-editor-leave-areas), #462,
   the [selected entry actions](#approved-wax-seals-for-selected-entry-actions), #471,
-  and the main actions of the [public pages](#approved-stone-parchment-and-wax-on-the-public-pages), #490), the
+  the main actions of the [public pages](#approved-stone-parchment-and-wax-on-the-public-pages), #490,
+  and the edit and delete actions of the [game details page](#approved-stone-wall-parchment-and-wax-on-game-details), #522), the
   visible-label variant of the prototype in the game editor, the mini wax-seal toggle on player
   cards and any other Lounge material. Each needs its own PO decision.
 
@@ -261,7 +262,8 @@ Routes, permissions, wording and accessible names are unchanged.
   The invitation dialog's stamp choreography on pages, other dialog main actions
   (#462), the game pickers' create actions (#462
   keeps them as ink buttons), the personal deck editor's actions and add-actions
-  (#473), game-detail edit/delete, destructive, navigation, back, cancel and
+  (#473), game-detail edit/delete (later approved in
+  [#522](#approved-stone-wall-parchment-and-wax-on-game-details)), other destructive, navigation, back, cancel and
   close controls, filters, toggles, search and retry controls, and a global
   button override. Each needs its own PO decision.
 
@@ -729,8 +731,9 @@ the implementation; those two tabs may get other backdrops later.
 - **Not approved:** stone or firelight beyond these pages, the personal deck editor, the
   [personal deck collection](#approved-stone-wall-and-parchment-on-the-personal-deck-collection), the
   [member deck pages](#approved-stone-wall-and-parchment-on-member-deck-pages) and the
-  [public pages](#approved-stone-parchment-and-wax-on-the-public-pages) (for example game
-  details, the game editor and the standalone quick-profile editor), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
+  [public pages](#approved-stone-parchment-and-wax-on-the-public-pages) and
+  [game details](#approved-stone-wall-parchment-and-wax-on-game-details) (for example
+  the game editor and the standalone quick-profile editor), firelight on cards or other surfaces, fireflies, the window or any other Lounge element. Each needs its
   own PO decision.
 
 Colors come from the `stone` palette entry described in the
@@ -857,6 +860,40 @@ unchanged.
   are gone; the empty and unavailable states no longer repeat the back action.
 - **Not approved:** a shared playgroup header or tab bar on this page, wax
   seals, firelight on surfaces, and any other Lounge element.
+
+## Approved: stone wall, parchment and wax on game details
+
+[#522](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/522)
+(PO decisions of 2026-12-15) applies to the game details page
+(`/playgroups/:groupId/games/:gameId`) in all its states. Data loading, access
+handling, deletion, editing, copy and navigation are unchanged.
+
+- **Wall and firelight:** the shared `StoneBackdrop`, unchanged, with the
+  playgroup wall's scrolling, Safari overscroll, firelight and accessibility
+  settings. Only the wall is lit.
+- **Surfaces:** nothing sits directly on the stone:
+  - one heading sheet holds **Zur Spielehistorie**, **Spieldetails**, the
+    playgroup name, the play date, **Unentschieden** and the checking and
+    **Spiel nicht mehr verfügbar** states;
+  - the load error with **Spieldetails erneut prüfen** and the uncertain-deletion
+    warning are ink-framed alerts on their own sheets;
+  - every participant is a compact `ParchmentCard` without rolled edge;
+  - **Erfasst am**, **Ersteller**, **Spielkennung** and the management seals
+    share one sheet below the list.
+- **Winner:** a 2px ink frame inside the winner's sheet (the paper covers the
+  card's own border), brown (`secondary`) for a normal win and burgundy
+  (`primary`) for an alternate win condition, beside the existing trophy or ✦
+  icon. A draw highlights no card.
+- **Seals:** **Spiel bearbeiten** (pencil relief) and **Spiel löschen** (trash
+  relief) are prominent (80px) captioned `WaxSealButton`s side by side in one
+  centered row, shown only when permitted and disabled while busy. The delete
+  seal only opens the existing confirmation and receives the focus back when
+  it is cancelled.
+- **Unchanged:** the information popovers (winner kind, Companion) keep the dark
+  style; only their icons are drawn in ink. The delete confirmation (#462), the
+  full card view (#501), the artwork triggers and the ManaBox link.
+- **Not approved:** stone or firelight on the game editor, firelight on
+  surfaces, parchment popovers, and any other Lounge element.
 
 ## Approved: parchment app notice
 

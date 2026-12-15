@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, MouseEvent, ReactElement } from 'react'
+import type { ButtonHTMLAttributes, MouseEvent, ReactElement, Ref } from 'react'
 import { useId } from 'react'
 import { keyframes } from '@emotion/react'
 import Box from '@mui/material/Box'
@@ -38,6 +38,8 @@ export type WaxSealButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, '
    * return to it, and drop activations (#471, the invitation trigger's focus restoration).
    */
   focusableWhileBusy?: boolean
+  /** The underlying button, e.g. to return focus to the seal that opened a dialog (#522). */
+  ref?: Ref<HTMLButtonElement>
 }
 
 export type WaxSealLinkProps = Omit<LinkProps, 'children' | 'aria-label'> & Pick<WaxSealButtonProps, 'symbol' | 'label' | 'size' | 'caption'>

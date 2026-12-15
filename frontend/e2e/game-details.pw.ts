@@ -34,12 +34,27 @@ for (const width of [320, 1280]) for (const mode of ['normal', 'alternate', 'dra
     const list = page.getByRole('list', { name: 'Teilnehmende und Decks' })
     await expect(list.getByRole('heading')).toHaveText(['Player 1', 'An existing player with a particularly long display name', 'Player 3', 'Player 4'])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    // #522: the stone wall lies behind the page and every visible text sits on parchment.
+    await expect(page.locator('[data-stone-backdrop]')).toHaveCount(1)
+    expect(await page.getByRole('region', { name: 'Spieldetails' }).evaluate(section => {
+      const loose: string[] = []
+      const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const element = node.parentElement
+        if (!node.textContent?.trim() || !element || !element.getClientRects().length) continue
+        if (!element.closest('[data-parchment-sheet], [data-parchment-card]')) loose.push(node.textContent.trim())
+      }
+      return loose
+    })).toEqual([])
     const edit = page.getByRole('button', { name: 'Spiel bearbeiten' }), remove = page.getByRole('button', { name: 'Spiel löschen' })
     if (mode === 'readonly') { await expect(edit).toHaveCount(0); await expect(remove).toHaveCount(0) }
     else {
       const a = (await edit.boundingBox())!, b = (await remove.boundingBox())!
       expect(a.y).toBe(b.y)
       expect(a.x + a.width).toBeLessThanOrEqual(b.x)
+      // #522: both are captioned wax seals with at least 44px touch targets.
+      for (const seal of [edit, remove]) await expect(seal.locator('svg.wax-seal')).toBeVisible()
+      expect(Math.min(a.width, a.height, b.width, b.height)).toBeGreaterThanOrEqual(44)
     }
     await expect(list.getByRole('link', { name: /ManaBox/ })).toHaveCount(1)
     const firstArt = (await list.getByRole('button', { name: 'Karte anzeigen: Tymna the Weaver', exact: true }).boundingBox())!
@@ -111,6 +126,8 @@ for (const width of [320, 1280]) for (const mode of ['normal', 'alternate', 'dra
       await edit.click()
       const editor = page.getByRole('form', { name: 'Spiel bearbeiten' })
       await expect(editor).toBeVisible()
+      // The game editor keeps its wood table; the wall leaves with the details page.
+      await expect(page.locator('[data-stone-backdrop]')).toHaveCount(0)
       // The unknown alternate survival status stays unknown instead of being inferred.
       await expect(editor.getByRole('switch', { name: 'Alternative Siegbedingung' })).toBeChecked()
       await expect(editor.getByRole('combobox', { name: 'Ergebnis für Player 3' })).toHaveValue('')

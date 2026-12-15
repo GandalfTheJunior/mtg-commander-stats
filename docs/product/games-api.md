@@ -549,7 +549,8 @@ Effective GET placements are independent labels, including competition ties;
 unknown placements omit the label. DRAW has one subtle note below the play date,
 no ranks and no highlighted winner. Only `winnerUserId` identifies the WIN card:
 a normal victory has a trophy and secondary accent; an alternate victory has a
-distinct sparkle icon and info accent. Activating either icon explains the win
+distinct sparkle icon and a distinct accent (on the parchment cards of #522,
+brown and burgundy ink). Activating either icon explains the win
 kind without inventing a specific cause.
 
 Player name, equally prominent saved Commander names and the smaller deck name
@@ -568,7 +569,7 @@ response has an external-link icon immediately beside the deck name, opening
 directly in a safe new tab. Suppressed links are never reconstructed.
 
 Only the active original creator or active group OWNER/ADMIN sees adjacent
-bottom `Spiel bearbeiten` and `Spiel löschen` buttons. Deletion requires explicit
+bottom `Spiel bearbeiten` and `Spiel löschen` actions (wax seals since #522). Deletion requires explicit
 confirmation, supports cancellation and returns to freshly loaded group history
 only after confirmed success. Server authorization, auth/CSRF checks and retired
 request fencing remain authoritative. Informational icons support click, touch,

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../../app/App'
 import { AppRouter } from '../../app/AppRouter'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
+import { appTheme } from '../../theme/theme'
 import { selectTab } from '../../test/groupEntry'
 import { gameAction, gameCard, openGameDetails, selectGameMember } from '../../test/gameEntry'
 import { deckFor, deferred, gameApi, group, recorded, response, uid } from '../../test/gameFixtures'
@@ -751,3 +752,84 @@ test('the delete dialog stamps the trash seal, keeps focus on Abbrechen and a st
   await waitFor(() => expect(screen.getByRole('button', { name: 'Spiel löschen' })).toHaveFocus())
   expect(api.calls(gamePath, 'DELETE')).toHaveLength(0)
 })
+
+// #522: the stone wall lies behind every state, and nothing sits directly on the stone.
+const detailsSection = () => screen.getByRole('region', { name: 'Spieldetails' })
+const headingSheet = () => screen.getByRole('link', { name: 'Zur Spielehistorie' }).closest('[data-parchment-sheet]')!
+function expectAllTextOnParchment() {
+  expect(document.querySelectorAll('[data-stone-backdrop]')).toHaveLength(1)
+  const walker = document.createTreeWalker(detailsSection(), NodeFilter.SHOW_TEXT)
+  const loose: string[] = []
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.textContent?.trim() && !node.parentElement?.closest('[data-parchment-sheet], [data-parchment-card]')) loose.push(node.textContent)
+  }
+  expect(loose).toEqual([])
+}
+
+test('checking, error, unavailable and loaded details lie on the stone wall with every text on parchment (#522)', async () => {
+  const api = setup(), game = deferred()
+  api.next(gamePath, () => game.promise)
+  api.next(gamePath, () => response(recorded()))
+  const view = show()
+  const checking = await screen.findByText('Gruppenberechtigung und Spiel werden geprüft…')
+  expect(headingSheet()).toContainElement(checking)
+  expectAllTextOnParchment()
+  await act(async () => game.resolve(response({}, 500)))
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Gruppenberechtigung oder Spieldaten konnten nicht sicher bestätigt werden.')
+  expect(alert.closest('[data-parchment-sheet]')).not.toBe(headingSheet())
+  expect(alert.closest('[data-parchment-sheet]')).toContainElement(screen.getByRole('button', { name: 'Spieldetails erneut prüfen' }))
+  expectAllTextOnParchment()
+  fireEvent.click(screen.getByRole('button', { name: 'Spieldetails erneut prüfen' }))
+  const heading = await screen.findByRole('heading', { name: 'Spieldetails' })
+  expect(headingSheet()).toContainElement(heading)
+  expect(headingSheet()).toHaveTextContent('Spieldatum unbekannt')
+  const cards = within(screen.getByRole('list', { name: 'Teilnehmende und Decks' })).getAllByRole('listitem')
+  expect(cards).toHaveLength(2)
+  for (const card of cards) expect(card).toHaveAttribute('data-parchment-card')
+  // Metadata and the management seals share one sheet below the list, apart from the heading sheet.
+  const footer = screen.getByText(/^Spielkennung:/).closest('[data-parchment-sheet]')
+  expect(footer).not.toBe(headingSheet())
+  expect(footer).toContainElement(screen.getByRole('button', { name: 'Spiel bearbeiten' }))
+  expect(footer).toContainElement(screen.getByRole('button', { name: 'Spiel löschen' }))
+  expectAllTextOnParchment()
+  view.unmount()
+  expect(document.querySelector('[data-stone-backdrop]')).toBeNull()
+
+  api.state.history = []
+  show(gameUrl(group.id, uid(21)))
+  const missing = await screen.findByText('Spiel nicht mehr verfügbar')
+  expect(headingSheet()).toContainElement(missing)
+  expectAllTextOnParchment()
+})
+
+test('edit and delete are captioned wax seals, and only the winner card carries the ink frame (#522)', async () => {
+  setup(); show()
+  await screen.findByRole('heading', { name: 'Spieldetails' })
+  for (const name of ['Spiel bearbeiten', 'Spiel löschen']) {
+    const seal = screen.getByRole('button', { name })
+    expect(seal.querySelector('svg.wax-seal')).toBeInTheDocument()
+    expect(seal.querySelector('.wax-caption')).toHaveTextContent(name)
+  }
+  // The fixture's winner starts first.
+  const cards = within(screen.getByRole('list', { name: 'Teilnehmende und Decks' })).getAllByRole('listitem')
+  expect(cards.map(card => card.hasAttribute('data-winner'))).toEqual([true, false])
+  expect(within(cards[0]).getByRole('button', { name: 'Normaler Sieg' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Spiel bearbeiten' }))
+  await screen.findByRole('form', { name: 'Spiel bearbeiten' })
+})
+
+test('information popovers keep the dark style although they open from a parchment card (#522)', async () => {
+  setup(); show()
+  await screen.findByRole('heading', { name: 'Spieldetails' })
+  fireEvent.click(screen.getByRole('button', { name: 'Normaler Sieg' }))
+  const popover = await screen.findByRole('dialog', { name: 'Normaler Sieg' })
+  const paper = popover.closest<HTMLElement>('.MuiPopover-paper')!
+  expect(paper.closest('[data-parchment-card]')).toBeNull()
+  expect(getComputedStyle(paper).backgroundColor).toBe(hexToRgb(appTheme.palette.background.paper))
+})
+
+function hexToRgb(hex: string) {
+  const [r, g, b] = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16))
+  return `rgb(${r}, ${g}, ${b})`
+}

@@ -2,8 +2,14 @@ import { FullCardView } from '../decks/FullCardView'
 import { ManaBoxLink } from '../decks/ManaBoxLink'
 import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Alert, Box, Button, Card, DialogContent, DialogContentText, DialogTitle, IconButton, Popover, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, DialogContent, DialogContentText, DialogTitle, IconButton, Popover, Stack, Typography } from '@mui/material'
+import { ThemeProvider } from '@mui/material/styles'
 import { DialogSeal, DialogSealActions, ParchmentDialog } from '../../shared/ui/ParchmentDialog'
+import { ParchmentCard } from '../../shared/ui/ParchmentCard'
+import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
+import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
+import { SEAL_PROMINENT, WaxSealButton } from '../../shared/ui/WaxSealButton'
+import { appTheme } from '../../theme/theme'
 import { ApiError } from '../../shared/http/client'
 import { deleteGame, getGame, type Game } from './api'
 import { getGroup, type GroupDetails } from '../groups/api'
@@ -16,6 +22,12 @@ import { gameSummary, mayManageGame, publicName, recordedTime, sameId } from './
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const uncertainDelete = 'Die Löschung wurde nicht bestätigt; der Ausgang kann ungewiss sein (Berechtigung, CSRF oder Übertragungsfehler). Prüfe den frisch geladenen Serverstand vor einem weiteren Versuch. Es wird nichts automatisch erneut gelöscht.'
 type State = { status: 'checking' | 'error' | 'missing' } | { status: 'ready'; group: GroupDetails; game: Game }
+/** #522: alerts in ink on their parchment sheet, framed in the given ink colour, as on the deck pages (#503, #505). */
+const inkAlert = (frame: string) => ({
+  bgcolor: 'transparent', color: 'text.primary', border: '1px solid', borderLeftWidth: 4, borderColor: frame,
+  '& .MuiAlert-icon': { color: frame, opacity: 1 },
+  '@media (forced-colors: active)': { borderColor: 'CanvasText' },
+}) as const
 
 export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice, onEdit }: {
   currentUser: CurrentUser
@@ -140,31 +152,36 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
   const creator = ready && people.find(person => sameId(person.userId, ready.game.creatorId))
   const participants = ready ? [...ready.game.participants].sort((a, b) => a.startPosition - b.startPosition) : []
   return <Stack component="section" aria-label="Spieldetails" sx={{ gap: 2, minWidth: 0, overflowWrap: 'break-word' }}>
-    <Button component={Link} to={groupUrl(groupId, 'games')} color="secondary" sx={{ alignSelf: 'flex-start' }}>Zur Spielehistorie</Button>
-    {notice && <Alert severity="warning" role="status">{notice}</Alert>}
-    {state.status === 'missing' && <Typography role="status">Spiel nicht mehr verfügbar</Typography>}
-    {state.status === 'checking' && <Typography role="status">{busy ? 'Löschung und Serverstand werden geprüft…' : 'Gruppenberechtigung und Spiel werden geprüft…'}</Typography>}
-    {state.status === 'error' && <>
-      <Alert severity="error">Gruppenberechtigung oder Spieldaten konnten nicht sicher bestätigt werden. Private Spieldetails bleiben verborgen.</Alert>
-      <Button onClick={retry} disabled={busy}>Spieldetails erneut prüfen</Button>
-    </>}
-    {ready && <>
-      <Stack direction="row" sx={{ gap: 1, alignItems: 'flex-start', minWidth: 0 }}>
-        <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}>Spieldetails</Typography>
-          <Typography sx={{ color: 'text.secondary' }}>{ready.group.name}</Typography>
-        </Box>
-      </Stack>
-      <Box>
-        <Typography>{ready.game.playedOn ? <>Gespielt am <time dateTime={ready.game.playedOn}>{ready.game.playedOn.split('-').reverse().join('.')}</time></> : 'Spieldatum unbekannt'}</Typography>
+    {/* #522: the stone wall with firelight, as on the playgroup and deck pages; nothing sits directly on the stone. */}
+    <StoneBackdrop />
+    {/* The back link, heading, date and the immediate page state share one parchment sheet (#522). */}
+    <ParchmentSheet><Stack sx={{ gap: 1.5, minWidth: 0 }}>
+      <Button component={Link} to={groupUrl(groupId, 'games')} color="secondary" sx={{ alignSelf: 'flex-start', minHeight: 44, px: 1, ml: -1 }}>Zur Spielehistorie</Button>
+      {state.status === 'missing' && <Typography role="status">Spiel nicht mehr verfügbar</Typography>}
+      {state.status === 'checking' && <Typography role="status">{busy ? 'Löschung und Serverstand werden geprüft…' : 'Gruppenberechtigung und Spiel werden geprüft…'}</Typography>}
+      {ready && <Box sx={{ minWidth: 0 }}>
+        <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}>Spieldetails</Typography>
+        <Typography sx={{ color: 'text.secondary' }}>{ready.group.name}</Typography>
+        <Typography sx={{ mt: 1 }}>{ready.game.playedOn ? <>Gespielt am <time dateTime={ready.game.playedOn}>{ready.game.playedOn.split('-').reverse().join('.')}</time></> : 'Spieldatum unbekannt'}</Typography>
         {ready.game.result === 'DRAW' && <Typography sx={{ mt: 1, color: 'text.secondary' }}>Unentschieden</Typography>}
-      </Box>
+      </Box>}
+    </Stack></ParchmentSheet>
+    {notice && <ParchmentSheet><Alert severity="warning" role="status" sx={inkAlert('secondary.main')}>{notice}</Alert></ParchmentSheet>}
+    {state.status === 'error' && <ParchmentSheet><Stack sx={{ gap: 1.5, alignItems: 'flex-start' }}>
+      <Alert severity="error" sx={{ ...inkAlert('error.main'), alignSelf: 'stretch' }}>Gruppenberechtigung oder Spieldaten konnten nicht sicher bestätigt werden. Private Spieldetails bleiben verborgen.</Alert>
+      <Button variant="outlined" color="secondary" onClick={retry} disabled={busy} sx={{ minHeight: 44 }}>Spieldetails erneut prüfen</Button>
+    </Stack></ParchmentSheet>}
+    {ready && <>
       <Stack component="ol" aria-label="Teilnehmende und Decks" sx={{ listStyle: 'none', m: 0, p: 0, gap: 2 }}>
         {participants.map(person => {
           const isWinner = ready.game.result === 'WIN' && sameId(person.userId, ready.game.winnerUserId ?? '')
-          const accent = ready.game.alternateWinCon ? 'info.main' : 'secondary.main'
-          return <Card component="li" key={person.userId} sx={{
-            minWidth: 0, p: 1.5, border: '2px solid', borderColor: isWinner ? accent : 'divider',
+          // #522: the winner keeps a 2px frame in ink; burgundy marks an alternate win condition, brown a normal win.
+          const accent = ready.game.alternateWinCon ? 'primary.main' : 'secondary.main'
+          return <ParchmentCard component="li" key={person.userId} data-winner={isWinner ? '' : undefined} sx={{
+            minWidth: 0, p: 1.5,
+            // The paper's grain covers the card's own border, so the frame is drawn inside the sheet.
+            ...(isWinner && { '&::after': { content: '""', position: 'absolute', inset: 3, border: '2px solid', borderColor: accent,
+              borderRadius: '4px 7px 4px 6px', pointerEvents: 'none' } }),
           }}>
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, minWidth: 0 }}>
               <Box role="group" aria-label="Gespeicherte Kartenillustrationen" sx={{ position: 'relative', flexShrink: 0,
@@ -203,18 +220,23 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
               {person.deck.archived && ' · Archiviertes Deck'}
             </Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>Farbidentität: {person.deck.colorIdentity.length ? person.deck.colorIdentity.map(color => `${color} (${colorNames[color]})`).join(' · ') : 'Farblos'}</Typography>
-          </Card>
+          </ParchmentCard>
         })}
       </Stack>
-      <Box sx={{ pt: 2, borderTop: '1px solid', borderColor: 'divider', color: 'text.secondary' }}>
-        <Typography variant="body2">Erfasst am <time dateTime={ready.game.recordedAt}>{recordedTime(ready.game)}</time></Typography>
-        <Typography variant="body2">Ersteller: {creator ? publicName(creator, people) : ready.game.creatorId}</Typography>
-        <Typography variant="body2">Spielkennung: {ready.game.id}</Typography>
-      </Box>
-      {allowed && <Stack direction="row" sx={{ gap: 1, '& > button': { flex: 1, minWidth: 0 } }}>
-        <Button variant="contained" disabled={busy} onClick={() => callbacks.current.onEdit(ready.group.id, ready.game.id)}>Spiel bearbeiten</Button>
-        <Button ref={trigger} variant="outlined" color="error" disabled={busy} onClick={() => { cancelled.current = true; setConfirm(true) }}>Spiel löschen</Button>
-      </Stack>}
+      {/* #522: the record's metadata and, when permitted, the edit and delete seals share one sheet below the list. */}
+      <ParchmentSheet><Stack sx={{ gap: 2, minWidth: 0 }}>
+        <Box sx={{ color: 'text.secondary' }}>
+          <Typography variant="body2">Erfasst am <time dateTime={ready.game.recordedAt}>{recordedTime(ready.game)}</time></Typography>
+          <Typography variant="body2">Ersteller: {creator ? publicName(creator, people) : ready.game.creatorId}</Typography>
+          <Typography variant="body2">Spielkennung: {ready.game.id}</Typography>
+        </Box>
+        {allowed && <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1, justifyItems: 'center', alignItems: 'start', maxWidth: 360, width: '100%', mx: 'auto' }}>
+          <WaxSealButton symbol="pencil" label="Spiel bearbeiten" caption="Spiel bearbeiten" size={SEAL_PROMINENT} disabled={busy}
+            onClick={() => callbacks.current.onEdit(ready.group.id, ready.game.id)} />
+          <WaxSealButton ref={trigger} symbol="trash" label="Spiel löschen" caption="Spiel löschen" size={SEAL_PROMINENT} disabled={busy}
+            onClick={() => { cancelled.current = true; setConfirm(true) }} />
+        </Box>}
+      </Stack></ParchmentSheet>
     </>}
     {/* #462: a parchment dialog; deleting is the stamped seal, "Abbrechen" keeps the initial focus. */}
     <ParchmentDialog open={confirm && Boolean(allowed)} onClose={() => setConfirm(false)} aria-labelledby="delete-game-title"
@@ -243,11 +265,12 @@ function InformationIcon({ label, content = label, symbol, color = 'text.seconda
         '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 } }}>
       {trophy ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M7 3h10l-1 8a4 4 0 0 1-8 0L7 3ZM7 5H3v3a4 4 0 0 0 5 4m9-7h4v3a4 4 0 0 1-5 4M12 15v6m-4 0h8" /></svg> : <span aria-hidden="true">{symbol}</span>}
     </IconButton>
-    <Popover open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+    {/* #522: popovers keep the dark style until their own decision, also when opened from a parchment card. */}
+    <ThemeProvider theme={appTheme}><Popover open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
       <Box role="dialog" id={id} aria-label={label} sx={{ p: 1.5, maxWidth: 280, overflowWrap: 'break-word' }}>
         <Typography>{content}</Typography>
         <Button onClick={() => setAnchor(null)}>Schließen</Button>
       </Box>
-    </Popover>
+    </Popover></ThemeProvider>
   </>
 }
