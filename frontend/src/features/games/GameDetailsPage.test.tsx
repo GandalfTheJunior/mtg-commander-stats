@@ -511,7 +511,7 @@ test('fresh details use current deck snapshots, including one to two commanders 
   game.participants[0].deck.commanders[0].artCropUrl = 'https://cards.scryfall.io/old.jpg'
   api.state.history = [game]
   const first = show()
-  fireEvent.error(await screen.findByRole('img', { name: 'Illustration für Commander 2' }))
+  fireEvent.error(await screen.findByRole('img', { name: 'Illustration für Commander 2', hidden: true }))
   first.unmount()
   const commander = game.participants[0].deck.commanders[0]
   const deck = { ...game.participants[0].deck, id: uid(999), commanders: [
@@ -520,8 +520,8 @@ test('fresh details use current deck snapshots, including one to two commanders 
   ] }
   api.state.history = [{ ...game, participants: [{ ...game.participants[0], deckId: deck.id, deck }, game.participants[1]] }]
   show()
-  expect(await screen.findByRole('img', { name: 'Illustration für New first' })).toHaveAttribute('src', 'https://cards.scryfall.io/new.jpg')
-  expect(screen.getByRole('img', { name: 'Keine Illustration für New second verfügbar' })).toBeInTheDocument()
+  expect(await screen.findByRole('img', { name: 'Illustration für New first', hidden: true })).toHaveAttribute('src', 'https://cards.scryfall.io/new.jpg')
+  expect(screen.getByRole('img', { name: 'Keine Illustration für New second verfügbar', hidden: true })).toBeInTheDocument()
   expect(screen.queryByText('Commander 2')).not.toBeInTheDocument()
   expect(api.fetchMock.mock.calls.some(([path]) => path.includes('scryfall'))).toBe(false)
 })
@@ -688,42 +688,53 @@ test.each([false, true])('unknown ranks and status stay unknown with alternate=%
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 })
 
-test('a real Companion reveals only its saved name beside the first of two Commanders and artwork uses the shared viewer', async () => {
+test('a real Companion gets the C-ring line instead of the popover, and the signet opens all cards in the shared viewer (#525)', async () => {
   const api = setup(), game = recorded(), deck = game.participants[0].deck
   deck.commanders.push({ ...deck.commanders[0], name: 'Second Commander', oracleId: uid(777), position: 2 })
   deck.companion = { ...deck.commanders[0], name: 'Saved Companion' }
   api.state.history = [game]; show()
-  const icon = await screen.findByRole('button', { name: 'Companion anzeigen' })
-  expect(icon.parentElement).toHaveTextContent('Commander 2')
-  expect(screen.queryByText('Saved Companion')).not.toBeInTheDocument()
-  fireEvent.click(icon)
-  const dialog = await screen.findByRole('dialog', { name: 'Companion anzeigen' })
-  expect(within(dialog).getByText('Saved Companion')).toBeInTheDocument()
+  const frame = await screen.findByRole('button', { name: 'Karten anzeigen: Commander 2, Second Commander, Companion Saved Companion' })
+  const card = frame.closest('li')!
+  expect(screen.queryByRole('button', { name: 'Companion anzeigen' })).not.toBeInTheDocument()
+  expect(card).not.toHaveTextContent('Ⓒ')
+  expect(within(card).getByText('Companion:').parentElement).toHaveTextContent('Companion: Saved Companion')
+  expect(within(card).queryByRole('group', { name: 'Gespeicherte Kartenillustrationen' })).not.toBeInTheDocument()
+  // One frame target per participant; the Companion is the signet's centred bottom artwork, not a separate trigger.
+  expect(within(card).getAllByRole('button', { name: /anzeigen/ })).toEqual([frame])
+  expect(frame.firstElementChild).toHaveStyle({ width: '112px', height: '82px' })
+  expect(frame.firstElementChild!.children[2]).toHaveStyle({ left: '30%', top: '55%' })
+  frame.focus(); fireEvent.click(frame)
+  const dialog = await screen.findByRole('dialog', { name: 'Commander 2' })
+  fireEvent.click(within(dialog).getByRole('tab', { name: 'Saved Companion, Companion' }))
+  expect(dialog).toHaveAccessibleName('Saved Companion')
+  expect(dialog).toHaveTextContent('Kein Kartenbild gespeichert.')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  fireEvent.click(screen.getByRole('button', { name: 'Karte anzeigen: Saved Companion' }))
-  expect(await screen.findByRole('dialog', { name: 'Saved Companion' })).toHaveTextContent('Kein Kartenbild gespeichert.')
+  await waitFor(() => expect(frame).toHaveFocus())
 })
 
 test.each(['details', 'delete', 'victory', 'companion'])('window refocus preserves the loaded %s view and focus without another read', async mode => {
   const api = setup(), game = linkedGame()
-  game.participants[0].deck.companion = { ...game.participants[0].deck.commanders[0], name: 'Saved Companion' }
+  // A stored card image keeps the opened full card view free of the missing-image notice.
+  game.participants[0].deck.companion = { ...game.participants[0].deck.commanders[0], name: 'Saved Companion',
+    cardFaces: [{ faceIndex: null, name: 'Saved Companion', typeLine: null, oracleText: null, imageUrl: 'https://cards.scryfall.io/normal/companion.jpg' }] }
   api.state.history = [game]; show()
   const link = await screen.findByRole('link', { name: /Deck 1:.*ManaBox/ })
   // The page focuses its heading in a passive effect once loaded (#306). Wait for that initial
   // focus, so it cannot land after the baseline below and look like a refocus side effect.
   await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Spieldetails' })).toHaveFocus())
   const list = screen.getByRole('list', { name: 'Teilnehmende und Decks' })
-  expect(within(list).getAllByRole('group', { name: 'Gespeicherte Kartenillustrationen' })).toHaveLength(4)
+  expect(within(list).getAllByRole('button', { name: /^Karten? anzeigen: / })).toHaveLength(4)
   let dialog: HTMLElement | null = null
   if (mode === 'delete') {
     await gameAction('Löschen', false)
     dialog = await screen.findByRole('dialog', { name: 'Spiel endgültig löschen?' })
     await waitFor(() => expect(within(dialog!).getByRole('button', { name: 'Abbrechen' })).toHaveFocus())
   } else if (mode !== 'details') {
-    const label = mode === 'victory' ? 'Normaler Sieg' : 'Companion anzeigen'
-    fireEvent.click(screen.getByRole('button', { name: label }))
-    dialog = await screen.findByRole('dialog', { name: label })
+    if (mode === 'victory') fireEvent.click(screen.getByRole('button', { name: 'Normaler Sieg' }))
+    else fireEvent.click(screen.getByRole('button', { name: /Companion Saved Companion$/ }))
+    dialog = await screen.findByRole('dialog', { name: mode === 'victory' ? 'Normaler Sieg' : 'Commander 1' })
+    if (mode === 'companion') fireEvent.click(within(dialog).getByRole('tab', { name: 'Saved Companion, Companion' }))
     act(() => within(dialog!).getByRole('button', { name: 'Schließen' }).focus())
   } else act(() => link.focus())
   const focused = document.activeElement

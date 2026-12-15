@@ -1,9 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, ButtonBase, DialogContent, DialogTitle, Divider, IconButton, Stack, Typography } from '@mui/material'
 import type { CardFace, CommanderSelectionRef, RelatedToken } from './api'
 import { safeArtworkUrl } from '../../shared/ui/artworkUrl'
 import { CommanderArtwork } from '../../shared/ui/CommanderArtwork'
+import { CompanionRing } from '../../shared/ui/CommanderSignet'
 import { ParchmentDialog } from '../../shared/ui/ParchmentDialog'
 import { CloseIcon } from '../groups/MembersDirectory'
 
@@ -17,9 +18,32 @@ export type SavedCard = {
   relatedTokens?: RelatedToken[] | null
 }
 
+/** A deck's cards for the #525 card switcher: Commanders in saved order, then the Companion. */
+export type DeckCards = {
+  commanders: (SavedCard & { position: number })[]
+  companion?: SavedCard | null
+}
+
+type Entry = { card: SavedCard; role: string }
+
+function deckEntries(deck: DeckCards): Entry[] {
+  const commanders = [...deck.commanders].sort((a, b) => a.position - b.position)
+  return [
+    ...commanders.map((card, index) => ({ card, role: commanders.length > 1 ? `Commander ${index + 1} von ${commanders.length}` : 'Commander' })),
+    ...(deck.companion ? [{ card: deck.companion, role: 'Companion' }] : []),
+  ]
+}
+
+/** Accessible name of a deck's single frame target (#525), e.g. "Karten anzeigen: A, B, Companion C". */
+function deckCardsLabel(deck: DeckCards) {
+  const entries = deckEntries(deck)
+  const names = entries.map(({ card, role }) => role === 'Companion' ? `Companion ${card.name}` : card.name)
+  return `${entries.length > 1 ? 'Karten' : 'Karte'} anzeigen: ${names.join(', ')}`
+}
+
 /** Preload only visible artwork. Retiring the view releases unfinished image requests. */
-function useVisibleCardImages(card: SavedCard, target: RefObject<Element | null>, preload: 'visible' | 'immediate') {
-  const urls = JSON.stringify([...new Set((card.cardFaces ?? []).map(face => safeArtworkUrl(face.imageUrl)).filter(Boolean))])
+function useVisibleCardImages(cards: SavedCard[], target: RefObject<Element | null>, preload: 'visible' | 'immediate') {
+  const urls = JSON.stringify([...new Set(cards.flatMap(card => card.cardFaces ?? []).map(face => safeArtworkUrl(face.imageUrl)).filter(Boolean))])
   useEffect(() => {
     const element = target.current
     const images: HTMLImageElement[] = []
@@ -53,32 +77,48 @@ function useVisibleCardImages(card: SavedCard, target: RefObject<Element | null>
   }, [urls, target, preload])
 }
 
-export function FullCardView({ card, artwork = false, compact = false, preloadTarget, preload = 'visible', label }: {
-  card: SavedCard
-  /** Accessible trigger name; defaults to "Karte anzeigen: <name>". */
+/** Hover, press and focus of an artwork trigger on parchment (#415, #431). */
+const artworkTriggerSx = {
+  '&:hover': { outline: '2px solid', outlineColor: 'secondary.main' },
+  '&:active': { outline: '3px solid', outlineColor: 'secondary.dark', filter: 'brightness(0.82)' },
+  '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2 },
+} as const
+
+export function FullCardView({ card, deck, artwork = false, compact = false, preloadTarget, preload = 'visible', label, children }: {
+  /** Accessible trigger name; defaults to "Karte anzeigen: <name>" or the deck's card list. */
   label?: string
   artwork?: boolean
   compact?: boolean
   preloadTarget?: RefObject<Element | null>
   preload?: 'visible' | 'immediate'
+  /** Trigger content, e.g. the Commander signet (#525); the whole content is one target. */
+  children?: ReactNode
+  /** A single card, or a deck whose cards the view switches between (#525). */
+  card?: SavedCard
+  deck?: DeckCards
 }) {
+  const entries = deck ? deckEntries(deck) : [{ card: card!, role: '' }]
+  const cards = entries.map(entry => entry.card)
   const [open, setOpen] = useState(false)
   // #501: the sheet stays mounted while it rolls up and leaves in `onExited`. Each opening gets fresh content, so a
   // reopened card starts at its preferred face with the tokens collapsed.
   const [opening, setOpening] = useState<number | null>(null)
   const show = () => { setOpen(true); setOpening(count => (count ?? 0) + 1) }
   const target = useRef<HTMLDivElement>(null)
-  const name = label ?? `Karte anzeigen: ${card.name}`
-  useVisibleCardImages(card, preloadTarget ?? target, preload)
+  const name = label ?? (deck ? deckCardsLabel(deck) : `Karte anzeigen: ${card!.name}`)
+  useVisibleCardImages(cards, preloadTarget ?? target, preload)
   return <Box ref={target} sx={{ minWidth: 0, ...(artwork ? { width: '100%', height: '100%' } : {}) }}>
-    {artwork ? <ButtonBase aria-label={name} aria-haspopup="dialog" onClick={show}
+    {children ? <ButtonBase aria-label={name} aria-haspopup="dialog" onClick={show}
+      sx={{ display: 'block', minWidth: 44, minHeight: 44, borderRadius: '4px', ...artworkTriggerSx }}>
+      {children}
+    </ButtonBase> : artwork ? <ButtonBase aria-label={name} aria-haspopup="dialog" onClick={show}
       sx={{ width: '100%', height: '100%', '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }}>
-      <CommanderArtwork commander={card} compact={compact} />
+      <CommanderArtwork commander={cards[0]} compact={compact} />
     </ButtonBase> : <Button aria-label={name} aria-haspopup="dialog" onClick={show}>
-      Karte anzeigen: {card.name}
+      Karte anzeigen: {cards[0].name}
     </Button>}
     {/* #501: a parchment sheet whatever surface the trigger sits on; `ParchmentDialog` provides its own theme. */}
-    {opening !== null && <CardDialog key={JSON.stringify([opening, card])} card={card} open={open} onClose={() => setOpen(false)}
+    {opening !== null && <CardDialog key={JSON.stringify([opening, cards])} entries={entries} open={open} onClose={() => setOpen(false)}
       onExited={() => setOpening(null)} />}
   </Box>
 }
@@ -88,6 +128,19 @@ const CARD_RATIO = 488 / 680
 /** Half of the approved ~350 ms card turn; the face changes at the half-turn (#239 §4). */
 const HALF_TURN_MS = 175
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+/** #525: a swipe switches cards only after this horizontal distance, and only when it is clearly horizontal. */
+const SWIPE_MIN_PX = 48
+const SWIPE_DOMINANCE = 2
+
+function cardFaces(card: SavedCard): CardFace[] {
+  return card.cardFaces?.length ? card.cardFaces : [{ faceIndex: null, name: card.name, typeLine: null, oracleText: null, imageUrl: null }]
+}
+
+/** Each card starts at its preferred face: an exceptional gameplay face, otherwise the saved artwork face. */
+function preferredFace(card: SavedCard) {
+  const preferred = card.selectionRef.gameplayFaceIndex ?? card.artworkFaceIndex
+  return Math.max(0, cardFaces(card).findIndex(face => face.faceIndex === preferred))
+}
 
 function FlipIcon() {
   return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
@@ -98,19 +151,26 @@ function FlipIcon() {
 
 /**
  * #501: on a parchment sheet that unrolls from bottom to top and rolls up again on every close path.
+ * #525: with more than one card, a row of tabs below the title switches between the deck's cards; everything else
+ * belongs to the selected card and starts afresh on every switch, without replaying the unroll.
  * Approved #239 layout: header (title + top-right X, no footer close), optional right-aligned flip row, the complete
  * card image sized to the visible body height, then real name/type/rules text. Wide screens put the text to the right.
  * The #235 token accordion follows the rules text in the same text column; it belongs to the saved printing, not the face.
  */
-function CardDialog({ card, open, onClose, onExited }: { card: SavedCard; open: boolean; onClose: () => void; onExited: () => void }) {
+function CardDialog({ entries, open, onClose, onExited }: { entries: Entry[]; open: boolean; onClose: () => void; onExited: () => void }) {
   const id = useId()
   const close = useRef<HTMLButtonElement>(null)
   const turner = useRef<HTMLDivElement>(null)
   const animation = useRef<Animation | null>(null)
-  const faces = card.cardFaces?.length ? card.cardFaces : [{ faceIndex: null, name: card.name, typeLine: null, oracleText: null, imageUrl: null }]
-  const preferred = card.selectionRef.gameplayFaceIndex ?? card.artworkFaceIndex
-  const [selected, setSelected] = useState(() => Math.max(0, faces.findIndex(face => face.faceIndex === preferred)))
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const swipe = useRef<{ x: number; y: number; pointer: number } | null>(null)
+  // Every opening starts at the first card.
+  const [current, setCurrent] = useState(0)
+  const card = entries[current].card
+  const faces = cardFaces(card)
+  const [selected, setSelected] = useState(() => preferredFace(card))
   const face = faces[selected]
+  const switchable = entries.length > 1
   // Front/back only for two separately displayable physical sides. Adventure/split faces share one image and keep
   // name-based selection of their rules faces instead of a misleading physical card turn.
   const images = faces.map(option => safeArtworkUrl(option.imageUrl))
@@ -121,6 +181,36 @@ function CardDialog({ card, open, onClose, onExited }: { card: SavedCard; open: 
     if (!open) { animation.current?.cancel(); animation.current = null }
   }, [open])
   useEffect(() => () => { animation.current?.cancel(); animation.current = null }, [])
+
+  // A switch resets the face (and, through its key, the token accordion) as a fresh opening does.
+  const show = (next: number) => {
+    if (!open || next === current || next < 0 || next >= entries.length) return
+    animation.current?.cancel(); animation.current = null
+    setCurrent(next)
+    setSelected(preferredFace(entries[next].card))
+  }
+  const onTabKey = (event: KeyboardEvent) => {
+    const last = entries.length - 1
+    const next = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: last }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    const target = Math.min(last, Math.max(0, next))
+    show(target)
+    tabs.current[target]?.focus()
+  }
+  // Phone: a clearly horizontal touch swipe on the card image moves to the next/previous card, without wrapping.
+  // `touch-action: pan-y` leaves vertical scrolling to the browser, which cancels the pointer instead.
+  const swipeStart = (event: PointerEvent) => {
+    swipe.current = switchable && event.pointerType !== 'mouse' ? { x: event.clientX, y: event.clientY, pointer: event.pointerId } : null
+  }
+  const swipeEnd = (event: PointerEvent) => {
+    const start = swipe.current
+    swipe.current = null
+    if (!start || start.pointer !== event.pointerId) return
+    const dx = event.clientX - start.x, dy = event.clientY - start.y
+    if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < SWIPE_DOMINANCE * Math.abs(dy)) return
+    show(current + (dx < 0 ? 1 : -1))
+  }
 
   const flip = () => {
     if (animation.current || !open) return // A turn is already running; ignore repeated activation.
@@ -156,7 +246,14 @@ function CardDialog({ card, open, onClose, onExited }: { card: SavedCard; open: 
     <IconButton ref={close} aria-label="Schließen" onClick={onClose} sx={{ position: 'absolute', top: 8, right: 8, width: 48, height: 48 }}>
       <CloseIcon />
     </IconButton>
-    <DialogContent sx={{ containerType: 'size', px: { xs: 2, sm: 3 }, pt: '16px !important' }}>
+    {switchable && <Box role="tablist" aria-label="Karten des Decks" onKeyDown={onTabKey}
+      sx={{ display: 'grid', gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))`, gap: 1, px: { xs: 2, sm: 3 }, py: 1.5,
+        borderBottom: '1px solid', borderColor: 'divider' }}>
+      {entries.map((entry, index) => <CardTab key={index} entry={entry} active={index === current} id={`${id}-tab-${index}`}
+        panel={`${id}-panel`} ref={element => { tabs.current[index] = element }} onClick={() => show(index)} />)}
+    </Box>}
+    <DialogContent {...(switchable && { role: 'tabpanel', id: `${id}-panel`, 'aria-labelledby': `${id}-tab-${current}` })}
+      sx={{ containerType: 'size', px: { xs: 2, sm: 3 }, pt: '16px !important' }}>
       <Box sx={{ display: 'grid', gap: { xs: 2, sm: 3 }, alignItems: 'start',
         gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: `min(55%, ${cardWidth}) minmax(0, 1fr)` } }}>
         <Box sx={{ width: { xs: `min(100%, ${cardWidth})`, sm: '100%' }, mx: { xs: 'auto', sm: 0 }, minWidth: 0 }}>
@@ -172,7 +269,8 @@ function CardDialog({ card, open, onClose, onExited }: { card: SavedCard; open: 
               {index + 1}: {option.name}
             </Button>)}
           </Stack>}
-          <Box ref={turner} sx={{ backfaceVisibility: 'hidden' }}>
+          <Box ref={turner} onPointerDown={swipeStart} onPointerUp={swipeEnd} onPointerCancel={() => { swipe.current = null }}
+            sx={{ backfaceVisibility: 'hidden', ...(switchable && { touchAction: 'pan-y' }) }}>
             <CardImage key={face.imageUrl} face={face} />
           </Box>
         </Box>
@@ -185,11 +283,38 @@ function CardDialog({ card, open, onClose, onExited }: { card: SavedCard; open: 
             <Typography sx={{ whiteSpace: 'pre-wrap', userSelect: 'text' }}>{face.oracleText === '' ? 'Diese Kartenseite hat keinen Regeltext.'
               : face.oracleText ?? 'Regeltext nicht gespeichert.'}</Typography>
           </Box>
-          {!!card.relatedTokens?.length && <TokenAccordion tokens={card.relatedTokens} maxWidth={cardWidth} />}
+          {!!card.relatedTokens?.length && <TokenAccordion key={current} tokens={card.relatedTokens} maxWidth={cardWidth} />}
         </Box>
       </Box>
     </DialogContent>
   </ParchmentDialog>
+}
+
+/**
+ * #525: one equal-width tab per card with its artwork and name (at most two lines; the full name and role stay in the
+ * accessible name). The active tab differs by a stronger frame, a tinted ground and an underline, never by colour alone.
+ */
+function CardTab({ entry, active, id, panel, ref, onClick }: {
+  entry: Entry; active: boolean; id: string; panel: string; ref: (element: HTMLButtonElement | null) => void; onClick: () => void
+}) {
+  return <ButtonBase ref={ref} role="tab" id={id} aria-selected={active} aria-controls={panel} tabIndex={active ? 0 : -1}
+    aria-label={`${entry.card.name}, ${entry.role}`} onClick={onClick}
+    sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, minWidth: 0, minHeight: 44, p: active ? '5px' : '6px',
+      pb: '10px', borderRadius: 1, border: active ? '2px solid' : '1px solid', borderColor: active ? 'text.primary' : 'interaction.border',
+      bgcolor: active ? 'parchment.washPressed' : 'transparent', color: 'text.primary', ...artworkTriggerSx,
+      '@media (forced-colors: active)': active ? { borderColor: 'Highlight' } : {} }}>
+    <Box aria-hidden="true" sx={{ width: 48, height: 35, flexShrink: 0, borderRadius: '3px', overflow: 'hidden',
+      outline: '1px solid', outlineColor: 'text.secondary', outlineOffset: '-1px', '& img': { objectFit: 'contain' } }}>
+      <CommanderArtwork commander={entry.card} compact />
+    </Box>
+    <Typography component="span" variant="body2" aria-hidden="true" sx={{ fontWeight: active ? 700 : 400, lineHeight: 1.25, textAlign: 'center',
+      overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+      {entry.role === 'Companion' && <><CompanionRing />{' '}</>}{entry.card.name}
+    </Typography>
+    {/* The underline is a border, so it survives forced colours; only the active tab has one. */}
+    {active && <Box aria-hidden="true" data-tab-underline="" sx={{ position: 'absolute', left: '20%', right: '20%', bottom: 3,
+      borderBottom: '3px solid', borderColor: 'text.primary', '@media (forced-colors: active)': { borderColor: 'Highlight' } }} />}
+  </ButtonBase>
 }
 
 /** #501: image notices in ink on the sheet, framed like its other controls, instead of MUI's light-blue info tint. */

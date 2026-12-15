@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { FullCardView } from './FullCardView'
 import SavedDeckCard from './SavedDeckCard'
 import { listDecks, type CardFace } from './api'
@@ -274,7 +274,7 @@ test('only visible artworks preload every safe face, and unmount cancels unfinis
   expect(observers.every(observer => observer.disconnect.mock.calls.length >= 1)).toBe(true)
 })
 
-test('own paired decks keep one gallery action and open each card independently', async () => {
+test('own paired decks keep one gallery action and open all cards from the single signet target (#525)', async () => {
   const onOpen = vi.fn(), onOpenArtwork = vi.fn(), fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
   const second = { ...savedCommander('Partner'), position: 2 }
@@ -283,14 +283,14 @@ test('own paired decks keep one gallery action and open each card independently'
   fireEvent.click(screen.getByRole('button', { name: `Artwork ändern: ${deck.name}` }))
   expect(onOpenArtwork).toHaveBeenCalledOnce()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  for (const [label, name] of [['Karte anzeigen', card.name], ['Karte anzeigen', second.name], ['Companion anzeigen', 'Companion']]) {
-    fireEvent.click(screen.getByRole('button', { name: `${label}: ${name}` }))
-    expect(screen.getByRole('dialog', { name })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Schließen' }))
+  const frame = screen.getByRole('button', { name: `Karten anzeigen: ${card.name}, Partner, Companion Companion` })
+  fireEvent.click(frame)
+  const dialog = screen.getByRole('dialog', { name: card.name })
+  for (const name of [second.name, 'Companion', card.name]) {
+    fireEvent.click(within(dialog).getByRole('tab', { name: new RegExp(`^${name},`) }))
+    expect(dialog).toHaveAccessibleName(name)
   }
   // Backdrop dismissal closes only the viewer, never the gallery or the deck editor underneath.
-  fireEvent.click(screen.getByRole('button', { name: `Karte anzeigen: ${card.name}` }))
-  // The previous sheets may still be rolling up beneath; the newest backdrop belongs to the open viewer.
   const backdrop = [...document.querySelectorAll('.MuiBackdrop-root')].at(-1)!
   fireEvent.mouseDown(backdrop); fireEvent.click(backdrop)
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -314,3 +314,140 @@ test.each([[{ ...faces[0], faceIndex: -1 }], [{ ...faces[0], oracleText: 123 }],
     vi.stubGlobal('fetch', vi.fn(async () => response([{ ...deck, commanders: [{ ...card, cardFaces }] }])))
     await expect(listDecks()).rejects.toThrow(/card face/)
   })
+
+describe('card switcher (#525)', () => {
+  const partner = { ...savedCommander('Partner'), position: 2, artworkFaceIndex: null,
+    cardFaces: [{ faceIndex: null, name: 'Partner', typeLine: 'Legendary Creature — Partner', oracleText: 'Partner rules', imageUrl: 'https://cards.scryfall.io/normal/Partner.jpg' }] }
+  const companion = { ...savedCommander('Lurrus of the Dream-Den'), artworkFaceIndex: null,
+    cardFaces: [{ faceIndex: null, name: 'Lurrus of the Dream-Den', typeLine: 'Legendary Creature — Cat Nightmare', oracleText: 'Lifelink', imageUrl: 'https://cards.scryfall.io/normal/Lurrus.jpg' }] }
+  // Saved out of order: the view follows the saved positions, then the Companion.
+  const full = { commanders: [partner, card], companion }
+  const open = (deckCards: Parameters<typeof FullCardView>[0]['deck']) => {
+    render(<AppThemeProvider><FullCardView deck={deckCards}>Signet</FullCardView></AppThemeProvider>)
+    fireEvent.click(screen.getByRole('button', { name: /^Karten? anzeigen/ }))
+    return screen.getByRole('dialog')
+  }
+  const tabs = (dialog: HTMLElement) => within(dialog).getAllByRole('tab')
+
+  test('the single trigger names every card and opens at the first; tabs follow Commander 1, Commander 2, Companion', () => {
+    render(<AppThemeProvider><FullCardView deck={full}>Signet</FullCardView></AppThemeProvider>)
+    const trigger = screen.getByRole('button', { name: `Karten anzeigen: ${card.name}, Partner, Companion Lurrus of the Dream-Den` })
+    expect(trigger).toHaveTextContent('Signet')
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: card.name })
+    const list = within(dialog).getByRole('tablist', { name: 'Karten des Decks' })
+    expect(tabs(dialog).map(tab => tab.getAttribute('aria-label'))).toEqual([
+      `${card.name}, Commander 1 von 2`, 'Partner, Commander 2 von 2', 'Lurrus of the Dream-Den, Companion'])
+    expect(tabs(dialog).map(tab => tab.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false'])
+    expect(tabs(dialog).map(tab => tab.tabIndex)).toEqual([0, -1, -1])
+    // Only the Companion tab carries the C ring; the visible names are clamped, the full name stays in the label.
+    expect(tabs(dialog).map(tab => tab.querySelectorAll('svg').length)).toEqual([0, 0, 1])
+    expect(list.style.gridTemplateColumns || getComputedStyle(list).gridTemplateColumns).toContain('repeat(3')
+    const panel = within(dialog).getByRole('tabpanel')
+    expect(panel).toHaveAccessibleName(`${card.name}, Commander 1 von 2`)
+    expect(tabs(dialog)[0]).toHaveAttribute('aria-controls', panel.id)
+  })
+
+  test('title, image, text, face and tokens belong to the selected card; switching resets the face as a fresh opening does', () => {
+    const dialog = open({ commanders: [card, { ...partner, relatedTokens: [] }], companion })
+    expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Back' })).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vorderseite anzeigen' }))
+    expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Front' })).toBeInTheDocument()
+    fireEvent.click(tabs(dialog)[1])
+    expect(dialog).toHaveAccessibleName('Partner')
+    expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Partner' })).toHaveAttribute('src', partner.cardFaces[0].imageUrl)
+    expect(within(dialog).getByText('Legendary Creature — Partner')).toBeInTheDocument()
+    expect(within(dialog).getByText('Partner rules')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: /seite anzeigen/ })).not.toBeInTheDocument()
+    expect(tabs(dialog).map(tab => tab.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false'])
+    expect(within(dialog).getByRole('tabpanel')).toHaveAccessibleName('Partner, Commander 2 von 2')
+    fireEvent.click(tabs(dialog)[2])
+    expect(dialog).toHaveAccessibleName('Lurrus of the Dream-Den')
+    expect(within(dialog).getByText('Lifelink')).toBeInTheDocument()
+    // Back to the first card: its preferred (artwork) face again, not the face chosen before.
+    fireEvent.click(tabs(dialog)[0])
+    expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Back' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: 'Back' })).toBeInTheDocument()
+    // The live region holds the switched card's text, so the new card is announced.
+    expect(within(dialog).getByRole('heading', { name: 'Back' }).closest('[aria-live="polite"]')).not.toBeNull()
+  })
+
+  test('arrow keys, Home and End move focus and selection without wrapping', () => {
+    const dialog = open(full)
+    const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key })
+    act(() => tabs(dialog)[0].focus())
+    press('ArrowLeft')
+    expect(tabs(dialog)[0]).toHaveFocus()
+    expect(dialog).toHaveAccessibleName(card.name)
+    press('ArrowRight')
+    expect(tabs(dialog)[1]).toHaveFocus()
+    expect(tabs(dialog)[1]).toHaveAttribute('aria-selected', 'true')
+    expect(dialog).toHaveAccessibleName('Partner')
+    press('End')
+    expect(tabs(dialog)[2]).toHaveFocus()
+    expect(dialog).toHaveAccessibleName('Lurrus of the Dream-Den')
+    press('ArrowRight')
+    expect(tabs(dialog)[2]).toHaveFocus()
+    expect(dialog).toHaveAccessibleName('Lurrus of the Dream-Den')
+    press('Home')
+    expect(tabs(dialog)[0]).toHaveFocus()
+    expect(tabs(dialog).map(tab => tab.tabIndex)).toEqual([0, -1, -1])
+  })
+
+  test('a clearly horizontal touch swipe on the card image switches cards; short, vertical or mouse gestures do not', () => {
+    const dialog = open(full)
+    const image = () => within(dialog).getByRole('img', { name: /^Vollständige Karte/ }).parentElement!
+    expect(image()).toHaveStyle({ touchAction: 'pan-y' })
+    const swipe = (dx: number, dy: number, pointerType = 'touch') => {
+      fireEvent.pointerDown(image(), { pointerId: 1, pointerType, clientX: 200, clientY: 300 })
+      fireEvent.pointerUp(image(), { pointerId: 1, pointerType, clientX: 200 + dx, clientY: 300 + dy })
+    }
+    swipe(60, 0)
+    expect(dialog).toHaveAccessibleName(card.name) // no wrap-around before the first card
+    swipe(-40, 0)
+    expect(dialog).toHaveAccessibleName(card.name) // below the minimum distance
+    swipe(-60, -80)
+    expect(dialog).toHaveAccessibleName(card.name) // vertical scrolling dominates
+    swipe(-120, 0, 'mouse')
+    expect(dialog).toHaveAccessibleName(card.name)
+    // A cancelled pointer (the browser took over a vertical scroll) never switches.
+    fireEvent.pointerDown(image(), { pointerId: 1, pointerType: 'touch', clientX: 200, clientY: 300 })
+    fireEvent.pointerCancel(image(), { pointerId: 1, pointerType: 'touch' })
+    fireEvent.pointerUp(image(), { pointerId: 1, pointerType: 'touch', clientX: 60, clientY: 300 })
+    expect(dialog).toHaveAccessibleName(card.name)
+    swipe(-60, 20)
+    expect(dialog).toHaveAccessibleName('Partner')
+    swipe(-80, 10)
+    expect(dialog).toHaveAccessibleName('Lurrus of the Dream-Den')
+    swipe(-80, 0)
+    expect(dialog).toHaveAccessibleName('Lurrus of the Dream-Den') // no wrap-around after the last card
+    swipe(80, 0)
+    expect(dialog).toHaveAccessibleName('Partner')
+    expect(tabs(dialog)[1]).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('a single card keeps the unchanged view without tabs or swipe handling; a Commander with Companion has two tabs', () => {
+    let dialog = open({ commanders: [card] })
+    expect(screen.getByRole('button', { name: `Karte anzeigen: ${card.name}`, hidden: true })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('tablist')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('tabpanel')).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Back' }).parentElement).not.toHaveStyle({ touchAction: 'pan-y' })
+    cleanup()
+    dialog = open({ commanders: [card], companion })
+    expect(tabs(dialog).map(tab => tab.getAttribute('aria-label'))).toEqual([`${card.name}, Commander`, 'Lurrus of the Dream-Den, Companion'])
+  })
+
+  test('reopening after a switch starts at the first card again', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    render(<AppThemeProvider><FullCardView deck={full}>Signet</FullCardView></AppThemeProvider>)
+    const trigger = screen.getByRole('button', { name: /^Karten anzeigen/ })
+    trigger.focus(); fireEvent.click(trigger)
+    fireEvent.click(tabs(screen.getByRole('dialog'))[2])
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
+    fireEvent.click(trigger)
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(card.name)
+    expect(tabs(screen.getByRole('dialog'))[0]).toHaveAttribute('aria-selected', 'true')
+  })
+})

@@ -134,6 +134,8 @@ test('own collection bounds preloading, keeps artwork editing separate and suppo
       return animate.call(this, keyframes, options)
     }
   })
+  // #509: nothing in the sheet reacts to Enter until its content has faded in; the capture above only waits for the unroll.
+  await expect(page.locator('[data-parchment-dialog] [data-phase]')).toHaveAttribute('data-phase', 'open')
   await flip.focus()
   await page.keyboard.press('Enter')
   // Two ~175 ms halves (≈350 ms): turn out to edge-on, swap the face, turn the new face in. Never past 90° (no mirroring).

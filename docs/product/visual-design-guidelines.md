@@ -95,7 +95,8 @@ On 2026-12-15 the PO approved the [#524 wireframes](../design/524/) to keep
 the full saved landscape artwork visible and give every combination the
 same footprint. The shared decorative frame is S (48×35px) on statistics
 landing and report rows and M (64×47px) on player seats, deck picker rows
-and games history. L (112×82px) is reserved for adoption in #525.
+and games history. L (112×82px) is used on deck cards and game details
+participant cards ([#525](#deck-cards-and-game-details-525)).
 
 Use a quiet recessed theme surface with no dashed line. Scale each image
 to fit without cropping, with a thin ink border, small radius and subtle
@@ -113,14 +114,43 @@ its width and height. Scale both dimensions by the same fraction.
 Each Commander gets its own bold line. Follow with the Companion if present,
 in upright secondary ink with a drawn, decorative C ring and a screen-reader
 prefix “Companion: ”. Show the quiet deck name only where applicable. Let all
-names wrap. Keep the frame hidden from assistive technology and the existing
-row or card as the target.
+names wrap. Keep the frame hidden from assistive technology. In the M and S
+views the existing row or card stays the target; on deck cards and game
+details the frame itself becomes one (#525).
 
 - Seats lead with the player and omit the deck name. Picker rows include the
   deck name and any historical assignment note.
 - History leads with the winner, uses regular Commander lines, omits the deck
   name and ends with the date. A draw shows a dash in the empty frame.
 - Statistics keep their existing titles and metadata without a Companion (#526).
+
+### Deck cards and game details (#525)
+
+The PO approved the [#525](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/525)
+part of the [#524 wireframes](../design/524/) on 2026-12-15. It supersedes the
+artwork clusters of the deck cards (#199, #431) and the artwork grid of the
+game details participant cards.
+
+- **Views:** the personal deck collection (`/decks`), member deck pages and
+  game details participant cards show the L signet.
+- **One target:** the whole frame (at least 44px) opens the
+  [full card view](#approved-parchment-full-card-view) at the first card. Its
+  accessible name lists the cards, for example “Karten anzeigen: Tymna the
+  Weaver, Kraum, Ludevic's Opus, Companion Lurrus of the Dream-Den” (“Karte
+  anzeigen: …” for a single card). There are no per-artwork targets. Hover,
+  press and focus follow the parchment artwork-slot styles (#415, #431).
+- **Pencil (personal collection only):** a small round pencil icon (≈22px)
+  sits half outside the frame's top-right corner with a 44px target and opens
+  the artwork gallery. Frame and pencil are sibling targets, never nested,
+  with their own focus outlines; the pencil target stays inside the card and
+  clear of the text region.
+- **Deck card text:** Commander lines, the Companion line, the deck name with
+  its ManaBox link and the colour identity; the personal card keeps “Deck
+  bearbeiten” and its editor target. The former “Companion: X” line is replaced.
+- **Game details text:** player name with the winner icon, Commander lines,
+  the Companion line and the deck name with its ManaBox link. The Companion
+  line replaces the Companion information popover (`Ⓒ`), and the Companion
+  artwork behind the Commanders is gone.
 
 ## Approved: parchment player cards in the game editor
 
@@ -915,9 +945,11 @@ handling, deletion, editing, copy and navigation are unchanged.
   centered row, shown only when permitted and disabled while busy. The delete
   seal only opens the existing confirmation and receives the focus back when
   it is cancelled.
-- **Unchanged:** the information popovers (winner kind, Companion) keep the dark
-  style; only their icons are drawn in ink. The delete confirmation (#462), the
-  full card view (#501), the artwork triggers and the ManaBox link.
+- **Unchanged:** the winner-kind information popover keeps the dark style;
+  only its icon is drawn in ink. The delete confirmation (#462), the full card
+  view (#501) and the ManaBox link. The Companion popover and the artwork
+  triggers were later replaced by the
+  [#525 signet](#deck-cards-and-game-details-525).
 - **Not approved:** stone or firelight on the game editor, firelight on
   surfaces, parchment popovers, and any other Lounge element.
 
@@ -1222,6 +1254,31 @@ This replaces the #415 rule that the card dialog stays dark.
   card turn also stays instant under reduced motion.
 - **Not approved:** parchment or seals for the artwork gallery, the deck and
   game cards that open the view, or other dialogs.
+
+### Card switcher (#525)
+
+When the view is opened from a deck with more than one card (the
+[#525 signet](#deck-cards-and-game-details-525)), it switches between them.
+
+- **Order:** Commander 1 → Commander 2 → Companion; every opening starts at the
+  first card.
+- **Tabs:** a row of equal-width tabs below the title, spanning both columns on
+  wide screens; the #239 layout is otherwise unchanged. Each tab shows the
+  mini artwork and the name in at most two lines, ellipsised; the Companion tab
+  carries the C ring. The active tab has a 2px ink frame, a tinted ground, bold
+  text and an underline, never colour alone (system colours in forced colours).
+- **Selected card:** title, card image, type line, rules text, face turn or
+  selection and the token accordion belong to the selected card. A switch
+  resets face and tokens as a fresh opening does and swaps the content at once,
+  without replaying the unroll.
+- **Phone:** a horizontal swipe on the card image (at least 48px, at least
+  twice as horizontal as vertical) moves to the previous or next card without
+  wrapping; vertical scrolling is untouched. The tabs stay the primary way.
+- **Accessibility:** ARIA tabs (tablist “Karten des Decks”, arrow keys,
+  Home/End, automatic activation) with names such as “Tymna the Weaver,
+  Commander 1 von 2” and “Lurrus of the Dream-Den, Companion”; the face text
+  live region announces the new card.
+- **One card:** no tabs; the view is unchanged.
 
 ## Approved: player cards unroll on entry to the new-game editor
 

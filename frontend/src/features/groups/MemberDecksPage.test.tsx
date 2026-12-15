@@ -86,11 +86,11 @@ test('header names the member and group; cards keep server order and show Comman
     "Atraxa, Praetors' Voice", 'The Ur-Dragon', 'Tymna the WeaverThrasios, Triton Hero'])
   expect(cardOf('Superfriends')).toHaveTextContent('Companion: Lurrus of the Dream-Den')
   expect(within(cardOf('Partnerkombo')).getByRole('img', { name: /Weiß.*Blau.*Schwarz.*Grün/ })).toBeInTheDocument()
-  // Paired Commanders and the Companion are separate, labelled viewer triggers; nothing edits.
+  // #525: the signet is the single viewer target naming all cards; nothing edits.
   expect(within(cardOf('Partnerkombo')).getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual([
-    'Karte anzeigen: Tymna the Weaver', 'Karte anzeigen: Thrasios, Triton Hero'])
+    'Karten anzeigen: Tymna the Weaver, Thrasios, Triton Hero'])
   expect(within(cardOf('Superfriends')).getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual([
-    "Karte anzeigen: Atraxa, Praetors' Voice", 'Companion anzeigen: Lurrus of the Dream-Den'])
+    "Karten anzeigen: Atraxa, Praetors' Voice, Companion Lurrus of the Dream-Den"])
   expect(screen.queryByRole('button', { name: /bearbeiten|ändern|archivieren|löschen|Deck erstellen/i })).not.toBeInTheDocument()
   expect(screen.queryByText('Deck bearbeiten')).not.toBeInTheDocument()
   // Non-target card areas do nothing.
@@ -109,18 +109,21 @@ test('artwork opens the shared full-card viewer without a request and returns fo
   const requests = server.fetchMock.mock.calls.length
   // The page is the only scroller (#319): opening and closing the viewer must not move it.
   const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-  const trigger = within(cardOf('Partnerkombo')).getByRole('button', { name: 'Karte anzeigen: Thrasios, Triton Hero' })
+  const trigger = within(cardOf('Partnerkombo')).getByRole('button', { name: 'Karten anzeigen: Tymna the Weaver, Thrasios, Triton Hero' })
   trigger.focus()
   fireEvent.click(trigger)
-  const dialog = await screen.findByRole('dialog', { name: 'Thrasios, Triton Hero' })
+  const dialog = await screen.findByRole('dialog', { name: 'Tymna the Weaver' })
+  fireEvent.click(within(dialog).getByRole('tab', { name: 'Thrasios, Triton Hero, Commander 2 von 2' }))
+  expect(dialog).toHaveAccessibleName('Thrasios, Triton Hero')
   expect(within(dialog).getByText('Kein Kartenbild gespeichert.')).toBeInTheDocument()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   await waitFor(() => expect(trigger).toHaveFocus())
   expect(scrollTo).not.toHaveBeenCalled()
   scrollTo.mockRestore()
-  fireEvent.click(within(cardOf('Superfriends')).getByRole('button', { name: 'Companion anzeigen: Lurrus of the Dream-Den' }))
-  expect(await screen.findByRole('dialog', { name: 'Lurrus of the Dream-Den' })).toBeInTheDocument()
+  fireEvent.click(within(cardOf('Superfriends')).getByRole('button', { name: /^Karten anzeigen: Atraxa/ }))
+  fireEvent.click(within(await screen.findByRole('dialog', { name: "Atraxa, Praetors' Voice" })).getByRole('tab', { name: 'Lurrus of the Dream-Den, Companion' }))
+  expect(screen.getByRole('dialog', { name: 'Lurrus of the Dream-Den' })).toBeInTheDocument()
   expect(server.fetchMock.mock.calls.length).toBe(requests)
 })
 
