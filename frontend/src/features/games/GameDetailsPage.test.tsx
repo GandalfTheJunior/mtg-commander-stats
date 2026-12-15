@@ -212,14 +212,15 @@ test('historical names/ordered assignments, duplicate names, archived and colorl
   expect(screen.getByText(/Erfasst am/).querySelector('time')).toHaveAttribute('datetime', game.recordedAt)
 })
 
-test('cards retain API order, winner/deck and unknown play dates; active draft blocks detail entry', async () => {
+test('cards retain API order, winner, Commander and unknown play dates; active draft blocks detail entry', async () => {
   const api = setup()
   api.state.history = [recorded({ id: uid(21), result: 'DRAW', winnerUserId: null }), recorded()]
   show(groupUrl(group.id, 'games'))
   const cards = await screen.findAllByRole('link', { name: /^Spieldetails:/ })
   expect(cards.map(card => card.getAttribute('href'))).toEqual([gameUrl(group.id, uid(21)), detailUrl])
   expect(cards[0]).toHaveTextContent('Unentschieden')
-  expect(cards[1]).toHaveTextContent('Same name (…0002) Deck: Deck 2')
+  expect(cards[1]).toHaveTextContent('Same name (…0002) Commander 2')
+  expect(cards[1]).not.toHaveTextContent('Deck:')
   expect(cards[1]).not.toHaveTextContent('Teilnehmende')
   expect(cards[1]).toHaveTextContent('Spieldatum unbekannt')
   fireEvent.click(screen.getByRole('link', { name: 'Spiel erfassen' }))
