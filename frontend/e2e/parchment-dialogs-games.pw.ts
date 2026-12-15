@@ -539,14 +539,14 @@ test('nothing in a dialog is activated before it shows, not even by a click that
   const deletes: string[] = []
   page.on('request', request => { if (request.method() === 'DELETE') deletes.push(request.url()) })
   await page.goto(`/playgroups/${group.id}/games/${game.id}`)
-  await page.getByRole('button', { name: 'Spiel löschen' }).click()
-  const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
-  const seal = sheet.getByRole('button', { name: 'Endgültig löschen' })
-  await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
-  await page.keyboard.press('Shift+Tab')
-  await expect(seal).toBeFocused()
-  // Every frame until the seal is on the paper, a click is dispatched straight to it, in real time.
-  const tried = sheet.evaluate(async paper => {
+  await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible()
+  // From the click that opens it, every frame until the seal is on the paper, a click is dispatched straight to the
+  // seal in real time.
+  const tried = page.evaluate(async () => {
+    Array.from(document.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Spiel löschen')!.click()
+    const find = () => document.querySelector('[role="dialog"][aria-labelledby="delete-game-title"]')
+    while (!find()) await new Promise(requestAnimationFrame)
+    const paper = find()!
     const button = paper.querySelector<HTMLButtonElement>('button[aria-label="Endgültig löschen"]')!
     const wax = button.querySelector('.wax-seal')!
     const seen: { phase: string | null; seal: number }[] = []
@@ -557,6 +557,11 @@ test('nothing in a dialog is activated before it shows, not even by a click that
     }
     return seen
   })
+  const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
+  const seal = sheet.getByRole('button', { name: 'Endgültig löschen' })
+  await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(seal).toBeFocused()
   // Enter at the start of the content fade, with the seal still transparent.
   await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.getAttribute('data-phase') === 'reveal', null, { polling: 'raf' })
   await page.keyboard.press('Enter')
