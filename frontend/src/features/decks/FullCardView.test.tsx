@@ -8,7 +8,7 @@ import { savedCommander } from '../../test/commanderFixtures'
 import { deck } from '../../test/deckFixtures'
 import { response, uid } from '../../test/gameFixtures'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
-import { ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
+import { CLOSE_DURATION } from '../../shared/ui/ParchmentDialog'
 
 const faces: CardFace[] = ['Front', 'Back'].map((name, faceIndex) => ({ faceIndex, name,
   typeLine: faceIndex === 0 ? 'Legendary Creature — Test' : 'Land', oracleText: `${name} rules\nSecond ability`,
@@ -81,7 +81,7 @@ test('every close path rolls the parchment sheet up before it leaves; the closin
       expect(trigger).toHaveFocus()
       fireEvent.click(within(dialog).getByRole('button', { name: 'Rückseite anzeigen', hidden: true }))
       expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Front', hidden: true })).toBeInTheDocument()
-      act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 50) })
+      act(() => { vi.advanceTimersByTime(CLOSE_DURATION + 50) })
       expect(dialog).not.toBeInTheDocument()
       expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
     }
@@ -99,12 +99,12 @@ test('reopening while the previous sheet still rolls up opens a fresh sheet (#50
     fireEvent.click(trigger)
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Vorderseite anzeigen' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Schließen' }))
-    act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION / 2) })
+    act(() => { vi.advanceTimersByTime(CLOSE_DURATION / 2) })
     fireEvent.click(trigger)
     const dialog = screen.getByRole('dialog', { name: card.name })
     expect(dialog).not.toHaveAttribute('inert')
     expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Back' })).toBeInTheDocument()
-    act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION) })
+    act(() => { vi.advanceTimersByTime(CLOSE_DURATION) })
     expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([dialog])
   } finally { vi.useRealTimers() }
 })

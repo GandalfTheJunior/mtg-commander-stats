@@ -1,9 +1,10 @@
 import { EditorGuard } from '../../app/editorGuard'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { allowMotion, dialogsSettled, preferReducedMotion } from '../../test/motion'
+import { allowMotion, animateDialogs, dialogsSettled, preferReducedMotion } from '../../test/motion'
 import GameEditor from './GameEditor'
-import { CLOSE_DURATION, ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
+import { CLOSE_DURATION, INK_FADE, ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
+import { holdClosed } from '../../shared/ui/parchmentUnroll'
 import { renderApp } from '../../test/renderApp'
 import { MemoryRouter } from 'react-router'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
@@ -796,6 +797,7 @@ test('partial rankings ask on parchment with a focused pencil seal above the win
 
 test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers roll up together on %s and ignore stale actions (#480)', async action => {
   allowMotion()
+  animateDialogs()
   gameApi(); show()
   fireEvent.click(card(1).getByRole('button', { name: 'Spieler 1 auswählen' }))
   const members = screen.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
@@ -849,6 +851,32 @@ test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers 
   }
 })
 
+test('Escape while the deck sheet still unrolls closes both pickers together; the deck sheet stays blank (#509)', async () => {
+  allowMotion()
+  animateDialogs()
+  gameApi(); show()
+  fireEvent.click(card(1).getByRole('button', { name: 'Spieler 1 auswählen' }))
+  const members = screen.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+  await selectGameMember(1, name(1))
+  const decks = screen.getByRole('dialog', { name: 'Deck auswählen' })
+  await within(decks).findByRole('button', { name: /Deck 1/ })
+  expect(decks).toHaveAttribute('data-phase', 'closed')
+  const held = new Event('animationend', { bubbles: true })
+  Object.defineProperty(held, 'animationName', { value: holdClosed.name })
+  act(() => { decks.dispatchEvent(held) })
+  expect(decks).toHaveAttribute('data-phase', 'travel')
+  vi.useFakeTimers()
+  fireEvent.keyDown(decks, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  // The member sheet fades its list; the blank deck sheet waits for it, so both roll down and leave together.
+  expect(decks).toHaveAttribute('data-hold-blank')
+  for (const sheet of [members, decks]) expect(getComputedStyle(sheet).getPropertyValue('--roll-delay')).toBe(`${INK_FADE}ms`)
+  act(() => vi.advanceTimersByTime(CLOSE_DURATION - 1))
+  expect([members, decks].every(sheet => sheet.isConnected)).toBe(true)
+  act(() => vi.advanceTimersByTime(2))
+  expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
+})
+
 test('another member uncovers the same sheet and focuses the previous choice (#480)', async () => {
   allowMotion()
   gameApi().next(`/api/groups/${group.id}/members/${uid(4)}/decks`, () => response([]))
@@ -875,7 +903,8 @@ test('a standalone deck picker exits before a fresh member picker opens (#480)',
   vi.useFakeTimers()
   fireEvent.click(other)
   fireEvent.click(other)
-  act(() => vi.advanceTimersByTime(ROLL_UP_DURATION - 1))
+  // The revealed sheet fades its content before it rolls down.
+  act(() => vi.advanceTimersByTime(CLOSE_DURATION - 1))
   expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([decks])
   expect(decks).toHaveAttribute('inert')
   act(() => vi.advanceTimersByTime(2))

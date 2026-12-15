@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { Typography } from '@mui/material'
 import { ConfirmDialog } from './MembersDirectory'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
-import { ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
+import { CLOSE_DURATION } from '../../shared/ui/ParchmentDialog'
 import type { WaxSealSymbol } from '../../shared/ui/WaxSealButton'
 
 afterEach(() => { vi.useRealTimers() })
@@ -59,7 +59,7 @@ test('the dialog stays while its sheet rolls up after closing (#457)', () => {
   vi.useFakeTimers()
   const { rerender } = render(<Sample />)
   rerender(<Sample open={false} />)
-  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION - 50) })
+  act(() => { vi.advanceTimersByTime(CLOSE_DURATION - 50) })
   expect(screen.getByRole('dialog', { hidden: true })).toHaveTextContent('Möchtest du Frodo wirklich entfernen?')
   act(() => { vi.advanceTimersByTime(100) })
   expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()

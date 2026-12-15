@@ -531,3 +531,106 @@ test('under forced colours the sheet has a system border and the seal stays visi
   await seal.focus()
   await expect(seal).toBeFocused()
 })
+
+test('nothing in a dialog is activated before it shows, not even by a click that skips the hit test (#509)', async ({ page }) => {
+  await mockApi(page)
+  const deletes: string[] = []
+  page.on('request', request => { if (request.method() === 'DELETE') deletes.push(request.url()) })
+  await page.goto(`/playgroups/${group.id}/games/${game.id}`)
+  await page.getByRole('button', { name: 'Spiel löschen' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
+  const seal = sheet.getByRole('button', { name: 'Endgültig löschen' })
+  await expect(sheet.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(seal).toBeFocused()
+  // Every frame until the seal is on the paper, a click is dispatched straight to it, in real time.
+  const tried = sheet.evaluate(async paper => {
+    const button = paper.querySelector<HTMLButtonElement>('button[aria-label="Endgültig löschen"]')!
+    const wax = button.querySelector('.wax-seal')!
+    const seen: { phase: string | null; seal: number }[] = []
+    for (let seal = Number(getComputedStyle(wax).opacity); paper.getAttribute('data-phase') !== 'open' || seal < 1; seal = Number(getComputedStyle(wax).opacity)) {
+      seen.push({ phase: paper.getAttribute('data-phase'), seal })
+      button.click()
+      await new Promise(requestAnimationFrame)
+    }
+    return seen
+  })
+  // Enter at the start of the content fade, with the seal still transparent.
+  await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.getAttribute('data-phase') === 'reveal', null, { polling: 'raf' })
+  await page.keyboard.press('Enter')
+  const seen = await tried
+  expect(new Set(seen.map(frame => frame.phase))).toEqual(new Set(['closed', 'travel', 'reveal', 'open']))
+  expect(seen.some(frame => frame.phase === 'open' && frame.seal < 1)).toBe(true)
+  await expect(sheet).toHaveAttribute('data-phase', 'open')
+  expect(deletes).toEqual([])
+  // Once the seal shows, the same key deletes the game.
+  await page.keyboard.press('Enter')
+  await expect.poll(() => deletes.length).toBe(1)
+})
+
+test('dismissing while the content fades in never makes ink or an unstamped seal more visible (#509)', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(`/playgroups/${group.id}/games/${game.id}`)
+  await page.getByRole('button', { name: 'Spiel löschen' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Spiel endgültig löschen?' })
+  await expect(sheet).toHaveAttribute('data-phase', /closed|travel/)
+  const frames = await sheet.evaluate(async paper => {
+    while (paper.getAttribute('data-phase') !== 'reveal') await new Promise(requestAnimationFrame)
+    const title = paper.querySelector('#delete-game-title')!
+    const wax = paper.querySelector('.wax-seal')!
+    const actions = wax.closest('.MuiDialogActions-root')!
+    const seen: { title: number; seal: number }[] = []
+    const look = () => seen.push({ title: Number(getComputedStyle(title).opacity),
+      seal: Number(getComputedStyle(wax).opacity) * Number(getComputedStyle(actions).opacity) })
+    look()
+    paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    while (paper.isConnected) {
+      await new Promise(requestAnimationFrame)
+      if (paper.isConnected) look()
+    }
+    return seen
+  })
+  expect(frames.length).toBeGreaterThan(5)
+  expect(frames[0].title).toBeLessThan(1)
+  for (const [i, frame] of frames.entries()) if (i) {
+    expect(frame.title, `frame ${i}`).toBeLessThanOrEqual(frames[i - 1].title + 0.001)
+    expect(frame.seal, `frame ${i}`).toBeLessThanOrEqual(frames[i - 1].seal + 0.001)
+  }
+  // The seal was still waiting for its stamp: it never appears.
+  expect(Math.max(...frames.map(frame => frame.seal))).toBe(0)
+})
+
+test('Escape while the stacked deck sheet still unrolls rolls both sheets down together (#480, #509)', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(`/playgroups/${group.id}/games/new`)
+  await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
+  const members = page.locator('[aria-labelledby^="member-picker"]')
+  const decks = page.locator('[aria-labelledby^="deck-picker"]')
+  await unrolled(members)
+  await members.getByRole('button', { name: /^Aragorn · / }).click()
+  await expect(decks).toHaveAttribute('data-phase', 'travel')
+  const closing = await page.evaluate(async () => {
+    const [lower, upper] = ['member-picker', 'deck-picker'].map(id => document.querySelector(`[aria-labelledby^="${id}"]`)!)
+    upper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const delay = (sheet: Element) => Math.max(...[sheet, sheet.querySelector('[data-parchment-roll]')!]
+      .flatMap(element => element.getAnimations()).map(animation => Number(animation.effect!.getTiming().delay)))
+    const delays = [delay(lower), delay(upper)]
+    const started = performance.now()
+    const left: (number | null)[] = [null, null]
+    let upperInk = 0
+    while (left.includes(null) && performance.now() - started < 3000) {
+      await new Promise(requestAnimationFrame)
+      for (const [i, sheet] of [lower, upper].entries()) if (left[i] === null && !sheet.isConnected) left[i] = performance.now() - started
+      if (upper.isConnected) upperInk = Math.max(upperInk, ...Array.from(upper.children)
+        .filter(child => !child.hasAttribute('data-roll-track')).map(child => Number(getComputedStyle(child).opacity)))
+    }
+    return { delays, left, upperInk }
+  })
+  // The blank deck sheet waits while the member list fades, then both roll down and leave in the same frames.
+  expect(closing.delays).toEqual([120, 120])
+  expect(closing.upperInk).toBe(0)
+  expect(closing.left.every(time => time !== null)).toBe(true)
+  expect(Math.abs(closing.left[0]! - closing.left[1]!)).toBeLessThan(50)
+  await expect(page.getByRole('button', { name: 'Deck auswählen' })).toBeFocused()
+})

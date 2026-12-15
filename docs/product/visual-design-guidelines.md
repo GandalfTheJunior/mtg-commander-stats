@@ -954,14 +954,19 @@ This supersedes the pilot's right-to-left motion.
   interrupt the unroll. A slow request does not hold a blank sheet: once
   settled, the sheet shows its current loading, ready, empty or error state and
   takes its content's size; later changes update the content without replaying
-  the opening. The dialog is focused and named from the start, but its hidden
-  content takes no pointer input and Enter or Space cannot activate an
-  invisible control; Escape and the backdrop still close it.
+  the opening. The dialog is focused and named from the start, but nothing in
+  it can be activated before it is visible: not during the opening or the
+  content fade, and a seal not before its stamp has brought it onto the paper.
+  This holds for pointer input, Enter and Space and for clicks that bypass hit
+  testing (for example from assistive technology). Escape and the backdrop
+  still close it.
 - **Closing:** the seals lift off and the content fades out (120 ms), then the
   blank sheet rolls back down in **350 ms** (ease-in), then the dialog
   disappears while the backdrop fades out. Every close path (×, "Schließen",
   Escape, backdrop) does this; the owner keeps the dialog mounted until it has
-  left and the focus returns at once. Closing during the opening rolls the
+  left and the focus returns at once. Closing during the content fade or the
+  seal stamp fades content and seals out from their current opacity; a seal
+  that was not yet stamped never appears. Closing during the opening rolls the
   blank sheet down from its visible position at once, without showing its
   content; reopening a sheet that is still rolling down reverses it from its
   visible position (#507).
@@ -1112,7 +1117,9 @@ reduced-motion and forced-colours rules apply unchanged.
   (#509). A member can be chosen only once the member sheet shows its
   content, so a deck sheet never covers a sheet that is still opening; the deck
   sheet then runs the whole opening sequence, also when the member's decks are
-  already loaded. Both sheets close on the same schedule. From a standalone
+  already loaded. Both sheets close on the same schedule: when they close
+  together while the deck sheet is still blank, it stays blank while the member
+  sheet's content fades, then both roll down and leave together. From a standalone
   deck picker the deck sheet leaves before the member sheet opens. Direct deck changes and returns from cancelled deck creation open a
   single deck sheet. Creating a quick profile or choosing a former member
   with a recorded deck closes only the member sheet.

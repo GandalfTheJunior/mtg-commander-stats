@@ -9,7 +9,7 @@ import { savedCommander } from '../../test/commanderFixtures'
 import { deck } from '../../test/deckFixtures'
 import { recorded, response, uid } from '../../test/gameFixtures'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
-import { ROLL_UP_DURATION } from '../../shared/ui/ParchmentDialog'
+import { CLOSE_DURATION } from '../../shared/ui/ParchmentDialog'
 
 // Fixtures modelled on the PO's acceptance examples (#235); IDs and image paths are test data, not real snapshots.
 const image = (name: string) => `https://cards.scryfall.io/normal/front/${name}.jpg`
@@ -225,7 +225,7 @@ test('closing keeps token downloads while the sheet rolls up and cancels unfinis
     Object.defineProperty(images[1], 'complete', { value: false })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
     expect(images[1]).toHaveAttribute('src')
-    act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 50) })
+    act(() => { vi.advanceTimersByTime(CLOSE_DURATION + 50) })
     expect(images[0]).toHaveAttribute('src', coil.imageUrl)
     expect(images[1].hasAttribute('src')).toBe(false)
   } finally { vi.useRealTimers() }

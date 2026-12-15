@@ -2,6 +2,7 @@ import { commanderNames } from '../features/decks/api'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { expect } from 'vitest'
 import type { DeckSelection } from '../features/games/api'
+import { dialogsSettled } from './motion'
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export const gameCard = (slot: number) => within(screen.getByRole('region', { name: `Spieler ${slot}` }))
@@ -13,6 +14,8 @@ export async function selectGameMember(slot: number, name: string) {
     fireEvent.click(card.queryByRole('button', { name: `Spieler ${slot} auswählen` }) ?? card.getByRole('button', { name: 'Mitglied ändern' }))
   }
   const dialog = within(await screen.findByRole('dialog', { name: 'Gruppenmitglied auswählen' }))
+  // #509: with motion allowed, the content takes input once it shows.
+  await dialogsSettled()
   fireEvent.click(dialog.getByRole('button', { name: new RegExp(`^${escape(name)} · `) }))
 }
 
@@ -23,7 +26,9 @@ export async function selectGameDeck(slot: number, deck: DeckSelection) {
     fireEvent.click(card.queryByRole('button', { name: 'Deck auswählen' }) ?? card.getByRole('button', { name: 'Deck ändern' }))
   }
   const dialog = within(await screen.findByRole('dialog', { name: 'Deck auswählen' }))
-  fireEvent.click(await dialog.findByRole('button', { name: new RegExp(`^${escape(commanderNames(deck))} · ${escape(deck.name)}`) }))
+  const entry = await dialog.findByRole('button', { name: new RegExp(`^${escape(commanderNames(deck))} · ${escape(deck.name)}`) })
+  await dialogsSettled()
+  fireEvent.click(entry)
   const card = gameCard(slot)
   expect(card.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeInTheDocument()
   // The card shows the commanders, not the deck name (#382).

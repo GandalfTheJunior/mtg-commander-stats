@@ -64,10 +64,15 @@ export const sheetRollUp = keyframes({
   to: movingRoll('translateY(0)'),
 })
 // Ink fades in on the settled sheet and out again before it rolls down;
-// seals lift off the paper while the ink fades.
+// seals lift off the paper while the ink fades. Both leave from the state
+// the closing sheet captured (`--fade-from`, `--seal-from`), so ink or a seal
+// interrupted while still appearing never jumps back to fully visible.
 export const inkIn = keyframes({ from: { opacity: 0 } })
-export const inkOut = keyframes({ to: { opacity: 0 } })
-export const sealOff = keyframes({ to: { opacity: 0, transform: 'translateY(-8px) scale(1.12)' } })
+export const inkOut = keyframes({ from: { opacity: 'var(--fade-from, 1)' }, to: { opacity: 0 } })
+export const sealOff = keyframes({
+  from: { opacity: 'var(--fade-from, 1)', transform: 'var(--seal-from, none)' },
+  to: { opacity: 0, transform: 'translateY(-8px) scale(1.12)' },
+})
 export const concealDown = keyframes({
   from: { clipPath: `var(--roll-clip, ${up(nearEdge)})` },
   to: { clipPath: up(farEdge) },

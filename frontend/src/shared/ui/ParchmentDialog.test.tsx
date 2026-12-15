@@ -1,15 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { animateDialogs } from '../../test/motion'
 import Button from '@mui/material/Button'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import { CLOSE_DURATION, CLOSED_HOLD, DialogSeal, DialogSealActions, INK_FADE, ROLL_UP_DURATION, ParchmentDialog, PREPARE_LIMIT, TRAVEL_DURATION } from './ParchmentDialog'
 import { useRetained } from './useRetained'
-import { holdClosed, inkIn, sheetRollUp, sheetUp, waitPrepared } from './parchmentUnroll'
+import { holdClosed, inkIn, inkOut, sealOff, sheetRollUp, sheetUp, waitPrepared } from './parchmentUnroll'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { parchmentTheme } from '../../theme/theme'
 
 const original = window.matchMedia
+// #509: these tests drive the opening phases, which follow the Web Animations API.
+beforeEach(animateDialogs)
 afterEach(() => { window.matchMedia = original; vi.useRealTimers() })
 
 function reduceMotion() {
@@ -195,6 +198,89 @@ test('until its content shows, Enter and Space cannot activate an invisible cont
   expect(onClose).toHaveBeenCalledOnce()
 })
 
+test('nothing is activated before it shows: not during the opening or the content fade, nor a seal before its stamp (#509)', () => {
+  vi.useFakeTimers()
+  const onConfirm = vi.fn()
+  render(<Sealed open onConfirm={onConfirm} />)
+  const sheet = screen.getByRole('dialog')
+  const seal = within(sheet).getByRole('button', { name: 'Endgültig löschen' })
+  // A click dispatched straight to the control skips the hit test that the transparent content already fails.
+  seal.click()
+  startTravel(sheet)
+  seal.click()
+  ended(sheet, sheetUp)
+  expect(phase(sheet)).toBe('reveal')
+  seal.click()
+  expect(fireEvent.keyDown(seal, { key: 'Enter' })).toBe(false)
+  expect(fireEvent.keyUp(seal, { key: ' ' })).toBe(false)
+  expect(onConfirm).not.toHaveBeenCalled()
+  // Escape still closes while the content fades in.
+  expect(fireEvent.keyDown(sheet, { key: 'Escape' })).toBe(true)
+  ended(ink(sheet)[0], inkIn)
+  expect(phase(sheet)).toBe('open')
+  // The content rests, but the seal is still transparent until its stamp brings it onto the paper.
+  const wax = seal.querySelector<SVGElement>('.wax-seal')!
+  wax.style.opacity = '0'
+  seal.click()
+  expect(fireEvent.keyDown(seal, { key: 'Enter' })).toBe(false)
+  expect(onConfirm).not.toHaveBeenCalled()
+  expect(fireEvent.keyDown(within(sheet).getByRole('button', { name: 'Abbrechen' }), { key: 'Enter' })).toBe(true)
+  wax.style.removeProperty('opacity')
+  expect(fireEvent.keyDown(seal, { key: 'Enter' })).toBe(true)
+  seal.click()
+  expect(onConfirm).toHaveBeenCalledOnce()
+})
+
+test('closing while the content fades in leaves from where ink and seals are, never fully visible first (#509)', () => {
+  vi.useFakeTimers()
+  const { rerender } = render(<Sealed open />)
+  const sheet = screen.getByRole('dialog')
+  startTravel(sheet)
+  ended(sheet, sheetUp)
+  expect(phase(sheet)).toBe('reveal')
+  const title = ink(sheet)[0] as HTMLElement
+  const wax = sheet.querySelector<SVGElement>('.wax-seal')!
+  // As a browser shows them a moment into the fade: faint ink and a seal that waits for its stamp.
+  title.style.opacity = '0.2'
+  wax.style.opacity = '0'
+  rerender(<Sealed open={false} />)
+  expect(sheet).toHaveAttribute('data-rolling-up')
+  expect(title.style.getPropertyValue('--fade-from')).toBe('0.2')
+  expect(wax.style.getPropertyValue('--fade-from')).toBe('0')
+  expect(getComputedStyle(title).animation).toContain(inkOut.name)
+  expect(getComputedStyle(wax).animation).toContain(sealOff.name)
+  // The fades start from the captured state, not from the fully visible underlying style.
+  for (const fade of [inkOut, sealOff]) expect(fade.styles).toMatch(/from\{opacity:var\(--fade-from, 1\)/)
+})
+
+function Stacked({ open, closesWithCovered }: { open: boolean; closesWithCovered: boolean }) {
+  return <AppThemeProvider>
+    <ParchmentDialog open={open} covered aria-labelledby="lower-title"><DialogTitle id="lower-title">Gruppenmitglied</DialogTitle></ParchmentDialog>
+    <ParchmentDialog open={open} closesWithCovered={closesWithCovered} aria-labelledby="upper-title"><DialogTitle id="upper-title">Deck</DialogTitle></ParchmentDialog>
+  </AppThemeProvider>
+}
+
+test.each([true, false])('a blank sheet closing with the revealed sheet it covers waits for its fade and leaves with it: %s (#509)', closesWithCovered => {
+  vi.useFakeTimers()
+  const { rerender } = render(<Stacked open closesWithCovered={closesWithCovered} />)
+  const [lower, upper] = screen.getAllByRole('dialog', { hidden: true })
+  settle(lower)
+  startTravel(upper)
+  rerender(<Stacked open={false} closesWithCovered={closesWithCovered} />)
+  expect(getComputedStyle(lower).getPropertyValue('--roll-delay')).toBe(`${INK_FADE}ms`)
+  expect(getComputedStyle(upper).getPropertyValue('--roll-delay')).toBe(closesWithCovered ? `${INK_FADE}ms` : '')
+  expect(upper.hasAttribute('data-hold-blank')).toBe(closesWithCovered)
+  // The upper sheet stays blank while it waits.
+  for (const element of ink(upper)) expect(element).toHaveStyle({ opacity: '0' })
+  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 1) })
+  expect(upper.isConnected).toBe(closesWithCovered)
+  act(() => { vi.advanceTimersByTime(CLOSE_DURATION - ROLL_UP_DURATION - 2) })
+  expect(lower.isConnected).toBe(true)
+  expect(upper.isConnected).toBe(closesWithCovered)
+  act(() => { vi.advanceTimersByTime(2) })
+  expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
+})
+
 test('on close the content fades before the blank sheet rolls down, then the dialog reports that it has left (#456, #509)', () => {
   vi.useFakeTimers()
   const onExited = vi.fn()
@@ -322,6 +408,7 @@ test('the main action is a captioned seal above the ink buttons, stamped afresh 
   expect(within(dialog).getAllByRole('button').map(button => button.textContent)).toEqual(['Endgültig löschen', 'Abbrechen'])
   const seal = within(dialog).getByRole('button', { name: 'Endgültig löschen' })
   expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus()
+  settle(dialog)
   fireEvent.click(seal)
   expect(onConfirm).toHaveBeenCalledOnce()
   rerender(<Sealed open={false} onConfirm={onConfirm} />)

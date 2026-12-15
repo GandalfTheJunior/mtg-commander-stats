@@ -15,8 +15,8 @@ export async function transitionsFinished(page: Page) {
 }
 
 /**
- * #462, #509: skips a parchment dialog's opening and waits until its content shows at rest. Until then the content
- * is transparent and takes no pointer input, so a click would wait for Playwright's hit test to retry. For flows
+ * #462, #509: skips a parchment dialog's opening and waits until its content shows at rest and its seals are stamped
+ * on. Until then the content takes no activation, so a click would be swallowed or wait for Playwright's hit test. For flows
  * that are not about the animation. Needs the page's real timers: the closed roll and the content fade are timed.
  */
 export async function unrolled(dialog: Locator) {
@@ -24,6 +24,10 @@ export async function unrolled(dialog: Locator) {
     const roll = paper.querySelector('[data-parchment-roll]')!
     while (paper.getAttribute('data-phase') !== 'open') {
       for (const animation of [...paper.getAnimations(), ...roll.getAnimations()]) animation.finish()
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    // A seal takes no activation until its stamp has made it visible (#509).
+    while (Array.from(paper.querySelectorAll('.wax-seal')).some(seal => Number(getComputedStyle(seal).opacity) < 1)) {
       await new Promise(resolve => setTimeout(resolve, 10))
     }
   })

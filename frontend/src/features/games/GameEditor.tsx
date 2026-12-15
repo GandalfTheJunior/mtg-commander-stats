@@ -425,8 +425,10 @@ export default function GameEditor({ header, group, game, currentUserId, initial
           kind: member(person.userId)?.quickProfile ? 'Schnellprofil' : !active(person.userId) ? 'Ehemaliges Mitglied · nur erfasste Zuordnung'
             : sameId(person.userId, currentUserId) ? 'Mit Benutzerkonto · Du' : 'Mit Benutzerkonto' }))}
       onClose={closeMemberPicker} onChoose={userId => chooseMember(pickerRow.key, userId)} onCreateProfile={() => { void addQuickProfile(pickerRow.key) }} /> : null}</Lingering>
-    <Lingering onExited={() => setPicker(current => current?.kind === 'returning' ? { kind: 'member', key: current.key } : current)}>
-      {(picker?.kind === 'deck' || stacked) && pickerRow?.userId ? <DeckPicker name={label(pickerRow.userId)}
+    {/* #509: a stacked deck picker that closes with its member picker leaves together with it; otherwise it closes alone. */}
+    <Lingering closing={picker ? { closesWithCovered: false } : undefined}
+      onExited={() => setPicker(current => current?.kind === 'returning' ? { kind: 'member', key: current.key } : current)}>
+      {(picker?.kind === 'deck' || stacked) && pickerRow?.userId ? <DeckPicker name={label(pickerRow.userId)} closesWithCovered={stacked}
       kind={member(pickerRow.userId)?.quickProfile ? 'Schnellprofil' : 'Mit Benutzerkonto'} decks={decks(pickerRow)} selectedId={pickerRow.deckId}
       historicalId={original(pickerRow.userId)?.deckId} status={original(pickerRow.userId) && !active(pickerRow.userId) ? 'ready' : choices[pickerRow.userId]?.status ?? 'loading'}
       error={choices[pickerRow.userId]?.error} mayCreate={mayCreateDeck(pickerRow.userId)}
@@ -609,9 +611,9 @@ type Lingered = { element: ReactElement<Lingers>; key: number }
 /**
  * #462: keeps a closed picker mounted until its sheet rolled up. Each logical opening gets a fresh
  * instance, so a picker reopened during the roll-up starts with fresh state (for example an empty
- * search) while the closing copy keeps its own state until it has left.
+ * search) while the closing copy keeps its own state until it has left. `closing` overrides props of the closing copy.
  */
-function Lingering({ children, onExited }: { children: ReactElement<Lingers> | null; onExited?: () => void }) {
+function Lingering({ children, closing: closingProps, onExited }: { children: ReactElement<Lingers> | null; closing?: Partial<Lingers>; onExited?: () => void }) {
   const [state, setState] = useState<{ open: Lingered | null; closing: Lingered | null; next: number }>(
     () => ({ open: children && { element: children, key: 0 }, closing: null, next: 1 }))
   if (children && children !== state.open?.element) {
@@ -622,7 +624,7 @@ function Lingering({ children, onExited }: { children: ReactElement<Lingers> | n
   const closing = state.closing
   // One keyed list, so an instance keeps its state when it moves from the open to the closing place.
   return [
-    closing && cloneElement(closing.element, { key: closing.key, open: false,
+    closing && cloneElement(closing.element, { key: closing.key, open: false, ...closingProps,
       onExited: () => {
         setState(current => current.closing?.key === closing.key ? { ...current, closing: null } : current)
         onExited?.()
@@ -647,16 +649,16 @@ function useOverflow(content: string) {
   return [attach, overflow] as const
 }
 
-type Lingers = { open?: boolean; onExited?: () => void }
+type Lingers = { open?: boolean; onExited?: () => void; closesWithCovered?: boolean }
 
 /** #462: a parchment dialog without a seal; choosing a list entry is its main action. */
-function PickerDialog({ id, title, subtitle, hint, search, onClose, children, actions, locked = false, covered, pending, open = true, onExited }: {
+function PickerDialog({ id, title, subtitle, hint, search, onClose, children, actions, locked = false, covered, pending, open = true, onExited, closesWithCovered }: {
   id: string; title: string; subtitle: string; hint: string; search?: ReactNode; onClose: () => void; children: ReactNode; actions?: ReactNode; locked?: boolean; covered?: boolean
   pending?: boolean
 } & Lingers) {
   // A picker reopened during its roll-up briefly coexists with its closing copy: keep the ids unique.
   const unique = `${id}${useId()}`
-  return <ParchmentDialog open={open} covered={covered} pending={pending} onExited={onExited} onClose={() => { if (!locked) onClose() }} aria-labelledby={`${unique}-title`} aria-describedby={`${unique}-subtitle`}
+  return <ParchmentDialog open={open} covered={covered} pending={pending} closesWithCovered={closesWithCovered} onExited={onExited} onClose={() => { if (!locked) onClose() }} aria-labelledby={`${unique}-title`} aria-describedby={`${unique}-subtitle`}
     fullWidth maxWidth="xs" scroll="paper" disableRestoreFocus paperSx={dialogPaper}>
     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, p: 2, pb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
