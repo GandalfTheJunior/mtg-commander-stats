@@ -212,7 +212,7 @@ jobs:
         run: node ../tools/ci/burn-in.mjs vitest HEAD^1
 
   browser-burn-in:
-    name: browser burn-in (${{ matrix.browser }})
+    name: browser burn-in (${{ matrix.browser }}, ${{ matrix.part }})
     needs: changed-tests
     if: needs.changed-tests.outputs.playwright != '0'
     runs-on: ubuntu-latest
@@ -221,6 +221,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        part: [1, 2, 3]
     # Same image and single worker as the browser job.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
     defaults:
@@ -239,11 +240,13 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - name: Repeat added or changed browser specs
+        env:
+          BURN_IN_PART: ${{ matrix.part }}
         run: node ../tools/ci/burn-in.mjs playwright HEAD^1 -- --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-burn-in-evidence-${{ matrix.browser }}
+          name: browser-burn-in-evidence-${{ matrix.browser }}-${{ matrix.part }}
           path: |
             frontend/playwright-report/
             frontend/test-results/
