@@ -17,7 +17,8 @@ const suites = {
 // single-worker runs as CI has workers: 5 rounds of 4 runs execute a file 20 times.
 export const vitestRuns = 20;
 export const vitestParallelRuns = 4;
-// CI runs Playwright with one worker, so repeats are sequential there too.
+// Keep in sync with the one-based browser-burn-in matrix in ci.yaml.
+const playwrightParts = 3;
 export const playwrightRepeats = 10;
 export const playwrightRepeatsForManyFiles = 3;
 export const manyFiles = 3;
@@ -29,8 +30,14 @@ export function selectTestFiles(suite, changedPaths) {
   return [...new Set(changedPaths.map(path => pattern.exec(path)?.[1]).filter(Boolean))].sort();
 }
 
-export function playwrightRepeatCount(fileCount) {
-  return fileCount > manyFiles ? playwrightRepeatsForManyFiles : playwrightRepeats;
+export function playwrightRepeatCount(fileCount, part) {
+  const total = fileCount > manyFiles ? playwrightRepeatsForManyFiles : playwrightRepeats;
+  if (part === undefined) return total;
+  if (!Number.isInteger(part) || part < 1 || part > playwrightParts) {
+    throw new Error(`BURN_IN_PART must be an integer from 1 to ${playwrightParts}.`);
+  }
+  // Give one extra repetition to each of the first jobs until the remainder is spent.
+  return Math.floor(total / playwrightParts) + (part <= total % playwrightParts ? 1 : 0);
 }
 
 /**
@@ -95,7 +102,8 @@ async function burnInVitest(files) {
 }
 
 async function burnInPlaywright(files, extraArgs) {
-  const repeats = playwrightRepeatCount(files.length);
+  const part = process.env.BURN_IN_PART;
+  const repeats = playwrightRepeatCount(files.length, part === undefined ? undefined : Number(part));
   const {code} = await run([playwrightCli, 'test', `--repeat-each=${repeats}`, ...extraArgs, ...files.map(playwrightFileFilter)], {capture: false});
   return code === 0 ? 0 : 1;
 }
