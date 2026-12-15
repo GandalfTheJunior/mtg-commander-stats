@@ -283,7 +283,8 @@ the [playgroup and profile-claim dialogs](../product/visual-design-guidelines.md
 and the [personal deck editor](../product/visual-design-guidelines.md#approved-stone-parchment-and-wax-in-the-personal-deck-editor)
 (#473, which adds the cancel cross relief), and the main actions of the
 [public sign-in, invitation and claim pages](../product/visual-design-guidelines.md#approved-stone-parchment-and-wax-on-the-public-pages)
-(#490, which adds the key relief).
+(#490, which adds the key relief), and the edit and delete actions of the
+[game details page](../product/visual-design-guidelines.md#approved-stone-wall-parchment-and-wax-on-game-details) (#522).
 The `rim*` entries are gradient stops of the rim and drips, `core*` shade the
 embossed centre and `relief` colors the symbol and the busy arc. These values
 paint a decorative graphic only; the seal graphic carries no text. The focus
@@ -368,7 +369,7 @@ repeated downwards, so the wall scrolls with the page and fills Safari's bar and
 overscroll areas like the wood. It marks the page with `data-page-backdrop` and
 `data-stone-backdrop`. `GroupManager`, `GroupPage` (all tabs), the personal
 deck collection (`DeckManager`, #503), member deck pages (`MemberDecksPage`,
-#505), the personal `DeckEditor` route host and the public pages (#490) mount it. Do not
+#505), game details (`GameDetailsPage`, #522), the personal `DeckEditor` route host and the public pages (#490) mount it. Do not
 reuse `stone` on other pages without a PO decision.
 
 Since [#453](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/453),

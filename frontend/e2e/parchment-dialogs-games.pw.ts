@@ -554,8 +554,20 @@ test('nothing in a dialog is activated before it shows, not even by a click that
     const button = paper.querySelector<HTMLButtonElement>('button[aria-label="Endgültig löschen"]')!
     const wax = button.querySelector('.wax-seal')!
     const seen: { phase: string | null; seal: number }[] = []
+    // The seal turns opaque about 90 ms after the sheet opens. On a heavy page (the stone wall behind game details,
+    // #522) a slow WebKit frame can swallow that window, so the stamp is held still once the content fades in until
+    // a few frames of the open sheet with its unstamped seal have been tried, then it resumes in real time.
+    let held: Animation[] | null = null
+    let openUnstamped = 0
     for (let seal = Number(getComputedStyle(wax).opacity); paper.getAttribute('data-phase') !== 'open' || seal < 1; seal = Number(getComputedStyle(wax).opacity)) {
-      seen.push({ phase: paper.getAttribute('data-phase'), seal })
+      const phase = paper.getAttribute('data-phase')
+      if (phase === 'open' && seal < 1) openUnstamped++
+      if (held === null && (phase === 'reveal' || phase === 'open') && seal < 1) {
+        const stamp = button.getAnimations({ subtree: true })
+        if (stamp.length) { stamp.forEach(animation => animation.pause()); held = stamp }
+      }
+      if (held?.length && openUnstamped >= 3) { held.forEach(animation => animation.play()); held = [] }
+      seen.push({ phase, seal })
       button.click()
       await new Promise(requestAnimationFrame)
     }
