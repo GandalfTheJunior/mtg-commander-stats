@@ -2,7 +2,7 @@ import { statistics, emptyStatistics } from '../../test/statisticsFixtures'
 import { stubLanHttpCrypto } from '../../test/lanHttp'
 import { StrictMode } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, expect, inject, test, vi } from 'vitest'
 import App from '../../app/App'
 import { AppRouter } from '../../app/AppRouter'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
@@ -78,6 +78,11 @@ function recordDraw() {
   for (const field of screen.getAllByRole('combobox', { name: /^Ergebnis für / })) fireEvent.change(field, { target: { value: 'IN' } })
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+// Every test here drives the full App: about 2.5 s locally for the longer flows and twice that on CI
+// runners where all suites run in parallel, as for GameSession.test.tsx (#472). They get ten seconds,
+// never less than the configured default.
+vi.setConfig({ testTimeout: Math.max(10_000, inject('testTimeout')) })
+afterAll(() => { vi.resetConfig() })
 
 test.each([false, true])('direct details verify session, group and game in order before exposing private fields (StrictMode %s)', async strict => {
   const api = setup(), me = deferred(), membership = deferred(), game = deferred()
