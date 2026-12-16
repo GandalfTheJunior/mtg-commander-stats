@@ -10,6 +10,7 @@ import { renderApp } from '../../test/renderApp'
 import { deckFor, deferred, gameApi, group, recorded, response, uid } from '../../test/gameFixtures'
 import { gameCard, selectGameMember, selectGamePlayer, selectGameWinner } from '../../test/gameEntry'
 import { groupUrl } from '../groups/groupNavigation'
+import { listEntries } from '../../test/groupListFixtures'
 
 const gamesPath = groupUrl(group.id, 'games')
 const editorPath = `${gamesPath}/new`
@@ -19,7 +20,7 @@ function setup(initial = [recorded()]) {
   const previous = globalThis.fetch
   const fetchMock = vi.fn((path: string, init?: RequestInit) => {
     if (path === '/api/me') return Promise.resolve(response({ id: uid(1), username: 'Owner' }))
-    if (path === '/api/groups') return Promise.resolve(response([group]))
+    if (path === '/api/groups') return Promise.resolve(response(listEntries(group)))
     if (path === '/api/decks') return Promise.resolve(response([]))
     return previous(path, init)
   })

@@ -20,7 +20,7 @@ async function setup(page: Page, list = groups) {
       writes++
       body = { id: id(100), name: route.request().postDataJSON().name, role: 'OWNER' }
       status = 201
-    } else if (path === '/api/groups') body = list
+    } else if (path === '/api/groups') body = list.map(group => ({ memberCount: 4, gameCount: 0, ...group }))
     else if (path.startsWith('/api/groups/')) body = { id: path.split('/')[3], name: 'Alpha', role: 'OWNER', members: [{ userId: id(99), username: 'Demo', role: 'OWNER' }] }
     else body = []
     await route.fulfill({ status, json: body })
@@ -30,9 +30,11 @@ async function setup(page: Page, list = groups) {
 }
 
 const wireframeGroups = [
-  { id: 'a71c9e2f-1111-4111-8111-111111111111', name: 'Friday Commander', role: 'MEMBER' },
-  { id: 'b82d4f1a-2222-4222-8222-222222222222', name: 'Friday Commander', role: 'MEMBER' },
-  ...['Mittwochsrunde', 'Sunday Commander', 'Tabletop Crew', 'Wednesday Wizards'].map((name, index) => ({ id: id(index), name, role: 'MEMBER' })),
+  { id: 'a71c9e2f-1111-4111-8111-111111111111', name: 'Friday Commander', role: 'MEMBER', memberCount: 6, gameCount: 42 },
+  { id: 'b82d4f1a-2222-4222-8222-222222222222', name: 'Friday Commander', role: 'MEMBER', memberCount: 1, gameCount: 1 },
+  // #538: the longest allowed name (30 characters) wraps beside the seal.
+  { id: id(50), name: 'Donnerstagsrunde Kartenfreunde', role: 'MEMBER', memberCount: 12, gameCount: 0 },
+  ...['Mittwochsrunde', 'Sunday Commander', 'Tabletop Crew', 'Wednesday Wizards'].map((name, index) => ({ id: id(index), name, role: 'MEMBER', memberCount: 4, gameCount: 7 })),
 ]
 
 for (const width of [320, 390, 1280]) {
@@ -48,15 +50,21 @@ for (const width of [320, 390, 1280]) {
     expect(Math.abs(headingBox.y + headingBox.height / 2 - plusBox.y - plusBox.height / 2)).toBeLessThan(1)
     expect(headingBox.height).toBeLessThan(44)
     const cards = section.getByRole('listitem')
-    await expect(cards).toHaveCount(6)
+    await expect(cards).toHaveCount(7)
     let previousBottom = 0
     for (const card of await cards.all()) {
       const cardBox = (await card.boundingBox())!
       const overview = (await card.getByRole('button').boundingBox())!
       const match = (await card.getByRole('link').boundingBox())!
-      await expect(card.getByText('›', { exact: true })).toBeVisible()
+      // #538: one row, the counts inside the card action and the uncaptioned seal beside it; no chevron.
+      await expect(card.getByText('›', { exact: true })).toHaveCount(0)
+      await expect(card.getByRole('button').getByText(/^\d+ Mitglied(er)? · \d+ Spiele?$/)).toBeVisible()
+      await expect(card.getByRole('link').locator('.wax-caption')).toHaveCount(0)
       expect(cardBox.y).toBeGreaterThanOrEqual(previousBottom)
-      expect(match.y).toBeGreaterThanOrEqual(overview.y + overview.height)
+      expect(match.x).toBeGreaterThanOrEqual(overview.x + overview.width - 0.5)
+      expect(match.y).toBeGreaterThanOrEqual(cardBox.y)
+      expect(match.y + match.height).toBeLessThanOrEqual(cardBox.y + cardBox.height)
+      expect(Math.min(match.width, match.height, overview.height)).toBeGreaterThanOrEqual(44)
       expect(cardBox.x + cardBox.width - match.x - match.width).toBeCloseTo(16, 0)
       previousBottom = cardBox.y + cardBox.height
     }
@@ -252,7 +260,7 @@ test('the former Dashboard URL replaces itself with the Playgroups list (#433)',
   await expect(page.getByRole('heading', { name: 'Meine Decks' })).toBeVisible()
   await page.goto('/dashboard')
   await expect(page).toHaveURL('/playgroups')
-  await expect(page.getByRole('region', { name: 'Meine Playgroups', exact: true }).getByRole('listitem')).toHaveCount(6)
+  await expect(page.getByRole('region', { name: 'Meine Playgroups', exact: true }).getByRole('listitem')).toHaveCount(wireframeGroups.length)
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Playgroups', 'Decks'])
   await page.goBack()
   await expect(page).toHaveURL('/decks')

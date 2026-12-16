@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import jsQRModule from 'jsqr'
 import { expectNoClippedText, expectNoMidWordBreaks } from './wordBreaks.ts'
 import { readyForInput, transitionsFinished } from './animations.ts'
+import { listEntries } from './groupList.ts'
 
 // jsqr is CommonJS; its typings describe only the default export it also provides at runtime.
 const jsQR = (jsQRModule as unknown as { default: (data: Uint8ClampedArray, width: number, height: number) => { data: string } | null }).default
@@ -79,7 +80,7 @@ async function mockApi(page: Page, options: Options = {}) {
       { userId: profileId, username: profileName, role: 'MEMBER', quickProfile: true },
     ] } })
     else if (path === `${base}/ownership-transfer`) await route.fulfill({ status: 404, json: {} })
-    else if (path === '/api/groups') await route.fulfill({ json: state.accepts ? [{ id: groupId, name: groupName, role: 'MEMBER' }] : [] })
+    else if (path === '/api/groups') await route.fulfill({ json: state.accepts ? listEntries([{ id: groupId, name: groupName, role: 'MEMBER' }]) : [] })
     else await route.fulfill({ json: [] })
   })
   return state

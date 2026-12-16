@@ -9,6 +9,7 @@ import { AppThemeProvider } from '../theme/AppThemeProvider'
 import { deferred, group, recorded, response, uid } from '../test/gameFixtures'
 import { goTo } from '../test/renderApp'
 import type { CurrentUser } from '../features/auth/api'
+import { listEntries } from '../test/groupListFixtures'
 
 const owner = { id: uid(1), username: 'Owner' }
 const deck = { id: uid(101), name: 'Current deck', commanders: [savedCommander('Karn')], colorIdentity: [], everUsed: false, archived: false }
@@ -32,7 +33,7 @@ function setup() {
       return method === 'DELETE' ? new Response(null, { status: 204 }) : response(state.user)
     }
     if (path === '/api/decks') return response(state.decks)
-    if (path === '/api/groups') return response(state.groups)
+    if (path === '/api/groups') return response(listEntries(...state.groups))
     if (path === `/api/groups/${group.id}`) return response(group)
     if (path.endsWith('/games')) return response([recorded()])
     if (path.endsWith('/statistics')) return response({ players: [], decks: [] })
@@ -168,7 +169,7 @@ test('Playgroup entries require fresh authorization and returning refetches the 
   const detailPath = `/api/groups/${group.id}`
   show('/playgroups')
   const entry = await screen.findByRole('button', { name: group.name })
-  expect(entry).toHaveAccessibleDescription(`Übersicht, ${group.id}`)
+  expect(entry).toHaveAccessibleDescription(`4 Mitglieder · 0 Spiele, Übersicht, ${group.id}`)
   expect(api.fetchMock.mock.calls.some(([url]) => url === detailPath || url.endsWith('/join-code') || url.endsWith('/games'))).toBe(false)
 
   api.next(detailPath, () => checking.promise)
@@ -327,7 +328,7 @@ test.each([200, 401])('a retired Playgroups list (%s) cannot overwrite the reope
   expect(signal.aborted).toBe(true)
   api.state.groups = [{ ...group, name: 'Fresh Playgroup' }]
   await goTo('Playgroups'); await screen.findByRole('button', { name: 'Fresh Playgroup' })
-  await act(async () => pending.resolve(response([group], status)))
+  await act(async () => pending.resolve(response(listEntries(group), status)))
   expect(screen.queryByRole('button', { name: group.name })).not.toBeInTheDocument()
   expect(screen.queryByText(/session expired/)).not.toBeInTheDocument()
   await destination('Playgroups')
@@ -445,7 +446,7 @@ test('explicit navigation to the list while default loading cancels automatic op
   await screen.findByText('Playgroups werden geladen…')
   await goTo('Playgroups')
   await waitFor(() => expect(window.location.pathname).toBe('/playgroups'))
-  await act(async () => pending.resolve(response([group])))
+  await act(async () => pending.resolve(response(listEntries(group))))
   await screen.findByRole('button', { name: group.name })
   expect(window.location.pathname).toBe('/playgroups')
 })
@@ -465,7 +466,7 @@ test.each([200, 401])('a default-entry response (%s) retired by logout cannot na
   api.state.groups = []
   await signIn()
   await screen.findByText('Du bist noch keiner Playgroup beigetreten. Erstelle eine eigene Playgroup oder öffne einen Einladungslink.')
-  await act(async () => pending.resolve(response([group], status)))
+  await act(async () => pending.resolve(response(listEntries(group), status)))
   expect(window.location.pathname).toBe('/playgroups')
   expect(screen.getByRole('banner')).toHaveTextContent('Fourth')
   expect(screen.queryByRole('heading', { name: group.name })).not.toBeInTheDocument()
@@ -498,7 +499,7 @@ test('a history change before the router commit wins over a pending default-entr
   await screen.findByText('Playgroups werden geladen…')
   // Model BrowserRouter's window after history changes but before React commits.
   window.history.pushState(null, '', '/playgroups')
-  await act(async () => pending.resolve(response([group])))
+  await act(async () => pending.resolve(response(listEntries(group))))
   expect(window.location.pathname).toBe('/playgroups')
   act(() => window.dispatchEvent(new PopStateEvent('popstate')))
   await screen.findByRole('button', { name: group.name })

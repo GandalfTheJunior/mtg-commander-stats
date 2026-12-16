@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { rollUp, unrollAt, unrolled } from './animations.ts'
+import { listEntries } from './groupList.ts'
 
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const name = 'Esika, God of the Tree // The Prismatic Bridge'
@@ -40,7 +41,7 @@ async function fixture(page: Page) {
     const body = pathname === '/api/me' ? { id: uid(1), username: 'Player 1' }
       : pathname === '/api/decks' ? [...Array.from({ length: 12 }, (_, n) => deck(n + 1)),
         { ...deck(99), name: 'Legacy deck', commanders: [{ ...commander(99), name: 'Legacy Commander', cardFaces: null }] }]
-        : pathname === '/api/groups' ? [group] : pathname === `/api/groups/${group.id}` ? group
+        : pathname === '/api/groups' ? listEntries([group]) : pathname === `/api/groups/${group.id}` ? group
           : pathname === `/api/groups/${group.id}/games/${game.id}` ? game : null
     await route.fulfill({ status: body === null ? 404 : 200, json: body ?? {} })
   })

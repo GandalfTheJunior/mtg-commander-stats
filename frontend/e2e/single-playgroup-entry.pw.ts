@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fulfillNoOwnershipTransfer } from './ownershipTransfer.ts'
+import { listEntries } from './groupList.ts'
 
 const id = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`
 const user = { id: id(2), username: 'Demo' }
@@ -22,7 +23,7 @@ async function setup(page: Page) {
     }
     if (path === '/api/groups') {
       if (state.block) await state.block
-      return route.fulfill({ status: state.error ? 503 : 200, json: state.error ? {} : state.groups })
+      return route.fulfill({ status: state.error ? 503 : 200, json: state.error ? {} : listEntries(state.groups) })
     }
     if (await fulfillNoOwnershipTransfer(route)) return
     if (path === `/api/groups/${group.id}`) return route.fulfill({ json: group })

@@ -290,7 +290,7 @@ Routes, permissions, wording and accessible names are unchanged.
 | `/playgroups` heading | Playgroup erstellen | "+" | compact | none (icon-only) |
 | `/decks` heading | Deck erstellen | "+" | compact | none (icon-only) |
 | `/decks` empty collection | Erstes Deck erstellen | "+" | prominent | yes |
-| `/playgroups` list cards | Spiel erfassen (per playgroup) | quill | compact | yes |
+| `/playgroups` list cards | Spiel erfassen (per playgroup) | quill | compact | none since [#538](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/538) |
 | Shared playgroup header (#482), including statistics reports | Spiel erfassen | quill | 40px inline (#534) | yes |
 | Members tab | Spieler einladen | person with "+" (as #388) | prominent | yes |
 | Members tab | Schnellprofil erstellen | person with a lightning bolt | prominent | yes |
@@ -299,15 +299,17 @@ Routes, permissions, wording and accessible names are unchanged.
 - **Material:** the existing `WaxSealButton` seal of #388/#456 with its hover
   and focus brightening, press compression, disabled appearance and busy arc.
   The same action uses the same relief on every route.
-- **Captions:** the two former icon-only "+" actions stay icon-only. Every
-  other action keeps its caption below the seal except the shared playgroup
-  header, which places it alongside. Captions wrap between words only.
+- **Captions:** the two former icon-only "+" actions stay icon-only, and the
+  playgroup cards' record seal has been icon-only since #538. Every other
+  action keeps its caption below the seal except the shared playgroup header,
+  which places it alongside. Captions wrap between words only.
 - **Sizes:** compact seals (52px) in page headings and on playgroup cards,
   prominent seals (80px) for page actions. The shared playgroup record link
   uses a 40px seal with a combined target of at least 44px per side. The saved-game seal is centered and the two member seals share one row.
 - **Links stay links:** the record actions remain real links (`WaxSealLink`),
   so modifier-click, new tabs and the editor's navigation guard keep working.
-  The playgroup card's seal sits below the card's own action, never inside it.
+  The playgroup card's seal sits beside the card's own action, on its right
+  and vertically centred, never inside it (#538; previously below it).
 - **Busy states:** the invitation seal shows the busy arc while its invitation
   is created and stays focusable, so focus can return to it after the dialog;
   the quick-profile seal shows it while its profile is created. Neither starts

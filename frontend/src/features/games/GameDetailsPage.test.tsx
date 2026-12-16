@@ -16,6 +16,7 @@ import { goTo } from '../../test/renderApp'
 import type { CurrentUser } from '../auth/api'
 import type { Game } from './api'
 import type { GroupDetails } from '../groups/api'
+import { listEntries } from '../../test/groupListFixtures'
 
 const groupPath = `/api/groups/${group.id}`
 const gamePath = `${groupPath}/games/${uid(20)}`
@@ -38,7 +39,7 @@ function setup() {
       return method === 'DELETE' ? new Response(null, { status: 204 }) : response(state.user)
     }
     if (url.toLowerCase() === groupPath) return response(state.details ?? {}, state.details ? 200 : 403)
-    if (url === '/api/groups') return response(state.details ? [state.details] : [])
+    if (url === '/api/groups') return response(state.details ? listEntries(state.details) : [])
     if (url === '/api/decks') return response([])
     return api.fetchMock(url.toLowerCase(), init)
   })

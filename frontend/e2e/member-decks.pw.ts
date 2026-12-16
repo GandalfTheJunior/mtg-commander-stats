@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { transitionsFinished } from './animations.ts'
+import { listEntries } from './groupList.ts'
 
 // #199 read-only member decks with synthetic, non-sensitive API responses and generated artwork.
 const id = (value: number) => `cccccccc-cccc-4ccc-8ccc-${String(value).padStart(12, '0')}`
@@ -54,7 +55,7 @@ async function mockApi(page: Page, decks: Record<string, DeckReply>, members = r
     const deckEntry = Object.entries(decks).find(([memberId]) => path === `${base}/members/${memberId}/decks`)
     if (path === '/api/me') await route.fulfill({ json: { id: viewer.userId, username: viewer.username } })
     else if (path === '/api/csrf') await route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'demo' } })
-    else if (path === '/api/groups') await route.fulfill({ json: [{ id: id(101), name: 'Freitagsrunde', role: 'MEMBER' }, { id: id(102), name: 'Spielabend', role: 'ADMIN' }] })
+    else if (path === '/api/groups') await route.fulfill({ json: listEntries([{ id: id(101), name: 'Freitagsrunde', role: 'MEMBER' }, { id: id(102), name: 'Spielabend', role: 'ADMIN' }]) })
     else if (path === base) await route.fulfill({ json: { id: groupId, name: 'Commander-Runde', role: viewer.role, members } })
     else if (path === `${base}/ownership-transfer`) await route.fulfill({ status: 404, json: {} })
     else if (deckEntry) {

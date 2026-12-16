@@ -29,9 +29,16 @@ list that the Playgroups destination shows completely, so the PO removed it in
   complete collection, its own **+** for the creation dialog, and empty,
   loading and error states with retry.
 - Each playgroup card shows the group name with its Overview action and a
-  separate **Spiel erfassen** action, rendered as the `contained` button. It
-  opens the existing group-scoped editor directly, without a group picker or
-  personal deck requirement. Interactive targets are siblings.
+  separate **Spiel erfassen** action. It opens the existing group-scoped
+  editor directly, without a group picker or personal deck requirement.
+  Interactive targets are siblings. Since
+  [#538](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/538)
+  the card is a single row: the Overview action holds the name and a quieter
+  line with the active members (quick profiles included) and recorded games,
+  for example „6 Mitglieder · 42 Spiele“; the uncaptioned record seal sits
+  beside it on the right, and the former chevron is gone. The PO approved
+  these counts for this card only, superseding the #172 guardrail against
+  member counts here.
 - The former `/dashboard` URL redirects to `/playgroups` with history
   replacement, so bookmarks and preserved destinations keep working.
 - Personal deck browsing and creation remain in the global Decks destination.

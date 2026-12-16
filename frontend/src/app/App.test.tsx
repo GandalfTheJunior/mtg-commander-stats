@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { renderApp as render, goTo } from '../test/renderApp'
+import { listEntries } from '../test/groupListFixtures'
 
 const user = { id: 'f058bf9c-c4ce-4b88-a252-aa176a5ef539', username: 'Gandalf' }
 const password = 'correct horse battery'
@@ -480,7 +481,7 @@ test('a group 401 expires the session and clears protected content', async () =>
   const group = { id: '11111111-1111-4111-8111-111111111111', name: 'Private group', role: 'OWNER' }
   const fetchMock = vi.fn((path: string) => {
     if (path === '/api/me') return Promise.resolve(jsonResponse(user))
-    if (path === '/api/groups') return Promise.resolve(jsonResponse([group]))
+    if (path === '/api/groups') return Promise.resolve(jsonResponse(listEntries(group)))
     return Promise.resolve(jsonResponse({}, 401))
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -514,7 +515,7 @@ test.each(['same user', 'different user'])('a confirmed login for %s discards ol
     if (path === '/api/me') return Promise.resolve(jsonResponse(currentUser))
     if (path === '/api/decks') return Promise.resolve(jsonResponse([]))
     if (path === '/api/groups' && init?.method === 'POST') return pendingCreate
-    if (path === '/api/groups') return Promise.resolve(jsonResponse(reloggedIn ? [] : [group]))
+    if (path === '/api/groups') return Promise.resolve(jsonResponse(reloggedIn ? [] : listEntries(group)))
     if (path === '/api/csrf') return Promise.resolve(jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'login-token' }))
     if (path === '/api/session' && init?.method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }))
     if (path === '/api/session') {
