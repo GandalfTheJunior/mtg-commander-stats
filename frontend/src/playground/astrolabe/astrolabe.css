@@ -1,0 +1,536 @@
+.astrolabe {
+  max-width: 378px;
+  margin: 0 auto;
+  width: 100%;
+  isolation: isolate;
+  color-scheme: dark;
+  container-type: inline-size;
+  --gold: #f2ce86;
+  --cream: #fff2df;
+  --ink: #301822;
+  background: radial-gradient(ellipse at 50% 40%, #592738, #301a23 53%, #1d171c 82%);
+  color: var(--cream);
+  overflow: hidden;
+  border-radius: 20px;
+  font:
+    15px/1.35 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.astrolabe * {
+  box-sizing: border-box;
+}
+.astrolabe button {
+  appearance: none;
+  display: block;
+  margin: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  border: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.astrolabe button:focus-visible {
+  outline: 3px solid #fff3af;
+  outline-offset: 2px;
+}
+.astrolabe svg {
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.astrolabe .mast {
+  padding: 14px 16px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(125deg, #37222c, #241a20);
+}
+.astrolabe .mast svg {
+  color: var(--gold);
+}
+.astrolabe .mast b {
+  font-weight: 655;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+.astrolabe .mast span {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--gold);
+}
+.astrolabe .choose {
+  display: grid;
+  grid-template-columns: auto repeat(5, minmax(44px, 1fr));
+  align-items: center;
+  padding: 0 12px 10px 16px;
+  gap: 4px;
+  background: linear-gradient(115deg, #34212a, #241a20);
+  border-bottom: 1px solid #85574788;
+}
+.astrolabe .choose span {
+  margin-right: 9px;
+  font-size: 14px;
+  color: #edddce;
+}
+.astrolabe .choose button {
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 640;
+  border-radius: 10px;
+  background: #ffecd40a;
+  border: 1px solid #ffe4c444;
+  position: relative;
+}
+.astrolabe .choose button:hover {
+  border-color: var(--gold);
+}
+.astrolabe .choose button[aria-pressed='true'] {
+  color: #351923;
+  background: linear-gradient(165deg, #ffe6b0, #d9af68);
+  border-color: #f8dfaf;
+  box-shadow: 0 1px 5px #1c101c;
+}
+.astrolabe .choose button[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  bottom: 6px;
+  left: 40%;
+  right: 40%;
+  height: 2px;
+  background: currentColor;
+  border-radius: 10px;
+}
+.astrolabe .space {
+  position: relative;
+  overflow: hidden;
+  padding: 11px 0 0;
+}
+.astrolabe .face {
+  position: relative;
+  isolation: isolate;
+  margin: 0 auto;
+  width: 94%;
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+.astrolabe .full {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.astrolabe .arms {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.astrolabe .car {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.astrolabe .carriage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.astrolabe .piston {
+  position: absolute;
+  left: 47.55%;
+  width: 4.9%;
+  height: 34%;
+  top: 50%;
+  border: 1px solid #3c1f16;
+  background: linear-gradient(90deg, #fbd893, #875435 13%, #402623 22%, #251417 51%, #65391d 70%, #eac588 83%, #754422);
+  box-shadow: 1px 2px 6px #100910;
+  overflow: hidden;
+}
+.astrolabe .piston:before {
+  content: '';
+  position: absolute;
+  left: 39%;
+  width: 23%;
+  height: 90%;
+  background: linear-gradient(90deg, #96633a, #f3d599, #804427);
+}
+.astrolabe .seat {
+  width: 20.7%;
+  height: 20.7%;
+  position: absolute;
+  left: 39.65%;
+  top: 39.65%;
+  border-radius: 50%;
+  pointer-events: auto;
+  background: conic-gradient(
+    from 25deg,
+    #b87949,
+    #ffe4a8 9%,
+    #b98146 21%,
+    #80502f 27%,
+    #f7d795 41%,
+    #a26739 55%,
+    #f9d38c 66%,
+    #99643d 76%,
+    #ffe4a8 89%,
+    #b87949
+  );
+  box-shadow:
+    0 0 0 2px #271514,
+    0 5px 9px #0e080bb3,
+    0 0 1px 3px #be8d5f80;
+  padding: 1.24%;
+  color: #fff3dd;
+}
+.astrolabe .seat:focus-visible {
+  outline-offset: 1px;
+}
+.astrolabe .enamel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.14;
+  gap: 1.3px;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 36% 20%, #744152, #401f2b 59%, #1b1118 100%);
+  box-shadow:
+    0 0 0 1px #47241f,
+    inset 0 1px 4px #180c0d,
+    inset 0 -1px 1px #ffbf7877;
+}
+.astrolabe .enamel b {
+  font-size: max(17px, 6.35cqi);
+  font-weight: 650;
+}
+.astrolabe .enamel span {
+  font-size: max(12px, 4.05cqi);
+  font-weight: 580;
+}
+.astrolabe .seat[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #4f2716,
+    0 0 0 3px #ffe2a0,
+    0 3px 14px #f4ac488c;
+}
+.astrolabe .seat[aria-pressed='true'] .enamel {
+  background: linear-gradient(147deg, #fff1bf, #edc67f 64%, #ba8743);
+  color: #3a1c25;
+  box-shadow:
+    inset 0 1px 2px #fff4d8,
+    0 0 0 1px #764528;
+}
+.astrolabe .seat[aria-pressed='true'] b:after {
+  content: '';
+  display: block;
+  width: 60%;
+  margin: 1px auto;
+  height: 1.5px;
+  background: currentColor;
+}
+.astrolabe .medal {
+  position: absolute;
+  inset: 21.5%;
+  pointer-events: none;
+  border-radius: 50%;
+  background: #28151a;
+  box-shadow:
+    0 4px 8px #12090bd9,
+    0 0 0 2px #251117;
+}
+.astrolabe .readout {
+  position: absolute;
+  inset: 31% 25%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: var(--gold);
+  line-height: 1.1;
+  gap: 1.65cqi;
+}
+.astrolabe .readout b {
+  font-size: 10cqi;
+  font-weight: 660;
+  letter-spacing: -0.055em;
+  color: #fff4e2;
+}
+.astrolabe .readout b span {
+  font-size: 0.64em;
+  letter-spacing: -0.02em;
+}
+.astrolabe .readout small {
+  font-size: max(11px, 3.55cqi);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 670;
+}
+.astrolabe .legend {
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+  align-items: center;
+  font-size: 13px;
+  color: #eaded6;
+  margin: 9px auto 13px;
+}
+.astrolabe .legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.astrolabe .legend i {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  background: #ffda8b;
+  transform: rotate(45deg);
+}
+.astrolabe .legend span:nth-child(2) i {
+  background: #bd9196;
+}
+.astrolabe .legend span:last-child i {
+  border-radius: 50%;
+  background: none;
+  border: 1.5px solid #fff3dd;
+}
+.astrolabe .brief {
+  color: var(--ink);
+  background: linear-gradient(125deg, #fff4d9, #efdbbd);
+  margin: 0 12px 12px;
+  border: 1px solid #f3cf95;
+  box-shadow:
+    inset 0 0 0 4px #f6e6cb,
+    inset 0 0 0 5px #c6a5798a;
+  border-radius: 14px;
+}
+.astrolabe .brief .open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 13px 16px;
+  min-height: 79px;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 660;
+  letter-spacing: -0.25px;
+}
+.astrolabe .brief summary:focus-visible {
+  outline-color: #723046;
+  border-radius: 14px;
+  outline-offset: -4px;
+}
+.astrolabe .brief small {
+  font-size: 11px;
+  color: #793248;
+  text-transform: uppercase;
+  letter-spacing: 1.45px;
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 750;
+}
+.astrolabe .brief[open] svg {
+  transform: rotate(180deg);
+}
+.astrolabe .details {
+  margin: 0 16px 10px;
+  font-size: 14px;
+}
+.astrolabe .details > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #76364638;
+  padding: 9px 0;
+  font-weight: 650;
+}
+.astrolabe .details span {
+  font-size: 13px;
+  color: #674d4a;
+  display: block;
+  font-weight: 440;
+}
+@container (max-width:335px) {
+  .astrolabe .choose {
+    gap: 3px;
+    padding: 0 10px 9px;
+  }
+  .astrolabe .choose span {
+    margin-right: 0;
+  }
+  .astrolabe .mast {
+    padding: 12px 12px 9px;
+    gap: 8px;
+  }
+  .astrolabe .brief .open {
+    font-size: 15px;
+    padding: 12px 15px;
+  }
+  .astrolabe .brief {
+    margin-inline: 9px;
+  }
+}
+.astrolabe .seat .wide {
+  font-size: max(11px, 3.55cqi);
+  letter-spacing: -0.03em;
+}
+.astrolabe .carriage {
+  transform-origin: 50% 50%;
+}
+.astrolabe .legend {
+  min-height: 18px;
+}
+.astrolabe .seat:after {
+  content: '';
+  position: absolute;
+  inset: 1%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: var(--lock, 0);
+  background: linear-gradient(130deg, #fff1be80, transparent 55%);
+  box-shadow:
+    0 0 0 2px #fff3bb,
+    0 0 10px 4px #eda446,
+    inset 0 0 8px #fff0b0;
+}
+.astrolabe .seat.depart .enamel span {
+  visibility: hidden;
+}
+.astrolabe .seat.depart b {
+  transform: translateY(25%);
+}
+.astrolabe .seat:disabled {
+  opacity: 1;
+  color: #fff3dd;
+}
+
+.astrolabe-page {
+  padding: clamp(8px, 2vw, 24px) 0;
+  background: radial-gradient(ellipse at 50% 35%, #48252f, #1d151b 72%);
+  min-height: calc(100svh - 69px);
+}
+.astrolabe {
+  box-shadow:
+    0 12px 28px #100a0d66,
+    0 0 0 1px #e8ba7636;
+}
+.astrolabe [data-ratio] {
+  transform-origin: 180px 180px;
+}
+.astrolabe .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.astrolabe summary {
+  cursor: pointer;
+  list-style: none;
+}
+.astrolabe summary::-webkit-details-marker {
+  display: none;
+}
+.astrolabe .tuning {
+  margin: 0 16px;
+}
+.astrolabe .tuning summary,
+.astrolabe .tuning label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.astrolabe .tuning summary {
+  color: var(--gold);
+  font-weight: 600;
+}
+.astrolabe .tuning summary:before {
+  content: '+';
+  font-size: 20px;
+}
+.astrolabe .tuning[open] summary:before {
+  content: '−';
+}
+.astrolabe .tuning span {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--cream);
+}
+.astrolabe .tuning input {
+  accent-color: var(--gold);
+  margin: 0;
+  cursor: pointer;
+}
+.astrolabe .tuning input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+}
+.astrolabe .tuning .adjust {
+  flex-wrap: wrap;
+  gap: 0;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff20;
+}
+.astrolabe .tuning input[type='range'] {
+  width: 100%;
+  height: 44px;
+}
+.astrolabe .tuning p {
+  font-size: 14px;
+  color: #ebd5c7;
+}
+.astrolabe .tuning button {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  color: var(--gold);
+  margin-top: 8px;
+}
+.astrolabe footer {
+  text-align: center;
+  color: #cfb7ad;
+  font-size: 12px;
+  padding: 8px 0 16px;
+}
+@media (max-width: 480px) {
+  .astrolabe-page {
+    min-height: calc(100svh - 109px);
+  }
+  .playground-nav:has(+ .astrolabe-page) {
+    gap: 4px;
+    padding: 6px;
+  }
+  .playground-nav:has(+ .astrolabe-page) button {
+    padding: 4px 6px;
+    font-size: 13px;
+  }
+}
+.astrolabe .readout em {
+  font-size: max(11.5px, 3.64cqi);
+  color: #f6e5d1;
+  font-style: normal;
+}
+.astrolabe .moving :is([data-ratio], .car, .carriage, .seat) {
+  will-change: transform;
+}
