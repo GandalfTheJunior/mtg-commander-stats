@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { fulfillNoOwnershipTransfer } from './ownershipTransfer.ts'
+import { listEntries } from './groupList.ts'
 
 const id = (n: number) => `cccccccc-cccc-4ccc-8ccc-${String(n).padStart(12, '0')}`
 const owner = { userId: id(1), username: 'Ada', role: 'OWNER' }
@@ -90,9 +91,9 @@ async function stonePage(page: Page) {
     if (pathname === '/api/csrf') return reply({ headerName: 'X-CSRF-TOKEN', token: 'synthetic' })
     if (pathname === `/api/invitations/${invite}`) return reply({ groupName: group.name })
     if (pathname === '/api/groups/join') return reply({ ...group, role: 'MEMBER' })
-    if (pathname === '/api/groups') return respond(list, list === 'empty' ? [] : [
+    if (pathname === '/api/groups') return respond(list, list === 'empty' ? [] : listEntries([
       { ...group, role }, { id: id(101), name: 'Sunday Commander', role: 'MEMBER' },
-    ])
+    ]))
     if (pathname === apiBase) return respond(groupState, { ...group, role, members: quick ? [...roster, ...quickProfiles] : roster })
     if (pathname === `${apiBase}/membership` && leaveError) return failure()
     if (pathname === `${apiBase}/ownership-transfer`) {

@@ -9,6 +9,7 @@ import { renderApp, goTo } from '../../test/renderApp'
 import { deferred, gameApi, group, response, uid } from '../../test/gameFixtures'
 import { statistics, emptyStatistics } from '../../test/statisticsFixtures'
 import { groupUrl } from '../groups/groupNavigation'
+import { listEntries } from '../../test/groupListFixtures'
 
 const apiPath = `/api/groups/${group.id}/statistics`
 const landing = groupUrl(group.id, 'statistics')
@@ -41,7 +42,7 @@ function setup(data: GroupStatistics = richStatistics()) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/me') return response(session.user ?? {}, session.user ? 200 : 401)
     if (url === '/api/decks') return response([])
-    if (url === '/api/groups') return response([group, other])
+    if (url === '/api/groups') return response(listEntries(group, other))
     if (url === `/api/groups/${other.id}`) return response(other)
     if (url.startsWith(`/api/groups/${other.id}/statistics`)) {
       const size = url.split('playerCount=')[1]

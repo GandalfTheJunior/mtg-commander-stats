@@ -7,7 +7,7 @@ import { dialogsSettled } from '../../test/motion'
 
 const id = '11111111-1111-4111-8111-111111111111'
 const otherId = '22222222-2222-4222-8222-222222222222'
-const group = { id, name: 'Friday Commander', role: 'ADMIN' }
+const group = { id, name: 'Friday Commander', role: 'ADMIN', memberCount: 4, gameCount: 0 }
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const show = (onUnauthorized = vi.fn()) => renderApp(<Routes>
   <Route path="/playgroups" element={<GroupManager onUnauthorized={onUnauthorized} />} />
@@ -45,8 +45,8 @@ test('duplicate names show distinguishing IDs while keeping distinct full route 
   show()
   const cards = await screen.findAllByRole('button', { name: /Friday Commander/ })
   expect(cards).toHaveLength(2)
-  expect(screen.getByRole('button', { name: 'Friday Commander ID: 11111111' })).toHaveAccessibleDescription(`Übersicht, ${id}`)
-  expect(screen.getByRole('button', { name: 'Friday Commander ID: 22222222' })).toHaveAccessibleDescription(`Übersicht, ${otherId}`)
+  expect(screen.getByRole('button', { name: 'Friday Commander ID: 11111111' })).toHaveAccessibleDescription(`4 Mitglieder · 0 Spiele, Übersicht, ${id}`)
+  expect(screen.getByRole('button', { name: 'Friday Commander ID: 22222222' })).toHaveAccessibleDescription(`4 Mitglieder · 0 Spiele, Übersicht, ${otherId}`)
   expect(screen.getByText(/ID: 11111111/)).toBeInTheDocument()
   expect(screen.getByText(/ID: 22222222/)).toBeInTheDocument()
 })
@@ -165,7 +165,8 @@ test.each(['cancel', 'escape'])('closing an uncertain creation with %s reconcile
   expect(screen.queryByText('Overview route')).not.toBeInTheDocument()
 })
 
-test.each([{}, [null], [{ ...group, id: 'not-an-id' }]])('invalid list %j stays retryable without exposing a card', async body => {
+test.each([{}, [null], [{ ...group, id: 'not-an-id' }], [{ ...group, memberCount: undefined }], [{ ...group, gameCount: -1 }],
+  [{ ...group, memberCount: 1.5 }], [{ ...group, gameCount: '3' }]])('invalid list %j stays retryable without exposing a card', async body => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(body)).mockImplementation(() => Promise.resolve(response([group]))))
   show()
   await screen.findByRole('alert')
@@ -232,7 +233,7 @@ test.each([0, 1, 3, 20])('the create action remains available with %s active gro
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(groups)))
   show()
   await act(async () => {})
-  expect(screen.getAllByRole('button').filter(button => button.getAttribute('aria-description')?.startsWith('Übersicht'))).toHaveLength(count)
+  expect(screen.getAllByRole('button').filter(button => button.getAttribute('aria-description')?.includes('Übersicht'))).toHaveLength(count)
   expect(screen.getByRole('button', { name: 'Playgroup erstellen' })).toBeEnabled()
   expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Einladungscode')).not.toBeInTheDocument()
@@ -269,15 +270,31 @@ test('exactly empty names show inline feedback without requesting creation', asy
   expect(screen.queryByText('Bitte gib einen Namen für die Playgroup ein.')).not.toBeInTheDocument()
 })
 
+test.each([
+  [1, 0, '1 Mitglied · 0 Spiele'],
+  [2, 1, '2 Mitglieder · 1 Spiel'],
+  [6, 42, '6 Mitglieder · 42 Spiele'],
+])('a card with %s members and %s games shows "%s" inside its own action (#538)', async (memberCount, gameCount, text) => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response([{ ...group, memberCount, gameCount }])))
+  show()
+  const card = await screen.findByRole('button', { name: group.name })
+  expect(card).toContainElement(screen.getByText(text))
+  expect(card).toHaveAccessibleDescription(`${text}, Übersicht, ${id}`)
+  // The chevron gave way to the record seal beside the action.
+  expect(screen.queryByText('›')).not.toBeInTheDocument()
+})
+
 test('each card records a game through its own seal link, outside the card action (#471)', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response([group, { ...group, id: otherId, name: 'Sunday Brawl' }])))
   show()
   const card = await screen.findByRole('button', { name: 'Friday Commander' })
   const record = screen.getByRole('link', { name: `Spiel erfassen: Friday Commander, ${id}` })
   expect(record).toHaveAttribute('href', `/playgroups/${id}/games/new`)
-  expect(record).toHaveTextContent('Spiel erfassen')
+  // #538: the seal sits beside the card action without a visible caption; its accessible name is unchanged.
+  expect(record).toHaveTextContent('')
   expect(record.querySelector('.wax-seal')).toBeInTheDocument()
   expect(card).not.toContainElement(record)
+  expect(card.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(screen.getByRole('link', { name: `Spiel erfassen: Sunday Brawl, ${otherId}` })).toHaveAttribute('href', `/playgroups/${otherId}/games/new`)
   // The heading's create seal stays icon-only.
   const create = screen.getByRole('button', { name: 'Playgroup erstellen' })

@@ -12,6 +12,7 @@ import { claimSegment, claimUrl, invitationUrl, qrGeometry } from '../groups/inv
 import { memberActions } from '../groups/membersModel'
 import { deferred, response, uid } from '../../test/gameFixtures'
 import { stubLanHttpCrypto } from '../../test/lanHttp'
+import { listEntries } from '../../test/groupListFixtures'
 
 // #247 quick-profile claim invitations: issuer management in Members and the public /claim/:code journey.
 const code = 'Qr5tUvWxYz0123456789_-'
@@ -77,7 +78,7 @@ function server(initial: CurrentUser | null = owner, role: GroupRole = 'OWNER') 
     if (path === base) return response({ id: groupId, name: groupName, role: state.role, members: state.members })
     if (path === `${base}/ownership-transfer`) return response({}, 404)
     if (path === `${base}/ownership-transfer/notices`) return response([])
-    if (path === '/api/groups') return response([{ id: groupId, name: groupName, role: 'MEMBER' }])
+    if (path === '/api/groups') return response(listEntries({ id: groupId, name: groupName, role: 'MEMBER' }))
     throw new Error(`Unexpected request ${method} ${path}`)
   })
   vi.stubGlobal('fetch', fetchMock)

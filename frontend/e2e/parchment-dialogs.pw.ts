@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { expectNoMidWordBreaks } from './wordBreaks.ts'
 import { rollUp, stampsAfterInk, transitionsFinished, unrollAt, unrolled } from './animations.ts'
+import { listEntries } from './groupList.ts'
 
 // #457: the playgroup and profile-claim dialogs on the parchment sheet with stamped wax-seal main actions,
 // with synthetic, non-sensitive API responses.
@@ -26,7 +27,7 @@ async function mockApi(page: Page, { viewer = owner, pending = false, active = f
     const method = request.method()
     if (path === '/api/me') await route.fulfill({ json: user ?? { id: viewer.userId, username: viewer.username } })
     else if (path === '/api/csrf') await route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'demo' } })
-    else if (path === '/api/groups') await route.fulfill({ json: [{ id: groupId, name: 'Commander-Runde', role: viewer.role }] })
+    else if (path === '/api/groups') await route.fulfill({ json: listEntries([{ id: groupId, name: 'Commander-Runde', role: viewer.role }]) })
     else if (path === base) await route.fulfill({ json: { id: groupId, name: 'Commander-Runde', role: viewer.role, members: roster } })
     else if (path === `${base}/ownership-transfer`) await route.fulfill(pending ? { json: transfer } : { status: 404, json: {} })
     else if (path === `${base}/quick-profiles` && method === 'POST')

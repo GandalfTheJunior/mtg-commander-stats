@@ -3,6 +3,8 @@ import { type Deck, deckFrom, type DeckInput, deckResponse } from '../decks/api'
 
 export type GroupRole = 'OWNER' | 'ADMIN' | 'MEMBER'
 export type GroupSummary = { id: string; name: string; role: GroupRole }
+/** A list entry carries the group's active members (quick profiles included) and recorded games (#537/#538). */
+export type GroupListEntry = GroupSummary & { memberCount: number; gameCount: number }
 export type GroupMember = { userId: string; username: string; role: GroupRole; quickProfile?: boolean }
 export type GroupDetails = GroupSummary & { members: GroupMember[] }
 
@@ -18,11 +20,23 @@ function groupFrom(value: unknown): GroupSummary {
   return { id: value.id, name: value.name, role: value.role }
 }
 
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function listEntryFrom(value: unknown): GroupListEntry {
+  const group = groupFrom(value)
+  if (!isRecord(value) || !isCount(value.memberCount) || !isCount(value.gameCount)) {
+    throw new Error('The server returned an invalid group response.')
+  }
+  return { ...group, memberCount: value.memberCount, gameCount: value.gameCount }
+}
+
 async function groupResponse(response: Response, status: number, fallback: string) {
   return groupFrom(await (await checkedResponse(response, status, fallback)).json())
 }
 
-export async function listGroups(signal?: AbortSignal): Promise<GroupSummary[]> {
+export async function listGroups(signal?: AbortSignal): Promise<GroupListEntry[]> {
   const response = await checkedResponse(
     await fetch('/api/groups', { ...requestDefaults, ...(signal ? { signal } : {}) }), 200, 'Could not load your groups.',
   )
@@ -30,7 +44,7 @@ export async function listGroups(signal?: AbortSignal): Promise<GroupSummary[]> 
   if (!Array.isArray(body)) throw new Error('The server returned an invalid group list.')
   // Stable group IDs also make repeated joins idempotent in the browser.
   return [...new Map(body.map((value) => {
-    const group = groupFrom(value)
+    const group = listEntryFrom(value)
     return [group.id, group] as const
   })).values()]
 }

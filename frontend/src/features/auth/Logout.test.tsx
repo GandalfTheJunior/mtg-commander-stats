@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import App from '../../app/App'
 import { renderApp as render, goTo } from '../../test/renderApp'
 import type { CurrentUser } from './api'
+import { listEntries } from '../../test/groupListFixtures'
 
 const user = { id: 'f058bf9c-c4ce-4b88-a252-aa176a5ef539', username: 'Gandalf' }
 const deck = { everUsed: false, archived: false, id: 'deck-id', name: 'Private deck', commanders: [savedCommander('Atraxa')], colorIdentity: [] }
@@ -30,7 +31,7 @@ function setup() {
     async csrf(): Promise<Response> { return json({ headerName: 'X-CSRF-TOKEN', token: 'logout-token' }) },
     async decks(): Promise<Response> { return json([deck]) },
     async createDeck(): Promise<Response> { return json(deck, 201) },
-    async groups(): Promise<Response> { return json([group]) },
+    async groups(): Promise<Response> { return json(listEntries(group)) },
     async createGroup(): Promise<Response> { return json(group, 201) },
     async code(): Promise<Response> { return json({ code }) },
   }

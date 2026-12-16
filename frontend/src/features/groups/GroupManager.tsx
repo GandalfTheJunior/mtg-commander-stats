@@ -6,7 +6,7 @@ import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { BARREL_INSET, parchmentPress } from '../../shared/ui/parchmentSx'
 import { ApiError } from '../../shared/http/client'
-import { createGroup, listGroups, type GroupSummary } from './api'
+import { createGroup, listGroups, type GroupListEntry } from './api'
 import { useNavigate } from 'react-router'
 import { groupSuffixes } from './groupSuffixes'
 import { Alert, Box, Button, CardActionArea, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material'
@@ -24,10 +24,14 @@ function Feedback({ notice }: { notice: Notice }) {
     sx={{ minWidth: 0, '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'break-word' } }}>{notice.message}</Alert>
 }
 
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+const counts = (group: GroupListEntry) => `${plural(group.memberCount, 'Mitglied', 'Mitglieder')} · ${plural(group.gameCount, 'Spiel', 'Spiele')}`
+
 // The playgroup card is a parchment sheet with a rolled edge (#415); the content keeps clear of the roll.
+// #538: one row, the card's own action on the left and the record seal beside it on the right.
 const cardAction = {
   ...parchmentPress,
-  display: 'block', textAlign: 'left', p: 2, pl: BARREL_INSET, minHeight: 72, color: 'text.primary',
+  display: 'block', flex: 1, minWidth: 0, textAlign: 'left', py: 1.5, pl: BARREL_INSET, pr: 1, minHeight: 72, color: 'text.primary',
   overflowWrap: 'break-word',
   '&.Mui-focusVisible, &:focus-visible': {
     outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -4,
@@ -41,7 +45,7 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
   onDefaultEntryResolved?: (groupId?: string) => void
 }) {
   const navigate = useNavigate()
-  const [groups, setGroups] = useState<GroupSummary[]>([])
+  const [groups, setGroups] = useState<GroupListEntry[]>([])
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading')
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -71,7 +75,7 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
 
   // Read the current entry intent when the request settles: deliberate navigation
   // to the list while loading cancels automatic opening without discarding the read.
-  const resolveDefaultEntry = useEffectEvent((loaded?: GroupSummary[]) => {
+  const resolveDefaultEntry = useEffectEvent((loaded?: GroupListEntry[]) => {
     if (!onDefaultEntryResolved) return
     const single = revision === 0 && loaded?.length === 1 ? loaded[0] : null
     onDefaultEntryResolved(single?.id)
@@ -170,21 +174,19 @@ export default function GroupManager({ onUnauthorized, onDefaultEntryResolved }:
       {status === 'loaded' && groups.length > 0 && (
         <Stack component="ul" aria-label="Deine Playgroups" sx={{ listStyle: 'none', p: 0, m: 0, gap: 2, minWidth: 0 }}>
           {groups.map((group) => (
-            <ParchmentCard component="li" key={group.id} barrel>
+            <ParchmentCard component="li" key={group.id} barrel sx={{ display: 'flex', alignItems: 'stretch' }}>
               <CardActionArea disableRipple sx={cardAction} onClick={() => { void navigate(`/playgroups/${encodeURIComponent(group.id)}`) }}
-                aria-labelledby={`playgroup-name-${group.id}`} aria-description={`Übersicht, ${group.id}`}>
-                <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <Typography component="span" id={`playgroup-name-${group.id}`} variant="h6" sx={{ flex: 1, minWidth: 0, fontWeight: 600 }}>
-                    {group.name}{suffixes.has(group.id) && <> <Typography component="span" variant="body2"
-                      sx={{ display: 'inline-block', maxWidth: '100%', color: 'text.secondary' }}>ID: {suffixes.get(group.id)}</Typography></>}
-                  </Typography>
-                  <Box component="span" aria-hidden="true" sx={{ flexShrink: 0, fontSize: 32, lineHeight: 1, color: 'text.secondary' }}>›</Box>
-                </Box>
+                aria-labelledby={`playgroup-name-${group.id}`} aria-description={`${counts(group)}, Übersicht, ${group.id}`}>
+                <Typography component="span" id={`playgroup-name-${group.id}`} variant="h6" sx={{ display: 'block', fontWeight: 600 }}>
+                  {group.name}{suffixes.has(group.id) && <> <Typography component="span" variant="body2"
+                    sx={{ display: 'inline-block', maxWidth: '100%', color: 'text.secondary' }}>ID: {suffixes.get(group.id)}</Typography></>}
+                </Typography>
+                <Typography component="span" variant="body2" sx={{ display: 'block', color: 'text.secondary' }}>{counts(group)}</Typography>
               </CardActionArea>
-              {/* The grain covers the sheet's 1px border, so 15px inside it keep the approved 16px to the visible edge. */}
-              <Box sx={{ display: 'flex', justifyContent: 'flex-end', pr: '15px', pl: BARREL_INSET, pb: 2 }}>
+              {/* A sibling of the card action, never inside it. The grain covers the sheet's 1px border, so 15px inside it keep 16px to the visible edge. */}
+              <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, pr: '15px' }}>
                 <WaxSealLink to={`/playgroups/${encodeURIComponent(group.id)}/games/new`} symbol="recordGame" size={SEAL_COMPACT}
-                  label={`Spiel erfassen: ${group.name}, ${group.id}`} caption="Spiel erfassen" />
+                  label={`Spiel erfassen: ${group.name}, ${group.id}`} />
               </Box>
             </ParchmentCard>
           ))}

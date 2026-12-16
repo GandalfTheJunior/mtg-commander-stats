@@ -8,6 +8,7 @@ import App from '../../app/App'
 import { renderApp, goTo } from '../../test/renderApp'
 
 import { deckFor, deferred, gameApi, group, recorded, response, uid } from '../../test/gameFixtures'
+import { listEntries } from '../../test/groupListFixtures'
 
 const render = (ui: ReactNode) => renderApp(ui, '/playgroups')
 
@@ -23,7 +24,7 @@ function setup() {
     if (path === '/api/session' && method === 'DELETE') { state.identity = null; return new Response(null, { status: 204 }) }
     if (path === '/api/session' && method === 'POST') { state.identity = { id: uid(4), username: 'Fourth' }; return response(state.identity) }
     if (path === '/api/decks') return response([state.deck])
-    if (path === '/api/groups') return response([group, other])
+    if (path === '/api/groups') return response(listEntries(group, other))
     if (path === `/api/groups/${other.id}`) return response(other)
     if (path === `/api/groups/${other.id}/games/history`) return response({ games: [{ ...recorded({ id: uid(21), groupId: other.id }), playedOn: null }], nextCursor: null })
     if (path === `/api/decks/${state.deck.id}/archive`) {

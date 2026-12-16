@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { fulfillNoOwnershipTransfer } from './ownershipTransfer.ts'
 import { expectNoMidWordBreaks } from './wordBreaks.ts'
+import { listEntries } from './groupList.ts'
 
 // #471: wax seals for the selected create, invite and game-recording entry actions, with synthetic data.
 const id = (n: number) => `cccccccc-cccc-4ccc-8ccc-${String(n).padStart(12, '0')}`
@@ -17,7 +18,7 @@ async function mockApi(page: Page) {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/me') return route.fulfill({ json: { id: id(9), username: 'Demo' } })
     if (path === '/api/csrf') return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'demo' } })
-    if (path === '/api/groups') return route.fulfill({ json: groups })
+    if (path === '/api/groups') return route.fulfill({ json: listEntries(groups) })
     if (path === `/api/groups/${group.id}`) return route.fulfill({ json: group })
     if (path.endsWith('/history')) return route.fulfill({ json: { games: [], nextCursor: null } })
     if (path.endsWith('/statistics')) return route.fulfill({ status: 503, json: {} })
@@ -58,7 +59,7 @@ for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     await mockApi(page)
 
-    // Playgroups: icon-only create seal in the heading, a captioned record seal on every card, distinct from the card action.
+    // Playgroups: icon-only create seal in the heading and, since #538, an uncaptioned record seal beside every card action.
     await page.goto('/playgroups')
     const section = page.getByRole('region', { name: 'Meine Playgroups', exact: true })
     const create = section.getByRole('button', { name: 'Playgroup erstellen', exact: true })
@@ -70,11 +71,11 @@ for (const width of [320, 390, 1280]) {
     await expect(cards).toHaveCount(2)
     for (const [index, card] of (await cards.all()).entries()) {
       const record = card.getByRole('link', { name: `Spiel erfassen: ${groups[index].name}, ${groups[index].id}` })
-      await expectSeal(record, 'Spiel erfassen')
+      await expectSeal(record, null)
       await expect(record).toHaveAttribute('href', `/playgroups/${groups[index].id}/games/new`)
       const overview = (await card.getByRole('button').boundingBox())!
       const recordBox = (await record.boundingBox())!
-      expect(recordBox.y).toBeGreaterThanOrEqual(overview.y + overview.height)
+      expect(recordBox.x).toBeGreaterThanOrEqual(overview.x + overview.width - 0.5)
     }
     await capture(page, info, `seals-playgroups-${width}`)
 

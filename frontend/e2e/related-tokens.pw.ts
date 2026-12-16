@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { parchmentDialogsLeft, transitionsFinished } from './animations.ts'
+import { listEntries } from './groupList.ts'
 
 // #235 browser coverage. Synthetic snapshots modelled on the PO's acceptance examples; images are labelled SVG stand-ins.
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -50,7 +51,7 @@ async function fixture(page: Page) {
     const body = pathname === '/api/me' ? { id: uid(1), username: 'Player 1' }
       : pathname === '/api/decks' ? [deck(1, sorin()), deck(2, koma([coil, ...extra])), deck(3, commander(3, 'Pending Commander', null, null)),
         deck(4, commander(4, 'Resolved Without Tokens', null, []))]
-        : pathname === '/api/groups' ? [group] : pathname === `/api/groups/${group.id}` ? group
+        : pathname === '/api/groups' ? listEntries([group]) : pathname === `/api/groups/${group.id}` ? group
           : pathname === `/api/groups/${group.id}/games/${game.id}` ? game
             : pathname === `/api/groups/${group.id}/members/${uid(2)}/decks` ? [deck(2, koma())].map(({ id, name, commanders, colorIdentity, companion }) =>
               ({ id, name, commanders, colorIdentity, companion })) : null

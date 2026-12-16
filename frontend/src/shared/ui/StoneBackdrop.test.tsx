@@ -9,6 +9,7 @@ import { parchmentTheme } from '../../theme/theme'
 import { rasterizeTile } from './rasterTile'
 import { appTheme } from '../../theme/theme'
 import { stoneWallImage } from './stoneWall'
+import { listEntries } from '../../test/groupListFixtures'
 
 // jsdom cannot rasterize: the bright wall arrives as a ready bitmap.
 vi.mock('./rasterTile', async importActual => ({
@@ -27,7 +28,7 @@ function setup(failing?: string) {
   vi.stubGlobal('fetch', vi.fn((path: string, init?: RequestInit) => {
     if (path.split('?')[0] === failing) return Promise.resolve(response({}, 500))
     if (path === '/api/me') return Promise.resolve(response({ id: uid(1), username: 'Owner' }))
-    if (path === '/api/groups') return Promise.resolve(response([group]))
+    if (path === '/api/groups') return Promise.resolve(response(listEntries(group)))
     if (path === '/api/decks') return Promise.resolve(response([]))
     return previous(path, init)
   }))
