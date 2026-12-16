@@ -397,7 +397,7 @@ describe('card switcher (#525)', () => {
   test('a clearly horizontal touch swipe on the card image switches cards; short, vertical or mouse gestures do not', () => {
     const dialog = open(full)
     const image = () => within(dialog).getByRole('img', { name: /^Vollständige Karte/ }).parentElement!
-    expect(image()).toHaveStyle({ touchAction: 'pan-y' })
+    expect(image().closest('[data-card-swipe]')).toHaveStyle({ touchAction: 'pan-y', overflow: 'hidden' })
     const swipe = (dx: number, dy: number, pointerType = 'touch') => {
       fireEvent.pointerDown(image(), { pointerId: 1, pointerType, clientX: 200, clientY: 300 })
       fireEvent.pointerUp(image(), { pointerId: 1, pointerType, clientX: 200 + dx, clientY: 300 + dy })
@@ -432,6 +432,7 @@ describe('card switcher (#525)', () => {
     expect(within(dialog).queryByRole('tablist')).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('tabpanel')).not.toBeInTheDocument()
     expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Back' }).parentElement).not.toHaveStyle({ touchAction: 'pan-y' })
+    expect(dialog.querySelector('[data-card-swipe], [data-card-side]')).toBeNull()
     cleanup()
     dialog = open({ commanders: [card], companion })
     expect(tabs(dialog).map(tab => tab.getAttribute('aria-label'))).toEqual([`${card.name}, Commander`, 'Lurrus of the Dream-Den, Companion'])
@@ -468,5 +469,170 @@ describe('card switcher (#525)', () => {
     fireEvent.click(trigger)
     expect(screen.getByRole('dialog')).toHaveAccessibleName(card.name)
     expect(tabs(screen.getByRole('dialog'))[0]).toHaveAttribute('aria-selected', 'true')
+  })
+
+  describe('slide animation (#533)', () => {
+    const WIDTH = 300, DISTANCE = WIDTH + 16
+    const strip = (dialog: HTMLElement) => dialog.querySelector<HTMLElement>('[data-card-swipe]')!.firstElementChild as HTMLElement
+    const side = (dialog: HTMLElement, value: -1 | 1) => dialog.querySelector(`[data-card-side="${value}"]`)
+    const sideImage = (dialog: HTMLElement, value: -1 | 1) => side(dialog, value)?.querySelector('img')?.getAttribute('src') ?? null
+    const touch = (dialog: HTMLElement) => {
+      const target = () => within(dialog).getByRole('img', { name: /^Vollständige Karte/ })
+      const at = (dx: number, dy = 0) => ({ pointerId: 1, pointerType: 'touch', clientX: 200 + dx, clientY: 300 + dy })
+      return {
+        down: () => fireEvent.pointerDown(target(), at(0)),
+        move: (dx: number, dy = 0) => fireEvent.pointerMove(target(), at(dx, dy)),
+        up: (dx: number, dy = 0) => fireEvent.pointerUp(target(), at(dx, dy)),
+        cancel: () => fireEvent.pointerCancel(target(), at(0)),
+      }
+    }
+    const motion = () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(WIDTH)
+      return stubAnimate()
+    }
+
+    test('tabs and keys slide only the image in the card order; text switches at once; jumps skip the intermediate card', () => {
+      const { animations, animate, restore } = motion()
+      try {
+        const dialog = open(full)
+        // At rest both sides hold the neighbours at their preferred faces, hidden from assistive technology.
+        expect(side(dialog, -1)).toBeNull()
+        expect(sideImage(dialog, 1)).toBe(partner.cardFaces[0].imageUrl)
+        expect(side(dialog, 1)).toHaveAttribute('aria-hidden', 'true')
+        fireEvent.click(tabs(dialog)[1])
+        expect(animate).toHaveBeenCalledOnce()
+        expect(animate.mock.contexts[0]).toBe(strip(dialog))
+        expect(animations[0].keyframes).toEqual([{ transform: `translateX(${DISTANCE}px)` }, { transform: 'translateX(0)' }])
+        // Title, tab, text and image switched at the trigger; the leaving card (its shown face) waits on the left.
+        expect(dialog).toHaveAccessibleName('Partner')
+        expect(within(dialog).getByText('Partner rules')).toBeInTheDocument()
+        expect(within(dialog).getByRole('img', { name: 'Vollständige Karte: Partner' })).toBeInTheDocument()
+        expect(sideImage(dialog, -1)).toBe(faces[1].imageUrl)
+        expect(side(dialog, 1)).toBeNull()
+        animations[0].finish()
+        expect(sideImage(dialog, -1)).toBe(faces[1].imageUrl)
+        expect(sideImage(dialog, 1)).toBe(companion.cardFaces[0].imageUrl)
+        // A jump from the first card to the Companion slides directly, with the first card leaving, not the Partner.
+        fireEvent.click(tabs(dialog)[0])
+        expect(animations[1].keyframes[0]).toEqual({ transform: `translateX(${-DISTANCE}px)` })
+        expect(sideImage(dialog, 1)).toBe(partner.cardFaces[0].imageUrl)
+        animations[1].finish()
+        act(() => tabs(dialog)[0].focus())
+        fireEvent.keyDown(tabs(dialog)[0], { key: 'End' })
+        expect(animations[2].keyframes[0]).toEqual({ transform: `translateX(${DISTANCE}px)` })
+        expect(sideImage(dialog, -1)).toBe(faces[1].imageUrl)
+        expect(side(dialog, 1)).toBeNull()
+        expect(dialog).toHaveAccessibleName('Lurrus of the Dream-Den')
+        expect(strip(dialog).style.transform).toBe('')
+      } finally { restore() }
+    })
+
+    test('a horizontal drag moves the strip with the finger; release past the threshold slides on, otherwise it springs back', () => {
+      const { animations, restore } = motion()
+      try {
+        const dialog = open(full)
+        const finger = touch(dialog)
+        // Too short or mostly vertical: the strip stays where it is (the browser scrolls).
+        finger.down(); finger.move(-4); finger.move(-5, 40)
+        expect(strip(dialog).style.transform).toBe('')
+        finger.up(-5, 40)
+        expect(animations).toHaveLength(0)
+        // Below the threshold: follows, then springs back from where it was released without switching.
+        finger.down(); finger.move(-20); finger.move(-30)
+        expect(strip(dialog).style.transform).toBe('translateX(-30px)')
+        finger.up(-30)
+        expect(dialog).toHaveAccessibleName(card.name)
+        expect(animations[0].keyframes).toEqual([{ transform: 'translateX(-30px)' }, { transform: 'translateX(0)' }])
+        expect(strip(dialog).style.transform).toBe('')
+        // Past the threshold: the Partner, attached on the right, continues from the released position.
+        finger.down(); finger.move(-100)
+        expect(strip(dialog).style.transform).toBe('translateX(-100px)')
+        expect(sideImage(dialog, 1)).toBe(partner.cardFaces[0].imageUrl)
+        finger.up(-100)
+        expect(dialog).toHaveAccessibleName('Partner')
+        expect(animations[1].keyframes[0]).toEqual({ transform: `translateX(${DISTANCE - 100}px)` })
+        expect(strip(dialog).style.transform).toBe('')
+        // A drag during the slide stops it at rest and shows the real neighbours again.
+        finger.down()
+        expect(animations[1].cancel).toHaveBeenCalled()
+        expect(sideImage(dialog, 1)).toBe(companion.cardFaces[0].imageUrl)
+        finger.move(70)
+        expect(strip(dialog).style.transform).toBe('translateX(70px)')
+        // A cancelled pointer (the browser took over) springs back without switching.
+        finger.cancel()
+        expect(dialog).toHaveAccessibleName('Partner')
+        expect(animations[2].keyframes[0]).toEqual({ transform: 'translateX(70px)' })
+        // The drag never moves further than one card.
+        finger.down(); finger.move(-900)
+        expect(strip(dialog).style.transform).toBe(`translateX(${-WIDTH}px)`)
+        finger.up(-900)
+        expect(dialog).toHaveAccessibleName('Lurrus of the Dream-Den')
+      } finally { restore() }
+    })
+
+    test('towards a missing card the strip gives way damped and always springs back', () => {
+      const { animations, restore } = motion()
+      try {
+        const dialog = open(full)
+        const finger = touch(dialog)
+        finger.down(); finger.move(100)
+        expect(strip(dialog).style.transform).toBe('translateX(25px)')
+        finger.up(100)
+        expect(dialog).toHaveAccessibleName(card.name)
+        expect(animations[0].keyframes[0]).toEqual({ transform: 'translateX(25px)' })
+        fireEvent.click(tabs(dialog)[2])
+        animations[1].finish()
+        expect(side(dialog, 1)).toBeNull()
+        finger.down(); finger.move(-200)
+        expect(strip(dialog).style.transform).toBe('translateX(-50px)')
+        finger.up(-200)
+        expect(dialog).toHaveAccessibleName('Lurrus of the Dream-Den')
+        expect(animations[2].keyframes[0]).toEqual({ transform: 'translateX(-50px)' })
+      } finally { restore() }
+    })
+
+    test('overlapping switches, a switch during a card turn and closing mid-slide end at rest without a finish event', () => {
+      const { animations, restore } = motion()
+      try {
+        const dialog = open({ commanders: [card, partner], companion })
+        fireEvent.click(tabs(dialog)[1])
+        // No finish event: the strip is already at rest underneath the animation.
+        expect(strip(dialog).style.transform).toBe('')
+        fireEvent.click(tabs(dialog)[2])
+        expect(animations[0].cancel).toHaveBeenCalled()
+        expect(sideImage(dialog, -1)).toBe(partner.cardFaces[0].imageUrl)
+        expect(dialog).toHaveAccessibleName('Lurrus of the Dream-Den')
+        // Back to the first card, turn it, and switch during the turn: the turn is cancelled, the slide starts.
+        fireEvent.click(tabs(dialog)[0])
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Vorderseite anzeigen' }))
+        const turn = animations.at(-1)!
+        expect(turn.keyframes.at(-1)?.transform).toContain('rotateY(90deg)')
+        fireEvent.click(tabs(dialog)[1])
+        expect(turn.cancel).toHaveBeenCalled()
+        const running = animations.at(-1)!
+        expect(running.keyframes[0]).toEqual({ transform: `translateX(${DISTANCE}px)` })
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
+        expect(running.cancel).toHaveBeenCalled()
+        expect(strip(dialog).style.transform).toBe('')
+      } finally { restore() }
+    })
+
+    test('reduced motion switches instantly: no tracking, no slide, the swipe threshold still applies', () => {
+      const { animate, restore } = motion()
+      const original = window.matchMedia
+      window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes('prefers-reduced-motion') })) as typeof window.matchMedia
+      try {
+        const dialog = open(full)
+        const finger = touch(dialog)
+        finger.down(); finger.move(-100)
+        expect(strip(dialog).style.transform).toBe('')
+        finger.up(-100)
+        expect(dialog).toHaveAccessibleName('Partner')
+        fireEvent.click(tabs(dialog)[2])
+        expect(dialog).toHaveAccessibleName('Lurrus of the Dream-Den')
+        expect(animate).not.toHaveBeenCalled()
+        expect(sideImage(dialog, -1)).toBe(partner.cardFaces[0].imageUrl)
+      } finally { restore(); window.matchMedia = original }
+    })
   })
 })

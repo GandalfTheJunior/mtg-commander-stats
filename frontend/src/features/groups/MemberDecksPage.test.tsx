@@ -115,7 +115,8 @@ test('artwork opens the shared full-card viewer without a request and returns fo
   const dialog = await screen.findByRole('dialog', { name: 'Tymna the Weaver' })
   fireEvent.click(within(dialog).getByRole('tab', { name: 'Thrasios, Triton Hero, Commander 2 von 2' }))
   expect(dialog).toHaveAccessibleName('Thrasios, Triton Hero')
-  expect(within(dialog).getByText('Kein Kartenbild gespeichert.')).toBeInTheDocument()
+  // The selected card's notice; the hidden neighbour in the slide strip (#533) carries its own copy.
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('Kein Kartenbild gespeichert.')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   await waitFor(() => expect(trigger).toHaveFocus())
