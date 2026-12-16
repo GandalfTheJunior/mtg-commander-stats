@@ -1,3 +1,4 @@
+import { ParchmentHeading } from '../../shared/ui/ParchmentHeading'
 import { CommanderSignet, CommanderText } from '../../shared/ui/CommanderSignet'
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -31,15 +32,12 @@ export default function StatisticsLanding({ groupId, onAccessError }: { groupId:
   return <Stack component="section" aria-labelledby="statistics-landing-heading" sx={{ gap: 2, minWidth: 0 }}>
     {/* Heading, subtitle and the chooser link share one parchment sheet (#437). */}
     <ParchmentSheet>
-      <Stack direction="row" sx={{ gap: 1, alignItems: 'center', justifyContent: 'space-between' }}>
-        {/* #449: the fixed heading keeps its word whole; the action yields space and wraps between words. */}
-        <Typography component="h3" variant="h5" id="statistics-landing-heading" sx={{ flexShrink: 0 }}>Statistiken</Typography>
-        <Button component={Link} to={statisticsUrl(groupId, 'chooser')} variant="outlined" color="secondary" size="small"
-          sx={{ minWidth: 0, maxWidth: '60%', textAlign: 'center' }}>
+      <ParchmentHeading id="statistics-landing-heading" title="Statistiken" subtitle="Drei feste Einblicke in eure Playgroup" action={
+        <Button component={Link} to={statisticsUrl(groupId, 'chooser')} variant="outlined" color="secondary"
+          sx={{ minHeight: 44, color: 'text.primary' }}>
           Alle Statistiken anzeigen<Box component="span" aria-hidden="true" sx={{ ml: 1 }}>›</Box>
         </Button>
-      </Stack>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>Drei feste Einblicke in eure Playgroup</Typography>
+      } />
     </ParchmentSheet>
     <LoadFeedback load={load} onRetry={retry} />
     <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, display: 'grid', gap: 2, alignItems: 'stretch',

@@ -1,3 +1,4 @@
+import { ParchmentHeading } from '../../shared/ui/ParchmentHeading'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { SEAL_PROMINENT, WaxSealButton } from '../../shared/ui/WaxSealButton'
@@ -354,7 +355,7 @@ export default function MembersDirectory({ groupId, details, currentUser, transf
   return <Stack component="section" aria-labelledby="members-heading" sx={{ gap: 2, minWidth: 0 }}>
     {/* Heading, the two create actions and the filters share one parchment sheet (#437). */}
     <ParchmentSheet><Stack sx={{ gap: 2 }}>
-    <Typography component="h3" variant="h5" id="members-heading" sx={{ fontWeight: 600 }}>Mitglieder</Typography>
+    <ParchmentHeading id="members-heading" title="Mitglieder" />
     <Box component="span" id="member-row-hint" sx={{ display: 'none' }}>Öffnet die Decks dieses Mitglieds</Box>
     {/* #471: both seals share the row equally; their captions wrap between words on narrow phones. */}
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1, justifyItems: 'center', alignItems: 'start' }}>

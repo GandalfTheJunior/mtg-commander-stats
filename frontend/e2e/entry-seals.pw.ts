@@ -84,12 +84,12 @@ for (const width of [320, 390, 1280]) {
     await expectSeal(page.getByRole('button', { name: 'Erstes Deck erstellen' }), 'Erstes Deck erstellen')
     await capture(page, info, `seals-decks-empty-${width}`)
 
-    // The shared record seal stays to the right of a long group name.
+    // The compact record seal shares the action row above the full-width name.
     await page.goto(`/playgroups/${group.id}`)
     const record = page.getByRole('link', { name: 'Spiel erfassen', exact: true })
     await expectSeal(record, 'Spiel erfassen')
     await expect(record).toHaveAttribute('href', `/playgroups/${group.id}/games/new`)
-    await expect(record.locator('svg.wax-seal')).toHaveCSS('width', width < 600 ? '52px' : '80px')
+    await expect(record.locator('svg.wax-seal')).toHaveCSS('width', '40px')
     const groupHeading = page.getByRole('heading', { name: longName })
     // This word should fit on one line even at the narrowest viewport.
     const firstWordLines = await groupHeading.evaluate(heading => {
@@ -102,12 +102,15 @@ for (const width of [320, 390, 1280]) {
     expect(firstWordLines).toBe(1)
     const title = (await groupHeading.boundingBox())!
     const seal = (await record.boundingBox())!
-    expect(title.x + title.width).toBeLessThanOrEqual(seal.x)
+    expect(Math.abs(title.x + title.width / 2 - width / 2)).toBeLessThan(1)
+    expect(await groupHeading.evaluate(h => getComputedStyle(h).textAlign)).toBe('center')
     expect(seal.x + seal.width).toBeLessThanOrEqual(width)
-    expect(seal.y).toBeLessThan(title.y + title.height)
-    expect(title.y).toBeLessThan(seal.y + seal.height)
-    // #488: the back link sits directly above the name, and the seal spans both rows beside them.
+    expect(seal.y + seal.height).toBeLessThanOrEqual(title.y)
+    const graphic = (await record.locator('.wax-seal').boundingBox())!
+    const label = (await record.locator('.wax-caption').boundingBox())!
+    expect(graphic.x + graphic.width).toBeLessThanOrEqual(label.x)
     const back = (await page.getByRole('link', { name: 'Zurück zu Playgroups' }).boundingBox())!
+    expect(back.height).toBeGreaterThanOrEqual(44)
     expect(back.y + back.height).toBeLessThanOrEqual(title.y + 0.5)
     expect(back.x + back.width).toBeLessThanOrEqual(seal.x)
     expect(seal.y).toBeLessThan(back.y + back.height)

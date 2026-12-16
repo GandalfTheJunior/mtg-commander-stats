@@ -75,7 +75,7 @@ export function InkTabIndicator({ value, selected = SELECTED_TAB }: { value: str
     if (previous === value) return
     // Where the shadow is right now, mid-slide included, before the previous motion stops.
     const from = getComputedStyle(shade)
-    const start = { left: from.left, width: from.width }
+    const start = { left: from.left, top: from.top, width: from.width }
     motion.current.slide?.cancel()
     motion.current.draw?.cancel()
     motion.current = {}
@@ -87,7 +87,7 @@ export function InkTabIndicator({ value, selected = SELECTED_TAB }: { value: str
     }
     // The old underline goes at once; the shadow slides on from wherever it was, then the new stroke draws.
     show('hidden')
-    const slide = shade.animate([start, { left: shade.style.left, width: shade.style.width }], { duration: SLIDE_MS, easing: 'ease-in-out' })
+    const slide = shade.animate([start, { left: shade.style.left, top: shade.style.top, width: shade.style.width }], { duration: SLIDE_MS, easing: 'ease-in-out' })
     motion.current.slide = slide
     // A cancelled slide (a newer tab change) rejects `finished`, so only the latest slide draws.
     slide.finished.then(() => {

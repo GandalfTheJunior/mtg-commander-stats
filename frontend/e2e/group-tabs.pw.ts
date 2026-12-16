@@ -56,7 +56,8 @@ async function expectUnder(page: Page, name: string, { withShadow = true } = {})
   // Neither part reaches a neighboring label.
   for (const other of names.filter(other => other !== name)) {
     const label = (await page.getByRole('tab', { name: other }).locator('[data-ink-label]').boundingBox())!
-    for (const box of [line, shade]) expect(box.x + box.width <= label.x || box.x >= label.x + label.width).toBe(true)
+    for (const box of [line, shade]) expect(box.x + box.width <= label.x || box.x >= label.x + label.width ||
+      box.y + box.height <= label.y || box.y >= label.y + label.height).toBe(true)
   }
 }
 
@@ -77,6 +78,9 @@ async function capture(page: Page, name: string) {
 for (const width of [320, 390, 1280]) {
   test(`the selected tab shows its shadow and complete underline at once, then a switch slides and draws at ${width}px`, async ({ page }) => {
     await open(page, width)
+    const cells = await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.getBoundingClientRect()))
+    expect(new Set(cells.map(cell => cell.y)).size).toBe(width <= 360 ? 2 : 1)
+    expect(cells.every(cell => cell.width >= 44 && cell.height >= 44)).toBe(true)
     // First render: complete, nothing animating.
     await settled(page, 'Overview')
     expect(stepNames(await steps(page))).toEqual(['drawn'])

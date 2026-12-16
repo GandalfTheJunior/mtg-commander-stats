@@ -75,10 +75,18 @@ for (const width of [320, 375, 390, 1280]) {
     await expect(teasers).toHaveCount(3)
     await expect(page.locator('[data-rate-fill] i')).toHaveCount(0) // Teaser channels stay static.
     await expect(page.getByText('4 Spieler · 28 Partien')).toBeVisible()
-    // The chooser action shares the heading row.
+    // The mobile action spans the sheet below the subtitle. On desktop it sits beside the copy.
     const heading = (await page.getByRole('heading', { name: 'Statistiken', level: 3 }).boundingBox())!
     const action = (await page.getByRole('link', { name: 'Alle Statistiken anzeigen' }).boundingBox())!
-    expect(Math.abs((heading.y + heading.height / 2) - (action.y + action.height / 2))).toBeLessThan(heading.height)
+    const subtitle = (await page.getByText('Drei feste Einblicke in eure Playgroup').boundingBox())!
+    expect(action.height).toBeGreaterThanOrEqual(44)
+    if (width < 600) {
+      expect(action.y).toBeGreaterThanOrEqual(subtitle.y + subtitle.height)
+      expect(Math.abs(action.width - subtitle.width)).toBeLessThan(1)
+    } else {
+      expect(action.x).toBeGreaterThanOrEqual(subtitle.x + subtitle.width)
+      expect(action.y).toBeLessThan(heading.y + heading.height)
+    }
     if (width === 1280) {
       const boxes = await Promise.all((await teasers.all()).map(link => link.boundingBox()))
       expect(new Set(boxes.map(box => Math.round(box!.y))).size).toBe(1) // Three desktop columns.

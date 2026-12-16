@@ -291,7 +291,7 @@ Routes, permissions, wording and accessible names are unchanged.
 | `/decks` heading | Deck erstellen | "+" | compact | none (icon-only) |
 | `/decks` empty collection | Erstes Deck erstellen | "+" | prominent | yes |
 | `/playgroups` list cards | Spiel erfassen (per playgroup) | quill | compact | yes |
-| Shared playgroup header (#482), including statistics reports | Spiel erfassen | quill | compact on phones, prominent on wider screens | yes |
+| Shared playgroup header (#482), including statistics reports | Spiel erfassen | quill | 40px inline (#534) | yes |
 | Members tab | Spieler einladen | person with "+" (as #388) | prominent | yes |
 | Members tab | Schnellprofil erstellen | person with a lightning bolt | prominent | yes |
 | Saved-game confirmation | Noch ein Spiel – gleiche Spieler | two circling arrows | prominent | yes |
@@ -300,11 +300,11 @@ Routes, permissions, wording and accessible names are unchanged.
   and focus brightening, press compression, disabled appearance and busy arc.
   The same action uses the same relief on every route.
 - **Captions:** the two former icon-only "+" actions stay icon-only. Every
-  other action keeps its wording as a visible caption below the seal, as in
-  #456; captions wrap between words only.
+  other action keeps its caption below the seal except the shared playgroup
+  header, which places it alongside. Captions wrap between words only.
 - **Sizes:** compact seals (52px) in page headings and on playgroup cards,
   prominent seals (80px) for page actions. The shared playgroup record link
-  uses the compact seal on phones. The saved-game seal is centered and the two member seals share one row.
+  uses a 40px seal with a combined target of at least 44px per side. The saved-game seal is centered and the two member seals share one row.
 - **Links stay links:** the record actions remain real links (`WaxSealLink`),
   so modifier-click, new tabs and the editor's navigation guard keep working.
   The playgroup card's seal sits below the card's own action, never inside it.
@@ -402,16 +402,21 @@ One continuous sheet holds each group of elements:
 - **Decks (`/decks`):** **Meine Decks** with its **+** seal and the search
   field when it is shown. Since [#503](#approved-stone-wall-and-parchment-on-the-personal-deck-collection)
   the sheet also holds the empty collection and the no-match status.
-- **Playgroup page (every tab):** **Zurück zu Playgroups** directly above the
-  playgroup name, **Spiel erfassen** with its caption on their right spanning
-  both (#482, compacted in #488), and the four tabs below. The sheet uses
-  tighter gaps and a 12px vertical padding. Long names wrap while the seal
-  stays visible; on the narrowest phones the back link may wrap as well. The
-  sheet is identical on every tab and stays in place when switching tabs: no
-  reload state, no height change and no scroll reset (PO decision, 2026-12-10).
-  The owner-transfer banner, its alerts and the "joined" notice render
-  directly below this sheet. The group access failure
-  has a recovery sheet around its alert and retry.
+- **Playgroup page (every tab), layout B (#534):** The top row places
+  **Zurück zu Playgroups** on the left and **Spiel erfassen** on the right
+  as one link with a small seal and adjacent caption. Center the full name
+  below both actions and let it wrap. Underline it with a tapered burgundy
+  rule, mirrored leaves and a gold diamond. Keep the four tabs below, in
+  two rows of two up to 360px and one row on wider screens. The sheet
+  retains 12px vertical padding and stays in place on tab changes, without
+  a reload state, height change or scroll reset. The owner-transfer banner,
+  alerts and join notice stay below. Access failures keep their recovery sheet.
+- **Section headings (#534):** Use a smaller version of the ornament under
+  the title on Overview, Games, the Statistics landing and Members only.
+  Keep the subtitle below it. On Overview and the Statistics landing,
+  place the single section action below the copy at full width on phones
+  and alongside it from the small breakpoint. Keep both member seals side
+  by side above the filters. Leave standalone feedback sheets undecorated.
 - **Overview:** **Statistik im Fokus** heads the spotlight plate. **Letzte
   Spiele** shares a sheet with **Alle Spiele anzeigen** and the recent-games
   loading status. The retry for both reads sits below both sections.

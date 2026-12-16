@@ -1,3 +1,4 @@
+import { ParchmentHeading } from '../../shared/ui/ParchmentHeading'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Box, Button, Card, CardActionArea, Stack, Typography } from '@mui/material'
 import { Link } from 'react-router'
@@ -53,7 +54,7 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
   const memory = useStatisticsMemory(groupId)
   return <Stack sx={{ gap: 3, minWidth: 0 }}>
     <Stack component="section" aria-labelledby="spotlight-heading" sx={{ minWidth: 0, gap: 2 }}>
-      <ParchmentSheet><Typography component="h3" variant="h5" id="spotlight-heading">Statistik im Fokus</Typography></ParchmentSheet>
+      <ParchmentSheet><ParchmentHeading id="spotlight-heading" title="Statistik im Fokus" /></ParchmentSheet>
       <BronzePlate seed="spotlight">
         <CardActionArea component={Link} to={statisticsUrl(groupId, 'players')} state={originState({ kind: 'overview' })} onClick={memory.resetFilter} disableRipple
           sx={{ ...bronzePress, flex: 1, p: 2, display: 'block', textAlign: 'left', color: 'text.primary', textDecoration: 'none',
@@ -79,11 +80,10 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
     </Stack>
     <Stack component="section" aria-labelledby="recent-games-heading" sx={{ minWidth: 0, gap: 2 }}>
       <ParchmentSheet><Stack sx={{ gap: 1 }}>
-        <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'center' }}>
-          <Typography component="h3" variant="h5" id="recent-games-heading" sx={{ minWidth: 0, fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>Letzte Spiele</Typography>
-          <Button component={Link} to={groupUrl(groupId, 'games')} size="small" color="secondary"
-            sx={{ maxWidth: '50%', flexShrink: 0, textAlign: 'center', color: 'text.primary' }}>Alle Spiele anzeigen</Button>
-        </Stack>
+        <ParchmentHeading id="recent-games-heading" title="Letzte Spiele" action={
+          <Button component={Link} to={groupUrl(groupId, 'games')} variant="outlined" color="secondary"
+            sx={{ minHeight: 44, color: 'text.primary' }}>Alle Spiele anzeigen</Button>
+        } />
         {games.status === 'loading' && <Typography role="status">Letzte Spiele werden geladen…</Typography>}
       </Stack></ParchmentSheet>
       {games.status === 'error' && <Alert severity="error">Die letzten Spiele konnten nicht geladen werden.</Alert>}
