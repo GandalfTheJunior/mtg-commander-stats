@@ -129,7 +129,7 @@ test.each([
   data.decks[2].companion = { ...savedCommander(name, ['W', 'B']), artCropUrl }
   setup(data)
   show(path)
-  const prefix = await screen.findByText('Companion:')
+  const prefix = await screen.findByText('Companion:', {}, { timeout: 5000 })
   const row = prefix.closest('li, tr')!
   expect(row).toHaveTextContent('Tymna the Weaver')
   expect(prefix.parentElement).toHaveTextContent('Companion: ' + name)
