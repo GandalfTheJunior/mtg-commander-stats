@@ -402,17 +402,19 @@ One continuous sheet holds each group of elements:
 - **Decks (`/decks`):** **Meine Decks** with its **+** seal and the search
   field when it is shown. Since [#503](#approved-stone-wall-and-parchment-on-the-personal-deck-collection)
   the sheet also holds the empty collection and the no-match status.
-- **Playgroup page (every tab), layout B (#534):** The top row places
+- **Playgroup page (every tab), layout C (#534):** The top row places
   **Zurück zu Playgroups** on the left and **Spiel erfassen** on the right
   as one link with a small seal and adjacent caption. Center the full name
-  below both actions in bold dark burgundy and let it wrap. Reserve the
-  double rule, mirrored leafy branches and gold diamond with a four-pointed
-  star for this title. Keep the four tabs below, in two rows of two up to 360px and one row on wider screens. The sheet
+  below both actions in bold dark burgundy and let it wrap. Place a gold
+  diamond, mirrored burgundy leaves and a tapered line on either side of
+  the name, sharing its row. As space narrows, shorten the lines first,
+  then shrink the leaves until only the diamonds remain. The four tabs
+  below use two rows up to 360px and one row on wider screens. The sheet
   retains 12px vertical padding and stays in place on tab changes, without
   a reload state, height change or scroll reset. The owner-transfer banner,
   alerts and join notice stay below. Access failures keep their recovery sheet.
-- **Section headings (#534):** Center the title, its fine ornament and any
-  subtitle on the sheet. Apply this to Overview, Games, the Statistics
+- **Section headings (#534):** Center the dark burgundy title, the fine ornament
+  beneath it and any dark ink subtitle on the sheet. Apply this to Overview, Games, the Statistics
   landing and Members only. On Overview and the Statistics landing,
   place the single section action below the copy at full width on phones
   and center it underneath on tablets. From the medium breakpoint,

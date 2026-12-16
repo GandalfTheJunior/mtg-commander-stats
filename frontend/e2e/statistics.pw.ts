@@ -75,6 +75,21 @@ for (const width of [320, 375, 390, 1280]) {
     await expect(teasers).toHaveCount(3)
     await expect(page.locator('[data-rate-fill] i')).toHaveCount(0) // Teaser channels stay static.
     await expect(page.getByText('4 Spieler · 28 Partien')).toBeVisible()
+    // The mirrored decorations share the name's line without adding a separate row.
+    const name = page.getByRole('heading', { name: group.name, level: 2 })
+    const title = (await name.boundingBox())!
+    const sides = await name.evaluate(el => Array.from(el.parentElement!.querySelectorAll('[aria-hidden="true"]'),
+      side => side.getBoundingClientRect()))
+    expect(sides).toHaveLength(2)
+    expect(sides[0].right).toBeLessThan(title.x)
+    expect(sides[1].left).toBeGreaterThan(title.x + title.width)
+    for (const side of sides) {
+      expect(side.width).toBeGreaterThan(0)
+      expect(Math.abs(side.y + side.height / 2 - title.y - title.height / 2)).toBeLessThan(1)
+    }
+    const ink = await name.evaluate(el => getComputedStyle(el).color)
+    await expect(page.getByRole('heading', { name: 'Statistiken', level: 3 })).toHaveCSS('color', ink)
+    await expect(page.getByText('Drei feste Einblicke in eure Playgroup')).not.toHaveCSS('color', ink)
     // The mobile action spans the sheet below the subtitle. On desktop it sits beside the copy.
     const heading = (await page.getByRole('heading', { name: 'Statistiken', level: 3 }).boundingBox())!
     const action = (await page.getByRole('link', { name: 'Alle Statistiken anzeigen' }).boundingBox())!

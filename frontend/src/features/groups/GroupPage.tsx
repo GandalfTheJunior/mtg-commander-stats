@@ -1,4 +1,4 @@
-import { HeadingOrnament } from '../../shared/ui/ParchmentHeading'
+import { FramedGroupName } from '../../shared/ui/ParchmentHeading'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageNotice } from '../../shared/ui/ParchmentNotice'
@@ -347,10 +347,13 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
         sx={{ justifySelf: 'start', minHeight: 44, px: 1, ml: -1, color: 'text.primary', fontSize: { xs: '0.8125rem', sm: '0.875rem' } }}>Zurück zu Playgroups</Button>
       {status === 'loading' && <Typography role="status" sx={{ gridColumn: '1 / -1' }}>Gruppenberechtigung wird geprüft…</Typography>}
       {details && !checkingAccess && <>
-        <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}
-          sx={{ gridColumn: '1 / -1', textAlign: 'center', overflowWrap: 'anywhere', color: 'parchment.burgundyHover', fontWeight: 700, fontSize: { xs: '1.375rem', sm: '2.125rem' } }}>
-          {details.name}<HeadingOrnament prominent />
-        </Typography>
+        <FramedGroupName>
+          <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}
+            sx={{ minWidth: 0, textAlign: 'center', overflowWrap: 'anywhere', color: 'parchment.burgundyHover',
+              fontWeight: 700, fontSize: { xs: 'clamp(1.25rem, 6vw, 1.375rem)', sm: '2.125rem' } }}>
+            {details.name}
+          </Typography>
+        </FramedGroupName>
         <WaxSealLink to={`${groupUrl(groupId, 'games')}/new`} symbol="recordGame" size={40} label="Spiel erfassen" caption="Spiel erfassen" />
       </>}
     </Box>
