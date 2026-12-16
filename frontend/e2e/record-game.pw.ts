@@ -522,9 +522,13 @@ test.describe('drag and drop of player cards (#384)', () => {
       await page.goto(`/playgroups/${group.id}/games/new`)
       for (const n of [1, 2, 3]) await choose(page, n, n)
       await chooseExtra(page, 4, 6)
-      // Unequal heights: an expanded card, collapsed cards and a two-Commander card with a Companion.
-      await page.getByRole('button', { name: 'Spieler 2 bearbeiten' }).click()
-      await expect(seat(page, 2).locator('.MuiCollapse-entered')).toHaveCount(1)
+      // Three unequal heights by construction, independent of font metrics: collapsed single-Commander cards, an expanded
+      // single-Commander card and an expanded two-Commander card with a Companion. Both expanded cards add the same details
+      // block, so the taller text block keeps them apart; a collapsed Frodo could match an expanded single-Commander card.
+      for (const slot of [2, 4]) {
+        await page.getByRole('button', { name: `Spieler ${slot} bearbeiten` }).click()
+        await expect(seat(page, slot).locator('.MuiCollapse-entered')).toHaveCount(1)
+      }
       await page.evaluate(() => window.scrollTo(0, 0))
       const targets = await page.locator('[data-seat-key]').evaluateAll(cards => cards.map(card => {
         const rect = card.parentElement!.getBoundingClientRect()
