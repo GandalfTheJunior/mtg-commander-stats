@@ -352,7 +352,7 @@ function DeckEntry({ deck, first, disclosure }: { deck: DeckStatistics; first: b
       <CommanderSignet deck={deck} size="S" />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Stack direction="row" sx={{ gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <CommanderText deck={deck} component="h4" dense />
+          <Box sx={{ minWidth: 0 }}><CommanderText deck={deck} component="h4" dense /></Box>
           <RateFigure value={deck.winRatePercent} counter={counterRef} size="1.0625rem" />
         </Stack>
         <DeckLine deck={deck} owner />

@@ -122,7 +122,9 @@ details the frame itself becomes one (#525).
   deck name and any historical assignment note.
 - History leads with the winner, uses regular Commander lines, omits the deck
   name and ends with the date. A draw shows a dash in the empty frame.
-- Statistics keep their existing titles and metadata without a Companion (#526).
+- Statistics landing and report deck rows show the saved Companion at the
+  bottom centre of the S signet and on its own C-ring line below the
+  Commanders. Keep the existing deck metadata (#526).
 
 ### Deck cards and game details (#525)
 
@@ -704,9 +706,9 @@ material, ink, inlays, colours and interaction of the plates are unchanged.
   carries the rank for assistive technology.
 - **Decks:** the [S Commander signet](#approved-commander-signet) replaces the
   #496 portrait tile on phones and desktop. On phones the first line shows
-  the Commander title and rate;
-  line 2 deck name · owner, the identity as small seals and "Archiviert" as a
-  small engraved text mark instead of the outlined chip; line 3 channel and
+  the Commander title and rate, followed by the optional Companion line;
+  then deck name · owner, the identity as small seals and "Archiviert" as a
+  small engraved text mark instead of the outlined chip; finally the channel and
   "wins/games". Decks have no rank seal. Long titles and names wrap.
 - **Mana colours:** the players' two-line row with the colour seal (no rank);
   the vertical rank motion is unchanged.

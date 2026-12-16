@@ -341,8 +341,8 @@ game assignments never retroactively apply bans or alter results/statistics.
 Same-Oracle printing changes through deck PUT without explicit `artwork` return
 `400`. An idempotent update cannot revert newer artwork.
 
-The owner deck response, member deck selection and game list/detail/write display
-DTOs include `companion: null` or this saved snapshot:
+The owner deck response, member deck selection, game list/detail/write display
+DTOs and [statistics deck rows](statistics-api.md) include `companion: null` or this saved snapshot:
 
 | Fields | Meaning |
 | --- | --- |
@@ -355,8 +355,7 @@ DTOs include `companion: null` or this saved snapshot:
 Missing initial art/attribution is valid. All these reads use stored snapshots
 without Scryfall calls and retain existing owner/group access scopes. Games keep
 only existing deck IDs; first-use locking makes redundant game-level Companion
-snapshots unnecessary. Game write requests gain no Companion fields; statistics
-calculations and statistics response fields are unchanged.
+snapshots unnecessary. Game write requests and statistics calculations are unchanged.
 
 `PUT /api/decks/{deckId}/companion/artwork` uses the Commander `ArtworkRequest`
 shape and face/image rules from [artwork updates](#artwork-only-updates-and-gallery).

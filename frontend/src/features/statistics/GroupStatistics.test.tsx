@@ -117,6 +117,26 @@ const teaser = (title: string) => screen.getByRole('link', { name: title })
 const radio = (name: string) => within(screen.getByRole('group', { name: 'Spielerzahl' })).getByRole('radio', { name })
 const cardTitles = (list: string) => within(screen.getByRole('list', { name: list })).getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)
 
+test.each([
+  { view: 'landing', path: landing, phone: false },
+  { view: 'desktop report', path: reportUrl('decks'), phone: false },
+  { view: 'phone report', path: reportUrl('decks'), phone: true },
+])('shows Companion artwork and the accessible C-ring line in the $view', async ({ path, phone }) => {
+  if (phone) mobile()
+  const data = richStatistics()
+  const name = 'Lurrus of the Dream-Den'
+  const artCropUrl = 'https://cards.scryfall.io/lurrus.jpg'
+  data.decks[2].companion = { ...savedCommander(name, ['W', 'B']), artCropUrl }
+  setup(data)
+  show(path)
+  const prefix = await screen.findByText('Companion:')
+  const row = prefix.closest('li, tr')!
+  expect(row).toHaveTextContent('Tymna the Weaver')
+  expect(prefix.parentElement).toHaveTextContent('Companion: ' + name)
+  expect(prefix.parentElement?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  expect(row.querySelector('img[alt="Illustration für Lurrus of the Dream-Den"]')).toHaveAttribute('src', artCropUrl)
+})
+
 test('landing shows three fixed unfiltered teasers with their exact selections and destinations', async () => {
   const api = setup()
   show()

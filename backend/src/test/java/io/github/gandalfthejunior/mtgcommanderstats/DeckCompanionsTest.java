@@ -167,6 +167,10 @@ class DeckCompanionsTest extends GameTestSupport {
         JsonNode history = expect(f.owner(), "GET", f.path(), "", 200).get(0);
         assertThat(participantDeck(history, f.creatorDeck()).path("companion")).isEqualTo(saved.path("companion"));
         assertThat(participantDeck(expect(f.owner(), "GET", f.path() + "/" + id(game), "", 200), f.memberDeck()).path("companion").isNull()).isTrue();
+        JsonNode rows = expect(f.owner(), "GET", "/api/groups/" + f.groupId() + "/statistics", "", 200).get("decks");
+        JsonNode creatorDeck = rows.valueStream().filter(row -> row.path("deckId").asText().equals(f.creatorDeck().toString()))
+                .findFirst().orElseThrow();
+        assertThat(creatorDeck.get("companion")).isEqualTo(saved.get("companion"));
         expect(f.outsider(), "GET", f.path(), "", 403);
         expect(f.outsider(), "GET", f.selection(f.creator().id()), "", 403);
         assertThat(provider.calls.get()).isEqualTo(calls);

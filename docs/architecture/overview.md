@@ -86,8 +86,8 @@ mechanics/current-legality validation plus a separately maintained Companion-onl
 restriction policy, and must fit the prospective effective Commander colors.
 The same deck lock and permanent first-use flag protect Companion identity;
 artwork remains independently editable, including after subsequent bans. Saved
-reads and unchanged selections never revalidate provider rules. No game-level
-Companion snapshot or statistics change is needed. See [Companion API](../product/decks-api.md#optional-mtg-companion).
+reads and unchanged selections never revalidate provider rules. Game and statistics reads
+share the saved deck Companion without a game-level snapshot. See [Companion API](../product/decks-api.md#optional-mtg-companion).
 Commander snapshots live in ordered `deck_commanders` slots keyed by deck/position,
 with distinct Oracle gameplay identities and separately stored printing, gameplay
 face selector and display artwork/attribution. The application resolves changed

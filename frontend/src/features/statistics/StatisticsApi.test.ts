@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../../shared/http/client'
 import { getGroupStatistics } from './api'
+import { savedCommander } from '../../test/commanderFixtures'
 import { group, response, uid } from '../../test/gameFixtures'
 import { statistics, emptyStatistics } from '../../test/statisticsFixtures'
 
@@ -18,6 +19,19 @@ test('uses the credentialed GET contract and abort signal, strips extras and pre
   const controller = new AbortController()
   expect(await getGroupStatistics(group.id, controller.signal)).toEqual(data)
   expect(mock).toHaveBeenCalledExactlyOnceWith(`/api/groups/${group.id}/statistics`, { credentials: 'same-origin', signal: controller.signal })
+})
+
+test('parses saved Companions and explicit null while accepting older rows without the field', async () => {
+  const data = statistics()
+  const card = { ...savedCommander('Lurrus of the Dream-Den', ['W', 'B']), artCropUrl: 'https://cards.scryfall.io/lurrus.jpg' }
+  data.decks[0].companion = card
+  data.decks[1].companion = null
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(data)))
+  const { decks } = await getGroupStatistics(group.id)
+  expect(decks[0].companion).toMatchObject({ name: card.name, artCropUrl: card.artCropUrl, selectionRef: card.selectionRef })
+  expect(decks[0].companion).not.toHaveProperty('position')
+  expect(decks[1].companion).toBeNull()
+  expect(decks[2].companion).toBeUndefined()
 })
 
 test('accepts an empty group and sends no CSRF request', async () => {
@@ -38,7 +52,7 @@ test.each(['players', 'decks'] as const)('rejects invalid counts, labels and IDs
     { wins: -1 }, { wins: 0.5 }, { wins: '1' }, { wins: 99 }, { wins: undefined },
     { winRatePercent: -0.1 }, { winRatePercent: 101 }, { winRatePercent: '50' }, { winRatePercent: null },
     ...(kind === 'players' ? [{ userId: 'invalid' }, { username: '' }, { username: null }]
-      : [{ deckId: 'invalid' }, { ownerUserId: uid(1).slice(1) }, { ownerUsername: null }, { name: '' }, { commanders: null }, { archived: 'true' }, { archived: undefined }]),
+      : [{ deckId: 'invalid' }, { ownerUserId: uid(1).slice(1) }, { ownerUsername: null }, { name: '' }, { commanders: null }, { companion: {} }, { archived: 'true' }, { archived: undefined }]),
   ]
   for (const change of changes) {
     const data = statistics()
