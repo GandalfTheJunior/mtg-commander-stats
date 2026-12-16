@@ -75,10 +75,37 @@ for (const width of [320, 375, 390, 1280]) {
     await expect(teasers).toHaveCount(3)
     await expect(page.locator('[data-rate-fill] i')).toHaveCount(0) // Teaser channels stay static.
     await expect(page.getByText('4 Spieler · 28 Partien')).toBeVisible()
-    // The chooser action shares the heading row.
+    // The mirrored decorations share the name's line without adding a separate row.
+    const name = page.getByRole('heading', { name: group.name, level: 2 })
+    const title = (await name.boundingBox())!
+    const sides = await name.evaluate(el => Array.from(el.parentElement!.querySelectorAll('[aria-hidden="true"]'),
+      side => side.getBoundingClientRect()))
+    expect(sides).toHaveLength(2)
+    expect(sides[0].right).toBeLessThan(title.x)
+    expect(sides[1].left).toBeGreaterThan(title.x + title.width)
+    for (const side of sides) {
+      expect(side.width).toBeGreaterThan(0)
+      expect(Math.abs(side.y + side.height / 2 - title.y - title.height / 2)).toBeLessThan(1)
+    }
+    const ink = await name.evaluate(el => getComputedStyle(el).color)
+    await expect(page.getByRole('heading', { name: 'Statistiken', level: 3 })).toHaveCSS('color', ink)
+    await expect(page.getByText('Drei feste Einblicke in eure Playgroup')).not.toHaveCSS('color', ink)
+    // The mobile action spans the sheet below the subtitle. On desktop it sits beside the copy.
     const heading = (await page.getByRole('heading', { name: 'Statistiken', level: 3 }).boundingBox())!
     const action = (await page.getByRole('link', { name: 'Alle Statistiken anzeigen' }).boundingBox())!
-    expect(Math.abs((heading.y + heading.height / 2) - (action.y + action.height / 2))).toBeLessThan(heading.height)
+    const subtitle = (await page.getByText('Drei feste Einblicke in eure Playgroup').boundingBox())!
+    const sheet = (await page.locator('[data-parchment-sheet]').filter({ has: page.locator('#statistics-landing-heading') }).boundingBox())!
+    for (const box of [heading, subtitle]) {
+      expect(Math.abs(box.x + box.width / 2 - sheet.x - sheet.width / 2)).toBeLessThan(1)
+    }
+    expect(action.height).toBeGreaterThanOrEqual(44)
+    if (width < 600) {
+      expect(action.y).toBeGreaterThanOrEqual(subtitle.y + subtitle.height)
+      expect(Math.abs(action.width - subtitle.width)).toBeLessThan(1)
+    } else {
+      expect(action.x).toBeGreaterThanOrEqual(subtitle.x + subtitle.width)
+      expect(action.y).toBeLessThan(heading.y + heading.height)
+    }
     if (width === 1280) {
       const boxes = await Promise.all((await teasers.all()).map(link => link.boundingBox()))
       expect(new Set(boxes.map(box => Math.round(box!.y))).size).toBe(1) // Three desktop columns.

@@ -1,3 +1,4 @@
+import { ParchmentHeading } from '../../shared/ui/ParchmentHeading'
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../../shared/http/client'
 import { getGroup, type GroupDetails } from '../groups/api'
@@ -179,7 +180,7 @@ export default function GameManager({ group, savedPanel, ...handlers }: Props) {
       <Stack component="section" aria-labelledby={`games-${id}`} sx={{ gap: 2 }}>
         {savedPanel}
         <ParchmentSheet><Stack data-games-panel-focus="" sx={{ gap: 1.5, ...panelFocus }}>
-          <Typography component="h3" variant="h5" id={`games-${id}`}>Spielehistorie</Typography>
+          <ParchmentHeading id={`games-${id}`} title="Spielehistorie" />
           {state.status === 'loading' && <Typography role="status">Spielehistorie wird geladen…</Typography>}
           {state.status === 'ready' && games.length === 0 &&
             <Typography>Tamiyo hat noch keine Aufzeichnungen angefertigt. Sobald ihr ein paar Runden gespielt habt, seht ihr hier eure Historie.</Typography>}

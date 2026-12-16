@@ -64,7 +64,7 @@ test('a tab change hides the old stroke, slides the shadow, and draws the new st
   expect(shadow.style).toMatchObject({ left: '308px', width: '84px' })
   const [slide] = motions
   expect(slide.target).toBe(shadow)
-  expect(slide.keyframes).toEqual([{ left: '8px', width: '84px' }, { left: '308px', width: '84px' }])
+  expect(slide.keyframes).toEqual([{ left: '8px', top: '0px', width: '84px' }, { left: '308px', top: '0px', width: '84px' }])
   expect(slide.options.duration).toBe(SLIDE_MS)
   expect(motions).toHaveLength(1)
   await slide.end()
