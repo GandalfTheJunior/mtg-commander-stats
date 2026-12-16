@@ -25,6 +25,47 @@ The signed-out **Open Tech Playground** link is available in development and
 hidden in production builds. The signed-in app has no Playground entry (#191); use the
 direct development URL above when signed in.
 
+## Starting-seat astrolabe (#541)
+
+Open `/dev/lounge.html` and choose **Astrolabium**. After page load, this
+experiment uses only local sample games. The dial shows the last 20 games
+of the selected table size, or fewer when the sample is shorter. Select a
+seat to read its win rate. Expand the cream summary for the winner breakdown.
+Try five players and seat three for a measured zero, or six players for a draw.
+
+The target statistics change immediately. Each intermediate layout takes
+220 ms to redistribute the seats, 180 ms to move one seat and 40 ms to settle.
+The default 2 → 6 transition therefore takes about 1.76 s. The shared clock
+caps progress at 32 ms per frame, so stalls may extend that duration.
+**Mechanik einstellen** tunes the next transition. Sound and vibration are
+independent, off by default and local to this experiment. A browser can
+accept a vibration request even if the device has no actuator.
+
+### Repeatable phone check
+
+1. Use a secure browser context on the phone. Record the device, OS, browser,
+   screen refresh rate, viewport, motion preference, timing and feedback settings.
+   Begin at the defaults with reduced motion off.
+2. Repeat 2 → 6 → 2 twice, allowing each change to finish. Check for four
+   separate reposition-and-catch steps each way. Watch for readable upright
+   labels, finger-sized controls and distinct pauses. In a performance trace,
+   compare the transition durations and frame intervals against the display
+   refresh period (about 16.7 ms at 60 Hz). Record stalls separately from
+   intentional pauses.
+3. Tap 6 from 2 and select 3 during the second step. Verify the dial continues
+   from its current pose and ends at three without extra clicks. Repeat with
+   sound and vibration enabled individually and together where supported.
+   Record whether each catch is audible and felt in sync.
+4. Hide the page or enable reduced motion mid-transition. Verify immediate
+   settlement without further feedback. Check that the selected result is
+   still readable and that resetting the controls restores the defaults.
+
+Run `npm run test -- src/playground/astrolabe` in `frontend/` for the
+controlled-clock checks. The experiment stays outside the production report,
+API and build. Physical handset checks, especially an older mid-range phone,
+remain pending. CPU throttling does not reproduce a phone's graphics hardware,
+speakers or vibration motor.
+
 ## Interaction implementation
 
 - No new runtime dependencies. MUI and the existing theme; exploratory CSS is imported only
