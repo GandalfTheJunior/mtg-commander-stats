@@ -203,7 +203,7 @@ async function verify(base, password, {accounts, decks, tables, recordedGames}) 
       const expectedDecks = expected.filter(row => row.kind === 'deck').map(row => ({
         deckId: decks[row.deck], ownerUserId: accounts[row.user].id, ownerUsername: users.find(u => u.key === row.user).name,
         ownerQuickProfile: false, ownerDeleted: false, ownerDeletedNumber: null,
-        name: row.name, format: 'COMMANDER',
+        name: row.name, companion: null, format: 'COMMANDER',
         archived: row.deck === archivedDeck, games: row.games, wins: row.wins, winRatePercent: row.winRatePercent,
       }));
       // Compare by stable IDs here; backend API tests separately enforce name/UUID ordering.
