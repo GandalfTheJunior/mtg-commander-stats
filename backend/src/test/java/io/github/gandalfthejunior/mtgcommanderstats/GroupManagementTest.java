@@ -107,7 +107,7 @@ class GroupManagementTest {
         JsonNode created = createGroup(alice, "\u00a0 Friday Commander \u202f");
         UUID groupId = UUID.fromString(created.get("id").asText());
         assertThat(created).isEqualTo(json.readTree("{\"id\":\"" + groupId
-                + "\",\"name\":\"Friday Commander\",\"role\":\"OWNER\"}"));
+                + "\",\"name\":\"Friday Commander\",\"role\":\"OWNER\",\"memberCount\":1,\"gameCount\":0}"));
         assertThat(created.toString()).doesNotContain("code", "ownerId", "email", "password");
 
         for (AuthenticatedClient member : List.of(bob, carol, dave)) {
@@ -136,8 +136,10 @@ class GroupManagementTest {
         HttpResponse<String> restored = send(HttpMethod.GET, "/api/me", "", alice.cookie(), null);
         assertThat(restored.statusCode()).isEqualTo(HttpStatus.OK.value());
         assertThat(json.readTree(restored.body()).get("id").asText()).isEqualTo(alice.userId().toString());
+        // The list reflects the three members who joined after creation (#537).
         assertThat(json.readTree(send(HttpMethod.GET, "/api/groups", "", alice.cookie(), null).body()))
-                .isEqualTo(json.valueToTree(List.of(created)));
+                .isEqualTo(json.readTree("[{\"id\":\"" + groupId
+                        + "\",\"name\":\"Friday Commander\",\"role\":\"OWNER\",\"memberCount\":4,\"gameCount\":0}]"));
 
         JsonNode bobSecondGroup = createGroup(bob, "Second group");
         assertThat(json.readTree(request(bob, HttpMethod.GET, "/api/groups", "").body()).size()).isEqualTo(2);

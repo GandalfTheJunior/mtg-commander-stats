@@ -119,9 +119,10 @@ public class GroupController {
         }
     }
 
-    public record GroupSummaryResponse(UUID id, String name, GroupRole role) {
+    public record GroupSummaryResponse(UUID id, String name, GroupRole role, long memberCount, long gameCount) {
         static GroupSummaryResponse from(GroupSummary summary) {
-            return new GroupSummaryResponse(summary.id(), summary.name(), summary.role());
+            return new GroupSummaryResponse(summary.id(), summary.name(), summary.role(),
+                    summary.memberCount(), summary.gameCount());
         }
     }
 

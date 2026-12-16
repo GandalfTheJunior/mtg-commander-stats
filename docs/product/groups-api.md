@@ -18,11 +18,20 @@ either membership. This strict payload handling is scoped to the group API.
 `GroupSummary` is returned by create, list, and join:
 
 ```json
-{"id":"<group UUID>","name":"Friday Commander","role":"OWNER"}
+{"id":"<group UUID>","name":"Friday Commander","role":"OWNER","memberCount":6,"gameCount":42}
 ```
 
 `role` is the current actor's `OWNER`, `ADMIN`, or `MEMBER` role. Ordinary group
 responses never contain the join code.
+
+`memberCount` and `gameCount` ([#537](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/537))
+are non-negative integers. `memberCount` counts the group's **active**
+memberships, quick profiles included, and therefore matches the members listed in
+`GroupDetails`; members who left or were removed are not counted. `gameCount`
+counts the group's persisted games; deleted games are gone and not counted. A
+new group reports `1` and `0`; a join response already includes the joining
+member. The list reads both counts for all of the actor's groups with one
+grouped query each, independent of the number of groups.
 
 `GroupDetails` adds the active members:
 

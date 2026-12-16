@@ -2,6 +2,7 @@ package io.github.gandalfthejunior.mtgcommanderstats.game.persistence;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,6 +54,18 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
 
     @EntityGraph(attributePaths = "participants")
     List<Game> findAllByGroupIdAndIdIn(UUID groupId, List<UUID> ids);
+
+    /** Persisted games per group; groups without games are omitted. */
+    @Query(value = """
+            SELECT group_id AS groupId, COUNT(*) AS total FROM games WHERE group_id IN (:groupIds) GROUP BY group_id
+            """, nativeQuery = true)
+    List<GroupGameCount> countByGroupIds(@Param("groupIds") Collection<UUID> groupIds);
+
+    interface GroupGameCount {
+        UUID getGroupId();
+
+        long getTotal();
+    }
 
     @Query(value = "SELECT EXISTS (SELECT 1 FROM game_participants WHERE user_id = :userId)", nativeQuery = true)
     boolean hasParticipant(@Param("userId") UUID userId);
