@@ -1,6 +1,7 @@
 package io.github.gandalfthejunior.mtgcommanderstats.group.application;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -10,12 +11,14 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import io.github.gandalfthejunior.mtgcommanderstats.displaytext.DisplayText;
+import io.github.gandalfthejunior.mtgcommanderstats.game.application.GroupGameCounts;
 import io.github.gandalfthejunior.mtgcommanderstats.group.domain.GroupMembership;
 import io.github.gandalfthejunior.mtgcommanderstats.group.domain.GroupRole;
 import io.github.gandalfthejunior.mtgcommanderstats.group.domain.OwnershipTransfer.State;
 import io.github.gandalfthejunior.mtgcommanderstats.group.domain.PlayGroup;
 import io.github.gandalfthejunior.mtgcommanderstats.group.domain.PlaygroupName;
 import io.github.gandalfthejunior.mtgcommanderstats.group.persistence.GroupMembershipRepository;
+import io.github.gandalfthejunior.mtgcommanderstats.group.persistence.GroupMembershipRepository.GroupCount;
 import io.github.gandalfthejunior.mtgcommanderstats.group.persistence.InvitationRepository;
 import io.github.gandalfthejunior.mtgcommanderstats.group.persistence.OwnershipTransferRepository;
 import io.github.gandalfthejunior.mtgcommanderstats.group.persistence.PlayGroupRepository;
@@ -35,10 +38,11 @@ public class ManageGroups {
     private final GroupCreationTransaction creation;
     private final InvitationRepository invitations;
     private final OwnershipTransferRepository transfers;
+    private final GroupGameCounts gameCounts;
 
     public ManageGroups(PlayGroupRepository groups, GroupMembershipRepository memberships, UserDirectory users,
             JoinCodeGenerator codes, GroupCreationTransaction creation,
-            InvitationRepository invitations, OwnershipTransferRepository transfers) {
+            InvitationRepository invitations, OwnershipTransferRepository transfers, GroupGameCounts gameCounts) {
         this.groups = groups;
         this.memberships = memberships;
         this.users = users;
@@ -46,12 +50,14 @@ public class ManageGroups {
         this.creation = creation;
         this.invitations = invitations;
         this.transfers = transfers;
+        this.gameCounts = gameCounts;
     }
 
     public GroupSummary create(UUID actorId, String name) {
         String canonicalName = new PlaygroupName(name).value();
         PlayGroup group = creation.create(actorId, canonicalName);
-        return new GroupSummary(group.getId(), group.getName(), GroupRole.OWNER);
+        // A new group has exactly its owner and no games yet.
+        return new GroupSummary(group.getId(), group.getName(), GroupRole.OWNER, 1, 0);
     }
 
     @Transactional(readOnly = true)
@@ -60,8 +66,9 @@ public class ManageGroups {
         Map<UUID, PlayGroup> joinedGroups = groups.findAllById(activeMemberships.stream()
                         .map(GroupMembership::getGroupId).toList()).stream()
                 .collect(Collectors.toMap(PlayGroup::getId, group -> group));
+        Counts counts = counts(joinedGroups.keySet());
         return activeMemberships.stream()
-                .map(membership -> summary(joinedGroups.get(membership.getGroupId()), membership))
+                .map(membership -> summary(joinedGroups.get(membership.getGroupId()), membership, counts))
                 .sorted(Comparator.comparing(GroupSummary::name).thenComparing(GroupSummary::id))
                 .toList();
     }
@@ -105,7 +112,7 @@ public class ManageGroups {
         if (!invitations.consume(hash, actorId)) {
             throw new InvalidJoinCodeException();
         }
-        return summary(group, membership);
+        return summary(group, membership, counts(List.of(groupId)));
     }
 
     @Transactional
@@ -224,8 +231,22 @@ public class ManageGroups {
         }
     }
 
-    private GroupSummary summary(PlayGroup group, GroupMembership membership) {
-        return new GroupSummary(group.getId(), group.getName(), membership.getRole());
+    /** Two grouped reads for all requested groups, independent of how many groups there are. */
+    private Counts counts(Collection<UUID> groupIds) {
+        if (groupIds.isEmpty()) {
+            return new Counts(Map.of(), Map.of());
+        }
+        Map<UUID, Long> members = memberships.countActiveByGroupIds(groupIds).stream()
+                .collect(Collectors.toMap(GroupCount::getGroupId, GroupCount::getTotal));
+        return new Counts(members, gameCounts.countByGroup(groupIds));
+    }
+
+    private GroupSummary summary(PlayGroup group, GroupMembership membership, Counts counts) {
+        return new GroupSummary(group.getId(), group.getName(), membership.getRole(),
+                counts.members().getOrDefault(group.getId(), 0L), counts.games().getOrDefault(group.getId(), 0L));
+    }
+
+    private record Counts(Map<UUID, Long> members, Map<UUID, Long> games) {
     }
 
     private MemberSummary memberSummary(GroupMembership membership, Map<UUID, PublicUser> publicUsers) {
@@ -233,7 +254,8 @@ public class ManageGroups {
         return new MemberSummary(user.id(), user.username(), membership.getRole(), user.quickProfile());
     }
 
-    public record GroupSummary(UUID id, String name, GroupRole role) {
+    /** {@code memberCount} counts active memberships including quick profiles; {@code gameCount} persisted games. */
+    public record GroupSummary(UUID id, String name, GroupRole role, long memberCount, long gameCount) {
     }
 
     public record GroupDetails(UUID id, String name, GroupRole role, List<MemberSummary> members) {
