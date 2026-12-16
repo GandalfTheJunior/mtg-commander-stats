@@ -10,7 +10,9 @@ const card = (name: string, n: number, position = 1) => ({ name, position, oracl
   scryfallCardId: id(300 + n), canBeSoleCommander: true, requiresChosenColor: false, chosenColor: null, colorIdentity: [], effectiveColorIdentity: [],
   artworkFaceIndex: null, artCropUrl: `https://cards.scryfall.io/art_crop/${n}.svg`, illustrationId: null, artist: null, scryfallUri: null,
   pairing: { roles: [], partnerWith: [], variants: [] },
-  cardFaces: [{ faceIndex: null, name, typeLine: `Legendary Creature — Test ${n}`, oracleText: `${name} rules.`, imageUrl: image(name) }] })
+  // Long rules text makes the phone dialog scroll below the card image.
+  cardFaces: [{ faceIndex: null, name, typeLine: `Legendary Creature — Test ${n}`,
+    oracleText: Array.from({ length: 12 }, (_, line) => `${name} rules, ability ${line + 1}.`).join('\n'), imageUrl: image(name) }] })
 const LONG = 'Sakashima of a Thousand Faces, an Unusually Long Synthetic Commander Name'
 const decks = {
   partners: { commanders: [card('Tymna the Weaver', 1), card('Kraum, Ludevic’s Opus', 2, 2)], companion: card('Jegantha, the Wellspring', 3) },
@@ -128,8 +130,11 @@ test('touch: a horizontal swipe on the card image switches without wrapping; a v
   const dialog = await opened(page, 'Tymna the Weaver')
   const session = await page.context().newCDPSession(page)
   const swipe = async (dx: number, dy: number) => {
+    // Start on the visible part of the card image: a vertical swipe may have scrolled the panel.
     const box = (await dialog.getByRole('img', { name: /^Vollständige Karte/ }).boundingBox())!
-    const x = box.x + box.width / 2, y = box.y + Math.min(box.height / 2, 200)
+    const view = (await dialog.getByRole('tabpanel').boundingBox())!
+    const top = Math.max(box.y, view.y), bottom = Math.min(box.y + box.height, view.y + view.height)
+    const x = box.x + box.width / 2, y = (top + bottom) / 2
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
     for (let step = 1; step <= 8; step++) {
       await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * step / 8, y: y + dy * step / 8 }] })
@@ -175,4 +180,26 @@ test('reduced motion and forced colours keep the switcher usable and the active 
   // The tap's touch ripple is transient; capture the resting state.
   await expect(dialog.locator('.MuiTouchRipple-child')).toHaveCount(0)
   await capture(page, info, 'card-switcher-forced-colors')
+})
+
+test('a switch shows the new card from the top; Tab reaches the panel and Page Down scrolls it (review of #525)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 })
+  await details(page)
+  await frame(page, 'Tymna').tap()
+  const dialog = await opened(page, 'Tymna the Weaver')
+  const panel = dialog.getByRole('tabpanel')
+  const scrollTop = () => panel.evaluate(element => element.scrollTop)
+  // Scrolled down to the rules text, then a tab switches to another tall card.
+  await panel.evaluate(element => { element.scrollTop = element.scrollHeight })
+  expect(await scrollTop()).toBeGreaterThan(100)
+  await dialog.getByRole('tab', { name: 'Kraum, Ludevic’s Opus, Commander 2 von 2' }).tap()
+  await expect(page.getByRole('dialog', { name: 'Kraum, Ludevic’s Opus' })).toBeVisible()
+  expect(await scrollTop()).toBe(0)
+  await expect(dialog.getByRole('img', { name: 'Vollständige Karte: Kraum, Ludevic’s Opus' })).toBeInViewport()
+  // Keyboard: the selected tab, then the panel itself (the card has no focusable content), which Page Down scrolls.
+  await dialog.getByRole('tab', { selected: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(panel).toBeFocused()
+  await page.keyboard.press('PageDown')
+  await expect.poll(scrollTop).toBeGreaterThan(0)
 })

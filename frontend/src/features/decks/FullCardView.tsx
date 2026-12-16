@@ -164,6 +164,7 @@ function CardDialog({ entries, open, onClose, onExited }: { entries: Entry[]; op
   const animation = useRef<Animation | null>(null)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const swipe = useRef<{ x: number; y: number; pointer: number } | null>(null)
+  const body = useRef<HTMLDivElement>(null)
   // Every opening starts at the first card.
   const [current, setCurrent] = useState(0)
   const card = entries[current].card
@@ -181,6 +182,8 @@ function CardDialog({ entries, open, onClose, onExited }: { entries: Entry[]; op
     if (!open) { animation.current?.cancel(); animation.current = null }
   }, [open])
   useEffect(() => () => { animation.current?.cancel(); animation.current = null }, [])
+  // A switched card starts at the top, as a fresh opening does: the scroll body stays mounted across switches.
+  useLayoutEffect(() => { if (body.current) body.current.scrollTop = 0 }, [current])
 
   // A switch resets the face (and, through its key, the token accordion) as a fresh opening does.
   const show = (next: number) => {
@@ -252,8 +255,10 @@ function CardDialog({ entries, open, onClose, onExited }: { entries: Entry[]; op
       {entries.map((entry, index) => <CardTab key={index} entry={entry} active={index === current} id={`${id}-tab-${index}`}
         panel={`${id}-panel`} ref={element => { tabs.current[index] = element }} onClick={() => show(index)} />)}
     </Box>}
-    <DialogContent {...(switchable && { role: 'tabpanel', id: `${id}-panel`, 'aria-labelledby': `${id}-tab-${current}` })}
-      sx={{ containerType: 'size', px: { xs: 2, sm: 3 }, pt: '16px !important' }}>
+    {/* The panel is focusable, so keyboard users can scroll a card without focusable content (e.g. no tokens). */}
+    <DialogContent ref={body} {...(switchable && { role: 'tabpanel', id: `${id}-panel`, 'aria-labelledby': `${id}-tab-${current}`, tabIndex: 0 })}
+      sx={{ containerType: 'size', px: { xs: 2, sm: 3 }, pt: '16px !important',
+        '&:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }}>
       <Box sx={{ display: 'grid', gap: { xs: 2, sm: 3 }, alignItems: 'start',
         gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: `min(55%, ${cardWidth}) minmax(0, 1fr)` } }}>
         <Box sx={{ width: { xs: `min(100%, ${cardWidth})`, sm: '100%' }, mx: { xs: 'auto', sm: 0 }, minWidth: 0 }}>

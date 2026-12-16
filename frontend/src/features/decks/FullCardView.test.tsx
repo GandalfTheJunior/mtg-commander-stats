@@ -437,6 +437,25 @@ describe('card switcher (#525)', () => {
     expect(tabs(dialog).map(tab => tab.getAttribute('aria-label'))).toEqual([`${card.name}, Commander`, 'Lurrus of the Dream-Den, Companion'])
   })
 
+  test('a switch scrolls the panel back to the top; the panel is focusable for keyboard scrolling (review of #525)', () => {
+    const dialog = open(full)
+    const panel = within(dialog).getByRole('tabpanel')
+    expect(panel).toHaveAttribute('tabindex', '0')
+    panel.scrollTop = 400
+    fireEvent.click(tabs(dialog)[1])
+    expect(within(dialog).getByRole('tabpanel')).toBe(panel)
+    expect(panel.scrollTop).toBe(0)
+    panel.scrollTop = 250
+    act(() => tabs(dialog)[1].focus())
+    fireEvent.keyDown(tabs(dialog)[1], { key: 'End' })
+    expect(panel.scrollTop).toBe(0)
+  })
+
+  test('a single card keeps its non-focusable scroll body', () => {
+    const dialog = open({ commanders: [card] })
+    expect(dialog.querySelector('.MuiDialogContent-root')).not.toHaveAttribute('tabindex')
+  })
+
   test('reopening after a switch starts at the first card again', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     render(<AppThemeProvider><FullCardView deck={full}>Signet</FullCardView></AppThemeProvider>)
