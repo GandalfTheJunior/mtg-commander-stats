@@ -62,6 +62,10 @@ async function opened(page: Page, name: string) {
   return page.getByRole('dialog')
 }
 
+/** #533: the card image strip of the open dialog, and a wait until its slide or spring-back has ended. */
+const strip = (page: Page) => page.locator('[data-card-swipe] > div').first()
+const settled = (page: Page) => strip(page).evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => undefined))))
+
 for (const width of [320, 390, 1280]) {
   test(`tabs fit, keep long names inside and span the dialog at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: width > 1000 ? 900 : 760 })
@@ -130,7 +134,8 @@ test('touch: a horizontal swipe on the card image switches without wrapping; a v
   const dialog = await opened(page, 'Tymna the Weaver')
   const session = await page.context().newCDPSession(page)
   const swipe = async (dx: number, dy: number) => {
-    // Start on the visible part of the card image: a vertical swipe may have scrolled the panel.
+    // Start at rest (#533), on the visible part of the card image: a vertical swipe may have scrolled the panel.
+    await settled(page)
     const box = (await dialog.getByRole('img', { name: /^Vollständige Karte/ }).boundingBox())!
     const view = (await dialog.getByRole('tabpanel').boundingBox())!
     const top = Math.max(box.y, view.y), bottom = Math.min(box.y + box.height, view.y + view.height)
@@ -159,6 +164,74 @@ test('touch: a horizontal swipe on the card image switches without wrapping; a v
   await expect(page.getByRole('dialog', { name: 'Kraum, Ludevic’s Opus' })).toBeVisible()
 })
 
+test('touch drag: the strip follows the finger with the neighbour attached and springs back below the threshold (#533)', async ({ page, browserName }, info) => {
+  test.skip(browserName !== 'chromium', 'Raw touch sequences use the Chromium DevTools protocol.')
+  await page.setViewportSize({ width: 390, height: 760 })
+  await details(page)
+  await frame(page, 'Tymna').tap()
+  const dialog = await opened(page, 'Tymna the Weaver')
+  const session = await page.context().newCDPSession(page)
+  const clip = (await page.locator('[data-card-swipe]').boundingBox())!
+  const x = clip.x + clip.width / 2, y = clip.y + clip.height / 3
+  const offset = () => strip(page).evaluate(element => new DOMMatrix(getComputedStyle(element).transform).m41)
+  const neighbour = page.locator('[data-card-side="1"] img')
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  for (let step = 1; step <= 6; step++) await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - step * 20, y }] })
+  // Mid-drag: the strip sits 120px to the left and the Kraum image is partly visible inside the clipped column.
+  await expect.poll(offset).toBe(-120)
+  const peek = (await neighbour.boundingBox())!
+  expect(peek.x).toBeLessThan(clip.x + clip.width)
+  expect(peek.x).toBeGreaterThan(clip.x)
+  await expect(neighbour).toHaveAttribute('src', /Kraum/)
+  await page.screenshot({ path: path.join(process.env.MTG_SCREENSHOTS ?? info.outputPath('screenshots'), `${info.project.name}-card-switcher-mid-drag.png`) })
+  // Back below the threshold and released: nothing switches and the strip returns to rest.
+  for (let step = 1; step <= 4; step++) await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 120 + step * 23, y }] })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await settled(page)
+  expect(await offset()).toBe(0)
+  await expect(dialog.getByRole('tab', { selected: true })).toHaveAccessibleName('Tymna the Weaver, Commander 1 von 2')
+  // Towards the missing previous card it only gives way damped (a quarter of the finger's way).
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  for (let step = 1; step <= 5; step++) await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + step * 20, y }] })
+  await expect.poll(offset).toBe(25)
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await settled(page)
+  expect(await offset()).toBe(0)
+  await expect(dialog.getByRole('tab', { selected: true })).toHaveAccessibleName('Tymna the Weaver, Commander 1 von 2')
+})
+
+test('a tab switch changes the text at once and slides the image in from the side of the card order (#533)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await details(page)
+  await frame(page, 'Tymna').click()
+  const dialog = await opened(page, 'Tymna the Weaver')
+  // Record the strip's slides as they start, so a fast finish cannot hide them.
+  await page.evaluate(() => {
+    const record = window as unknown as { slides: string[] }
+    record.slides = []
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (this: Element, keyframes, options) {
+      if (this.parentElement?.hasAttribute('data-card-swipe')) record.slides.push(String((keyframes as Keyframe[])[0].transform))
+      return animate.call(this, keyframes, options)
+    }
+  })
+  const slides = () => page.evaluate(() => (window as unknown as { slides: string[] }).slides.map(from => Number(/translateX\((-?[\d.]+)px\)/.exec(from)![1])))
+  await dialog.getByRole('tab', { name: 'Jegantha, the Wellspring, Companion' }).click()
+  await expect(dialog.getByRole('heading', { level: 3, name: 'Jegantha, the Wellspring' })).toBeVisible()
+  // Towards a later card the new image comes in from the right.
+  expect((await slides())[0]).toBeGreaterThan(0)
+  // The leaving Tymna, not the intermediate Kraum, waits on the left; nothing spills out of the image column.
+  await expect(page.locator('[data-card-side="-1"] img')).toHaveAttribute('src', /Tymna/)
+  expect(await page.locator('[data-card-swipe]').evaluate(element => getComputedStyle(element).overflow)).toBe('hidden')
+  await settled(page)
+  expect(await strip(page).evaluate(element => getComputedStyle(element).transform)).toBe('none')
+  await dialog.getByRole('tab', { name: 'Tymna the Weaver, Commander 1 von 2' }).click()
+  await expect.poll(async () => (await slides()).length).toBe(2)
+  expect((await slides())[1]).toBeLessThan(0)
+  await dialog.getByRole('button', { name: 'Schließen' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
 test('reduced motion and forced colours keep the switcher usable and the active tab distinct', async ({ page, browserName }, info) => {
   await page.setViewportSize({ width: 390, height: 760 })
   // Playwright emulates forced colours in Chromium only; WebKit still checks reduced motion and the non-colour cues.
@@ -168,6 +241,8 @@ test('reduced motion and forced colours keep the switcher usable and the active 
   const dialog = await opened(page, 'Tymna the Weaver')
   await dialog.getByRole('tab', { name: 'Jegantha, the Wellspring, Companion' }).tap()
   await expect(page.getByRole('dialog', { name: 'Jegantha, the Wellspring' })).toBeVisible()
+  // #533: the switch is instant under reduced motion.
+  expect(await strip(page).evaluate(element => element.getAnimations().length)).toBe(0)
   const look = (name: string) => dialog.getByRole('tab', { name }).evaluate(tab => {
     const style = getComputedStyle(tab), line = tab.querySelector('[data-tab-underline]')
     return { border: style.borderTopWidth, color: style.borderTopColor, underline: line && getComputedStyle(line).borderBottomWidth }

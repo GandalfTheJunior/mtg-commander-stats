@@ -131,6 +131,12 @@ const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion:
 /** #525: a swipe switches cards only after this horizontal distance, and only when it is clearly horizontal. */
 const SWIPE_MIN_PX = 48
 const SWIPE_DOMINANCE = 2
+/** #533: the card image strip follows a drag once it moved this far, more horizontally than vertically. */
+const DRAG_SLOP_PX = 6
+/** #533: slide and spring-back of the card image strip, the gap between its cards and the pull towards a missing card. */
+const SLIDE_MS = 250
+const SLIDE_GAP_PX = 16
+const EDGE_DAMPING = 0.25
 
 function cardFaces(card: SavedCard): CardFace[] {
   return card.cardFaces?.length ? card.cardFaces : [{ faceIndex: null, name: card.name, typeLine: null, oracleText: null, imageUrl: null }]
@@ -163,13 +169,17 @@ function CardDialog({ entries, open, onClose, onExited }: { entries: Entry[]; op
   const turner = useRef<HTMLDivElement>(null)
   const animation = useRef<Animation | null>(null)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
-  const swipe = useRef<{ x: number; y: number; pointer: number } | null>(null)
+  const swipe = useRef<{ x: number; y: number; pointer: number; dragging: boolean; shown: number } | null>(null)
+  const strip = useRef<HTMLDivElement>(null)
+  const slide = useRef<Animation | null>(null)
   const body = useRef<HTMLDivElement>(null)
   // Every opening starts at the first card.
   const [current, setCurrent] = useState(0)
   const card = entries[current].card
   const faces = cardFaces(card)
   const [selected, setSelected] = useState(() => preferredFace(card))
+  // #533: during a slide the card that is leaving sits on one side of the strip; otherwise both sides hold the neighbours.
+  const [outgoing, setOutgoing] = useState<{ face: CardFace; side: -1 | 1 } | null>(null)
   const face = faces[selected]
   const switchable = entries.length > 1
   // Front/back only for two separately displayable physical sides. Adventure/split faces share one image and keep
@@ -177,20 +187,51 @@ function CardDialog({ entries, open, onClose, onExited }: { entries: Entry[]; op
   const images = faces.map(option => safeArtworkUrl(option.imageUrl))
   const flippable = faces.length === 2 && !!images[0] && !!images[1] && images[0] !== images[1]
   const selectable = faces.length > 1 && !flippable
-  // Closing (or leaving) cancels a running turn, so the sheet rolls up with the card at rest.
-  useEffect(() => {
-    if (!open) { animation.current?.cancel(); animation.current = null }
-  }, [open])
-  useEffect(() => () => { animation.current?.cancel(); animation.current = null }, [])
   // A switched card starts at the top, as a fresh opening does: the scroll body stays mounted across switches.
   useLayoutEffect(() => { if (body.current) body.current.scrollTop = 0 }, [current])
 
-  // A switch resets the face (and, through its key, the token accordion) as a fresh opening does.
-  const show = (next: number) => {
-    if (!open || next === current || next < 0 || next >= entries.length) return
+  // #533: the strip's resting position is its own style (no transform); an animation only moves it from an offset back
+  // to rest, so a missing finish event (#436) can never leave the card displaced: it only delays clearing `outgoing`,
+  // whose card then waits hidden outside the clipped column.
+  const stopSlide = () => {
+    slide.current?.cancel(); slide.current = null
+    if (strip.current) strip.current.style.transform = ''
+  }
+  const settle = (from: number) => {
+    const element = strip.current
+    stopSlide()
+    if (!element || !from || typeof element.animate !== 'function' || prefersReducedMotion()) return
+    const running = element.animate([{ transform: `translateX(${from}px)` }, { transform: 'translateX(0)' }], { duration: SLIDE_MS, easing: 'ease-out' })
+    slide.current = running
+    running.onfinish = () => {
+      if (slide.current !== running) return
+      slide.current = null
+      setOutgoing(null)
+    }
+  }
+  // Closing (or leaving) cancels a running turn or slide, so the sheet rolls up with the card at rest.
+  useEffect(() => {
+    if (open) return
     animation.current?.cancel(); animation.current = null
-    setCurrent(next)
-    setSelected(preferredFace(entries[next].card))
+    slide.current?.cancel(); slide.current = null
+    if (strip.current) strip.current.style.transform = ''
+  }, [open])
+  useEffect(() => () => { animation.current?.cancel(); animation.current = null; slide.current?.cancel(); slide.current = null }, [])
+  // A switch resets the face (and, through its key, the token accordion) as a fresh opening does. Title, tabs and text
+  // switch at once; only the image slides in from the side of the card order (#533), continuing from where a drag
+  // left it (`shown`). A switch that cannot happen lets a dragged strip spring back.
+  const show = (next: number, shown = 0) => {
+    if (!open || next === current || next < 0 || next >= entries.length) { settle(shown); return }
+    animation.current?.cancel(); animation.current = null
+    const direction = next > current ? 1 : -1
+    const animated = !!strip.current && typeof strip.current.animate === 'function' && !prefersReducedMotion()
+    stopSlide()
+    flushSync(() => {
+      setCurrent(next)
+      setSelected(preferredFace(entries[next].card))
+      setOutgoing(animated ? { face, side: direction > 0 ? -1 : 1 } : null)
+    })
+    if (animated) settle(shown + direction * (strip.current!.offsetWidth + SLIDE_GAP_PX))
   }
   const onTabKey = (event: KeyboardEvent) => {
     const last = entries.length - 1
@@ -203,16 +244,44 @@ function CardDialog({ entries, open, onClose, onExited }: { entries: Entry[]; op
   }
   // Phone: a clearly horizontal touch swipe on the card image moves to the next/previous card, without wrapping.
   // `touch-action: pan-y` leaves vertical scrolling to the browser, which cancels the pointer instead.
+  // #533: once the gesture is horizontal the strip follows the finger with the neighbouring card attached; towards a
+  // missing card it only gives way damped. Reduced motion keeps the plain swipe without tracking.
   const swipeStart = (event: PointerEvent) => {
-    swipe.current = switchable && event.pointerType !== 'mouse' ? { x: event.clientX, y: event.clientY, pointer: event.pointerId } : null
+    swipe.current = null
+    if (!switchable || event.pointerType === 'mouse') return
+    if (slide.current) { stopSlide(); setOutgoing(null) }
+    swipe.current = { x: event.clientX, y: event.clientY, pointer: event.pointerId, dragging: false, shown: 0 }
+  }
+  const swipeMove = (event: PointerEvent) => {
+    const start = swipe.current, element = strip.current
+    if (!start || start.pointer !== event.pointerId || !element || prefersReducedMotion()) return
+    const dx = event.clientX - start.x, dy = event.clientY - start.y
+    if (!start.dragging && (Math.abs(dx) < DRAG_SLOP_PX || Math.abs(dx) <= Math.abs(dy))) return
+    start.dragging = true
+    const width = element.offsetWidth
+    const pulled = entries[current + (dx < 0 ? 1 : -1)] ? dx : dx * EDGE_DAMPING
+    start.shown = width ? Math.max(-width, Math.min(width, pulled)) : pulled
+    element.style.transform = `translateX(${start.shown}px)`
   }
   const swipeEnd = (event: PointerEvent) => {
     const start = swipe.current
     swipe.current = null
     if (!start || start.pointer !== event.pointerId) return
     const dx = event.clientX - start.x, dy = event.clientY - start.y
-    if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < SWIPE_DOMINANCE * Math.abs(dy)) return
-    show(current + (dx < 0 ? 1 : -1))
+    if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < SWIPE_DOMINANCE * Math.abs(dy)) { settle(start.shown); return }
+    show(current + (dx < 0 ? 1 : -1), start.shown)
+  }
+  const swipeCancel = (event: PointerEvent) => {
+    const start = swipe.current
+    if (!start || start.pointer !== event.pointerId) return
+    swipe.current = null
+    settle(start.shown)
+  }
+  // The strip's sides: the leaving card during a slide, otherwise the neighbours at their preferred faces.
+  const sideFace = (side: -1 | 1) => {
+    if (outgoing) return outgoing.side === side ? outgoing.face : null
+    const neighbour = entries[current + side]?.card
+    return neighbour ? cardFaces(neighbour)[preferredFace(neighbour)] : null
   }
 
   const flip = () => {
@@ -274,10 +343,23 @@ function CardDialog({ entries, open, onClose, onExited }: { entries: Entry[]; op
               {index + 1}: {option.name}
             </Button>)}
           </Stack>}
-          <Box ref={turner} onPointerDown={swipeStart} onPointerUp={swipeEnd} onPointerCancel={() => { swipe.current = null }}
-            sx={{ backfaceVisibility: 'hidden', ...(switchable && { touchAction: 'pan-y' }) }}>
+          {switchable ? <Box data-card-swipe="" onPointerDown={swipeStart} onPointerMove={swipeMove} onPointerUp={swipeEnd}
+            onPointerCancel={swipeCancel} sx={{ overflow: 'hidden', touchAction: 'pan-y' }}>
+            <Box ref={strip} sx={{ position: 'relative' }}>
+              {([-1, 1] as const).map(side => {
+                const neighbour = sideFace(side)
+                return neighbour && <Box key={`${side}-${neighbour.imageUrl}`} aria-hidden="true" data-card-side={side}
+                  sx={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateX(calc(${side * 100}% + ${side * SLIDE_GAP_PX}px))` }}>
+                  <CardImage face={neighbour} />
+                </Box>
+              })}
+              <Box ref={turner} sx={{ backfaceVisibility: 'hidden' }}>
+                <CardImage key={face.imageUrl} face={face} />
+              </Box>
+            </Box>
+          </Box> : <Box ref={turner} sx={{ backfaceVisibility: 'hidden' }}>
             <CardImage key={face.imageUrl} face={face} />
-          </Box>
+          </Box>}
         </Box>
         <Box sx={{ minWidth: 0 }}>
           {/* Only the face text is live; the token section stays outside so expanding it is not re-announced. */}

@@ -1271,11 +1271,21 @@ When the view is opened from a deck with more than one card (the
   text and an underline, never colour alone (system colours in forced colours).
 - **Selected card:** title, card image, type line, rules text, face turn or
   selection and the token accordion belong to the selected card. A switch
-  resets face and tokens as a fresh opening does and swaps the content at once,
+  resets face and tokens as a fresh opening does and switches them at once,
   without replaying the unroll.
-- **Phone:** a horizontal swipe on the card image (at least 48px, at least
-  twice as horizontal as vertical) moves to the previous or next card without
-  wrapping; vertical scrolling is untouched. The tabs stay the primary way.
+- **Slide (#533, PO decision of 2026-12-16):** only the card image moves, as a
+  carousel clipped to its column. Every switch (swipe, tab, key) slides the new
+  image in from the side of the card order (from the right towards later
+  cards) in about 250 ms ease-out, while title, tabs and text have already
+  switched; a jump across a card slides directly, without the card in between.
+- **Phone:** once a touch gesture on the card image is clearly horizontal, the
+  image follows the finger with the neighbouring card attached. Released past
+  the threshold (at least 48px, at least twice as horizontal as vertical), it
+  slides on to the previous or next card; otherwise, or when the browser takes
+  the gesture, it springs back. There is no wrapping: towards a missing card it
+  only gives way damped. Vertical scrolling is untouched. The tabs stay the
+  primary way.
+- **Reduced motion:** no tracking and no slide; every switch is instant.
 - **Accessibility:** ARIA tabs (tablist “Karten des Decks”, arrow keys,
   Home/End, automatic activation) with names such as “Tymna the Weaver,
   Commander 1 von 2” and “Lurrus of the Dream-Den, Companion”; the face text
