@@ -348,7 +348,7 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
       {status === 'loading' && <Typography role="status" sx={{ gridColumn: '1 / -1' }}>Gruppenberechtigung wird geprüft…</Typography>}
       {details && !checkingAccess && <>
         <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}
-          sx={{ gridColumn: '1 / -1', textAlign: 'center', overflowWrap: 'anywhere', fontWeight: 600, fontSize: { xs: '1.375rem', sm: '2.125rem' } }}>
+          sx={{ gridColumn: '1 / -1', textAlign: 'center', overflowWrap: 'anywhere', color: 'parchment.burgundyHover', fontWeight: 700, fontSize: { xs: '1.375rem', sm: '2.125rem' } }}>
           {details.name}<HeadingOrnament prominent />
         </Typography>
         <WaxSealLink to={`${groupUrl(groupId, 'games')}/new`} symbol="recordGame" size={40} label="Spiel erfassen" caption="Spiel erfassen" />

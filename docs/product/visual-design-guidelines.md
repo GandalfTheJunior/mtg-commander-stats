@@ -405,18 +405,19 @@ One continuous sheet holds each group of elements:
 - **Playgroup page (every tab), layout B (#534):** The top row places
   **Zurück zu Playgroups** on the left and **Spiel erfassen** on the right
   as one link with a small seal and adjacent caption. Center the full name
-  below both actions and let it wrap. Underline it with a tapered burgundy
-  rule, mirrored leaves and a gold diamond. Keep the four tabs below, in
-  two rows of two up to 360px and one row on wider screens. The sheet
+  below both actions in bold dark burgundy and let it wrap. Reserve the
+  double rule, mirrored leafy branches and gold diamond with a four-pointed
+  star for this title. Keep the four tabs below, in two rows of two up to 360px and one row on wider screens. The sheet
   retains 12px vertical padding and stays in place on tab changes, without
   a reload state, height change or scroll reset. The owner-transfer banner,
   alerts and join notice stay below. Access failures keep their recovery sheet.
-- **Section headings (#534):** Use a smaller version of the ornament under
-  the title on Overview, Games, the Statistics landing and Members only.
-  Keep the subtitle below it. On Overview and the Statistics landing,
+- **Section headings (#534):** Center the title, its fine ornament and any
+  subtitle on the sheet. Apply this to Overview, Games, the Statistics
+  landing and Members only. On Overview and the Statistics landing,
   place the single section action below the copy at full width on phones
-  and alongside it from the small breakpoint. Keep both member seals side
-  by side above the filters. Leave standalone feedback sheets undecorated.
+  and center it underneath on tablets. From the medium breakpoint,
+  align the action to the right while keeping the title centered. Keep both
+  member seals side by side above the filters. Leave standalone feedback sheets undecorated.
 - **Overview:** **Statistik im Fokus** heads the spotlight plate. **Letzte
   Spiele** shares a sheet with **Alle Spiele anzeigen** and the recent-games
   loading status. The retry for both reads sits below both sections.

@@ -79,6 +79,10 @@ for (const width of [320, 375, 390, 1280]) {
     const heading = (await page.getByRole('heading', { name: 'Statistiken', level: 3 }).boundingBox())!
     const action = (await page.getByRole('link', { name: 'Alle Statistiken anzeigen' }).boundingBox())!
     const subtitle = (await page.getByText('Drei feste Einblicke in eure Playgroup').boundingBox())!
+    const sheet = (await page.locator('[data-parchment-sheet]').filter({ has: page.locator('#statistics-landing-heading') }).boundingBox())!
+    for (const box of [heading, subtitle]) {
+      expect(Math.abs(box.x + box.width / 2 - sheet.x - sheet.width / 2)).toBeLessThan(1)
+    }
     expect(action.height).toBeGreaterThanOrEqual(44)
     if (width < 600) {
       expect(action.y).toBeGreaterThanOrEqual(subtitle.y + subtitle.height)
