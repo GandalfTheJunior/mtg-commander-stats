@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.DeckFormat;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CommanderSummary;
+import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CompanionSummary;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.GameDecks.DeckDisplay;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.GameDecks;
 import io.github.gandalfthejunior.mtgcommanderstats.game.domain.Game;
@@ -94,7 +95,8 @@ public class ReadGroupStatistics {
             PublicUser owner = publicUsers.get(ownerId);
             return new DeckStatistics(deck.id(), ownerId, owner.username(), owner.quickProfile(), owner.deleted(),
                     owner.deletedNumber(), deck.name(),
-                    deck.commanders(), deck.format(), deck.archived(), counts.games(), counts.wins(), counts.winRatePercent());
+                    deck.commanders(), deck.companion(), deck.format(), deck.archived(),
+                    counts.games(), counts.wins(), counts.winRatePercent());
         }).sorted(Comparator.comparing(DeckStatistics::ownerUsername).thenComparing(DeckStatistics::name)
                 .thenComparing(DeckStatistics::deckId)).toList();
         List<StartPositionStatistics> startPositions = new ArrayList<>();
@@ -156,6 +158,6 @@ public class ReadGroupStatistics {
 
     public record DeckStatistics(UUID deckId, UUID ownerUserId, String ownerUsername, boolean ownerQuickProfile,
             boolean ownerDeleted, Integer ownerDeletedNumber, String name, List<CommanderSummary> commanders,
-            DeckFormat format, boolean archived, long games, long wins, BigDecimal winRatePercent) {
+            CompanionSummary companion, DeckFormat format, boolean archived, long games, long wins, BigDecimal winRatePercent) {
     }
 }

@@ -158,6 +158,8 @@ class QuickProfilesTest extends GameTestSupport {
         expect(f.member(), "PATCH", profile(f, profile), "{\"name\":\"Lena\"}", OK.value());
         UUID profileDeck = id(expect(f.member(), "POST", decks(f, profile), deckBody("Deck", "Krenko", List.of("R")),
                 CREATED.value()));
+        jdbc.update("INSERT INTO deck_companions (deck_id, oracle_id, name, base_color_identity, scryfall_card_id) "
+                + "VALUES (?, ?, 'Saved Companion', 'R', ?)", profileDeck, UUID.randomUUID(), UUID.randomUUID());
         UUID unusedDeck = id(expect(f.member(), "POST", decks(f, profile), deckBody("Spare", "Krenko", List.of("R")),
                 CREATED.value()));
         List<GameParticipant> players = List.of(assignment(f.creator().id(), f.creatorDeck()),
@@ -195,7 +197,11 @@ class QuickProfilesTest extends GameTestSupport {
         assertThat(anonymized.get("wins").asLong()).isEqualTo(1);
         assertThat(anonymized.get("deleted").asBoolean()).isTrue();
         assertThat(anonymized.get("deletedNumber").asInt()).isEqualTo(1);
-        assertThat(row(after.get("decks"), "deckId", profileDeck.toString()).get("ownerDeleted").asBoolean()).isTrue();
+        JsonNode archived = row(after.get("decks"), "deckId", profileDeck.toString());
+        assertThat(archived.get("ownerDeleted").asBoolean()).isTrue();
+        assertThat(archived.get("archived").asBoolean()).isTrue();
+        assertThat(archived.get("companion").get("name").asText()).isEqualTo("Saved Companion");
+        assertThat(archived.get("companion")).isEqualTo(participant.get("deck").get("companion"));
 
         // A retained assignment of an anonymized profile survives replacement by an authorized member.
         expect(f.creator(), "PUT", f.path() + "/" + game, body(players, "WIN", f.creator().id()), OK.value());

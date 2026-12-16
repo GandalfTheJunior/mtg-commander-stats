@@ -1,5 +1,5 @@
 import { checkedResponse, isRecord, isUuid, requestDefaults } from '../../shared/http/client'
-import { commandersFrom, type MagicColor, type SavedCommander } from '../decks/api'
+import { commandersFrom, companionFrom, type MagicColor, type SavedCommander, type SavedCompanion } from '../decks/api'
 
 export type PlayerStatistics = {
   deleted?: boolean
@@ -18,6 +18,7 @@ export type DeckStatistics = {
   ownerDeletedNumber?: number | null
   name: string
   commanders: SavedCommander[]
+  companion?: SavedCompanion | null
   archived: boolean
   games: number
   wins: number
@@ -80,7 +81,10 @@ export async function getGroupStatistics(groupId: string, signal?: AbortSignal, 
       throw new Error('The server returned invalid deck statistics.')
     }
     return { deckId: row.deckId, ownerUserId: row.ownerUserId, ownerUsername: row.ownerUsername,
-      ...deletedProfile(row.ownerDeleted, row.ownerDeletedNumber, 'ownerDeleted', 'ownerDeletedNumber'), name: row.name, commanders: commandersFrom(row.commanders), archived: row.archived, ...statisticsCounts(row) }
+      ...deletedProfile(row.ownerDeleted, row.ownerDeletedNumber, 'ownerDeleted', 'ownerDeletedNumber'),
+      name: row.name, commanders: commandersFrom(row.commanders),
+      ...('companion' in row ? { companion: companionFrom(row.companion) } : {}),
+      archived: row.archived, ...statisticsCounts(row) }
   })
   if (new Set(players.map((row) => row.userId.toLowerCase())).size !== players.length ||
     new Set(decks.map((row) => row.deckId.toLowerCase())).size !== decks.length) {

@@ -20,13 +20,17 @@ Success is `200` with four top-level arrays:
 | Field | Row contract |
 | --- | --- |
 | `players` | `{userId, username, quickProfile, deleted, deletedNumber, games, wins, winRatePercent}` |
-| `decks` | `{deckId, ownerUserId, ownerUsername, ownerQuickProfile, ownerDeleted, ownerDeletedNumber, name, commanders, format, archived, games, wins, winRatePercent}` |
+| `decks` | `{deckId, ownerUserId, ownerUsername, ownerQuickProfile, ownerDeleted, ownerDeletedNumber, name, commanders, companion, format, archived, games, wins, winRatePercent}` |
 | `startPositions` | `{playerCount, seats: [{startPosition, games, wins, winRatePercent}]}` |
 | `manaColors` | `{color, games, wins, winRatePercent}` |
 
 IDs are UUID strings; usernames and deck names are current saved display data.
 `commanders` contains ordered [saved Commander snapshots](decks-api.md#saved-snapshots-and-updates),
 including artwork and chosen-color fields which can be null. `archived` is boolean.
+`companion` is the [saved Companion snapshot](decks-api.md#optional-mtg-companion)
+returned by game reads, or `null` when absent. Statistics read it directly from
+the deck without provider requests, including for archived decks and deleted
+owners. It does not affect counts, color identity or sorting.
 The shared Commander summary also carries nullable `cardFaces` with each saved
 printing face's `faceIndex`, `name`, `typeLine`, `oracleText` and `imageUrl`; see
 the [full-card display contract](decks-api.md#full-card-display-snapshots).

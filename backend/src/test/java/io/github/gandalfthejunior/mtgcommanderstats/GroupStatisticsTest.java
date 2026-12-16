@@ -202,7 +202,8 @@ class GroupStatisticsTest extends GameTestSupport {
             assertThat(playerOrder).containsExactly(f.member().id(), f.owner().id(), f.creator().id());
             List<JsonNode> deckOrder = new ArrayList<>();
             for (JsonNode row : result.get("decks")) {
-                assertThat(row.size()).isEqualTo(13);
+                assertThat(row.size()).isEqualTo(14);
+                assertThat(row.get("companion").isNull()).isTrue();
                 assertThat(row.get("ownerQuickProfile").asBoolean()).isFalse();
                 assertThat(row.get("ownerDeleted").asBoolean()).isFalse();
                 assertThat(row.get("ownerDeletedNumber").isNull()).isTrue();
