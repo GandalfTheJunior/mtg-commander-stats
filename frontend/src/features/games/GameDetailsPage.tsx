@@ -1,5 +1,6 @@
 import { FullCardView } from '../decks/FullCardView'
 import { ManaBoxLink } from '../decks/ManaBoxLink'
+import { CommanderSignet, CommanderText } from '../../shared/ui/CommanderSignet'
 import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Alert, Box, Button, DialogContent, DialogContentText, DialogTitle, IconButton, Popover, Stack, Typography } from '@mui/material'
@@ -184,27 +185,16 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
               borderRadius: '4px 7px 4px 6px', pointerEvents: 'none' } }),
           }}>
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, minWidth: 0 }}>
-              <Box role="group" aria-label="Gespeicherte Kartenillustrationen" sx={{ position: 'relative', flexShrink: 0,
-                width: person.deck.commanders.length === 2 ? { xs: 92, sm: 136 } : { xs: 56, sm: 80 },
-                pb: person.deck.companion ? '44px' : 0 }}>
-                {person.deck.companion && <Box sx={{ position: 'absolute', bottom: 0, left: '25%', width: { xs: 44, sm: 56 }, height: { xs: 64, sm: 80 }, zIndex: 0,
-                  '& img, & [role="img"]': { width: { xs: 32, sm: 48 }, height: { xs: 48, sm: 64 }, borderRadius: 1 } }}>
-                  <FullCardView card={person.deck.companion} artwork compact preload="immediate" />
-                </Box>}
-                <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${person.deck.commanders.length}, minmax(0, 1fr))`, gap: 0.5, position: 'relative', zIndex: 1, pointerEvents: 'none' }}>
-                  {person.deck.commanders.map(commander => <Box key={`${person.deckId}:${commander.oracleId}:${commander.position}`} sx={{ height: { xs: 72, sm: 96 }, minWidth: 0, borderRadius: 1, overflow: 'hidden', pointerEvents: 'auto' }}>
-                    <FullCardView card={commander} artwork compact preload="immediate" />
-                  </Box>)}
-                </Box>
+              {/* #525: the L signet is the single target of the full card view with all of the deck's cards. */}
+              <Box sx={{ flexShrink: 0, width: 112 }}>
+                <FullCardView deck={person.deck} preload="immediate"><CommanderSignet deck={person.deck} size="L" /></FullCardView>
               </Box>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Stack direction="row" sx={{ alignItems: 'flex-start', gap: 0.5 }}>
                   <Typography component="h3" variant="h6" sx={{ flex: 1, minWidth: 0 }}>{publicName(person, people)}</Typography>
                   {isWinner && <InformationIcon label={ready.game.alternateWinCon ? 'Alternative Siegbedingung' : 'Normaler Sieg'} symbol="✦" trophy={!ready.game.alternateWinCon} color={accent} />}
                 </Stack>
-                {person.deck.commanders.map((commander, index) => <Typography key={commander.position} sx={{ fontWeight: 600 }}>
-                  {commander.name}{index === 0 && person.deck.companion && <InformationIcon label="Companion anzeigen" content={person.deck.companion.name} symbol="Ⓒ" />}
-                </Typography>)}
+                <CommanderText deck={person.deck} />
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   {person.deck.name}<ManaBoxLink url={person.deck.manaBoxUrl} deckName={person.deck.name} compact />
                 </Typography>
@@ -254,8 +244,8 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
   </Stack>
 }
 
-function InformationIcon({ label, content = label, symbol, color = 'text.secondary', trophy = false }: {
-  label: string; content?: string; symbol: string; color?: string; trophy?: boolean
+function InformationIcon({ label, symbol, color = 'text.secondary', trophy = false }: {
+  label: string; symbol: string; color?: string; trophy?: boolean
 }) {
   const id = useId()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -268,7 +258,7 @@ function InformationIcon({ label, content = label, symbol, color = 'text.seconda
     {/* #522: popovers keep the dark style until their own decision, also when opened from a parchment card. */}
     <ThemeProvider theme={appTheme}><Popover open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
       <Box role="dialog" id={id} aria-label={label} sx={{ p: 1.5, maxWidth: 280, overflowWrap: 'break-word' }}>
-        <Typography>{content}</Typography>
+        <Typography>{label}</Typography>
         <Button onClick={() => setAnchor(null)}>Schließen</Button>
       </Box>
     </Popover></ThemeProvider>

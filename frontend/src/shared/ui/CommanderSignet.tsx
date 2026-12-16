@@ -46,8 +46,24 @@ export function CommanderSignet({ deck, size = 'M', draw = false }: {
   </Box>
 }
 
+/** Drawn C ring of the Companion line (#524): decorative, the text supplies "Companion:". */
+export function CompanionRing() {
+  return <svg aria-hidden="true" focusable="false" width="1em" height="1em" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" style={{ verticalAlign: '-0.15em', flexShrink: 0 }}>
+    <circle cx="10" cy="10" r="9" />
+    <path d="M13 7a4.25 4.25 0 1 0 0 6" />
+  </svg>
+}
+
+export function CompanionLine({ name }: { name: string }) {
+  return <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere', fontStyle: 'normal' }}>
+    {/* The visible space stays outside the hidden prefix, so the accessible name keeps it too. */}
+    <CompanionRing /><Box component="span" sx={visuallyHidden}>Companion:</Box> {name}
+  </Typography>
+}
+
 export function CommanderText({ deck, regular = false, deckName, component = 'div', dense = false }: {
-  deck: CommanderSignetSource; regular?: boolean; deckName?: string; component?: 'div' | 'span' | 'h4'; dense?: boolean
+  deck: CommanderSignetSource; regular?: boolean; deckName?: string; component?: 'div' | 'span' | 'h3' | 'h4'; dense?: boolean
 }) {
   return <>
     <Typography component={component} sx={{ fontWeight: regular ? 400 : 700, minWidth: 0, overflowWrap: 'anywhere',
@@ -55,14 +71,7 @@ export function CommanderText({ deck, regular = false, deckName, component = 'di
       {/* Preserve word boundaries in the history link text (#354). */}
       {ordered(deck).map(card => <Box component="span" key={card.position} sx={{ display: 'block' }}>{card.name}{regular && ' '}</Box>)}
     </Typography>
-    {deck.companion && <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere', fontStyle: 'normal' }}>
-      <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-        strokeWidth="1.8" strokeLinecap="round" style={{ verticalAlign: '-0.15em', marginRight: '0.3em' }}>
-        <circle cx="10" cy="10" r="9" />
-        <path d="M13 7a4.25 4.25 0 1 0 0 6" />
-      </svg>
-      <Box component="span" sx={visuallyHidden}>Companion: </Box>{deck.companion.name}
-    </Typography>}
+    {deck.companion && <CompanionLine name={deck.companion.name} />}
     {deckName && <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{deckName}</Typography>}
   </>
 }

@@ -141,26 +141,31 @@ test('reduced motion still toggles the accordion', () => {
   } finally { window.matchMedia = original }
 })
 
-test('re-entering the dialog starts collapsed; paired Commanders and the Companion never share token content', () => {
+test('re-entering the dialog or switching cards starts collapsed; paired Commanders and the Companion never share token content', () => {
   const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock)
   render(<AppThemeProvider><SavedDeckCard readOnly deck={{ ...deck, manaBoxUrl: undefined, commanders: [sorin, koma],
     companion: { ...savedCommander('Lurrus of the Dream-Den'), oracleId: uid(403), cardFaces: sorinFaces } }} /></AppThemeProvider>)
-  const view = (name: string) => { fireEvent.click(screen.getByRole('button', { name })); return screen.getByRole('dialog') }
-  let dialog = view(`Karte anzeigen: ${sorin.name}`)
+  const frame = screen.getByRole('button', { name: `Karten anzeigen: ${sorin.name}, ${koma.name}, Companion Lurrus of the Dream-Den` })
+  const view = () => { fireEvent.click(frame); return screen.getByRole('dialog') }
+  const tab = (dialog: HTMLElement, name: RegExp) => { fireEvent.click(within(dialog).getByRole('tab', { name })) }
+  let dialog = view()
+  expect(dialog).toHaveAccessibleName(sorin.name)
   fireEvent.click(toggle(dialog))
   expect(tokenImages(dialog).map(img => img.getAttribute('alt'))).toEqual(['Zugehöriger Token 1 von 1: Food (Token Artifact — Food)'])
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
-  dialog = view(`Karte anzeigen: ${koma.name}`)
+  tab(dialog, /^Koma/)
   expect(toggle(dialog)).toHaveAttribute('aria-expanded', 'false')
   fireEvent.click(toggle(dialog))
   expect(tokenImages(dialog).map(img => img.getAttribute('alt'))).toEqual(["Zugehöriger Token 1 von 1: Koma's Coil (Token Creature — Serpent)"])
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
-  dialog = view(`Karte anzeigen: ${sorin.name}`)
+  tab(dialog, /^Sorin/)
   expect(toggle(dialog)).toHaveAttribute('aria-expanded', 'false')
   expect(tokenImages(dialog)).toHaveLength(0)
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
-  dialog = view('Companion anzeigen: Lurrus of the Dream-Den')
+  fireEvent.click(toggle(dialog))
+  tab(dialog, /^Lurrus/)
   expect(within(dialog).queryByText(/Zugehörige Tokens/)).not.toBeInTheDocument()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
+  dialog = view()
+  expect(dialog).toHaveAccessibleName(sorin.name)
+  expect(toggle(dialog)).toHaveAttribute('aria-expanded', 'false')
   expect(fetchMock).not.toHaveBeenCalled()
 })
 

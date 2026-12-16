@@ -141,15 +141,19 @@ for (const width of [320, 390, 1280]) {
     await expectOnStoneWithParchment(page)
     await shot(page, info, `member-decks-01-overview-${width}`)
 
-    // Artwork opens the shared full-card viewer; closing returns focus to the artwork.
-    const thrasios = list.getByRole('button', { name: 'Karte anzeigen: Thrasios, Triton Hero' })
-    await thrasios.click()
+    // #525: the signet opens the shared full-card viewer at the first card; its tabs switch to the partner; closing
+    // returns focus to the signet.
+    const signet = list.getByRole('button', { name: 'Karten anzeigen: Tymna the Weaver, Thrasios, Triton Hero', exact: true })
+    await signet.click()
+    await expect(page.getByRole('dialog', { name: 'Tymna the Weaver' })).toBeVisible()
+    await page.getByRole('tab', { name: 'Thrasios, Triton Hero, Commander 2 von 2' }).click()
     const dialog = page.getByRole('dialog', { name: 'Thrasios, Triton Hero' })
     await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('tab', { selected: true })).toHaveAccessibleName('Thrasios, Triton Hero, Commander 2 von 2')
     await shot(page, info, `member-decks-01b-card-viewer-${width}`)
     await dialog.getByRole('button', { name: 'Schließen' }).click()
     await expect(dialog).toHaveCount(0)
-    await expect(thrasios).toBeFocused()
+    await expect(signet).toBeFocused()
 
     // 02a: the complete list makes the page scroll, so search appears in the heading sheet (#319, #505).
     await page.goto(`/playgroups/${groupId}/members/${id(3)}/decks`)
@@ -162,7 +166,7 @@ for (const width of [320, 390, 1280]) {
     await expectOnStoneWithParchment(page)
     await shot(page, info, `member-decks-02a-long-list-${width}`)
     // The shared viewer leaves the page's scroll position untouched.
-    const scrolledArt = longList.getByRole('button', { name: 'Karte anzeigen: Tymna the Weaver' })
+    const scrolledArt = longList.getByRole('button', { name: 'Karten anzeigen: Tymna the Weaver, Thrasios, Triton Hero', exact: true })
     await page.evaluate(() => window.scrollTo(0, 200))
     const before = await page.evaluate(() => window.scrollY)
     expect(before).toBe(200)

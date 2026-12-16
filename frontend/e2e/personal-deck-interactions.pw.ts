@@ -161,9 +161,9 @@ test.describe('desktop secondary deck controls (#415)', () => {
     const deck = decks[0]
     await reveal(page, deck)
     const card = editor(page, deck).locator('xpath=ancestor::li[1]')
-    // The artwork's frame and the pencil's visible badge carry the feedback (#431), so read those elements.
+    // The signet frame (#525) and the pencil's visible badge (#431) carry the feedback, so read those elements.
     const controls = [
-      card.getByRole('button', { name: 'Karte anzeigen: First Commander', exact: true }).locator('xpath=../..'),
+      card.getByRole('button', { name: 'Karte anzeigen: First Commander', exact: true }),
       card.getByRole('button', { name: `Artwork ändern: ${deck.name}`, exact: true }).locator('span').first(),
       card.getByRole('link', { name: /ManaBox/ }),
     ]
@@ -301,7 +301,7 @@ test('the multi-artwork gallery fits a 320px phone: collapsed sections, one expa
   const deck = decks.find(item => item.name === 'Active pair companion')!
   await reveal(page, deck)
   const card = editor(page, deck).locator('xpath=ancestor::li[1]')
-  await expect(card.getByRole('button', { name: /^(Karte|Companion) anzeigen: / })).toHaveCount(3)
+  await expect(card.getByRole('button', { name: /^Karten? anzeigen: / })).toHaveCount(1)
   await expect(card.getByText('Karte anzeigen', { exact: true })).toHaveCount(0)
   const pencil = card.getByRole('button', { name: `Artwork ändern: ${deck.name}`, exact: true })
   const pencilBox = (await pencil.boundingBox())!
@@ -325,36 +325,35 @@ test('the multi-artwork gallery fits a 320px phone: collapsed sections, one expa
   await expect(pencil).toBeFocused()
 })
 
-// Former widths below 360px (single 112, Partners 116), 128 above. The art fills the card height and width; a Companion
-// badge lies inside it 6px above the bottom edge, centred for Partners and 6px from the right otherwise.
-for (const [width, single, pair] of [[320, 112, 116], [390, 128, 128]] as const) {
-  test(`editable deck artwork fills the card height at ${width}px (#431)`, async ({ page }) => {
+// #525: every editable deck shows the fixed L signet (112×82) as one target; the 44px pencil target is centred on its
+// top-right corner, inside the card and clear of the text region. The Companion is the centred bottom artwork.
+for (const width of [320, 390]) {
+  test(`editable deck signet and pencil at ${width}px (#525)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await fixture(page)
     for (const deck of decks.filter(item => !item.archived)) {
       await reveal(page, deck)
-      const cluster = editor(page, deck).locator('xpath=ancestor::li[1]').getByRole('group', { name: 'Gespeicherte Kartenillustrationen' })
-      const art = (await cluster.boundingBox())!
-      const text = (await region(page, deck).boundingBox())!
-      const paired = deck.commanders.length === 2
-      expect(Math.round(art.width)).toBe(paired ? pair : single)
+      const card = editor(page, deck).locator('xpath=ancestor::li[1]')
+      const frame = card.getByRole('button', { name: /^Karten? anzeigen: / })
+      const art = (await frame.boundingBox())!
+      expect(Math.round(art.width)).toBe(112)
+      expect(Math.round(art.height)).toBe(82)
+      const pencil = (await card.getByRole('button', { name: `Artwork ändern: ${deck.name}`, exact: true }).boundingBox())!
+      expect(Math.round(pencil.width)).toBe(44)
+      expect(Math.round(pencil.height)).toBe(44)
+      expect(Math.abs(pencil.x + 22 - (art.x + art.width))).toBeLessThanOrEqual(1)
+      expect(Math.abs(pencil.y + 22 - art.y)).toBeLessThanOrEqual(1)
+      const sheet = (await card.boundingBox())!, text = (await region(page, deck).boundingBox())!
+      expect(pencil.y).toBeGreaterThanOrEqual(sheet.y)
+      expect(pencil.x + pencil.width).toBeLessThanOrEqual(text.x + 0.5)
       if (deck.companion) {
-        const badge = (await cluster.getByRole('button', { name: /^Companion anzeigen: / }).boundingBox())!
-        if (paired) expect(Math.abs(badge.x + badge.width / 2 - (art.x + art.width / 2))).toBeLessThanOrEqual(1)
-        else expect(Math.abs(art.x + art.width - 6 - (badge.x + badge.width))).toBeLessThanOrEqual(2)
-        expect(Math.abs(art.y + art.height - 6 - (badge.y + badge.height))).toBeLessThanOrEqual(2)
-        for (const commander of await cluster.getByRole('button', { name: /^Karte anzeigen: / }).all()) {
-          const box = (await commander.boundingBox())!
-          expect(Math.abs(box.y + box.height - (art.y + art.height))).toBeLessThanOrEqual(2)
-          // A single Commander is as wide as without a Companion.
-          if (!paired) expect(box.width).toBeGreaterThanOrEqual(art.width - 2)
-        }
-        const rim = await cluster.getByRole('button', { name: /^Companion anzeigen: / }).locator('xpath=../..')
-          .evaluate(element => [getComputedStyle(element).borderTopWidth, getComputedStyle(element).borderTopColor])
-        expect(rim).toEqual(['2px', 'rgb(0, 0, 0)'])
+        const slots = await frame.locator('[aria-hidden="true"] > div').evaluateAll(elements => elements.map(slot => slot.getBoundingClientRect().toJSON() as DOMRect))
+        const badge = slots.at(-1)!
+        expect(Math.abs(badge.x + badge.width / 2 - (art.x + art.width / 2))).toBeLessThanOrEqual(1)
+        expect(badge.y + badge.height).toBeLessThanOrEqual(art.y + art.height + 0.5)
+        expect(badge.width).toBeLessThan(slots[0].width)
       }
-      expect(art.height).toBeGreaterThanOrEqual(128)
-      expect(Math.abs(art.y + art.height - (text.y + text.height))).toBeLessThanOrEqual(2)
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }

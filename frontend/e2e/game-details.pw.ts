@@ -57,16 +57,23 @@ for (const width of [320, 1280]) for (const mode of ['normal', 'alternate', 'dra
       expect(Math.min(a.width, a.height, b.width, b.height)).toBeGreaterThanOrEqual(44)
     }
     await expect(list.getByRole('link', { name: /ManaBox/ })).toHaveCount(1)
-    const firstArt = (await list.getByRole('button', { name: 'Karte anzeigen: Tymna the Weaver', exact: true }).boundingBox())!
-    const secondArt = (await list.getByRole('button', { name: 'Karte anzeigen: Kraum, Ludevic’s Opus', exact: true }).boundingBox())!
-    const companionArt = (await list.getByRole('button', { name: 'Karte anzeigen: Jegantha, the Wellspring', exact: true }).boundingBox())!
+    // #525: one L signet per participant is the single full-card-view target; the Companion is its centred bottom artwork.
+    const frame = list.getByRole('button', { name: 'Karten anzeigen: Tymna the Weaver, Kraum, Ludevic’s Opus, Companion Jegantha, the Wellspring', exact: true })
+    await expect(list.getByRole('button', { name: /^Karten? anzeigen: / })).toHaveCount(4)
+    await expect(list.getByRole('button', { name: 'Companion anzeigen' })).toHaveCount(0)
+    await expect(list.getByText('Jegantha, the Wellspring')).toBeVisible()
+    const frameBox = (await frame.boundingBox())!
+    expect(frameBox.width).toBeGreaterThanOrEqual(112)
+    expect(frameBox.height).toBeGreaterThanOrEqual(82)
+    const [firstArt, secondArt, companionArt] = await frame.locator('[aria-hidden="true"] > div').evaluateAll(slots =>
+      slots.map(slot => slot.getBoundingClientRect().toJSON() as DOMRect))
     expect(firstArt.width).toBe(secondArt.width)
     expect(firstArt.height).toBe(secondArt.height)
     expect(firstArt.y).toBe(secondArt.y)
     expect(firstArt.x + firstArt.width).toBeLessThanOrEqual(secondArt.x)
     expect(companionArt.y).toBeGreaterThan(firstArt.y)
     expect(companionArt.height).toBeLessThan(firstArt.height)
-
+    expect(Math.abs(companionArt.x + companionArt.width / 2 - (frameBox.x + frameBox.width / 2))).toBeLessThanOrEqual(1)
     const refocus = async () => {
       const before = await page.evaluate(() => ({ y: scrollY }))
       const reads = privateReads
@@ -94,14 +101,15 @@ for (const width of [320, 1280]) for (const mode of ['normal', 'alternate', 'dra
       await page.keyboard.press('Escape')
       await expect(winner).toBeFocused()
     }
-    const companion = page.getByRole('button', { name: 'Companion anzeigen' })
-    await companion.tap()
-    await expect(page.getByRole('dialog', { name: 'Companion anzeigen' })).toHaveText(/Jegantha, the Wellspring/)
+    await frame.tap()
+    await page.getByRole('dialog', { name: 'Tymna the Weaver' }).getByRole('tab', { name: 'Jegantha, the Wellspring, Companion' }).tap()
+    const companion = page.getByRole('dialog', { name: 'Jegantha, the Wellspring' })
+    await expect(companion.getByRole('heading', { level: 3, name: 'Jegantha, the Wellspring' })).toBeVisible()
     await refocus()
-    await expect(page.getByRole('dialog', { name: 'Companion anzeigen' })).toBeVisible()
+    await expect(companion).toBeVisible()
     if (mode === 'alternate') await page.screenshot({ path: `${directory}/details-companion-refocus-${width}.png`, fullPage: true })
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog', { name: 'Companion anzeigen' })).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     const manaBox = list.getByRole('link', { name: /ManaBox/ })
     await manaBox.focus()
     await refocus()
