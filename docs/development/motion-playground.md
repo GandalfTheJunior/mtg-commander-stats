@@ -25,6 +25,30 @@ The signed-out **Open Tech Playground** link is available in development and
 hidden in production builds. The signed-in app has no Playground entry (#191); use the
 direct development URL above when signed in.
 
+## Mana alchemy
+
+Open `/dev/lounge.html#alchemie` or choose **Alchemie** next to **Astrolabium**.
+The original Mana experiment remains available. Alchemy reuses its local
+`manaData.ts` examples in fixed W/U/B/R/G/C order. Each flask shows win
+rate by liquid height and wins per deck appearance below it. A measured
+zero and a missing observation both have empty glass but different labels.
+No login, backend, storage or new runtime dependency is involved.
+
+- Hold a parchment and drag it into the glowing seal. Release it there to
+  mix, or move back and release to cancel. A short tap, Enter or Space also
+  selects a parchment. Touch scrolling stays native outside the parchments.
+- Try four players, then switch to six during the brew. Values change on
+  selection. The animated levels start from their last painted positions and
+  settle over 1.32 seconds on the bounded frame clock. Hiding the page or
+  enabling reduced motion immediately settles the mixture.
+- Check **Beispieldaten & Zählweise** for the counting rules. Use
+  `npm test -- src/playground/alchemy` in `frontend/` for the interaction tests.
+
+The two study backgrounds are original AI-generated illustrations encoded
+as WebP for this experiment. Glass, emblems and liquid are inline SVG.
+A transparent canvas draws the spark trails only during a brew. The artwork
+and controls stay in the Playground import graph.
+
 ## Starting-seat astrolabe (#541)
 
 Open `/dev/lounge.html` and choose **Astrolabium**. After page load, this
