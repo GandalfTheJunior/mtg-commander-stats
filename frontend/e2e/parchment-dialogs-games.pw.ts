@@ -63,7 +63,7 @@ const finish = (sheet: Locator) => sheet.evaluate(paper => paper.getAnimations({
  */
 async function expectSealedSheet(page: Page, sheet: Locator, seal: string, inkButtons: string[], info: TestInfo, name: string) {
   const start = await unrollAt(sheet, 0)
-  expect(start).toMatchObject({ count: 2, phase: 'travel', ink: 0 })
+  expect(start).toMatchObject({ count: 3, phase: 'travel', ink: 0 })
   expect(start.rollTop).toBeGreaterThan(start.height - 20)
   const middle = await unrollAt(sheet, 300)
   expect(middle.rollTop).toBeGreaterThan(-7)
@@ -96,7 +96,7 @@ async function expectSealedSheet(page: Page, sheet: Locator, seal: string, inkBu
 async function expectRollUp(sheet: Locator) {
   const rolling = await rollUp(sheet)
   // #509: a revealed sheet first lifts its seals and fades its content, then rolls down.
-  expect(rolling).toMatchObject({ count: 2, start: -7, inert: true, delay: 120 })
+  expect(rolling).toMatchObject({ count: 3, start: -7, inert: true, delay: 120 })
   expect(rolling.middle).toBeGreaterThan(-7)
   expect(rolling.end).toBeGreaterThan(rolling.middle)
   expect(rolling.end).toBeLessThanOrEqual(rolling.height - 11)
@@ -111,7 +111,8 @@ const confirmAndLeave = (sheet: Locator, seal: string) => sheet.evaluate(async (
   const from = location.pathname
   button.click()
   while (!paper.hasAttribute('inert')) await new Promise(resolve => setTimeout(resolve, 5))
-  const own = [...paper.getAnimations(), ...paper.querySelector('[data-parchment-roll]')!.getAnimations()]
+  // #543: the sheet, which carries the roll, and its paint moving against it.
+  const own = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
   const rolling = own.length
   // Anchor at the roll-up's own start: polling for inert can lag on a loaded runner.
   const started = performance.now() - Math.max(0, ...own.map(animation => Number(animation.currentTime ?? 0)))
@@ -126,7 +127,7 @@ const confirmAndLeave = (sheet: Locator, seal: string) => sheet.evaluate(async (
 
 async function expectRolledUpBeforeLeaving(sheet: Locator, seal: string) {
   const left = await confirmAndLeave(sheet, seal)
-  expect(left.rolling).toBe(2)
+  expect(left.rolling).toBe(3)
   // Neither the sheet nor the page leaves before the 350ms roll-up is (nearly) over.
   expect(left.shown).toBeGreaterThanOrEqual(300)
   expect(left.stayed).toBeGreaterThanOrEqual(300)
@@ -157,7 +158,7 @@ for (const width of [320, 1280]) {
     await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
     const members = page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
     await expect(members.getByRole('button', { name: /^Gandalf · / })).toBeVisible()
-    expect((await unrollAt(members, 0)).count).toBe(2)
+    expect((await unrollAt(members, 0)).count).toBe(3)
     expect(await members.locator('.wax-seal').count()).toBe(0)
     await unrolled(members)
     await shot(page, info, `picker-member-${width}`)
@@ -285,9 +286,13 @@ const recordOpening = (page: Page, releaseOnTravel = false) => page.evaluate(asy
     }
     const members = document.querySelector('[aria-labelledby^="member-picker"]')!
     const box = deck.getBoundingClientRect(), roll = deck.querySelector('[data-parchment-roll]')!.getBoundingClientRect()
+    // #543: the sheet carries the roll and moves; its bounds and the roll count from where it stands at rest.
+    // Rounded: the sheet's offsets are computed from its size, so they can differ from whole pixels in the last digits.
+    const round = (value: number) => Math.round(value * 100) / 100
+    const top = round(box.top - new DOMMatrixReadOnly(getComputedStyle(deck).transform).m42)
     const ink = Array.from(deck.children).filter(child => !child.hasAttribute('data-roll-track'))
     const under = members.getBoundingClientRect()
-    frames.push({ t: performance.now(), phase: deck.getAttribute('data-phase'), top: box.top, height: box.height, width: box.width, rollTop: roll.top - box.top,
+    frames.push({ t: performance.now(), phase: deck.getAttribute('data-phase'), top, height: round(box.height), width: round(box.width), rollTop: round(roll.top - top),
       ink: Math.max(...ink.map(child => Number(getComputedStyle(child).opacity))), list: !!deck.querySelector('[aria-label^="Decks von"]'),
       under: `${under.top},${under.height},${members.getAttribute('data-phase')},${members.hasAttribute('inert')}` })
     if (deck.getAttribute('data-phase') === 'open') break
@@ -336,7 +341,9 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     expect(travel.some(frame => !frame.list) && travel.some(frame => frame.list)).toBe(true)
     for (const frame of [...closed, ...travel]) {
       expect(frame.ink).toBe(0)
-      expect(frame).toMatchObject({ top: closed[0].top, height: closed[0].height, width: closed[0].width })
+      expect(frame).toMatchObject({ height: closed[0].height, width: closed[0].width })
+      // #543: the sheet's place is read back through its transform, which WebKit snaps to a fraction of a pixel.
+      expect(frame.top).toBeCloseTo(closed[0].top, 0)
     }
     // The roll travels continuously upwards, then settles at the top edge.
     const rolls = travel.map(frame => frame.rollTop)
@@ -360,7 +367,7 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     for (const sheet of [members, decks]) {
       await expect(sheet).toHaveAttribute('inert')
-      expect(await unrollAt(sheet, 0)).toMatchObject({ count: 2, rollTop: -7 })
+      expect(await unrollAt(sheet, 0)).toMatchObject({ count: 3, rollTop: -7 })
       const closing = await unrollAt(sheet, 120 + 240)
       expect(closing.rollTop).toBeGreaterThan(0)
       expect(closing.rollTop).toBeLessThan(closing.height - 11)
@@ -390,7 +397,9 @@ for (const [width, height] of [[390, 844], [1280, 844]]) {
     const rest = shown.at(-1)!
     for (const frame of shown) {
       expect(frame.list).toBe(true)
-      expect(frame).toMatchObject({ top: rest.top, height: rest.height, width: rest.width })
+      expect(frame).toMatchObject({ height: rest.height, width: rest.width })
+      // #543: read back through the sheet's transform, which WebKit snaps to a fraction of a pixel.
+      expect(frame.top).toBeCloseTo(rest.top, 0)
     }
   })
 }
@@ -438,7 +447,7 @@ test('repeated and cached openings run the whole sequence; closing during the op
       paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       const seen: { rollTop: number; ink: number }[] = []
       while (paper.isConnected) {
-        seen.push({ rollTop: roll.getBoundingClientRect().top - paper.getBoundingClientRect().top,
+        seen.push({ rollTop: Math.round((roll.getBoundingClientRect().top - paper.getBoundingClientRect().top + new DOMMatrixReadOnly(getComputedStyle(paper).transform).m42) * 100) / 100,
           ink: Math.max(...Array.from(paper.children).filter(child => !child.hasAttribute('data-roll-track')).map(child => Number(getComputedStyle(child).opacity))) })
         await new Promise(requestAnimationFrame)
       }
@@ -636,8 +645,8 @@ test('Escape while the stacked deck sheet still unrolls rolls both sheets down t
     const [lower, upper] = ['member-picker', 'deck-picker'].map(id => document.querySelector(`[aria-labelledby^="${id}"]`)!)
     upper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await new Promise(resolve => setTimeout(resolve, 0))
-    const delay = (sheet: Element) => Math.max(...[sheet, sheet.querySelector('[data-parchment-roll]')!]
-      .flatMap(element => element.getAnimations()).map(animation => Number(animation.effect!.getTiming().delay)))
+    const delay = (sheet: Element) => Math.max(...sheet.getAnimations({ subtree: true })
+      .filter(animation => (animation.effect as KeyframeEffect).target === sheet).map(animation => Number(animation.effect!.getTiming().delay)))
     const delays = [delay(lower), delay(upper)]
     const started = performance.now()
     const left: (number | null)[] = [null, null]

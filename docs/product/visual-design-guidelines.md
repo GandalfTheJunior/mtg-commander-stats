@@ -1034,6 +1034,14 @@ This supersedes the pilot's right-to-left motion.
   Preserve the menu fade, entry-only player cards and immediate
   reduced-motion behavior. Dialogs no longer reveal content behind the roll;
   they follow their own sequence below (#509).
+- **Roll and reveal edge as one unit (#543):** in every unroll and roll-up the
+  roll and the edge up to which the sheet is visible move as one unit, driven
+  by transforms only: the sheet carries the roll and a fixed visible window,
+  while its paper and visible content move against it and so stay where they
+  rest. No clip-path, background, layout or custom-property animation drives
+  the travel. Only the part of the sheet beneath the roll is visible, and the
+  two cannot separate, also while the page is busy. The look at rest, timings,
+  easing, overshoot and directions are unchanged.
 - **Opening sequence (#509, approved option B):** every opening of a
   parchment dialog, including repeated openings and cached content, runs
   through four phases:
@@ -1042,7 +1050,8 @@ This supersedes the pilot's right-to-left motion.
      browser has displayed this state.
   2. **Blank travel and settling (550 ms + 100 ms):** the blank sheet unrolls
      upwards with gentle acceleration and weight, passes its resting edge by
-     2 px once and settles. The roll stays attached to the paper edge. No
+     2 px once and settles. The roll and the paper edge move as one unit
+     (#543). No
      text, artwork, controls, loading indicators or seals show through.
   3. **Content (120 ms):** once the sheet has settled, its content softly
      fades in.
@@ -1068,7 +1077,8 @@ This supersedes the pilot's right-to-left motion.
   testing (for example from assistive technology). Escape and the backdrop
   still close it.
 - **Closing:** the seals lift off and the content fades out (120 ms), then the
-  blank sheet rolls back down in **350 ms** (ease-in), then the dialog
+  blank sheet rolls back down in **350 ms** (ease-in), its edge hidden by the
+  roll as one unit with it (#543), then the dialog
   disappears while the backdrop fades out. Every close path (×, "Schließen",
   Escape, backdrop) does this; the owner keeps the dialog mounted until it has
   left and the focus returns at once. Closing during the content fade or the
@@ -1159,7 +1169,8 @@ supersedes the #429 rule that kept this menu dark.
   outline inside the sheet. No other material or typography.
 - **Opening:** the roll starts at the bottom edge and travels to its resting
   place along the top in **450 ms** with the shared motion of #507; the sheet
-  and options become visible behind it. The dialogs' blank-sheet sequence of
+  and options become visible behind it, the roll and reveal edge moving as one
+  unit (#543). The dialogs' blank-sheet sequence of
   #509 does not apply to the menu. Nothing scales or stretches, and the
   menu is focused, named and operable from the start. Every opening unrolls
   afresh, also when reopened quickly on another member.
@@ -1324,7 +1335,8 @@ keep the original horizontal motion of the
   existing game keeps its current entry and heading focus.
 - **Opening motion:** each initial card's roll starts at the right edge and
   travels to its resting place on the left in **450 ms** with the shared
-  weighted motion (#507), revealing the sheet behind it. The dialogs'
+  weighted motion (#507), revealing the sheet behind it; the roll and reveal
+  edge move as one unit (#543). The dialogs'
   blank-sheet sequence of #509 does not apply to the cards. Only the
   visible area is clipped: nothing scales or stretches and the cards keep
   their final layout space. It plays once per entry; selections, expanding
@@ -1332,7 +1344,7 @@ keep the original horizontal motion of the
 - **Reduced motion and forced colours:** the cards appear fully opened at
   once and the page jumps without animation.
 - **Shared code:** `frontend/src/shared/ui/parchmentUnroll.ts` defines separate
-  horizontal and vertical keyframes. `ParchmentCard` plays the horizontal ones
+  horizontal and vertical keyframes, all of them transforms (#543). `ParchmentCard` plays the horizontal ones
   only when asked (`unroll`). Other parchment cards and sheets are unchanged.
 - **Scope:** the initial player cards of the new-game editor only. No closing
   or removal choreography and no rollout to other cards or screens.

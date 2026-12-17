@@ -751,8 +751,11 @@ test.describe('entry at the player cards (#469)', () => {
           for (const card of [node, ...node.querySelectorAll('*')].filter(element => element.hasAttribute('data-parchment-unroll'))) {
             frozen.unrolls++
             // Freeze both layers before sampling either one.
-            const freeze = () => [...card.getAnimations(), ...card.querySelector('[data-roll-track] > span')?.getAnimations() ?? []]
-              .forEach(animation => { animation.pause(); animation.currentTime = 0 })
+            // #543: the card carries the roll; its paint and content move against it.
+            const freeze = () => card.getAnimations({ subtree: true }).filter(animation => {
+              const target = (animation.effect as KeyframeEffect).target!
+              return target === card || target.parentElement === card
+            }).forEach(animation => { animation.pause(); animation.currentTime = 0 })
             freeze()
             requestAnimationFrame(freeze)
           }
@@ -776,13 +779,20 @@ test.describe('entry at the player cards (#469)', () => {
     return placed
   }
   const unrollState = (page: Page, slot: number, at?: number) => seat(page, slot).evaluate((card, time) => {
-    const animations = [...card.getAnimations(), ...card.querySelector('[data-roll-track] > span')?.getAnimations() ?? []]
+    // #543: the card carries the roll; its paint and content move against it and stay where they rest.
+    const animations = card.getAnimations({ subtree: true }).filter(animation => {
+      const target = (animation.effect as KeyframeEffect).target!
+      return target === card || target.parentElement === card
+    })
     if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
+    const shift = new DOMMatrixReadOnly(getComputedStyle(card).transform).m41
     const box = card.getBoundingClientRect()
     const roll = card.querySelector('[data-roll-track] > span')
-    const rollLeft = roll ? roll.getBoundingClientRect().left - roll.parentElement!.getBoundingClientRect().left
+    const rollLeft = roll ? Math.round((roll.getBoundingClientRect().left - roll.parentElement!.getBoundingClientRect().left + shift) * 100) / 100
       : parseFloat(getComputedStyle(card, '::after').left)
-    return { count: animations.length, rollLeft, width: box.width, top: box.top, height: box.height,
+    const content = card.querySelector(':scope > :not([data-roll-track])')!.getBoundingClientRect()
+    return { count: animations.filter(animation => (animation.effect as KeyframeEffect).target === card).length, rollLeft, width: box.width,
+      left: Math.round((box.left - shift) * 100) / 100, contentLeft: content.left, top: box.top, height: box.height,
       clip: getComputedStyle(card).clipPath, unrolling: card.hasAttribute('data-parchment-unroll') }
   }, at)
   const finishUnrolls = (page: Page) => page.evaluate(() => document.querySelectorAll('[data-parchment-unroll]')
@@ -811,11 +821,13 @@ test.describe('entry at the player cards (#469)', () => {
 
       expect(await unrolls(page)).toBe(4)
       const start = await unrollState(page, 1, 0)
-      expect(start.count).toBe(2)
+      expect(start.count).toBe(3)
       expect(start.rollLeft).toBeCloseTo(start.width - 13, 0)
       const middle = await unrollState(page, 1, 225)
       expect(middle.rollLeft).toBeGreaterThan(-7)
       expect(middle.rollLeft).toBeLessThan(start.rollLeft)
+      // #543: the card's content stays where it rests while the card carries the roll across it.
+      expect(middle.contentLeft).toBeCloseTo(start.contentLeft, 1)
       await capture(page, info, `record-entry-unroll-middle-${width}x${height}`)
       await finishUnrolls(page)
       await expect(page.locator('[data-parchment-unroll]')).toHaveCount(0)
@@ -823,7 +835,8 @@ test.describe('entry at the player cards (#469)', () => {
       const rest = await unrollState(page, 1)
       expect(rest).toMatchObject({ count: 0, rollLeft: -7, clip: 'none', unrolling: false })
       // The cards kept their final layout space throughout: neither their size nor their place changed.
-      expect(rest).toMatchObject({ width: start.width, height: start.height, top: start.top })
+      expect(rest).toMatchObject({ width: start.width, height: start.height, top: start.top, left: start.left })
+      expect(rest.contentLeft).toBeCloseTo(start.contentLeft, 1)
       await capture(page, info, `record-entry-rest-${width}x${height}`)
 
       // Keyboard users continue straight into the first card.

@@ -4,8 +4,8 @@ import DialogActions from '@mui/material/DialogActions'
 import { ThemeProvider, type SxProps, type Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
-import { parchmentPaper } from './parchmentPaper'
-import { closedRoll, closedSheetClip, concealDown, holdClosed, inkIn, waitPrepared, inkOut, rollDown, rollTrackSx, sealOff, sheetRollUp, sheetUp, topRollSx } from './parchmentUnroll'
+import { rollingParchmentPaper } from './parchmentPaper'
+import { closedRollTop, holdClosed, inkHeldAtRest, inkIn, inkOut, paintDown, paintUp, rollTrackSx, sealOff, sheetDown, sheetUp, topRollSx, verticalWindow, waitPrepared } from './parchmentUnroll'
 import { sealActionsSx } from './parchmentDialogSx'
 import { WaxSealButton, type WaxSealButtonProps } from './WaxSealButton'
 import { INK_FADE, REVEALED_AT_REST, RevealedAt, useStampDelay } from './dialogStamp'
@@ -30,6 +30,10 @@ export const CLOSE_DURATION = INK_FADE + ROLL_UP_DURATION
 const closingEasing = 'cubic-bezier(.36, 0, .66, .72)'
 const rollSelector = '& > [data-roll-track] > [data-parchment-roll]'
 const ink = '& > :not([data-roll-track])'
+// #543: the paper's paint, which moves against the sheet so that the paper stays still while the roll travels.
+const paint = '&::before, &::after'
+/** #543: a sheet whose roll is not at rest on its top edge: closed at the bottom, travelling or rolling down. */
+const rolling = '&:is([data-phase="waiting"], [data-phase="closed"], [data-phase="travel"], [data-rolling-up])'
 
 /**
  * #509: every ordinary opening runs `closed` (a closed roll at the bottom) → `travel` (the blank sheet unrolls and
@@ -41,11 +45,12 @@ const hidden = (phase: Phase) => phase === 'waiting' || phase === 'closed' || ph
 const followsAnimations = () => typeof document.getAnimations === 'function'
 
 const paperSx = (theme: Theme) => {
-  const paper = parchmentPaper(theme)
+  const paper = rollingParchmentPaper(theme)
   return {
     position: 'relative', isolation: 'isolate', overflow: 'visible', color: 'text.primary',
     ...paper,
     '&::before': { ...paper['&::before'], zIndex: -1 },
+    '&::after': { ...paper['&::after'], zIndex: -2 },
     '& > [data-roll-track]': rollTrackSx,
     [rollSelector]: { ...topRollSx, left: -1, right: -1, overflow: 'clip' },
     // Blank until settled: nothing shows through or takes the pointer.
@@ -53,8 +58,7 @@ const paperSx = (theme: Theme) => {
     // Fading in, it is not yet hit by the pointer either (#509: nothing activates before it shows).
     '&[data-phase="reveal"]': { [ink]: { pointerEvents: 'none' } },
     '&[data-phase="waiting"]': { opacity: 0 },
-    '&[data-phase="waiting"], &[data-phase="closed"]': { clipPath: closedSheetClip, [rollSelector]: closedRoll },
-    '@media (forced-colors: active)': { borderColor: 'CanvasText', '&::before, & > [data-roll-track] > [data-parchment-roll]': { display: 'none' } },
+    '@media (forced-colors: active)': { '&::before, & > [data-roll-track] > [data-parchment-roll]': { display: 'none' }, '&::after': { borderColor: 'CanvasText' } },
   } as const
 }
 
@@ -62,36 +66,39 @@ const coveredSx = { '& ~ [data-parchment-dialog] > .MuiBackdrop-root': { backgro
 
 /** The motion of every phase; under reduced motion a dialog opens at rest and none of it applies. */
 const motionSx = {
+  // #543: while the roll is not at rest, the sheet carries it on its bottom edge and shows the paper only behind it.
+  // Closed, the sheet stands in its own place; it then moves up by transform alone while its paint moves down, so the
+  // paper stays still. Its blank content rides along unseen.
+  [rolling]: { clipPath: verticalWindow, [rollSelector]: { top: closedRollTop } },
   '&[data-phase="waiting"]': { animation: `${waitPrepared} ${PREPARE_LIMIT}ms` },
   '&[data-phase="closed"]': { animation: `${holdClosed} ${CLOSED_HOLD}ms` },
   '&[data-phase="travel"]': {
     animation: `${sheetUp} ${TRAVEL_DURATION}ms both`,
-    [rollSelector]: { animation: `${sheetRollUp} ${TRAVEL_DURATION}ms both` },
+    [paint]: { animation: `${paintUp} ${TRAVEL_DURATION}ms both` },
   },
   '&[data-phase="reveal"]': { [ink]: { animation: `${inkIn} ${INK_FADE}ms ease-out both` } },
   '&[data-rolling-up]': {
-    animation: `${concealDown} ${ROLL_UP_DURATION}ms ${closingEasing} var(--roll-delay, 0ms) both`,
-    [rollSelector]: { animation: `${rollDown} ${ROLL_UP_DURATION}ms ${closingEasing} var(--roll-delay, 0ms) both` },
+    animation: `${sheetDown} ${ROLL_UP_DURATION}ms ${closingEasing} var(--roll-delay, 0ms) both`,
+    [paint]: { animation: `${paintDown} ${ROLL_UP_DURATION}ms ${closingEasing} var(--roll-delay, 0ms) both` },
   },
   // A revealed sheet first lifts its seals and fades its content; a sheet still blank rolls down at once, unless it
   // closes together with a revealed sheet beneath it: then it stays blank while that sheet's content fades.
   '&[data-rolling-up][data-hold-blank]': { '--roll-delay': `${INK_FADE}ms` },
   '&[data-rolling-up]:is([data-phase="reveal"], [data-phase="open"])': {
     '--roll-delay': `${INK_FADE}ms`,
-    [ink]: { animation: `${inkOut} ${INK_FADE}ms ease-in forwards` },
+    [ink]: { ...inkHeldAtRest, animation: `${inkOut} ${INK_FADE}ms ease-in forwards` },
     '& .wax-seal': { animation: `${sealOff} ${INK_FADE}ms ease-in forwards` },
   },
 } as const
 
 /**
  * Drives the sheet through its phases once the paper exists (#509) and reverses an interrupted close (#507).
- * Read the outgoing animation only on reversal, before switching keyframes; the paper and roll share its lifetime.
+ * Read the outgoing animation only on reversal, before switching keyframes; the sheet and its paint share its lifetime.
  */
 function DialogRoll({ open, phase, onPhase }: { open: boolean; phase: Phase; onPhase: (phase: Phase) => void }) {
   const ref = useRef<HTMLSpanElement>(null)
   const paper = () => ref.current!.parentElement!.parentElement!
   useLayoutEffect(() => {
-    const roll = ref.current!
     const sheet = paper()
     if (sheet.hasAttribute('data-rolling-up') === !open) return
     if (!open) {
@@ -103,15 +110,16 @@ function DialogRoll({ open, phase, onPhase }: { open: boolean; phase: Phase; onP
         if (element.classList.contains('wax-seal')) element.style.setProperty('--seal-from', style.transform || 'none')
       }
     }
-    const clip = getComputedStyle(sheet).clipPath
-    const offset = getComputedStyle(roll).transform
-    if (clip && clip !== 'none' && offset && offset !== 'none') {
-      sheet.style.setProperty('--roll-clip', clip)
-      roll.style.setProperty('--roll-offset', offset)
+    // #543: a sheet whose roll is not at rest leaves from where it and its paint are.
+    if (sheet.matches('[data-rolling-up], [data-phase="waiting"], [data-phase="closed"], [data-phase="travel"]')) {
+      sheet.style.setProperty('--roll-offset', getComputedStyle(sheet).transform || 'none')
+      sheet.style.setProperty('--paint-offset', getComputedStyle(sheet, '::after').transform || 'none')
     } else {
-      sheet.style.removeProperty('--roll-clip')
-      roll.style.removeProperty('--roll-offset')
+      sheet.style.removeProperty('--roll-offset')
+      sheet.style.removeProperty('--paint-offset')
     }
+    // #543: the content fading out on a revealed sheet stays where it rests while the sheet stands lifted (`inkHeldAtRest`).
+    if (!open) sheet.style.setProperty('--travel', `${sheet.getBoundingClientRect().height}px`)
     sheet.toggleAttribute('data-rolling-up', !open)
   }, [open])
   // Keep the bounds the sheet had when its closed roll appeared until it has settled: content that arrives meanwhile is

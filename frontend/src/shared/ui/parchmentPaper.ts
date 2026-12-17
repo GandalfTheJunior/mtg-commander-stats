@@ -32,3 +32,18 @@ export function parchmentPaper(theme: Theme) {
     },
   } as const
 }
+
+/**
+ * The same paint for a sheet that rolls (#543). The sheet element carries the roll and moves; it keeps only a
+ * transparent border, so its layout is unchanged. `::after` paints the edge colour, rim and shadow and `::before` the
+ * grain, so both can move against the sheet and the paper stays still on screen. The caller stacks `::after` below
+ * `::before` and both below the content.
+ */
+export function rollingParchmentPaper(theme: Theme) {
+  const { bgcolor, border, borderColor, borderRadius, boxShadow, '&::before': grain } = parchmentPaper(theme)
+  return {
+    border, borderColor: 'transparent', borderRadius, bgcolor: 'transparent', backgroundImage: 'none', boxShadow: 'none',
+    '&::before': grain,
+    '&::after': { content: '""', position: 'absolute', inset: '-1px', borderRadius: 'inherit', pointerEvents: 'none', bgcolor, border, borderColor, boxShadow },
+  } as const
+}
