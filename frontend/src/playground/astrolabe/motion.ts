@@ -70,7 +70,7 @@ function plan(origin: Pose, target: number, timing: Timing) {
     })
     return { gear, seats }
   }
-  return { at, duration, beat, catchAt, steps }
+  return { at, duration, beat, catchAt, steps, start, direction }
 }
 
 // A single clock owns transforms and feedback. React owns the requested data only.
@@ -81,8 +81,10 @@ export function createDial(root: HTMLElement, size: number, onCatch: () => void)
     seat: car.querySelector('button')!,
   }))
   const gears = Array.from(root.querySelectorAll<SVGGElement>('[data-ratio]'))
+  const detent = root.querySelector<HTMLElement>('.detent')!
   let current = resting(size)
   let cancel: (() => void) | undefined
+  let retarget: ((target: number) => boolean) | undefined
   function paint(pose: Pose, initial = false) {
     pose.seats.forEach(({ angle, radius, glow }, i) => {
       const { car, slider, seat } = arms[i]
@@ -100,6 +102,8 @@ export function createDial(root: HTMLElement, size: number, onCatch: () => void)
       if (seat.disabled !== disabled) seat.disabled = disabled
     })
     if (initial || current.gear !== pose.gear) {
+      // Each 30° indexing step moves the pointer by the width of one number.
+      detent.style.transform = 'translateX(' + (pose.gear / 30 + 2) * 100 + '%)'
       for (const gear of gears) {
         gear.style.transform = 'rotate(' + pose.gear * Number(gear.dataset.ratio) + 'deg)'
       }
@@ -108,6 +112,7 @@ export function createDial(root: HTMLElement, size: number, onCatch: () => void)
   }
   function finish() {
     cancel?.()
+    retarget = undefined
     root.classList.remove('moving')
     paint(resting(size))
   }
@@ -117,18 +122,30 @@ export function createDial(root: HTMLElement, size: number, onCatch: () => void)
     go(target: number, timing: Timing, instant: boolean) {
       size = target
       if (instant) return finish()
+      paint(current)
+      if (retarget?.(target)) return
       cancel?.()
-      const motion = plan(current, target, timing)
+      const origin = current
+      let motion = plan(origin, target, timing)
+      let stepStart = motion.start
+      // Keep the clock and catch count if this step is still on the way to the new target.
+      // Restarting from the partial pose would rotate the gears twice and can miss a click.
+      retarget = (next) => {
+        if (!motion.direction || Math.sign(next - stepStart) !== motion.direction) return false
+        motion = plan(origin, next, timing)
+        return true
+      }
       let catches = 0
       root.classList.add('moving')
-      paint(current)
       cancel = startLandingClock((ms) => {
+        stepStart = motion.start + Math.floor(ms / motion.beat) * motion.direction
         paint(motion.at(ms))
         if (catches < motion.steps && ms >= catches * motion.beat + motion.catchAt) {
           catches++
           onCatch()
         }
         if (ms < motion.duration) return true
+        retarget = undefined
         root.classList.remove('moving')
         return false
       })

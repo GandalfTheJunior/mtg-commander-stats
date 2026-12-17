@@ -33,7 +33,15 @@ of the selected table size, or fewer when the sample is shorter. Select a
 seat to read its win rate. Expand the cream summary for the winner breakdown.
 Try five players and seat three for a measured zero, or six players for a draw.
 
-The target statistics change immediately. Each intermediate layout takes
+Tap a numbered gear or focus it and press Space or Enter. The gold,
+underlined hub marks the requested player count and the statistics change
+immediately. The diamond below the gears travels one notch per seating
+step. Neighbouring wheels turn in opposite directions while their numbers
+stay upright. The diamond and seat share a single catch, so enabling
+**Mechanisches Klicken** gives one click per step. Reduced motion moves
+both controls to the final state immediately and silently.
+
+Each intermediate layout takes
 220 ms to redistribute the seats, 180 ms to move one seat and 40 ms to settle.
 The default 2 → 6 transition therefore takes about 1.76 s. The shared clock
 caps progress at 32 ms per frame, so stalls may extend that duration.
@@ -52,9 +60,12 @@ accept a vibration request even if the device has no actuator.
    compare the transition durations and frame intervals against the display
    refresh period (about 16.7 ms at 60 Hz). Record stalls separately from
    intentional pauses.
-3. Tap 6 from 2 and select 3 during the second step. Verify the dial continues
-   from its current pose and ends at three without extra clicks. Repeat with
-   sound and vibration enabled individually and together where supported.
+3. Tap 6 from 2 and select 5 while seat 4 extends. The seat and diamond
+   should continue without a second rotation or a missing click. Try the
+   same while retracting seat 6 from 6 to 2 by selecting 4. For a reversal,
+   tap 6 from 2 and select 3 during the second step. Check that the dial
+   ends at three without extra clicks. Repeat with sound and vibration
+   enabled individually and together where supported.
    Record whether each catch is audible and felt in sync.
 4. Hide the page or enable reduced motion mid-transition. Verify immediate
    settlement without further feedback. Check that the selected result is

@@ -71,46 +71,113 @@
   color: var(--gold);
 }
 .astrolabe .choose {
-  display: grid;
-  grid-template-columns: auto repeat(5, minmax(44px, 1fr));
-  align-items: center;
-  padding: 0 12px 10px 16px;
-  gap: 4px;
-  background: linear-gradient(115deg, #34212a, #241a20);
+  padding: 0 6% 6px;
+  background: linear-gradient(#2c1e25, #190f14 55%, #2a171c);
   border-bottom: 1px solid #85574788;
+  box-shadow: inset 0 -3px 6px #10090d80;
 }
-.astrolabe .choose span {
-  margin-right: 9px;
-  font-size: 14px;
-  color: #edddce;
+.astrolabe .selector-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 6px;
+  color: #e9c78e;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
-.astrolabe .choose button {
-  min-height: 44px;
-  font-size: 16px;
-  font-weight: 640;
-  border-radius: 10px;
-  background: #ffecd40a;
-  border: 1px solid #ffe4c444;
+.astrolabe .selector-label::before,
+.astrolabe .selector-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #b27b48);
+}
+.astrolabe .selector-label::after {
+  transform: scaleX(-1);
+}
+.astrolabe .gear-train {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
   position: relative;
+  padding-bottom: 21px;
 }
-.astrolabe .choose button:hover {
-  border-color: var(--gold);
+.astrolabe .gear-train button {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 50%;
 }
-.astrolabe .choose button[aria-pressed='true'] {
-  color: #351923;
-  background: linear-gradient(165deg, #ffe6b0, #d9af68);
-  border-color: #f8dfaf;
-  box-shadow: 0 1px 5px #1c101c;
+.astrolabe .gear-train svg {
+  width: 100%;
+  position: absolute;
+  inset: 0;
 }
-.astrolabe .choose button[aria-pressed='true']:after {
+.astrolabe .hub {
+  position: absolute;
+  inset: 14%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: max(18px, 5.5cqi);
+  font-weight: 680;
+  background: radial-gradient(ellipse at 36% 12%, #824256, #4a202e 54%, #210f16);
+  box-shadow: inset 0 1px 3px #160c11, inset 0 -1px 1px #ae6955, 0 0 0 1px #cc995c;
+}
+.astrolabe .choose button[aria-pressed='true'] .hub {
+  color: var(--ink);
+  background: linear-gradient(145deg, #fff5c9, #f8d08c 52%, #cb8f45);
+  box-shadow: inset 0 1px 3px #fff5cf, 0 0 0 2px #ffecad, 0 0 12px #ffbc5099;
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+}
+.astrolabe .choose button:active .hub {
+  transform: translateY(2px) scale(0.94);
+}
+.astrolabe .choose button:focus-visible {
+  outline: none;
+}
+.astrolabe .choose button:focus-visible .hub {
+  outline: 3px solid #fff9d6;
+  outline-offset: 3px;
+}
+.astrolabe .gear-train::before {
   content: '';
   position: absolute;
-  bottom: 6px;
-  left: 40%;
-  right: 40%;
-  height: 2px;
-  background: currentColor;
-  border-radius: 10px;
+  inset: auto 5% 4px;
+  height: 4px;
+  background: #10090c;
+  box-shadow: 0 1px #935c3e, 0 -1px #6b3f2a;
+  border-radius: 3px;
+}
+.astrolabe .gear-train button::after {
+  content: '';
+  position: absolute;
+  bottom: -19px;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #170e12;
+  box-shadow: 0 0 0 1px #b5834c;
+}
+.astrolabe .detent {
+  position: absolute;
+  width: 20%;
+  bottom: 0;
+  pointer-events: none;
+}
+.astrolabe .detent::before {
+  content: '';
+  display: block;
+  width: 11px;
+  height: 11px;
+  margin: 0 auto 0.5px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #fffadb, #ffce6b 60%, #b26b2f);
+  box-shadow: 0 0 0 1px #ffe4a0, 0 0 9px #ffb13a;
 }
 .astrolabe .space {
   position: relative;
@@ -368,13 +435,6 @@
   font-weight: 440;
 }
 @container (max-width:335px) {
-  .astrolabe .choose {
-    gap: 3px;
-    padding: 0 10px 9px;
-  }
-  .astrolabe .choose span {
-    margin-right: 0;
-  }
   .astrolabe .mast {
     padding: 12px 12px 9px;
     gap: 8px;
@@ -531,6 +591,6 @@
   color: #f6e5d1;
   font-style: normal;
 }
-.astrolabe .moving :is([data-ratio], .car, .carriage, .seat) {
+.astrolabe.moving :is([data-ratio], .car, .carriage, .seat, .detent) {
   will-change: transform;
 }
