@@ -70,8 +70,18 @@ export function unrollAt(dialog: Locator, at?: number) {
  */
 export function rollUp(dialog: Locator) {
   return dialog.evaluate(async paper => {
+    const title = paper.querySelector('.MuiDialogTitle-root')
+    const restTop = title?.getBoundingClientRect().top
     paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await new Promise(resolve => setTimeout(resolve, 0))
+    // #543: halfway through the content fade of a revealed sheet, the title still stands where it rested, inside the
+    // sheet's visible window (which starts 12px above the roll's far edge), and is still partly visible.
+    for (const animation of paper.getAnimations({ subtree: true })) { animation.pause(); animation.currentTime = 60 }
+    const sheet = paper.getBoundingClientRect()
+    const titleBox = title?.getBoundingClientRect()
+    const ink = title ? Array.from(paper.children).find(child => child.contains(title)) : undefined
+    const fading = title && titleBox ? { shift: Math.round((titleBox.top - restTop!) * 100) / 100 + 0,
+      inWindow: titleBox.top >= sheet.top + sheet.height - 12, opacity: Number(getComputedStyle(ink!).opacity) } : null
     const roll = paper.querySelector('[data-parchment-roll]')!
     // #543: the sheet and its paint carry the roll; positions count from where the sheet stands at rest.
     const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
@@ -83,7 +93,7 @@ export function rollUp(dialog: Locator) {
     }
     const delay = Math.max(0, ...animations.map(animation => Number(animation.effect!.getTiming().delay)))
     return { count: animations.length, start: rollAt(0), middle: rollAt(175), end: rollAt(349), inert: paper.hasAttribute('inert'),
-      mounted: paper.isConnected, height: paper.getBoundingClientRect().height, delay }
+      mounted: paper.isConnected, height: paper.getBoundingClientRect().height, delay, fading }
   })
 }
 

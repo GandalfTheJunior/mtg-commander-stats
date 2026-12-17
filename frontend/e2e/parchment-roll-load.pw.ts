@@ -4,10 +4,12 @@ import { fulfillNoOwnershipTransfer } from './ownershipTransfer.ts'
 
 // #543: the parchment roll and the edge up to which the sheet is revealed move as one unit, so they cannot
 // separate while the page's main thread is busy. This records what the compositor actually shows (Chromium's
-// screencast) while the main thread is blocked for 250ms during the motion, and checks in every frame that the
-// sheet begins under the roll: no sheet without the roll, and no sheet showing past it.
-// The roll is painted plain red and the sheet plain blue, the sheet's text and artwork are hidden, so both can be
-// found in the frames by colour. Only colours change; what moves, and how, stays as shipped.
+// screencast) while the main thread is blocked for 250ms during the motion and checks every frame: the paper begins
+// on the roll, never without it or past it, and wherever the roll stands partway across the sheet the paper fills the
+// sheet from the roll to its far edge.
+// The production paint layers carry colour markers, with their transforms and stacking untouched: the roll's artwork
+// layer is red; the paper's paint layer is blue and its grain layer a half-transparent green over it, so the paper only
+// shows its teal where both layers are present. Text and artwork on the sheet are hidden, so nothing else is coloured.
 test.skip(({ browserName }) => browserName !== 'chromium', 'Page.startScreencast is a Chromium DevTools Protocol method')
 
 const id = (n: number) => `cccccccc-cccc-4ccc-8ccc-${String(n).padStart(12, '0')}`
@@ -32,20 +34,19 @@ async function mockApi(page: Page) {
 
 const sheets = '.MuiDialog-paper, .MuiMenu-paper, [data-parchment-unroll]'
 const testPaint = `
-  :is([data-parchment-roll], [data-roll-track] > span) { background: #f00 !important; box-shadow: none !important; filter: none !important }
-  :is([data-parchment-roll], [data-roll-track] > span)::before, :is([data-parchment-roll], [data-roll-track] > span)::after { display: none !important }
-  :is(${sheets}), :is(${sheets})::after { background: #00f !important; border-color: #00f !important; box-shadow: none !important }
-  :is(${sheets})::before { display: none !important }
+  [data-parchment-roll]::after, [data-parchment-unroll] > [data-roll-track] > span { background: #f00 !important; box-shadow: none !important }
+  :is(${sheets})::after { background: #00f !important; border-color: #00f !important; box-shadow: none !important }
+  :is(${sheets})::before { background: rgb(0 255 0 / .5) !important; box-shadow: none !important }
   :is(${sheets}) > :not([data-roll-track]) { opacity: 0 !important }`
 
-type Scan = { roll?: [number, number]; sheet?: number }
+type Scan = { roll?: [number, number]; paper?: [number, number] }
 type Frame = { t: number; data: string }
 
 /**
  * Records the screencast while `act` starts a motion, then blocks the main thread for {@link BLOCK}ms once
  * `moving` (evaluated in the page) holds, `after` ms into the motion. Returns the frames with the block's span.
  */
-async function recordBlocked(page: Page, act: () => Promise<unknown>, moving: string, sheet: string, after: number) {
+async function recordBlocked(page: Page, act: () => Promise<unknown>, moving: string, sheet: string, after: number, sabotage?: string) {
   const cdp = await page.context().newCDPSession(page)
   const frames: Frame[] = []
   cdp.on('Page.screencastFrame', frame => {
@@ -53,7 +54,7 @@ async function recordBlocked(page: Page, act: () => Promise<unknown>, moving: st
     cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => {})
   })
   await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
-  const blocked = page.evaluate(async ({ moving, sheet, after, block }) => {
+  const blocked = page.evaluate(async ({ moving, sheet, after, block, sabotage }) => {
     // The condition is written in this test file, never taken from the page.
     const ready = new Function(`return ${moving}`) as () => boolean
     while (!ready()) await new Promise(resolve => setTimeout(resolve, 2))
@@ -61,11 +62,16 @@ async function recordBlocked(page: Page, act: () => Promise<unknown>, moving: st
     // The sheet stands untransformed in its layout box when the motion starts.
     const { x, y, width, height } = document.querySelector(sheet)!.getBoundingClientRect()
     await new Promise(resolve => setTimeout(resolve, after))
+    if (sabotage) {
+      // Negative check: a paint layer lost mid-travel. Let it reach the screen, then block as usual.
+      document.head.append(Object.assign(document.createElement('style'), { textContent: sabotage }))
+      for (let i = 0; i < 2; i++) await new Promise(resolve => requestAnimationFrame(resolve))
+    }
     const from = Date.now() / 1000
     const end = performance.now() + block
     while (performance.now() < end) { /* busy main thread */ }
     return { start, from, to: Date.now() / 1000, box: { x, y, width, height } }
-  }, { moving, sheet, after, block: BLOCK })
+  }, { moving, sheet, after, block: BLOCK, sabotage })
   await act()
   const span = await blocked
   await page.waitForTimeout(900)
@@ -74,8 +80,8 @@ async function recordBlocked(page: Page, act: () => Promise<unknown>, moving: st
   return { span, frames: frames.filter(frame => frame.t >= span.start - 0.05 && frame.t <= span.start + 0.9) }
 }
 
-/** Finds the red roll and where the blue sheet begins along one line of each frame, from `from` to `to` (CSS px). */
-async function scan(page: Page, frames: Frame[], line: { axis: 'x' | 'y'; at: number; from: number; to: number }): Promise<Scan[]> {
+/** Finds the red roll and the teal paper along one line of each frame, from `from` to `to` (CSS px). */
+async function scan(page: Page, frames: Frame[], line: Line): Promise<Scan[]> {
   return page.evaluate(async ({ frames, line }) => {
     const results: Scan[] = []
     for (const frame of frames) {
@@ -92,8 +98,10 @@ async function scan(page: Page, frames: Frame[], line: { axis: 'x' | 'y'; at: nu
       for (let css = Math.max(0, line.from); css <= line.to; css++) {
         const [x, y] = line.axis === 'y' ? [line.at, css] : [css, line.at]
         const [r, g, b] = context.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data
-        if (r > 200 && g < 80 && b < 80) result.roll = result.roll ? [result.roll[0], css] : [css, css]
-        if (b > 200 && r < 80 && g < 80 && result.sheet === undefined) result.sheet = css
+        // The roll: its first unbroken red run.
+        if (r > 200 && g < 80 && b < 80 && (!result.roll || result.roll[1] === css - 1)) result.roll = result.roll ? [result.roll[0], css] : [css, css]
+        // The paper: blue paint under half-transparent green grain.
+        if (r < 70 && g > 90 && g < 170 && b > 90 && b < 170) result.paper = result.paper ? [result.paper[0], css] : [css, css]
       }
       results.push(result)
     }
@@ -101,31 +109,49 @@ async function scan(page: Page, frames: Frame[], line: { axis: 'x' | 'y'; at: nu
   }, { frames: frames.map(frame => frame.data), line })
 }
 
-/** Every frame that shows sheet shows the roll on its reveal edge; the roll kept moving while the page was blocked. */
-async function expectRollOnEdge(page: Page, info: TestInfo, name: string, recording: Awaited<ReturnType<typeof recordBlocked>>, axis: 'x' | 'y') {
+type Line = { axis: 'x' | 'y'; at: number; from: number; to: number }
+type Recording = Awaited<ReturnType<typeof recordBlocked>>
+
+/**
+ * Checks every frame (saved to the test output) and returns what went wrong, plus how many distinct roll positions the
+ * compositor drew while the main thread was blocked.
+ */
+async function rollProblems(page: Page, info: TestInfo, name: string, recording: Recording, axis: 'x' | 'y') {
   const { frames, span } = recording
   const { x, y, width, height } = span.box
   // Across the middle of the sheet, along the direction the roll travels, with room for the roll's overhang.
-  const line = axis === 'y' ? { axis, at: x + width / 2, from: y - 30, to: y + height + 30 } : { axis, at: y + height / 2, from: x - 30, to: x + width + 30 }
+  const line: Line = axis === 'y' ? { axis, at: x + width / 2, from: y - 30, to: y + height + 30 } : { axis, at: y + height / 2, from: x - 30, to: x + width + 30 }
+  // Where the roll rests (on the near edge) and the sheet's far edge, which the paper reaches while it is unrolled.
+  const [near, far] = axis === 'y' ? [y, y + height] : [x, x + width]
   const scans = await scan(page, frames, line)
-  const blocked = frames.map((frame, i) => ({ ...scans[i], blocked: frame.t > span.from && frame.t < span.to, t: frame.t }))
+  const problems: string[] = []
+  let moving = new Set<number>()
+  let checked = 0
   for (const [i, frame] of frames.entries()) {
-    const phase = blocked[i].blocked ? 'blocked' : 'free'
-    await writeFile(info.outputPath(`${name}-${String(i).padStart(2, '0')}-${Math.round((frame.t - span.start) * 1000)}ms-${phase}.png`),
+    const { roll, paper } = scans[i]
+    const blocked = frame.t > span.from && frame.t < span.to
+    const at = `${name} at ${Math.round((frame.t - span.start) * 1000)}ms${blocked ? ' (blocked)' : ''}`
+    await writeFile(info.outputPath(`${name}-${String(i).padStart(2, '0')}-${Math.round((frame.t - span.start) * 1000)}ms-${blocked ? 'blocked' : 'free'}.png`),
       Buffer.from(frame.data, 'base64'))
+    if (blocked && roll) moving = new Set([...moving, roll[0]])
+    // Paper without the roll: the roll fell behind (or vanished) while the reveal edge went on.
+    if (paper && !roll) problems.push(`${at}: paper shown without the roll`)
+    // The paper starts on the roll (up to its 1px rim), never ahead of it or after a gap.
+    if (paper && roll && (paper[0] < roll[0] - 2 || paper[0] > roll[1] + 2)) problems.push(`${at}: paper starts at ${paper[0]}, roll at ${roll[0]}–${roll[1]}`)
+    // Partway across the sheet, the paper fills it from the roll to the far edge (short of its torn edge).
+    const partway = roll && roll[0] > near + 10 && roll[1] < far - 10
+    if (partway) checked++
+    if (partway && (!paper || paper[1] < far - 12)) problems.push(`${at}: roll partway at ${roll[0]}, paper ${paper ? `${paper[0]}–${paper[1]}` : 'missing'} (sheet ends at ${Math.round(far)})`)
   }
-  for (const frame of blocked) {
-    if (frame.sheet === undefined) continue
-    const at = `${name} at ${Math.round((frame.t - span.start) * 1000)}ms${frame.blocked ? ' (blocked)' : ''}`
-    // Sheet without the roll: the roll fell behind (or vanished) while the reveal edge went on.
-    expect(frame.roll, `${at}: roll shown`).toBeDefined()
-    // The sheet starts on the roll (up to its 1px rim), never ahead of it or after a gap.
-    expect(frame.sheet, `${at}: sheet not ahead of the roll`).toBeGreaterThanOrEqual(frame.roll![0] - 2)
-    expect(frame.sheet, `${at}: sheet not behind the roll`).toBeLessThanOrEqual(frame.roll![1] + 2)
-  }
-  // The check means something only if the compositor kept drawing the motion while the main thread was blocked.
-  const moving = new Set(blocked.filter(frame => frame.blocked && frame.roll).map(frame => frame.roll![0]))
-  expect(moving.size, `${name}: distinct roll positions while blocked`).toBeGreaterThanOrEqual(3)
+  return { problems, moving: moving.size, partway: checked }
+}
+
+/** No problems, and the compositor kept drawing the motion while the main thread was blocked (else the check means nothing). */
+async function expectRollOnEdge(page: Page, info: TestInfo, name: string, recording: Recording, axis: 'x' | 'y') {
+  const { problems, moving, partway } = await rollProblems(page, info, name, recording, axis)
+  expect(problems).toEqual([])
+  expect(moving, `${name}: distinct roll positions while blocked`).toBeGreaterThanOrEqual(3)
+  expect(partway, `${name}: frames with the roll partway across the sheet`).toBeGreaterThanOrEqual(3)
 }
 
 test('the dialog roll stays on the reveal edge while the main thread is blocked, unrolling and rolling up', async ({ page }, info) => {
@@ -150,7 +176,8 @@ test('the dialog roll stays on the reveal edge while the main thread is blocked,
 })
 
 test('the menu roll stays on the reveal edge while the main thread is blocked', async ({ page }, info) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+  // Tall enough that the opening menu fits below its button and the page does not scroll while it is recorded.
+  await page.setViewportSize({ width: 390, height: 1200 })
   await mockApi(page)
   await page.goto(`/playgroups/${groupId}/members`)
   await page.addStyleTag({ content: testPaint })
@@ -177,3 +204,24 @@ test('the player card roll stays on the reveal edge while the main thread is blo
   await expect(page.locator('[data-parchment-unroll]')).toHaveCount(0)
   await expectRollOnEdge(page, info, 'card-unroll', recording, 'x')
 })
+
+// The check itself: losing either paint layer while the sheet travels must be noticed.
+for (const [lost, sabotage, expected] of [
+  ['roll artwork', '[data-parchment-roll]::after { visibility: hidden !important }', /without the roll/],
+  ['paper paint', '.MuiDialog-paper::after { visibility: hidden !important }', /paper missing/],
+  ['paper grain', '.MuiDialog-paper::before { visibility: hidden !important }', /paper missing/],
+] as const) {
+  test(`the check notices the dialog's ${lost} disappearing mid-travel`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 640 })
+    await mockApi(page)
+    await page.goto('/playgroups')
+    await page.addStyleTag({ content: testPaint })
+    const create = page.getByRole('button', { name: 'Playgroup erstellen' }).first()
+    await create.waitFor()
+    const opening = await recordBlocked(page, () => create.click(),
+      `document.querySelector('.MuiDialog-paper')?.getAttribute('data-phase') === 'travel'`, '.MuiDialog-paper', 150, sabotage)
+    await expect(page.locator('.MuiDialog-paper')).toHaveAttribute('data-phase', 'open')
+    const { problems } = await rollProblems(page, info, `sabotaged-${lost.replace(' ', '-')}`, opening, 'y')
+    expect(problems.some(problem => expected.test(problem)), problems.join('\n') || 'no problem found').toBe(true)
+  })
+}

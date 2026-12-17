@@ -96,6 +96,11 @@ async function rollsUp(dialog: Locator) {
   const rolling = await rollUp(dialog)
   expect(rolling).toMatchObject({ count: 3, start: -7, mounted: true })
   expect(rolling.middle).toBeGreaterThan(-7)
+  // #543: the content fades out where it rested, before the sheet rolls up.
+  expect(rolling.fading).toMatchObject({ inWindow: true })
+  expect(rolling.fading!.shift).toBeCloseTo(0, 0)
+  expect(rolling.fading!.opacity).toBeGreaterThan(0.2)
+  expect(rolling.fading!.opacity).toBeLessThan(0.95)
   await expect(dialog).toHaveCount(0)
 }
 

@@ -5,7 +5,7 @@ import { ThemeProvider, type SxProps, type Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
 import { rollingParchmentPaper } from './parchmentPaper'
-import { closedRollTop, holdClosed, inkIn, inkOut, paintDown, paintUp, rollTrackSx, sealOff, sheetDown, sheetUp, topRollSx, verticalWindow, waitPrepared } from './parchmentUnroll'
+import { closedRollTop, holdClosed, inkHeldAtRest, inkIn, inkOut, paintDown, paintUp, rollTrackSx, sealOff, sheetDown, sheetUp, topRollSx, verticalWindow, waitPrepared } from './parchmentUnroll'
 import { sealActionsSx } from './parchmentDialogSx'
 import { WaxSealButton, type WaxSealButtonProps } from './WaxSealButton'
 import { INK_FADE, REVEALED_AT_REST, RevealedAt, useStampDelay } from './dialogStamp'
@@ -86,7 +86,7 @@ const motionSx = {
   '&[data-rolling-up][data-hold-blank]': { '--roll-delay': `${INK_FADE}ms` },
   '&[data-rolling-up]:is([data-phase="reveal"], [data-phase="open"])': {
     '--roll-delay': `${INK_FADE}ms`,
-    [ink]: { animation: `${inkOut} ${INK_FADE}ms ease-in forwards` },
+    [ink]: { ...inkHeldAtRest, animation: `${inkOut} ${INK_FADE}ms ease-in forwards` },
     '& .wax-seal': { animation: `${sealOff} ${INK_FADE}ms ease-in forwards` },
   },
 } as const
@@ -118,6 +118,8 @@ function DialogRoll({ open, phase, onPhase }: { open: boolean; phase: Phase; onP
       sheet.style.removeProperty('--roll-offset')
       sheet.style.removeProperty('--paint-offset')
     }
+    // #543: the content fading out on a revealed sheet stays where it rests while the sheet stands lifted (`inkHeldAtRest`).
+    if (!open) sheet.style.setProperty('--travel', `${sheet.getBoundingClientRect().height}px`)
     sheet.toggleAttribute('data-rolling-up', !open)
   }, [open])
   // Keep the bounds the sheet had when its closed roll appeared until it has settled: content that arrives meanwhile is

@@ -341,7 +341,9 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     expect(travel.some(frame => !frame.list) && travel.some(frame => frame.list)).toBe(true)
     for (const frame of [...closed, ...travel]) {
       expect(frame.ink).toBe(0)
-      expect(frame).toMatchObject({ top: closed[0].top, height: closed[0].height, width: closed[0].width })
+      expect(frame).toMatchObject({ height: closed[0].height, width: closed[0].width })
+      // #543: the sheet's place is read back through its transform, which WebKit snaps to a fraction of a pixel.
+      expect(frame.top).toBeCloseTo(closed[0].top, 0)
     }
     // The roll travels continuously upwards, then settles at the top edge.
     const rolls = travel.map(frame => frame.rollTop)
@@ -395,7 +397,9 @@ for (const [width, height] of [[390, 844], [1280, 844]]) {
     const rest = shown.at(-1)!
     for (const frame of shown) {
       expect(frame.list).toBe(true)
-      expect(frame).toMatchObject({ top: rest.top, height: rest.height, width: rest.width })
+      expect(frame).toMatchObject({ height: rest.height, width: rest.width })
+      // #543: read back through the sheet's transform, which WebKit snaps to a fraction of a pixel.
+      expect(frame.top).toBeCloseTo(rest.top, 0)
     }
   })
 }

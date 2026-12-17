@@ -74,6 +74,12 @@ export const paintDown = rollDown('paint-offset', paintAtRest)
 // seals lift off the paper while the ink fades. Both leave from the state
 // the closing sheet captured (`--fade-from`, `--seal-from`), so ink or a seal
 // interrupted while still appearing never jumps back to fully visible.
+/**
+ * #543: a revealed dialog fades its content while its sheet already stands lifted for the roll-up (the sheet's first
+ * keyframe applies during the fade's delay); this holds the content where it rests against that lift. The sheet's
+ * height is measured into `--travel` when it starts to roll up.
+ */
+export const inkHeldAtRest = shift('Y', inkAtRest)
 export const inkIn = keyframes({ from: { opacity: 0 } })
 export const inkOut = keyframes({ from: { opacity: 'var(--fade-from, 1)' }, to: { opacity: 0 } })
 export const sealOff = keyframes({
@@ -100,6 +106,9 @@ export const topRollSx = {
 export function measureTravel(axis: 'X' | 'Y') {
   return (track: HTMLElement | null) => {
     const sheet = track?.parentElement
-    sheet?.style.setProperty('--travel', `${axis === 'Y' ? sheet.offsetHeight : sheet.offsetWidth}px`)
+    if (!sheet) return
+    // Unrounded: the sheet's own transform percentages use its fractional size.
+    const { width, height } = sheet.getBoundingClientRect()
+    sheet.style.setProperty('--travel', `${axis === 'Y' ? height : width}px`)
   }
 }
