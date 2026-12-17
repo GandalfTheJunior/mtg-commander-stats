@@ -1235,28 +1235,20 @@ reduced-motion and forced-colours rules apply unchanged.
   or repeated activation can never repeat its action. The non-modal roll-up is
   part of the shared parchment dialog, so it also applies to the invitation
   dialog (#456) and the playgroup and profile-claim dialogs (#457).
-- **Stacked pickers (#480):** in both game editors the deck sheet unrolls
-  over the open member sheet. Only the top sheet is interactive and exposed
-  to assistive technology. Choosing a deck, closing, pressing Escape, tapping
-  the backdrop or starting deck creation rolls both sheets down together.
-  "Anderes Mitglied auswählen" closes only the deck sheet and restores the
-  member list with its filter, scroll position and focus on the chosen entry.
-  The member sheet stays still and inert beneath the deck sheet, only slightly
-  dimmed: the deck sheet's backdrop dims at 25 % instead of the usual 50 %
-  (#509). A member can be chosen only once the member sheet shows its
-  content, so a deck sheet never covers a sheet that is still opening; the deck
-  sheet then runs the whole opening sequence, also when the member's decks are
-  already loaded. When both close together, **only the deck sheet rolls up**
-  (#548, replacing "both roll down together"): a revealed deck sheet fades its
-  content and then rolls up, a deck sheet that is still blank rolls up at once.
-  The member sheet beneath has no animation of its own: it stays visible and
-  still until the deck sheet starts to roll up and then disappears at once;
-  both backdrops fade out until the deck sheet has left. From a standalone
-  deck picker the deck sheet leaves before the member sheet opens. Direct deck changes and returns from cancelled deck creation open a
-  single deck sheet. Creating a quick profile or choosing a former member
-  with a recorded deck closes only the member sheet.
-- **Seat update after choosing a deck (#548):** choosing a deck, in the stacked
-  pickers or a standalone deck picker, changes only the dialogs at first: while
+- **Consecutive pickers (#480, #548, revised by the PO in PR #549):** in both
+  game editors, choosing a member starts loading their decks while the member
+  sheet fades its content and rolls up completely. Only then does the deck
+  sheet start its full opening sequence, even if the decks are already loaded.
+  The extra closing time is intentional. Keep the backdrop at its normal
+  dimming level throughout the switch, including any wait for data. The same
+  sequence applies in reverse for "Anderes Mitglied auswählen". Restore the
+  previous member filter, scroll position and focus on the chosen entry when
+  returning to the list. A standalone deck picker returns to a fresh list.
+  Reduced motion switches immediately. Direct deck changes and returns from
+  cancelled deck creation open a single deck sheet. Creating a quick profile
+  or choosing a former member with a recorded deck closes only the member sheet.
+- **Seat update after choosing a deck (#548):** choosing a deck in either
+  flow changes only the dialog at first. While
   the deck sheet rolls up, the seat card and the rest of the editor stay as
   they were. Once the sheet has left, the seat shows the chosen deck and
   collapses as before, starting in the frame after the sheet's last frame so

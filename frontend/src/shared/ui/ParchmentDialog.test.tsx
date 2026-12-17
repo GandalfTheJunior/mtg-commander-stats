@@ -6,7 +6,7 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import { CLOSE_DURATION, CLOSED_HOLD, DialogSeal, DialogSealActions, INK_FADE, ROLL_UP_DURATION, ROLL_UP_EASING, ParchmentDialog, PREPARE_LIMIT, TRAVEL_DURATION } from './ParchmentDialog'
 import { useRetained } from './useRetained'
-import { holdClosed, inkIn, inkOut, paintUp, sealOff, sheetDown, sheetUp, vanish, waitPrepared } from './parchmentUnroll'
+import { holdClosed, inkIn, inkOut, paintUp, sealOff, sheetDown, sheetUp, waitPrepared } from './parchmentUnroll'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { parchmentTheme } from '../../theme/theme'
 
@@ -257,50 +257,6 @@ test('closing while the content fades in leaves from where ink and seals are, ne
   expect(getComputedStyle(wax).animation).toContain(sealOff.name)
   // The fades start from the captured state, not from the fully visible underlying style.
   for (const fade of [inkOut, sealOff]) expect(fade.styles).toMatch(/from\{opacity:var\(--fade-from, 1\)/)
-})
-
-function Stacked({ open, closesUnder }: { open: boolean; closesUnder: 'blank' | 'revealed' }) {
-  return <AppThemeProvider>
-    <ParchmentDialog open={open} covered closesUnder={closesUnder} aria-labelledby="lower-title"><DialogTitle id="lower-title">Gruppenmitglied</DialogTitle></ParchmentDialog>
-    <ParchmentDialog open={open} aria-labelledby="upper-title"><DialogTitle id="upper-title">Deck</DialogTitle></ParchmentDialog>
-  </AppThemeProvider>
-}
-
-test.each(['blank', 'revealed'] as const)('a covered sheet closing beneath a %s sheet rests still and disappears as that sheet rolls up (#548)', state => {
-  vi.useFakeTimers()
-  const { rerender } = render(<Stacked open closesUnder={state} />)
-  const [lower, upper] = screen.getAllByRole('dialog', { hidden: true })
-  settle(lower)
-  if (state === 'revealed') settle(upper)
-  else startTravel(upper)
-  rerender(<Stacked open={false} closesUnder={state} />)
-  // Only the upper sheet rolls up, after its content fade if it was revealed.
-  expect(upper).toHaveAttribute('data-rolling-up')
-  expect(getComputedStyle(upper).getPropertyValue('--roll-delay')).toBe(state === 'revealed' ? `${INK_FADE}ms` : '')
-  // The lower sheet keeps its content and stays where it rests, then disappears at once as the upper one starts to roll.
-  expect(lower).not.toHaveAttribute('data-rolling-up')
-  expect(lower).toHaveAttribute('data-vanishing', state)
-  expect(getComputedStyle(lower).animation).toContain(vanish.name)
-  expect(getComputedStyle(lower).getPropertyValue('--vanish-delay')).toBe(state === 'revealed' ? `${INK_FADE}ms` : '')
-  for (const element of ink(lower)) expect(getComputedStyle(element).animation).not.toContain(inkOut.name)
-  expect(lower.style.getPropertyValue('--roll-offset')).toBe('')
-  // Both leave together, once the upper sheet has rolled up.
-  const leaves = state === 'revealed' ? CLOSE_DURATION : ROLL_UP_DURATION
-  act(() => { vi.advanceTimersByTime(leaves - 1) })
-  expect([lower, upper].every(sheet => sheet.isConnected)).toBe(true)
-  act(() => { vi.advanceTimersByTime(2) })
-  expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
-})
-
-test('the owner learns while the dialog is open whether its content shows (#548)', () => {
-  const revealed = vi.fn()
-  const { rerender } = render(<AppThemeProvider><ParchmentDialog open onRevealedChange={revealed} aria-label="Deck"><DialogTitle>Deck</DialogTitle></ParchmentDialog></AppThemeProvider>)
-  const sheet = screen.getByRole('dialog')
-  expect(revealed.mock.calls).toEqual([[false]])
-  settle(sheet)
-  expect(revealed.mock.calls).toEqual([[false], [true]])
-  rerender(<AppThemeProvider><ParchmentDialog open={false} onRevealedChange={revealed} aria-label="Deck"><DialogTitle>Deck</DialogTitle></ParchmentDialog></AppThemeProvider>)
-  expect(revealed).toHaveBeenCalledTimes(2)
 })
 
 test('the roll-up takes 450ms and decelerates to the bottom edge (#548)', () => {

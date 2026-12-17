@@ -56,15 +56,6 @@ async function shot(page: Page, info: TestInfo, name: string) {
 const stamps = (sheet: Locator) => sheet.evaluate(paper => Array.from(paper.querySelectorAll('.wax-seal'))
   .map(seal => seal.getAnimations().map(animation => animation.effect!.getTiming().delay as number)))
 const finish = (sheet: Locator) => sheet.evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
-/** #548: seeks a covered sheet that closes beneath another one and reads whether it shows, where, and with its content. */
-const vanishAt = (sheet: Locator, time: number) => sheet.evaluate((paper, at) => {
-  const own = paper.getAnimations().filter(animation => (animation.effect as KeyframeEffect).target === paper)
-  for (const animation of own) { animation.pause(); animation.currentTime = at }
-  const ink = Array.from(paper.children).filter(child => !child.hasAttribute('data-roll-track'))
-  return { count: own.length, visibility: getComputedStyle(paper).visibility, transform: getComputedStyle(paper).transform,
-    ink: Math.min(...ink.map(child => Number(getComputedStyle(child).opacity))) }
-}, time)
-
 /**
  * Unrolls a blank sheet from the bottom, fades in its content, stamps its one seal once after that, lays out the seal
  * above the ink buttons, and rolls up (#509).
@@ -275,41 +266,41 @@ for (const [action, seal, done] of [['Archivieren', 'Deck archivieren', 'archivi
 }
 
 /**
- * #509: records the stacked deck sheet every frame from the moment it exists until its content rests, together with
- * the member sheet beneath it, in real time: no animation is paused or finished. With `releaseOnTravel`, the recorder
+ * Records the transition and deck opening in real time. With `releaseOnTravel`, the recorder
  * calls the page's exposed `releaseDecks` from the first frame the sheet travels, so a held deck response arrives
  * while the sheet still travels however slowly the browser polls or renders.
  */
 const recordOpening = (page: Page, releaseOnTravel = false) => page.evaluate(async releaseOnTravel => {
-  const frames: { t: number; phase: string | null; top: number; height: number; width: number; rollTop: number; ink: number; list: boolean; under: string }[] = []
+  const frames: { t: number; phase: string | null; top: number; height: number; width: number; rollTop: number; ink: number; list: boolean }[] = []
   let deck: Element | null = null
   const started = performance.now()
   while (performance.now() - started < 5000) {
     await new Promise(requestAnimationFrame)
     deck ??= document.querySelector('[aria-labelledby^="deck-picker"]')
+    const sheets = document.querySelectorAll('[data-parchment-dialog]')
+    if (sheets.length !== 1) throw Error(`Expected one picker, got ${sheets.length}`)
+    const backdrop = sheets[0].querySelector('.MuiBackdrop-root')!
+    if (getComputedStyle(backdrop).opacity !== '1') throw Error('Backdrop faded during picker switch')
     if (!deck) continue
     if (releaseOnTravel && deck.getAttribute('data-phase') === 'travel') {
       releaseOnTravel = false
       void (window as unknown as { releaseDecks: () => Promise<void> }).releaseDecks()
     }
-    const members = document.querySelector('[aria-labelledby^="member-picker"]')!
     const box = deck.getBoundingClientRect(), roll = deck.querySelector('[data-parchment-roll]')!.getBoundingClientRect()
     // #543: the sheet carries the roll and moves; its bounds and the roll count from where it stands at rest.
     // Rounded: the sheet's offsets are computed from its size, so they can differ from whole pixels in the last digits.
     const round = (value: number) => Math.round(value * 100) / 100
     const top = round(box.top - new DOMMatrixReadOnly(getComputedStyle(deck).transform).m42)
     const ink = Array.from(deck.children).filter(child => !child.hasAttribute('data-roll-track'))
-    const under = members.getBoundingClientRect()
     frames.push({ t: performance.now(), phase: deck.getAttribute('data-phase'), top, height: round(box.height), width: round(box.width), rollTop: round(roll.top - top),
-      ink: Math.max(...ink.map(child => Number(getComputedStyle(child).opacity))), list: !!deck.querySelector('[aria-label^="Decks von"]'),
-      under: `${under.top},${under.height},${members.getAttribute('data-phase')},${members.hasAttribute('inert')}` })
+      ink: Math.max(...ink.map(child => Number(getComputedStyle(child).opacity))), list: !!deck.querySelector('[aria-label^="Decks von"]') })
     if (deck.getAttribute('data-phase') === 'open') break
   }
   return frames
 }, releaseOnTravel)
 
 for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
-  test(`deck unrolls blank over the resting member sheet in real time; closing rolls up only the deck sheet at ${width}×${height}px (#480, #509, #548)`, async ({ page }, info) => {
+  test(`member rolls up before deck unrolls with uninterrupted dimming at ${width}×${height}px (#480, #509, #548)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height })
     let release = () => {}
     let held = true
@@ -334,8 +325,7 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     const frames = await recording
     await expect(decks.getByRole('button', { name: /Commander Aragorn/ })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(1)
-    await expect(members).toHaveAttribute('inert')
-    expect(await unrollAt(members)).toEqual(rest)
+    await expect(members).toHaveCount(0)
 
     // Every phase in order: an invisible bounded wait for the decks, then a closed roll at the bottom that the browser
     // displayed.
@@ -357,32 +347,24 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     const rolls = travel.map(frame => frame.rollTop)
     expect(rolls.at(-1)).toBeLessThan(0)
     expect(rolls.filter((roll, i) => i && roll > rolls[i - 1] + 3)).toEqual([])
-    // The member sheet stays still and inert beneath it the whole time, only slightly dimmed by the deck's backdrop.
-    expect(new Set(frames.map(frame => frame.under)).size).toBe(1)
-    expect(await decks.evaluate(paper => getComputedStyle(paper.closest('[data-parchment-dialog]')!.querySelector(':scope > .MuiBackdrop-root')!).backgroundColor))
-      .toBe('rgba(0, 0, 0, 0.25)')
     const opening = frames.at(-1)!.t - closed[0].t
     const intervals = travel.slice(1).map((frame, i) => frame.t - travel[i].t)
     info.annotations.push({ type: 'deck opening', description: `${Math.round(opening)} ms; travel frames ${travel.length}, longest interval ${Math.round(Math.max(...intervals))} ms` })
     expect(opening).toBeGreaterThanOrEqual(100 + 650 + 120 - 50)
     expect(opening).toBeLessThan(3000)
-    await shot(page, info, `stack-rest-${width}`)
+    await shot(page, info, `deck-rest-${width}`)
 
-    // Stop the exit timer while inspecting both sheets and capturing the same point in their motion.
+    // Stop the exit timer while inspecting the deck sheet and capturing the same point in their motion.
     await page.clock.install()
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000))
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    for (const sheet of [members, decks]) await expect(sheet).toHaveAttribute('inert')
-    // #548: only the deck sheet rolls up, after its content fade. The member sheet beneath rests where it was, with its
-    // content, and disappears at once as the deck sheet starts to roll.
+    await expect(decks).toHaveAttribute('inert')
     expect(await unrollAt(decks, 0)).toMatchObject({ count: 3, rollTop: -7 })
-    expect(await vanishAt(members, 119)).toEqual({ count: 1, visibility: 'visible', transform: 'none', ink: 1 })
-    expect(await vanishAt(members, 121)).toEqual({ count: 1, visibility: 'hidden', transform: 'none', ink: 1 })
     const closing = await unrollAt(decks, 120 + 300)
     expect(closing.rollTop).toBeGreaterThan(0)
     expect(closing.rollTop).toBeLessThan(closing.height - 11)
-    await shot(page, info, `stack-closing-${width}`)
+    await shot(page, info, `deck-closing-${width}`)
     await page.clock.runFor(700)
     await leftAll(page)
     await expect(page.getByRole('button', { name: 'Deck auswählen' })).toBeFocused()
@@ -401,7 +383,7 @@ for (const [width, height] of [[390, 844], [1280, 844]]) {
     await members.getByRole('button', { name: /^Aragorn · / }).click()
     const frames = await recording
     const phases = frames.map(frame => frame.phase).filter((phase, i, all) => phase !== all[i - 1])
-    expect(phases).toEqual(['waiting', 'closed', 'travel', 'reveal', 'open'])
+    expect(phases).toEqual(['closed', 'travel', 'reveal', 'open'])
     // The list is in place when the closed roll appears; from then on the sheet never changes its bounds.
     const shown = frames.filter(frame => frame.phase !== 'waiting')
     const rest = shown.at(-1)!
@@ -512,6 +494,7 @@ test('another member returns to the same filtered list, scroll position and choi
   await unrolled(decks)
   await expect(decks.getByText('Keine Decks verfügbar')).toBeVisible()
   await decks.getByRole('button', { name: 'Anderes Mitglied auswählen' }).click()
+  await unrolled(members)
   await expect(search).toHaveValue('Hobbit')
   await expect(choice).toBeFocused()
   expect(await scroll()).toBe(position)
@@ -642,7 +625,7 @@ test('dismissing while the content fades in never makes ink or an unstamped seal
   expect(Math.max(...frames.map(frame => frame.seal))).toBe(0)
 })
 
-test('Escape while the stacked deck sheet still unrolls rolls it up at once; the member sheet disappears at once (#548)', async ({ page }) => {
+test('Escape while the deck sheet still unrolls rolls it up at once (#548)', async ({ page }) => {
   await mockApi(page)
   await page.goto(`/playgroups/${group.id}/games/new`)
   await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
@@ -652,30 +635,23 @@ test('Escape while the stacked deck sheet still unrolls rolls it up at once; the
   await members.getByRole('button', { name: /^Aragorn · / }).click()
   await expect(decks).toHaveAttribute('data-phase', 'travel')
   const closing = await page.evaluate(async () => {
-    const [lower, upper] = ['member-picker', 'deck-picker'].map(id => document.querySelector(`[aria-labelledby^="${id}"]`)!)
+    const upper = document.querySelector('[aria-labelledby^="deck-picker"]')!
     upper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await new Promise(resolve => setTimeout(resolve, 0))
     const delay = (sheet: Element) => Math.max(...sheet.getAnimations({ subtree: true })
       .filter(animation => (animation.effect as KeyframeEffect).target === sheet).map(animation => Number(animation.effect!.getTiming().delay)))
-    const delays = [delay(lower), delay(upper)]
+    const rollDelay = delay(upper)
     const started = performance.now()
-    const left: (number | null)[] = [null, null]
-    let upperInk = 0, lowerShown = 0
-    while (left.includes(null) && performance.now() - started < 3000) {
+    let upperInk = 0
+    while (upper.isConnected && performance.now() - started < 3000) {
       await new Promise(requestAnimationFrame)
-      for (const [i, sheet] of [lower, upper].entries()) if (left[i] === null && !sheet.isConnected) left[i] = performance.now() - started
-      if (lower.isConnected && getComputedStyle(lower).visibility !== 'hidden') lowerShown = Math.max(lowerShown, Number(getComputedStyle(lower).opacity))
       if (upper.isConnected) upperInk = Math.max(upperInk, ...Array.from(upper.children)
         .filter(child => !child.hasAttribute('data-roll-track')).map(child => Number(getComputedStyle(child).opacity)))
     }
-    return { delays, left, upperInk, lowerShown }
+    return { rollDelay, upperInk, left: !upper.isConnected }
   })
-  // The blank deck sheet rolls up at once and the member sheet beneath disappears at once; both leave together.
-  expect(closing.delays).toEqual([0, 0])
-  expect(closing.lowerShown).toBe(0)
-  expect(closing.upperInk).toBe(0)
-  expect(closing.left.every(time => time !== null)).toBe(true)
-  expect(Math.abs(closing.left[0]! - closing.left[1]!)).toBeLessThan(50)
+  expect(closing).toEqual({ rollDelay: 0, upperInk: 0, left: true })
+  await expect(members).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Deck auswählen' })).toBeFocused()
 })
 
@@ -689,23 +665,17 @@ test('choosing a deck rolls up only the deck sheet while nothing beneath moves; 
   const decks = page.getByRole('dialog', { name: 'Deck auswählen' })
   await unrolled(decks)
   const entry = decks.getByRole('button', { name: 'Commander Aragorn · Deck Aragorn' })
-  // Watches every frame from the click until both sheets have left: which sheets animate, whether anything on the page
-  // beneath animates, and whether the seat card changes.
+  // Check every frame until the deck sheet leaves for changes or animations beneath it.
   const watching = page.evaluate(async firelight => {
-    const [lower, upper] = ['member-picker', 'deck-picker'].map(id => document.querySelector(`[aria-labelledby^="${id}"]`)!)
+    const upper = document.querySelector('[aria-labelledby^="deck-picker"]')!
     const seat = document.querySelector('section[aria-label="Spieler 1"]')!
     const before = { html: seat.innerHTML, height: seat.getBoundingClientRect().height }
     while (!upper.hasAttribute('inert')) await new Promise(requestAnimationFrame)
-    const frames: { lower: string; upper: number; lowerShown: boolean; beneath: string[]; seatChanged: boolean }[] = []
-    while (upper.isConnected || lower.isConnected) {
+    const frames: { upper: number; beneath: string[]; seatChanged: boolean }[] = []
+    while (upper.isConnected) {
       const own = (sheet: Element) => sheet.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === sheet)
-      const ink = (sheet: Element) => Math.min(...Array.from(sheet.children).filter(child => !child.hasAttribute('data-roll-track'))
-        .map(child => Number(getComputedStyle(child).opacity)))
       frames.push({
-        // The member sheet's own state: rolling up or not, its transform and its content's opacity.
-        lower: lower.isConnected ? `${lower.hasAttribute('data-rolling-up')} ${getComputedStyle(lower).transform} ${ink(lower)}` : 'false none 1',
-        upper: upper.isConnected ? own(upper).length : 0,
-        lowerShown: lower.isConnected && getComputedStyle(lower).visibility !== 'hidden',
+        upper: own(upper).length,
         beneath: document.getAnimations().filter(animation => animation.id !== firelight && animation.playState === 'running')
           .map(animation => (animation.effect as KeyframeEffect).target).filter(target => target && !target.closest('[data-parchment-dialog]'))
           .map(target => `${target!.tagName.toLowerCase()}.${Array.from(target!.classList).join('.')}`),
@@ -719,18 +689,29 @@ test('choosing a deck rolls up only the deck sheet while nothing beneath moves; 
   const frames = await watching
   expect(frames.length).toBeGreaterThan(5)
   for (const [i, frame] of frames.entries()) {
-    // Only the deck sheet rolls up; the member sheet neither moves nor fades its content.
-    expect(frame.lower, `frame ${i}`).toBe('false none 1')
     expect(frame.beneath, `frame ${i}`).toEqual([])
     expect(frame.seatChanged, `frame ${i}`).toBe(false)
   }
   expect(frames.some(frame => frame.upper === 3)).toBe(true)
-  // The member sheet stays while the deck content fades, then disappears at once.
-  expect(frames[0].lowerShown).toBe(true)
-  expect(frames.some(frame => frame.upper === 3 && !frame.lowerShown)).toBe(true)
   // Then the seat shows the deck and collapses, and its toggle takes the focus.
   const toggle = page.getByRole('button', { name: 'Spieler 1 bearbeiten' })
   await expect(toggle).toBeFocused()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('region', { name: 'Spieler 1' }).getByText('Commander Aragorn')).toBeVisible()
+})
+
+test('cancelling an immediate keyboard reopen returns focus to the collapsed seat (#548)', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(`/playgroups/${group.id}/games/new`)
+  await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
+  const members = page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+  await unrolled(members)
+  await members.getByRole('button', { name: /^Aragorn · / }).click()
+  const decks = page.getByRole('dialog', { name: 'Deck auswählen' })
+  await unrolled(decks)
+  await decks.getByRole('button', { name: /Commander Aragorn/ }).click()
+  await page.keyboard.press('Enter')
+  await unrolled(decks)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Spieler 1 bearbeiten' })).toBeFocused()
 })

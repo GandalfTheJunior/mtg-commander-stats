@@ -1,5 +1,5 @@
 import { commanderNames } from '../features/decks/api'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitForElementToBeRemoved, within } from '@testing-library/react'
 import { expect } from 'vitest'
 import type { DeckSelection } from '../features/games/api'
 import { dialogsSettled } from './motion'
@@ -16,7 +16,11 @@ export async function selectGameMember(slot: number, name: string) {
   const dialog = within(await screen.findByRole('dialog', { name: 'Gruppenmitglied auswählen' }))
   // #509: with motion allowed, the content takes input once it shows.
   await dialogsSettled()
-  fireEvent.click(dialog.getByRole('button', { name: new RegExp(`^${escape(name)} · `) }))
+  const entry = dialog.getByRole('button', { name: new RegExp(`^${escape(name)} · `) })
+  fireEvent.click(entry)
+  if (entry.closest('[data-rolling-up]') && entry.isConnected) {
+    await waitForElementToBeRemoved(entry, { timeout: 3000 })
+  }
 }
 
 /** Each member loader is independent: wait for this member's actual deck in the chained dialog. */

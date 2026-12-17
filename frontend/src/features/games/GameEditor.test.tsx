@@ -817,7 +817,7 @@ test('partial rankings ask on parchment with a focused pencil seal above the win
 /** #548: the next animation frame and the task after it, in fake time. */
 const NEXT_FRAME = 20
 
-test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers on %s roll up only the deck sheet; the member sheet disappears beneath it (#548)', async action => {
+test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('the deck sheet closes on %s after the member sheet left (#548)', async action => {
   allowMotion()
   animateDialogs()
   gameApi(); show()
@@ -826,24 +826,21 @@ test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers 
   const other = within(members).getByRole('button', { name: /^Fourth/ })
   // #509: a member can be chosen only once the member sheet has unrolled and shows its list.
   await dialogsSettled()
-  await selectGameMember(1, name(1))
-  const decks = screen.getByRole('dialog', { name: 'Deck auswählen' })
-  // While the member's decks load, the deck sheet waits invisibly, so it unrolls straight to the list's size.
-  expect(decks).toHaveAttribute('data-phase', 'waiting')
+  fireEvent.click(within(members).getByRole('button', { name: /^Owner/ }))
+  expect(members).toHaveAttribute('data-rolling-up')
+  expect(members).toHaveAttribute('inert')
+  expect(document.querySelector('[aria-labelledby^="deck-picker"]')).toBeNull()
+  fireEvent.click(other)
+  const decks = await screen.findByRole('dialog', { name: 'Deck auswählen' }, { timeout: 3000 })
+  expect(members).not.toBeInTheDocument()
   const choose = await within(decks).findByRole('button', { name: /Deck 1/ })
   expect(decks).not.toHaveAttribute('data-phase', 'waiting')
   const close = within(decks).getByRole('button', { name: 'Schließen' })
   const create = within(decks).getByRole('button', { name: 'Deck erstellen' })
   await dialogsSettled()
-  for (const sheet of [members, decks]) {
-    expect(sheet.closest('[data-parchment-dialog]')).toBeInTheDocument()
-    expect(sheet.querySelector('.wax-seal')).not.toBeInTheDocument()
-    expect(sheet).toHaveAttribute('data-phase', 'open')
-  }
-  expect(members).toHaveAttribute('inert')
+  expect(decks.querySelector('.wax-seal')).not.toBeInTheDocument()
+  expect(decks).toHaveAttribute('data-phase', 'open')
   expect(decks).not.toHaveAttribute('inert')
-  fireEvent.click(other)
-  fireEvent.click(within(members).getByRole('button', { name: 'Schließen', hidden: true }))
   expect(screen.getAllByRole('dialog')).toEqual([decks])
   expect(decks).toContainElement(document.activeElement as HTMLElement)
   vi.useFakeTimers()
@@ -862,15 +859,10 @@ test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers 
     expect(calls.length).toBeGreaterThan(0)
     for (const call of calls) expect(call).toEqual([{ preventScroll: true }])
   }
-  // The revealed deck sheet fades its content and rolls up; the member sheet rests beneath it without its own fade
-  // or roll-up and disappears at once when the deck sheet starts to roll.
   expect(decks).toHaveAttribute('data-rolling-up')
   expect(getComputedStyle(decks).animation).toContain(`${ROLL_UP_DURATION}ms`)
   expect(getComputedStyle(decks).getPropertyValue('--roll-delay')).toBe(`${INK_FADE}ms`)
-  expect(members).not.toHaveAttribute('data-rolling-up')
-  expect(members).toHaveAttribute('data-vanishing', 'revealed')
-  expect(getComputedStyle(members).getPropertyValue('--vanish-delay')).toBe(`${INK_FADE}ms`)
-  for (const sheet of [members, decks]) expect(sheet).toHaveAttribute('inert')
+  expect(decks).toHaveAttribute('inert')
   for (const stale of [other, choose, close, create]) fireEvent.click(stale)
   if (action === 'create') expect(screen.getByRole('heading', { name: 'Deck für Owner erstellen' })).toBeInTheDocument()
   else {
@@ -881,7 +873,7 @@ test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers 
     expect(card(1).queryByRole('button', { name: 'Spieler 1 bearbeiten' })).not.toBeInTheDocument()
   }
   act(() => vi.advanceTimersByTime(CLOSE_DURATION - 1))
-  expect([members, decks].every(sheet => sheet.isConnected)).toBe(true)
+  expect(decks).toBeInTheDocument()
   if (action === 'choose') expect(card(1).queryByText('Commander 1')).not.toBeInTheDocument()
   act(() => vi.advanceTimersByTime(2))
   expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
@@ -900,7 +892,7 @@ test.each(['choose', 'close', 'Escape', 'backdrop', 'create'])('stacked pickers 
   } else expect(card(1).getByRole('button', { name: 'Deck auswählen' })).toHaveFocus()
 })
 
-test('Escape while the deck sheet still unrolls rolls it up at once; the member sheet disappears at once beneath it (#548)', async () => {
+test('Escape while the deck sheet still unrolls rolls it up at once after the member sheet has left (#548)', async () => {
   allowMotion()
   animateDialogs()
   gameApi(); show()
@@ -922,10 +914,9 @@ test('Escape while the deck sheet still unrolls rolls it up at once; the member 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(decks).toHaveAttribute('data-rolling-up')
   expect(getComputedStyle(decks).getPropertyValue('--roll-delay')).toBe('')
-  expect(members).toHaveAttribute('data-vanishing', 'blank')
-  expect(getComputedStyle(members).getPropertyValue('--vanish-delay')).toBe('')
+  expect(members).not.toBeInTheDocument()
   act(() => vi.advanceTimersByTime(ROLL_UP_DURATION - 1))
-  expect([members, decks].every(sheet => sheet.isConnected)).toBe(true)
+  expect(decks).toBeInTheDocument()
   act(() => vi.advanceTimersByTime(2))
   expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
 })
@@ -1076,7 +1067,7 @@ test('under reduced motion the seat takes a chosen deck at once (#548)', async (
   await waitFor(() => expect(screen.queryAllByRole('dialog', { hidden: true })).toEqual([]))
 })
 
-test('a game saved while the stacked deck sheet rolls up includes the deck just chosen (#548)', async () => {
+test('a game saved while the chained deck sheet rolls up includes the deck just chosen (#548)', async () => {
   allowMotion()
   gameApi(); const { onSubmit } = show()
   await selectGamePlayer(1, name(2), deckFor(2))
@@ -1093,7 +1084,7 @@ test('a game saved while the stacked deck sheet rolls up includes the deck just 
     .toEqual([[uid(2), deckFor(2).id], [uid(3), deckFor(3).id]])
 })
 
-test('another member uncovers the same sheet and focuses the previous choice (#480)', async () => {
+test('another member reopens the list and focuses the previous choice (#480)', async () => {
   allowMotion()
   gameApi().next(`/api/groups/${group.id}/members/${uid(4)}/decks`, () => response([]))
   show()
@@ -1101,12 +1092,12 @@ test('another member uncovers the same sheet and focuses the previous choice (#4
   const members = screen.getByRole('dialog')
   const fourth = within(members).getByRole('button', { name: /^Fourth/ })
   fireEvent.click(fourth)
-  const decks = screen.getByRole('dialog', { name: 'Deck auswählen' })
+  const decks = await screen.findByRole('dialog', { name: 'Deck auswählen' })
   fireEvent.click(await within(decks).findByRole('button', { name: 'Anderes Mitglied auswählen' }))
   expect(decks).toHaveAttribute('inert')
-  expect(screen.getByRole('dialog')).toBe(members)
-  expect(members).not.toHaveAttribute('inert')
-  expect(fourth).toHaveFocus()
+  const returned = await screen.findByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+  expect(decks).not.toBeInTheDocument()
+  expect(within(returned).getByRole('button', { name: /^Fourth/ })).toHaveFocus()
 })
 
 test('a standalone deck picker exits before a fresh member picker opens (#480)', async () => {
