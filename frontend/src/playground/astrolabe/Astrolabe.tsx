@@ -1,5 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { GearPlate, Medal } from './DialArt'
+import { GearPlate, Medal, SelectorGear } from './DialArt'
 import { createDial, defaults, type Timing } from './motion'
 import { sample } from './samples'
 import { useFeedback } from './useFeedback'
@@ -115,13 +115,13 @@ export function Astrolabe() {
   const [seat, setSeat] = useState(2)
   const [timing, setTiming] = useState(defaults)
   const feedback = useFeedback()
-  const face = useRef<HTMLDivElement>(null)
+  const instrument = useRef<HTMLElement>(null)
   const dial = useRef<ReturnType<typeof createDial> | null>(null)
   const onCatch = useEffectEvent(feedback.play)
   const stop = useEffectEvent(feedback.stop)
 
   useLayoutEffect(() => {
-    const controller = createDial(face.current!, initialSize, () => onCatch())
+    const controller = createDial(instrument.current!, initialSize, () => onCatch())
     dial.current = controller
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     function settle() {
@@ -159,7 +159,7 @@ export function Astrolabe() {
         : top[0] + ' holt ' + (wins === 1 ? 'den einzigen Sieg.' : top[1] + ' der ' + wins + ' Siege.')
   return (
     <main className="astrolabe-page">
-      <section className="astrolabe" aria-label="Astrolabium · Beispieldaten">
+      <section ref={instrument} className="astrolabe" aria-label="Astrolabium · Beispieldaten">
         <header className="mast">
           <svg width="26" height="28" viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor">
             <circle cx="14" cy="14" r="10.6" />
@@ -170,15 +170,19 @@ export function Astrolabe() {
           <span>{games.length === 20 ? 'Letzte 20 Partien' : 'Alle ' + games.length + ' Partien'}</span>
         </header>
         <div role="group" aria-label="Spielerzahl" className="choose">
-          <span>Spieler</span>
-          {sizes.map((n) => (
-            <button key={n} aria-label={n + ' Spieler'} aria-pressed={n === size} onClick={() => choose(n)}>
-              {n}
-            </button>
-          ))}
+          <span className="selector-label">Spielerzahl</span>
+          <div className="gear-train">
+            {sizes.map((n) => (
+              <button key={n} aria-label={n + ' Spieler'} aria-pressed={n === size} onClick={() => choose(n)}>
+                <SelectorGear reverse={n % 2 === 1} />
+                <span className="hub">{n}</span>
+              </button>
+            ))}
+            <span className="detent" aria-hidden="true" />
+          </div>
         </div>
         <div className="space">
-          <div className="face" ref={face}>
+          <div className="face">
             <GearPlate />
             <div className="arms">
               {[1, 2, 3, 4, 5, 6].map((n) => {

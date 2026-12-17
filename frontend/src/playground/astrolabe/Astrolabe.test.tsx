@@ -41,6 +41,9 @@ function fixture() {
     return -3.6 * parseFloat(cars[i].querySelector<HTMLElement>('.carriage')!.style.transform.slice(11))
   }
   function geometry(n: number, phase = 0) {
+    if (!phase) {
+      expect(view.container.querySelector('.detent')).toHaveStyle({ transform: 'translateX(' + (n - 2) * 100 + '%)' })
+    }
     cars.forEach((car, i) => {
       const button = car.querySelector('button')!
       if (i < n && !(phase > 0 && i === n - 1)) {
@@ -97,10 +100,67 @@ test.each([2, 3, 4, 5, 6])('changes from %i alternate redistribution and one str
       geometry(next)
     }
     expect(callbacks.size).toBe(0)
-    expect(document.querySelector('.face.moving')).toBeNull()
+    expect(document.querySelector('.astrolabe.moving')).toBeNull()
     expect(cars.filter((c) => !c.querySelector('button')!.disabled)).toHaveLength(to)
     current = to
   }
+})
+
+test('the selected hub changes immediately while adjacent gears counter-rotate through each catch', () => {
+  const { container, advance, pulses, geometry } = fixture()
+  const gears = [...container.querySelectorAll<SVGGElement>('.choose [data-ratio]')]
+  const angles = () => gears.map((g) => parseFloat(g.style.transform.slice(7)))
+  expect(angles()).toEqual([-90, 90, -90, 90, -90])
+  choose(6)
+  expect(screen.getByLabelText('6 Spieler')).toHaveAttribute('aria-pressed', 'true')
+  expect(container.querySelector('.astrolabe.moving')).not.toBeNull()
+  advance(120)
+  const [first, second] = angles()
+  expect(first).toBeGreaterThan(-90)
+  expect(first).toBeLessThan(-45)
+  expect(second).toBeCloseTo(-first)
+  expect(pulses()).toBe(0)
+  advance(340)
+  geometry(3)
+  expect(angles()).toEqual([-45, 45, -45, 45, -45])
+  expect(pulses()).toBe(1)
+  advance(1320)
+  geometry(6)
+  expect(pulses()).toBe(4)
+})
+
+test.each([780, 820, 860])('retargeting while adding seat four at %i ms preserves the stroke and its single click', (time) => {
+  const { advance, cars, pulses, geometry, radius, callbacks } = fixture()
+  choose(6)
+  advance(time)
+  const before = radius(3)
+  choose(5)
+  advance(40)
+  expect(cars[1].style.transform).toBe('rotate(90deg)')
+  if (time === 780) expect(radius(3)).toBeGreaterThan(before)
+  advance(900 - time - 40)
+  geometry(4)
+  expect(pulses()).toBe(2)
+  advance(440)
+  geometry(5)
+  expect(pulses()).toBe(3)
+  expect(callbacks.size).toBe(0)
+})
+
+test('retargeting while removing seat six continues its stroke without another turn', () => {
+  const { advance, cars, pulses, geometry, radius } = fixture()
+  choose(6)
+  advance(1780)
+  choose(2)
+  advance(340)
+  const before = radius(5)
+  choose(4)
+  advance(40)
+  expect(radius(5)).toBeLessThan(before)
+  expect(cars[1].style.transform).toBe('rotate(72deg)')
+  advance(520)
+  geometry(4)
+  expect(pulses()).toBe(6)
 })
 
 test('a new choice reverses from the visible pose, without replaying stale catches', () => {
@@ -123,7 +183,7 @@ test('a new choice reverses from the visible pose, without replaying stale catch
   advance(200)
   unmount()
   expect(callbacks.size).toBe(0)
-  expect(document.querySelector('.face.moving')).toBeNull()
+  expect(document.querySelector('.astrolabe.moving')).toBeNull()
 })
 
 test('reduced motion and hiding the page finish immediately and silently', () => {
@@ -147,7 +207,7 @@ test('reduced motion and hiding the page finish immediately and silently', () =>
   fireEvent(document, new Event('visibilitychange'))
   geometry(2)
   expect(callbacks.size).toBe(0)
-  expect(document.querySelector('.face.moving')).toBeNull()
+  expect(document.querySelector('.astrolabe.moving')).toBeNull()
   expect(pulses()).toBe(0)
 })
 

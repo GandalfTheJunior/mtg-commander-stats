@@ -54,6 +54,25 @@ function Spark({ y }: { y: number }) {
   return <path transform={'translate(180 ' + y + ')'} d="M0 -7Q1 -1 5 0Q1 1 0 7Q-1 1 -5 0Q-1 -1 0 -7Z" fill="#ffe2a2" />
 }
 
+// The pitch diameter fills one button. Neighbours mesh half a tooth out of phase.
+export const SelectorGear = memo(function SelectorGear({ reverse }: { reverse: boolean }) {
+  return (
+    <svg viewBox="0 0 360 360" aria-hidden="true">
+      <g transform="translate(180 180) scale(4.5) translate(-180 -180)">
+        <g data-ratio={reverse ? -1.5 : 1.5}>
+          <g transform={rotate(reverse ? 11.25 : 0)}>
+            <Gear teeth={16} radius={40} inner={32} />
+            <Ring r={31} width={2} fill="#321b21" />
+            {indices(8).map((i) => (
+              <circle key={i} cx="180" cy="146" r="1.45" transform={rotate(i * 45)} fill="#522b1b" />
+            ))}
+          </g>
+        </g>
+      </g>
+    </svg>
+  )
+})
+
 export const GearPlate = memo(function GearPlate() {
   return (
     <svg className="full" aria-hidden="true" viewBox="0 0 360 360">
