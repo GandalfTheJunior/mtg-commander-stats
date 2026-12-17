@@ -796,10 +796,12 @@ test.each(['missing', 'invalid', 'unsupported'])('unavailable browser zone (%s) 
 
 test('partial rankings ask on parchment with a focused pencil seal above the winner-only ink button (#462)', async () => {
   allowMotion()
-  gameApi(); const { onSubmit } = show()
-  await fill(1, 2, 3)
-  selectGameWinner(name(2))
-  setResult(3, '2')
+  // Start with two ranked players so this dialog test needs no real-time picker transitions.
+  gameApi()
+  const game = recorded()
+  game.participants.push({ userId: uid(1), username: name(1), startPosition: 3, placement: null, stillInGame: false,
+    deckId: deckFor(1).id, deck: { ...deckFor(1), archived: false } })
+  const { onSubmit } = show(game)
   save()
   const dialog = await screen.findByRole('dialog', { name: 'Fehlende Platzierungen' })
   expect(dialog.closest('[data-parchment-dialog]')).toBeInTheDocument()

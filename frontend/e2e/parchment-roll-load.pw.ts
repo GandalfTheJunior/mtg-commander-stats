@@ -242,18 +242,39 @@ test('the dialog roll-up takes 450ms and decelerates until the roll reaches the 
   expect(end - start, described).toBeGreaterThan(450 - 2 * 17 - 40)
   expect(end - start, described).toBeLessThan(450 + 2 * 17)
   expect(moving.at(-1)!.y).toBeGreaterThan(box.y + box.height - 40)
-  // Speed (px per 60 Hz frame) between consecutive frames.
-  const steps = moving.slice(1).map((point, i) => ({ t: point.t - start, speed: (point.y - moving[i].y) / (point.t - moving[i].t) * 1000 / 60 }))
-  const mean = (list: typeof steps) => list.reduce((sum, step) => sum + step.speed, 0) / list.length
-  const third = (end - start) / 3
-  const brisk = steps.filter(step => step.t <= 2 * third), last = steps.filter(step => step.t > 2 * third)
-  // Decelerating over the last third: slower than before, slowing down within it, and only a few pixels per frame at the end.
+  for (let i = 1; i < moving.length; i++) {
+    expect(moving[i].y, described).toBeGreaterThanOrEqual(moving[i - 1].y - 1)
+  }
+  // Compare the recorded last third with linear travel across all its samples. A single
+  // late screenshot near the boundary should not determine the result.
+  const distance = moving.at(-1)!.y - moving[0].y
+  const tail = moving.filter(({ t }) => t >= start + (end - start) * 2 / 3)
+  const lead = tail.map(({ t, y }) => (y - moving[0].y) / distance - (t - start) / (end - start))
+  const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+  expect(mean(lead), described).toBeGreaterThan(0)
+
+  // CDP can deliver two screenshots almost together after a gap. For exact speeds, seek the
+  // browser's actual CSS animations on a second close at uniform 60 Hz intervals.
+  await create.click()
+  await expect(dialog).toHaveAttribute('data-phase', 'open')
+  await page.keyboard.press('Escape')
+  const positions = await dialog.evaluate(paper => {
+    const roll = paper.querySelector('[data-parchment-roll]')!
+    const animations = paper.getAnimations({ subtree: true }).filter(a => (a.effect as KeyframeEffect).target === paper)
+    if (!animations.length) throw Error('Missing roll-up animation')
+    for (const animation of animations) animation.pause()
+    return Array.from({ length: 28 }, (_, frame) => {
+      for (const animation of animations) animation.currentTime = Number(animation.effect!.getTiming().delay) + frame * 1000 / 60
+      return roll.getBoundingClientRect().top
+    })
+  })
+  // 450ms spans 27 intervals. The last nine should slow down all the way to rest.
+  const speeds = positions.slice(1).map((y, i) => y - positions[i])
+  const brisk = speeds.slice(0, 18), last = speeds.slice(18)
+  expect(Math.min(...speeds)).toBeGreaterThanOrEqual(0)
   expect(mean(last)).toBeLessThan(mean(brisk) * 0.6)
-  const halves = [last.slice(0, Math.ceil(last.length / 2)), last.slice(Math.ceil(last.length / 2))]
-  expect(mean(halves[1])).toBeLessThan(mean(halves[0]))
-  expect(steps.at(-1)!.speed).toBeLessThan(6)
-  // Never moving backwards.
-  expect(steps.filter(step => step.speed < -1)).toEqual([])
+  for (let i = 1; i < last.length; i++) expect(last[i]).toBeLessThan(last[i - 1])
+  expect(last.at(-1)!).toBeLessThan(6)
 })
 
 // The check itself: losing either paint layer while the sheet travels must be noticed.

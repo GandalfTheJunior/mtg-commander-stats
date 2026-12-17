@@ -175,6 +175,13 @@ for (const width of [320, 1280]) {
     await expectSealedSheet(page, partial, 'Anpassen', ['Spiel ohne Platzierungen speichern'], info, `partial-${width}`)
     await expectRollUp(partial)
     await leftAll(page)
+  })
+
+  test(`leaving a dirty game or nested deck editor rolls up the discard dialog at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 })
+    await mockApi(page)
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    await choose(page, 1, 1)
 
     // Leaving the dirty editor: the discard seal, "stay" keeps the initial focus.
     await page.getByRole('link', { name: 'Zur Spielehistorie' }).click()
@@ -272,11 +279,11 @@ for (const [action, seal, done] of [['Archivieren', 'Deck archivieren', 'archivi
  */
 const recordOpening = (page: Page, releaseOnTravel = false) => page.evaluate(async releaseOnTravel => {
   const frames: { t: number; phase: string | null; top: number; height: number; width: number; rollTop: number; ink: number; list: boolean }[] = []
-  let deck: Element | null = null
+  let deck: HTMLElement | null = null
   const started = performance.now()
   while (performance.now() - started < 5000) {
     await new Promise(requestAnimationFrame)
-    deck ??= document.querySelector('[aria-labelledby^="deck-picker"]')
+    deck ??= document.querySelector<HTMLElement>('[aria-labelledby^="deck-picker"]')
     const sheets = document.querySelectorAll('[data-parchment-dialog]')
     if (sheets.length !== 1) throw Error(`Expected one picker, got ${sheets.length}`)
     const backdrop = sheets[0].querySelector('.MuiBackdrop-root')!
@@ -286,13 +293,13 @@ const recordOpening = (page: Page, releaseOnTravel = false) => page.evaluate(asy
       releaseOnTravel = false
       void (window as unknown as { releaseDecks: () => Promise<void> }).releaseDecks()
     }
-    const box = deck.getBoundingClientRect(), roll = deck.querySelector('[data-parchment-roll]')!.getBoundingClientRect()
-    // #543: the sheet carries the roll and moves; its bounds and the roll count from where it stands at rest.
-    // Rounded: the sheet's offsets are computed from its size, so they can differ from whole pixels in the last digits.
-    const round = (value: number) => Math.round(value * 100) / 100
-    const top = round(box.top - new DOMMatrixReadOnly(getComputedStyle(deck).transform).m42)
+    const roll = deck.querySelector('[data-parchment-roll]')!.getBoundingClientRect()
+    // WebKit can sample the compositor transform and the client rect at different instants.
+    // Read the untransformed layout position directly, relative to the stationary dialog container.
+    const parent = deck.offsetParent
+    const top = deck.offsetTop + (parent?.getBoundingClientRect().top ?? 0)
     const ink = Array.from(deck.children).filter(child => !child.hasAttribute('data-roll-track'))
-    frames.push({ t: performance.now(), phase: deck.getAttribute('data-phase'), top, height: round(box.height), width: round(box.width), rollTop: round(roll.top - top),
+    frames.push({ t: performance.now(), phase: deck.getAttribute('data-phase'), top, height: deck.offsetHeight, width: deck.offsetWidth, rollTop: roll.top - top,
       ink: Math.max(...ink.map(child => Number(getComputedStyle(child).opacity))), list: !!deck.querySelector('[aria-label^="Decks von"]') })
     if (deck.getAttribute('data-phase') === 'open') break
   }
@@ -340,8 +347,7 @@ for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
     for (const frame of [...closed, ...travel]) {
       expect(frame.ink).toBe(0)
       expect(frame).toMatchObject({ height: closed[0].height, width: closed[0].width })
-      // #543: the sheet's place is read back through its transform, which WebKit snaps to a fraction of a pixel.
-      expect(frame.top).toBeCloseTo(closed[0].top, 0)
+      expect(frame.top).toBe(closed[0].top)
     }
     // The roll travels continuously upwards, then settles at the top edge.
     const rolls = travel.map(frame => frame.rollTop)
@@ -390,8 +396,7 @@ for (const [width, height] of [[390, 844], [1280, 844]]) {
     for (const frame of shown) {
       expect(frame.list).toBe(true)
       expect(frame).toMatchObject({ height: rest.height, width: rest.width })
-      // #543: read back through the sheet's transform, which WebKit snaps to a fraction of a pixel.
-      expect(frame.top).toBeCloseTo(rest.top, 0)
+      expect(frame.top).toBe(rest.top)
     }
   })
 }
