@@ -509,21 +509,18 @@
   left: 50%;
   top: calc(var(--u) * 280);
   z-index: 2;
-  padding: 3px 10px 4px;
   min-width: calc(var(--u) * 70);
   text-align: center;
   font-size: max(12px, calc(var(--u) * 12.5));
   font-weight: 700;
-  color: var(--ink);
-  background: url('../paper-grain.webp') center / cover #ecd3a0;
-  border-radius: 2px;
-  box-shadow:
-    0 3px 5px #0009,
-    inset 0 0 0 1px #8a643c55;
   transform: translateX(-50%) rotate(-3deg);
   transform-origin: 50% -14px;
   animation: alchemy-swing 1.5s ease-out calc(var(--brew) * 0.16) both;
   pointer-events: none;
+}
+.alchemy .tag .paper {
+  display: block;
+  padding: 3px 10px 4px;
 }
 .alchemy .tag::before {
   content: '';
@@ -760,7 +757,7 @@
   position: absolute;
   inset: 6px 4px 0;
   border-radius: 4px;
-  box-shadow: 0 4px 7px #000a;
+  box-shadow: 0 2px 4px #0006;
   transition: box-shadow 0.2s;
 }
 .alchemy .parchment[data-held='true'] .shadow {
@@ -771,7 +768,7 @@
     0 0 16px 5px #ffc86acc,
     0 16px 22px #0009;
 }
-.alchemy .paper {
+.alchemy .sheets .paper {
   position: absolute;
   inset: 0;
   display: flex;
@@ -779,32 +776,6 @@
   align-items: center;
   justify-content: center;
   gap: 1px;
-  color: #3a2018;
-  background: url('../paper-grain.webp') center / cover #ecd3a0;
-  clip-path: polygon(
-    0 6%,
-    9% 0,
-    23% 4%,
-    38% 1%,
-    54% 3%,
-    70% 0,
-    86% 4%,
-    100% 1%,
-    98% 28%,
-    100% 52%,
-    97% 76%,
-    100% 97%,
-    84% 100%,
-    66% 96%,
-    49% 100%,
-    31% 97%,
-    15% 100%,
-    1% 96%,
-    3% 71%,
-    0 47%,
-    2% 24%
-  );
-  box-shadow: inset 0 0 14px #8a5a2c55;
 }
 .alchemy .paper b {
   font-size: 25px;
@@ -820,7 +791,24 @@
   font-weight: 650;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #6d4430;
+  color: var(--ink-secondary);
+}
+/* Approved list-card feedback: a translucent ink wash over the grain. */
+.alchemy .paper .wash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: background-color 150ms ease-out;
+}
+@media (hover: hover) {
+  .alchemy .parchment[aria-pressed='false']:hover .wash {
+    background: var(--wash);
+  }
+}
+.alchemy .parchment[aria-pressed='false']:active .wash {
+  background: var(--wash-pressed);
+  transition: none;
 }
 
 /* ---------- Brief (shared look with the Astrolabium) ---------- */
@@ -1045,6 +1033,7 @@
     display: none;
   }
   .alchemy .zone,
+  .alchemy .paper .wash,
   .alchemy .cork,
   .alchemy .potion {
     transition: none;

@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import type { ManaStatistics } from '../../features/statistics/api'
+import { ParchmentCard } from '../../shared/ui/ParchmentCard'
 import { appTheme } from '../../theme/theme'
 import { useFeedback } from '../astrolabe/useFeedback'
 import { startLandingClock } from '../landingClock'
@@ -462,7 +463,9 @@ export function Alchemy() {
           </svg>
           <LabFront />
           <div className="tag" aria-hidden="true" key={'tag' + brewId}>
-            {filter === 'all' ? 'Alle' : filter + ' Spieler'}
+            <ParchmentCard component="span" className="paper">
+              <span>{filter === 'all' ? 'Alle' : filter + ' Spieler'}</span>
+            </ParchmentCard>
           </div>
           <div className="zone" aria-hidden="true">
             <div className="pillar" />
@@ -504,7 +507,14 @@ export function Alchemy() {
                 aria-label={value === filter ? filterLabel(value) + ', im Kessel' : filterLabel(value) + ' brauen'}
                 aria-describedby="alchemy-hint"
                 data-held={holding === value}
-                style={{ '--rest': rest(i) } as CSSProperties}
+                style={
+                  {
+                    '--rest': rest(i),
+                    '--wash': appTheme.palette.parchment.wash,
+                    '--wash-pressed': appTheme.palette.parchment.washPressed,
+                    '--ink-secondary': appTheme.palette.parchment.inkSecondary,
+                  } as CSSProperties
+                }
                 onPointerDown={(e) => down(e, i)}
                 onPointerMove={move}
                 onPointerUp={up}
@@ -523,10 +533,12 @@ export function Alchemy() {
               >
                 <span className="sheet" ref={(el) => void (sheets.current[i] = el!)}>
                   <span className="shadow" />
-                  <span className="paper">
+                  {/* The approved compact parchment sheet of the list cards (#415), without the rolled edge. */}
+                  <ParchmentCard component="span" className="paper">
+                    <i className="wash" />
                     <b>{value === 'all' ? 'Alle' : value}</b>
                     <small>{value === 'all' ? 'Partien' : 'Spieler'}</small>
-                  </span>
+                  </ParchmentCard>
                 </span>
               </button>
             ))}

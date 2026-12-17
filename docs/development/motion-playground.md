@@ -74,7 +74,10 @@ uses the synthetic snapshots of `manaData.ts` (see the
 [Mana statistics experiment](#mana-statistics-experiment-138)), with all player
 counts and 2–6 players, and works offline after page load.
 
-Six parchments lie on a desk below the cauldron. Drag one upwards: once the
+Six parchments lie on a desk below the cauldron. They and the cauldron's tag
+use the shared `ParchmentCard`: the approved compact list-card sheet with its
+ink-wash hover and press, without the rolled edge. The desk's walnut, the
+loose scatter and the lift while dragging remain experimental. Drag one upwards: once the
 finger has moved 6 px, the sheet lifts and sways with the hand. A rune circle
 then opens over the cauldron. Over the generous drop area the sheet is drawn
 gently towards the cauldron's mouth. Releasing there brews; releasing anywhere
