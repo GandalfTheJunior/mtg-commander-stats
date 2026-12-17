@@ -238,14 +238,25 @@ const menuPaper = (page: Page) => page.locator('.MuiMenu-paper')
 async function scrollState(page: Page, at?: number) {
   return menuPaper(page).evaluate((paper, time) => {
     const roll = paper.querySelector<HTMLElement>('[data-parchment-roll]')!
-    const animations = paper.getAnimations({ subtree: true }).filter(animation => [paper, roll].includes((animation.effect as KeyframeEffect).target as HTMLElement))
+    // #543: the sheet carries the roll; its paint and list move against it.
+    const animations = paper.getAnimations({ subtree: true }).filter(animation => {
+      const target = (animation.effect as KeyframeEffect).target!
+      return target === paper || target.parentElement === paper
+    })
     if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
     const sheet = paper.getBoundingClientRect(), barrel = roll.getBoundingClientRect(), item = paper.querySelector('[role="menuitem"]')!.getBoundingClientRect()
-    return { count: animations.length, rollTop: barrel.top - roll.parentElement!.getBoundingClientRect().top, rollHeight: barrel.height, rollWidth: barrel.width, width: sheet.width,
+    const shift = new DOMMatrixReadOnly(getComputedStyle(paper).transform).m42
+    const round = (value: number) => Math.round(value * 100) / 100
+    return { count: animations.length, rollTop: round(barrel.top - roll.parentElement!.getBoundingClientRect().top + shift), rollHeight: barrel.height, rollWidth: barrel.width, width: sheet.width,
+      itemTop: round(item.top - (sheet.top - shift)),
       height: sheet.height, clip: getComputedStyle(paper).clipPath, transform: getComputedStyle(paper).transform, itemHeight: item.height, itemWidth: item.width }
   }, at)
 }
-const finishScroll = (page: Page) => menuPaper(page).evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
+/** Finishes the unroll and waits until the sheet rests (#543: it holds its last frame until the unroll has ended). */
+async function finishScroll(page: Page) {
+  await menuPaper(page).evaluate(paper => paper.getAnimations({ subtree: true }).forEach(animation => animation.finish()))
+  await expect(menuPaper(page)).not.toHaveAttribute('data-unrolling')
+}
 
 for (const width of [320, 1280]) {
   test(`the actions menu unrolls from the bottom to the top at ${width}px`, async ({ page }, info) => {
@@ -258,7 +269,7 @@ for (const width of [320, 1280]) {
     // Usable from the start: the first option has focus before the sheet has unrolled.
     await expect(menu.getByRole('menuitem').first()).toBeFocused()
     const start = await scrollState(page, 0)
-    expect(start.count).toBe(2)
+    expect(start.count).toBe(4)
     expect(start.rollTop).toBeGreaterThan(start.height - 20)
     expect(start.clip).toContain('inset(')
     const middle = await scrollState(page, 225)
@@ -266,13 +277,17 @@ for (const width of [320, 1280]) {
     expect(middle.rollTop).toBeLessThan(start.rollTop)
     await page.screenshot({ path: info.outputPath(`members-05a-menu-unroll-middle-${width}.png`) })
     if (process.env.MTG_SCREENSHOTS) await page.screenshot({ path: `${process.env.MTG_SCREENSHOTS}/members-05a-menu-unroll-middle-${width}.png` })
+    // #543: the list stays where it rests while the sheet carries the roll past it.
+    expect(middle.itemTop).toBeCloseTo(start.itemTop, 1)
     await finishScroll(page)
+    await expect.poll(() => scrollState(page)).toMatchObject({ count: 0, rollTop: -7, rollHeight: 18, clip: 'none', transform: 'none' })
     const rest = await scrollState(page)
-    expect(rest).toMatchObject({ count: 0, rollTop: -7, rollHeight: 18, clip: 'none', transform: 'none' })
+    expect(rest.itemTop).toBeCloseTo(start.itemTop, 1)
     // 3px beyond the sheet's padding box on either side, like the dialog roll's caps.
     expect(rest.rollWidth).toBeCloseTo(rest.width - 2 + 6, 0)
-    // The sheet only clips; the options keep their size throughout (no scaling or stretching).
-    expect(start).toMatchObject({ transform: 'none', itemHeight: rest.itemHeight, itemWidth: rest.itemWidth, height: rest.height })
+    // The sheet only moves and clips; the options keep their size throughout (no scaling or stretching).
+    expect(start.transform).toBe('matrix(1, 0, 0, 1, 0, 0)')
+    expect(start).toMatchObject({ itemHeight: rest.itemHeight, itemWidth: rest.itemWidth, height: rest.height })
     await shot(page, info, `members-05b-menu-rest-${width}`)
     await page.keyboard.press('Escape')
     await expect(trigger).toBeFocused()
@@ -290,7 +305,7 @@ test('closing during the unroll and quickly reopening on another member shows a 
   await frodo.click()
   await expect(page.getByRole('menu')).toHaveCount(1)
   await expect(page.getByRole('menu', { name: 'Aktionen für Frodo' }).getByRole('menuitem')).toHaveText(['Zum Admin ernennen', 'Aus Gruppe entfernen'])
-  expect((await scrollState(page)).count).toBe(2)
+  expect((await scrollState(page)).count).toBe(4)
   await page.keyboard.press('ArrowDown')
   await expect(page.getByRole('menuitem', { name: 'Aus Gruppe entfernen' })).toBeFocused()
   await page.keyboard.press('Escape')

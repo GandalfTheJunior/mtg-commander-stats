@@ -65,7 +65,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
 async function opensSealed(page: Page, info: TestInfo, dialog: Locator, seals: string[], name: string, below: string[] = []) {
   await expect(dialog).toBeAttached()
   const start = await unrollAt(dialog, 0)
-  expect(start).toMatchObject({ count: 2, phase: 'travel', ink: 0 })
+  expect(start).toMatchObject({ count: 3, phase: 'travel', ink: 0 })
   expect(start.rollTop).toBeGreaterThan(start.height - 20)
   expect((await stamps(dialog)).flat()).toEqual([])
   const after = await stampsAfterInk(dialog)
@@ -94,7 +94,7 @@ async function opensSealed(page: Page, info: TestInfo, dialog: Locator, seals: s
 
 async function rollsUp(dialog: Locator) {
   const rolling = await rollUp(dialog)
-  expect(rolling).toMatchObject({ count: 2, start: -7, mounted: true })
+  expect(rolling).toMatchObject({ count: 3, start: -7, mounted: true })
   expect(rolling.middle).toBeGreaterThan(-7)
   await expect(dialog).toHaveCount(0)
 }
@@ -237,13 +237,16 @@ test('an error response that clears the claim preview still rolls the confirmati
     (window as unknown as { rolling: Promise<unknown> }).rolling = new Promise((resolve, reject) => {
       const check = () => {
         const barrel = paper.querySelector('[data-parchment-roll]')!
-        const animations = [...paper.getAnimations(), ...barrel.getAnimations()]
-        if (animations.length !== 2) return
+        // #543: the sheet carries the roll; its paint moves against it.
+        const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
+        if (animations.length !== 3) return
         observer.disconnect()
         // Times count from the roll-down, after the revealed content has faded (#509).
         const rollAt = (time: number) => {
           for (const animation of animations) { animation.pause(); animation.currentTime = time + Number(animation.effect!.getTiming().delay) }
-          return barrel.getBoundingClientRect().top - barrel.parentElement!.getBoundingClientRect().top
+          const offset = barrel.getBoundingClientRect().top - barrel.parentElement!.getBoundingClientRect().top
+            + new DOMMatrixReadOnly(getComputedStyle(paper).transform).m42
+          return Math.round(offset * 100) / 100
         }
         resolve({ start: rollAt(0), middle: rollAt(175), name: paper.textContent ?? '' })
       }

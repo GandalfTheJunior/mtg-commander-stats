@@ -1,68 +1,75 @@
 import { keyframes } from '@emotion/react'
 import { barrelLayers } from './parchmentPaper'
 
-// The 18px roll overhangs its resting edge by 7px. Mirror that position
-// across the padding box. Clip coordinates include the sheet's 1px border.
-const farEdge = 'calc(100% - 12px)'
-const nearEdge = '-6px'
-const travel = 'translateY(calc(100cqh - 4px))'
+/*
+ * #543: the roll and the reveal edge move as one unit. While a sheet rolls, the sheet element itself is the roll's
+ * carriage: the roll rides on it and a window (a static clip) that moves with it shows only what lies behind the roll.
+ * The carriage moves by `transform` alone; its paint (`::before`, `::after`) and any content that shows while it moves
+ * travel the opposite way, so on screen the paper stays still. Only transforms animate, so the browser can run the
+ * motion off the main thread: however busy the page is, the roll cannot leave the paper edge.
+ *
+ * The carriage stands in its own place while the roll is closed at the far edge and moves only backwards (up or left)
+ * from there, so nothing ever extends the page's scrollable area or moves a focused control out of view. At rest the
+ * sheet drops the carriage again: its roll lies on the near edge and nothing is transformed; the last frame of an
+ * unroll matches that rest exactly.
+ *
+ * Offsets count in the sheet's own border box. The 18px roll overhangs its resting edge by 7px, so the carriage rests
+ * 6px short of the sheet's full size (`atRest`), and its window starts 12px before its far edge.
+ */
+const atRest = 'calc(6px - 100%)'
+const overshoot = 'calc(4px - 100%)'
+const paintAtRest = 'calc(100% - 6px)'
+const paintOvershoot = 'calc(100% - 4px)'
+// Content is sized by its own box, not the sheet's: it moves by the sheet's measured size (`--travel`, set by the
+// caller), falling back to its own size.
+const inkAtRest = 'calc(var(--travel, 100%) - 6px)'
+const inkOvershoot = 'calc(var(--travel, 100%) - 4px)'
 
-// Both layers pass the resting edge by just 2px, independent of sheet
-// size, then settle once. Each segment starts and ends at rest.
+/** The window while the sheet moves: from the roll's leading edge onwards, with room for the shadow. */
+export const verticalWindow = 'inset(calc(100% - 12px) -24px calc(-100% - 24px))'
+export const horizontalWindow = 'inset(-24px calc(-100% - 24px) -24px calc(100% - 12px))'
+/** Where the roll rides while the sheet moves: on the carriage's far edge (offsets within the sheet's padding box). */
+export const closedRollTop = 'calc(100% - 11px)'
+export const closedRollLeft = 'calc(100% - 11px)'
+
+const shift = (axis: 'X' | 'Y', offset: string) => ({ transform: `translate${axis}(${offset})` })
+
+// #507: the menu and the player cards start gently, gather speed and pass their resting edge by 2px once.
 export const UNROLL_EASING = 'cubic-bezier(.32, 0, .28, 1)'
-const up = (edge: string) => `inset(${edge} -24px -24px -24px)`
-const left = (edge: string) => `inset(-24px -24px -24px ${edge})`
+const unroll = (axis: 'X' | 'Y', over: string, rest: string) =>
+  keyframes({ from: shift(axis, '0'), '80%': shift(axis, over), to: shift(axis, rest) })
 
-export const unrollSheet = keyframes({
-  from: { clipPath: left(farEdge) },
-  '80%': { clipPath: left('-8px') },
-  to: { clipPath: left(nearEdge) },
-})
-export const unrollBarrel = keyframes({
-  from: { transform: 'translateX(calc(100cqw - 4px))' },
-  '80%': { transform: 'translateX(-2px)' },
-  to: { transform: 'translateX(0)' },
-})
+/** #468: the menu sheet, its paint and its list; the roll travels up from the bottom edge. */
+export const menuSheetUp = unroll('Y', overshoot, atRest)
+export const menuPaintUp = unroll('Y', paintOvershoot, paintAtRest)
+export const menuInkUp = unroll('Y', inkOvershoot, inkAtRest)
+/** #469: a player card, its paint and its content; the roll travels from the right edge to the left. */
+export const cardSheetLeft = unroll('X', overshoot, atRest)
+export const cardPaintLeft = unroll('X', paintOvershoot, paintAtRest)
+export const cardInkLeft = unroll('X', inkOvershoot, inkAtRest)
 
-// Dialogs can change direction before reaching either edge (#507).
-export const revealUp = keyframes({
-  from: { clipPath: `var(--roll-clip, ${up(farEdge)})` },
-  '80%': { clipPath: up('-8px') },
-  to: { clipPath: up(nearEdge) },
-})
-// The SVG shaft has a translucent leading edge. Back it while moving
-// so letters cannot show through ahead of the roll. Leave the caps clear.
-const movingRoll = (transform: string) => ({
-  transform, background: 'linear-gradient(#9B703D, #9B703D) center top / calc(100% - 18px) 3px no-repeat',
-})
-export const rollUp = keyframes({
-  from: movingRoll(`var(--roll-offset, ${travel})`),
-  '80%': movingRoll('translateY(-2px)'),
-  to: movingRoll('translateY(0)'),
-})
-
-// #509: a dialog's blank sheet waits as a closed roll at the bottom, travels
-// up with gentle acceleration and weight, then settles once past its edge.
-// 550 ms of travel and 100 ms of settling; the menu keeps `revealUp`/`rollUp`.
+// #509: a dialog's blank sheet waits as a closed roll at the bottom, travels up with gentle acceleration and weight,
+// then settles once past its edge: 550 ms of travel and 100 ms of settling. Its content does not show while it moves.
 const settled = '84.6%'
 const travelling = { animationTimingFunction: 'cubic-bezier(.5, 0, .2, 1)' }
 const settling = { animationTimingFunction: 'cubic-bezier(.45, 0, .55, 1)' }
-export const closedSheetClip = up(farEdge)
-export const closedRoll = movingRoll(travel)
 // #509: an invisible wait while the content is still being prepared, bounded by its duration.
 export const waitPrepared = keyframes({ from: { opacity: 0 }, to: { opacity: 0 } })
 // Holds the closed roll in place; its end tells that the closed state has been on screen for the hold.
-export const holdClosed = keyframes({ from: { clipPath: up(farEdge) }, to: { clipPath: up(farEdge) } })
-export const sheetUp = keyframes({
-  from: { clipPath: `var(--roll-clip, ${up(farEdge)})`, ...travelling },
-  [settled]: { clipPath: up('-8px'), ...settling },
-  to: { clipPath: up(nearEdge) },
+export const holdClosed = keyframes({ from: shift('Y', '0'), to: shift('Y', '0') })
+// A dialog can change direction before reaching either edge (#507): it then leaves from the offsets it had
+// (`--roll-offset` for the sheet, `--paint-offset` for its paint).
+const travel = (offset: string, over: string, rest: string) => keyframes({
+  from: { transform: `var(--${offset}, translateY(0))`, ...travelling },
+  [settled]: { ...shift('Y', over), ...settling },
+  to: shift('Y', rest),
 })
-export const sheetRollUp = keyframes({
-  from: { ...movingRoll(`var(--roll-offset, ${travel})`), ...travelling },
-  [settled]: { ...movingRoll('translateY(-2px)'), ...settling },
-  to: movingRoll('translateY(0)'),
-})
+const rollDown = (offset: string, rest: string) => keyframes({ from: { transform: `var(--${offset}, translateY(${rest}))` }, to: shift('Y', '0') })
+export const sheetUp = travel('roll-offset', overshoot, atRest)
+export const paintUp = travel('paint-offset', paintOvershoot, paintAtRest)
+export const sheetDown = rollDown('roll-offset', atRest)
+export const paintDown = rollDown('paint-offset', paintAtRest)
+
 // Ink fades in on the settled sheet and out again before it rolls down;
 // seals lift off the paper while the ink fades. Both leave from the state
 // the closing sheet captured (`--fade-from`, `--seal-from`), so ink or a seal
@@ -73,20 +80,9 @@ export const sealOff = keyframes({
   from: { opacity: 'var(--fade-from, 1)', transform: 'var(--seal-from, none)' },
   to: { opacity: 0, transform: 'translateY(-8px) scale(1.12)' },
 })
-export const concealDown = keyframes({
-  from: { clipPath: `var(--roll-clip, ${up(nearEdge)})` },
-  to: { clipPath: up(farEdge) },
-})
-export const rollDown = keyframes({
-  from: movingRoll('var(--roll-offset, translateY(0))'),
-  to: movingRoll(travel),
-})
 
-// A separate size container lets the transform follow changes in sheet
-// height without imposing size containment on the content itself.
-export const rollTrackSx = {
-  position: 'absolute', inset: 0, containerType: 'size', pointerEvents: 'none', zIndex: 2,
-} as const
+/** Positions the roll on the sheet it rides on; the roll itself never animates. */
+export const rollTrackSx = { position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 } as const
 
 // Rotate the upright three-part artwork inside a size container. The caps keep their shape at any sheet width.
 export const topRollSx = {
@@ -96,3 +92,14 @@ export const topRollSx = {
     transformOrigin: 'top left', transform: 'translateX(100cqw) rotate(90deg)',
   },
 } as const
+
+/**
+ * #543: the sheet's size along its travel, for content that moves against it. Set as the roll track mounts, before the
+ * browser paints the first frame of the unroll.
+ */
+export function measureTravel(axis: 'X' | 'Y') {
+  return (track: HTMLElement | null) => {
+    const sheet = track?.parentElement
+    sheet?.style.setProperty('--travel', `${axis === 'Y' ? sheet.offsetHeight : sheet.offsetWidth}px`)
+  }
+}

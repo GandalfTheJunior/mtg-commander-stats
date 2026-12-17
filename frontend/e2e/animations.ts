@@ -21,9 +21,8 @@ export async function transitionsFinished(page: Page) {
  */
 export async function unrolled(dialog: Locator) {
   await dialog.evaluate(async paper => {
-    const roll = paper.querySelector('[data-parchment-roll]')!
     while (paper.getAttribute('data-phase') !== 'open') {
-      for (const animation of [...paper.getAnimations(), ...roll.getAnimations()]) animation.finish()
+      for (const animation of paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)) animation.finish()
       await new Promise(resolve => setTimeout(resolve, 10))
     }
     // A seal takes no activation until its stamp has made it visible (#509).
@@ -45,18 +44,21 @@ export async function readyForInput(dialog: Locator) {
 }
 
 /**
- * Seek only the dialog's clip and barrel, leaving seal stamps and content alone. Seeking waits until the blank sheet
- * travels (#509): the closed roll before it is static.
+ * Seek only the dialog's sheet and paint, which carry the roll, leaving seal stamps and content alone. Seeking waits
+ * until the blank sheet travels (#509): the closed roll before it is static.
  */
 export function unrollAt(dialog: Locator, at?: number) {
   return dialog.evaluate(async (paper, time) => {
     const roll = paper.querySelector('[data-parchment-roll]')!
     if (time !== undefined) while (paper.getAttribute('data-phase') === 'closed') await new Promise(resolve => setTimeout(resolve, 5))
-    const animations = [...paper.getAnimations(), ...roll.getAnimations()]
+    const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
     if (time !== undefined) for (const animation of animations) { animation.pause(); animation.currentTime = time }
     const sheet = paper.getBoundingClientRect(), barrel = roll.getBoundingClientRect()
+    const shift = new DOMMatrixReadOnly(getComputedStyle(paper).transform).m42
     const ink = Array.from(paper.children).filter(child => !child.hasAttribute('data-roll-track'))
-    return { count: animations.length, rollTop: barrel.top - roll.parentElement!.getBoundingClientRect().top, height: sheet.height,
+    // Rounded: the sheet's offsets are computed from its size, so they can differ from whole pixels in the last digits.
+    const round = (value: number) => Math.round(value * 100) / 100
+    return { count: animations.length, rollTop: round(barrel.top - roll.parentElement!.getBoundingClientRect().top + shift), height: sheet.height,
       width: sheet.width, rollWidth: barrel.width, rollHeight: barrel.height, viewportTop: barrel.top, clip: getComputedStyle(paper).clipPath,
       phase: paper.getAttribute('data-phase'), ink: Math.max(...ink.map(child => Number(getComputedStyle(child).opacity))) }
   }, at)
@@ -71,10 +73,13 @@ export function rollUp(dialog: Locator) {
     paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await new Promise(resolve => setTimeout(resolve, 0))
     const roll = paper.querySelector('[data-parchment-roll]')!
-    const animations = [...paper.getAnimations(), ...roll.getAnimations()]
+    // #543: the sheet and its paint carry the roll; positions count from where the sheet stands at rest.
+    const animations = paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)
     const rollAt = (time: number) => {
       for (const animation of animations) { animation.pause(); animation.currentTime = time + Number(animation.effect!.getTiming().delay) }
-      return roll.getBoundingClientRect().top - roll.parentElement!.getBoundingClientRect().top
+      const offset = roll.getBoundingClientRect().top - roll.parentElement!.getBoundingClientRect().top
+        + new DOMMatrixReadOnly(getComputedStyle(paper).transform).m42
+      return Math.round(offset * 100) / 100
     }
     const delay = Math.max(0, ...animations.map(animation => Number(animation.effect!.getTiming().delay)))
     return { count: animations.length, start: rollAt(0), middle: rollAt(175), end: rollAt(349), inert: paper.hasAttribute('inert'),
@@ -97,9 +102,8 @@ export async function parchmentDialogsLeft(page: Page) {
  */
 export function stampsAfterInk(dialog: Locator) {
   return dialog.evaluate(async paper => {
-    const roll = paper.querySelector('[data-parchment-roll]')!
     while (paper.getAttribute('data-phase') !== 'reveal') {
-      for (const animation of [...paper.getAnimations(), ...roll.getAnimations()]) animation.finish()
+      for (const animation of paper.getAnimations({ subtree: true }).filter(animation => (animation.effect as KeyframeEffect).target === paper)) animation.finish()
       await new Promise(resolve => setTimeout(resolve, 5))
     }
     const ink = Array.from(paper.children).filter(child => !child.hasAttribute('data-roll-track'))

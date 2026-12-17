@@ -178,7 +178,7 @@ for (const width of [320, 1280]) {
     const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
     await expect(dialog).toBeAttached()
     const start = await unrollAt(dialog, 0)
-    expect(start).toMatchObject({ count: 2, phase: 'travel', ink: 0 })
+    expect(start).toMatchObject({ count: 3, phase: 'travel', ink: 0 })
     expect(start.rollTop).toBeGreaterThan(start.height - 20)
     const middle = await unrollAt(dialog, 300)
     expect(middle.rollTop).toBeGreaterThan(-7)
@@ -208,7 +208,7 @@ test('the roll settles once and a partial reveal closes from its current edge (#
   const pending = new Promise<void>(resolve => { release = resolve })
   await page.route(`**${base}/invitations`, async route => { await pending; await route.fallback() })
   // #509: pause the travel only; the closed roll's hold must still end for the travel to start.
-  await page.addStyleTag({ content: '.MuiDialog-paper[data-phase="travel"], [data-phase="travel"] [data-parchment-roll] { animation-play-state: paused !important }' })
+  await page.addStyleTag({ content: '.MuiDialog-paper[data-phase="travel"], .MuiDialog-paper[data-phase="travel"]::before, .MuiDialog-paper[data-phase="travel"]::after { animation-play-state: paused !important }' })
   await page.getByRole('button', { name: /Spieler einladen/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Spieler einladen' })
   await expect(dialog.getByText('Einladung wird erstellt…')).toBeAttached()
@@ -266,7 +266,7 @@ test('the seals are stamped once after the content has appeared; closing rolls t
   await shot(page, info, 'invite-seals-qr-390')
 
   const rolling = await rollUp(dialog)
-  expect(rolling).toMatchObject({ count: 2, start: -7, mounted: true, delay: 120 })
+  expect(rolling).toMatchObject({ count: 3, start: -7, mounted: true, delay: 120 })
   expect(rolling.middle).toBeGreaterThan(-7)
   expect(rolling.end).toBeGreaterThan(rolling.middle)
   expect(rolling.end).toBeLessThanOrEqual(rolling.height - 11)

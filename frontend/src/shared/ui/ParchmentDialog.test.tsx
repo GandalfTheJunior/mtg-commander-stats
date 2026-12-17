@@ -6,7 +6,7 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import { CLOSE_DURATION, CLOSED_HOLD, DialogSeal, DialogSealActions, INK_FADE, ROLL_UP_DURATION, ParchmentDialog, PREPARE_LIMIT, TRAVEL_DURATION } from './ParchmentDialog'
 import { useRetained } from './useRetained'
-import { holdClosed, inkIn, inkOut, sealOff, sheetRollUp, sheetUp, waitPrepared } from './parchmentUnroll'
+import { holdClosed, inkIn, inkOut, paintUp, sealOff, sheetDown, sheetUp, waitPrepared } from './parchmentUnroll'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { parchmentTheme } from '../../theme/theme'
 
@@ -75,9 +75,10 @@ test('each opening shows a closed roll, unrolls the blank sheet and only then fa
   const sheet = screen.getByRole('dialog')
   const roll = sheet.querySelector('[data-parchment-roll]')!
   expect(roll).toHaveAttribute('aria-hidden', 'true')
-  expect(roll).toHaveStyle({ top: '-7px', height: '18px' })
-  // Closed: the roll waits at the bottom while the backdrop dims; nothing moves and no ink shows.
+  // Closed: the roll waits at the bottom while the backdrop dims; nothing moves and no ink shows. #543: it rides on
+  // the sheet's bottom edge and never animates itself, so it cannot leave the paper edge.
   expect(phase(sheet)).toBe('closed')
+  expect(roll).toHaveStyle({ top: 'calc(100% - 11px)', height: '18px' })
   expect(getComputedStyle(sheet).animation).toContain(`${CLOSED_HOLD}ms`)
   for (const element of ink(sheet)) expect(element).toHaveStyle({ opacity: '0', pointerEvents: 'none' })
   // The hold ends with its animation, which starts once the browser renders the closed roll.
@@ -86,10 +87,13 @@ test('each opening shows a closed roll, unrolls the blank sheet and only then fa
   ended(sheet, holdClosed)
   // Travel and settle: the blank sheet unrolls with its roll attached.
   expect(phase(sheet)).toBe('travel')
-  for (const element of [sheet, roll]) expect(getComputedStyle(element).animation).toContain(`${TRAVEL_DURATION}ms`)
+  expect(getComputedStyle(sheet).animation).toContain(`${TRAVEL_DURATION}ms`)
+  expect(getComputedStyle(roll).animation).toBe('')
   for (const element of ink(sheet)) expect(element).toHaveStyle({ opacity: '0' })
-  // Another element's or another animation's end does not end the travel.
-  ended(roll, sheetRollUp)
+  // Another element's or another animation's end, such as that of the paper moving against the sheet, does not end
+  // the travel.
+  ended(roll, sheetUp)
+  ended(sheet, paintUp)
   ended(sheet, inkIn)
   expect(phase(sheet)).toBe('travel')
   ended(sheet, sheetUp)
@@ -99,6 +103,8 @@ test('each opening shows a closed roll, unrolls the blank sheet and only then fa
   ended(ink(sheet)[0], inkIn)
   expect(phase(sheet)).toBe('open')
   for (const element of [sheet, ...ink(sheet)]) expect(getComputedStyle(element).animation).toBe('')
+  // At rest the roll lies on the top edge again.
+  expect(roll).toHaveStyle({ top: '-7px' })
 })
 
 test('a slow sheet keeps travelling until its own animation ends; without animations timers move on (#509)', () => {
@@ -290,7 +296,8 @@ test('on close the content fades before the blank sheet rolls down, then the dia
   settle(sheet)
   rerender(<Sample open={false} onExited={onExited} />)
   expect(sheet).toHaveAttribute('data-rolling-up')
-  for (const element of [sheet, roll]) expect(getComputedStyle(element).animation).toContain(`${ROLL_UP_DURATION}ms`)
+  expect(getComputedStyle(sheet).animation).toContain(`${sheetDown.name} ${ROLL_UP_DURATION}ms`)
+  expect(roll).toHaveStyle({ top: 'calc(100% - 11px)' })
   for (const element of ink(sheet)) expect(getComputedStyle(element).animation).toContain(`${INK_FADE}ms`)
   expect(getComputedStyle(sheet).getPropertyValue('--roll-delay')).toBe(`${INK_FADE}ms`)
   act(() => { vi.advanceTimersByTime(CLOSE_DURATION - 50) })
