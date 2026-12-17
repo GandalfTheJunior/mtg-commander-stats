@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
-function createClick() {
+export interface FeedbackSound {
+  context: AudioContext
+  play(volume: number): void
+  stop(): void
+}
+
+function createClick(): FeedbackSound {
   const context = new AudioContext()
   // One short damped metallic transient, reused for every catch.
   const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * 0.055), context.sampleRate)
@@ -41,8 +47,9 @@ function vibrate(duration: number) {
   }
 }
 
-export function useFeedback() {
-  const audio = useRef<ReturnType<typeof createClick> | null>(null)
+// The sound is created lazily from a user gesture; experiments may supply their own.
+export function useFeedback(createSound: () => FeedbackSound = createClick) {
+  const audio = useRef<FeedbackSound | null>(null)
   const vibrating = useRef(false)
   const [sound, setSound] = useState(false)
   const [pulse, setPulse] = useState(false)
@@ -55,7 +62,7 @@ export function useFeedback() {
     if (!enabled) return audio.current?.stop()
     // Unlock Web Audio only from the user's gesture.
     try {
-      audio.current ??= createClick()
+      audio.current ??= createSound()
       const click = audio.current
       void click.context.resume().catch(() => {
         if (audio.current === click) setCanPlay(false)

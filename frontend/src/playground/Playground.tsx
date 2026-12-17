@@ -4,6 +4,7 @@ import { ManaStatistics } from './ManaStatistics'
 import { HallOfFame } from './HallOfFame'
 import { CommanderArt } from './CommanderArt'
 import { Astrolabe } from './astrolabe/Astrolabe'
+import { Alchemy } from './alchemy/Alchemy'
 
 const experiments = [
   ['Die Lounge', Lounge],
@@ -11,6 +12,7 @@ const experiments = [
   ['Commander-Rahmen', CommanderArt],
   ['Die Ruhmeshalle', HallOfFame],
   ['Astrolabium', Astrolabe],
+  ['Alchemie', Alchemy],
 ] as const
 
 export function Playground() {

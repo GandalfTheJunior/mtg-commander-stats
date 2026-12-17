@@ -1,0 +1,1075 @@
+/* Alchemy experiment: Mana colour statistics brewed from parchments.
+   Shares the Astrolabium frame (card, mast, brief and tuning panel). */
+@property --potion {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #6d5a63;
+}
+.alchemy {
+  max-width: 378px;
+  margin: 0 auto;
+  width: 100%;
+  isolation: isolate;
+  color-scheme: dark;
+  container-type: inline-size;
+  --gold: #f2ce86;
+  --cream: #fff2df;
+  --ink: #301822;
+  background: radial-gradient(ellipse at 50% 40%, #592738, #301a23 53%, #1d171c 82%);
+  color: var(--cream);
+  overflow: hidden;
+  border-radius: 20px;
+  box-shadow:
+    0 12px 28px #100a0d66,
+    0 0 0 1px #e8ba7636;
+  font:
+    15px/1.35 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.alchemy * {
+  box-sizing: border-box;
+}
+.alchemy button {
+  appearance: none;
+  display: block;
+  margin: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  border: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.alchemy button:focus-visible {
+  outline: 3px solid #fff3af;
+  outline-offset: 2px;
+}
+.alchemy svg {
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.alchemy .mast {
+  padding: 14px 16px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(125deg, #37222c, #241a20);
+  border-bottom: 1px solid #85574788;
+}
+.alchemy .mast svg {
+  color: var(--gold);
+}
+.alchemy .mast b {
+  font-weight: 655;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+.alchemy .mast span {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--gold);
+}
+
+/* ---------- The laboratory scene (360 × 345 viewBox units) ---------- */
+.alchemy .lab {
+  --u: calc(100cqi / 360);
+  --heat: 0;
+  position: relative;
+  aspect-ratio: 360 / 345;
+}
+.alchemy .lab-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.alchemy .lab::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--u) * 40);
+  width: calc(var(--u) * 280);
+  top: calc(var(--u) * 140);
+  height: calc(var(--u) * 205);
+  background: radial-gradient(ellipse at 50% 48%, #ffb24f66, #ff8f3c22 45%, transparent 70%);
+  opacity: calc(0.2 + var(--heat) * 0.8);
+  pointer-events: none;
+}
+.alchemy[data-holding='true'] .lab::before {
+  opacity: max(0.55, calc(0.2 + var(--heat) * 0.8));
+  transition: opacity 0.3s;
+}
+.alchemy .lab-embers {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: alchemy-embers 2.8s ease-in-out infinite alternate;
+}
+@keyframes alchemy-embers {
+  0% {
+    opacity: 0.6;
+    transform: scaleX(0.96);
+  }
+  45% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0.7;
+    transform: scaleX(1.04);
+  }
+}
+.alchemy .lab-runes {
+  opacity: calc(0.32 + var(--heat) * 0.68);
+}
+.alchemy[data-holding='true'] .lab-runes {
+  opacity: 0.8;
+}
+
+/* The potion surface: the resting blend of all colours, swirling while brewing. */
+.alchemy .potion {
+  position: absolute;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 48% 30%,
+    color-mix(in srgb, var(--potion) 45%, #fff6dc),
+    var(--potion) 48%,
+    color-mix(in srgb, var(--potion) 50%, #10060a)
+  );
+  box-shadow:
+    inset 0 2px 6px #0009,
+    0 0 calc(var(--u) * 16) color-mix(in srgb, var(--potion) 70%, transparent);
+  transition: --potion 0.9s ease-out;
+}
+.alchemy .swirl {
+  position: absolute;
+  inset: -180% -10%;
+  opacity: var(--heat);
+  filter: blur(calc(var(--u) * 4));
+}
+.alchemy:not([data-brewing='true']) .swirl {
+  visibility: hidden;
+}
+.alchemy[data-brewing='true'] .swirl {
+  animation: alchemy-swirl 1.05s linear infinite;
+}
+@keyframes alchemy-swirl {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.alchemy .pop {
+  position: absolute;
+  top: 38%;
+  width: calc(var(--u) * 6);
+  height: calc(var(--u) * 6);
+  border-radius: 50%;
+  border: 1px solid #fff9;
+  background: #ffffff2a;
+  opacity: 0;
+  animation: alchemy-pop 2.7s ease-in calc(var(--i) * -0.73s) infinite;
+}
+.alchemy[data-brewing='true'] .pop,
+.alchemy[data-holding='true'] .pop {
+  animation-duration: 0.75s;
+}
+@keyframes alchemy-pop {
+  0% {
+    transform: translateY(40%) scale(0.2);
+    opacity: 0;
+  }
+  55% {
+    opacity: 0.9;
+  }
+  85% {
+    transform: translateY(-20%) scale(1);
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(-20%) scale(1.5);
+    opacity: 0;
+  }
+}
+.alchemy .steam {
+  position: absolute;
+  left: calc(var(--u) * 120);
+  width: calc(var(--u) * 120);
+  top: calc(var(--u) * 150);
+  height: calc(var(--u) * 90);
+  pointer-events: none;
+}
+.alchemy .steam i {
+  position: absolute;
+  bottom: 0;
+  left: calc(20% + var(--i) * 22%);
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 34);
+  border-radius: 50%;
+  background: radial-gradient(#fff4e244, transparent 68%);
+  opacity: 0;
+  animation: alchemy-steam 5.4s ease-out calc(var(--i) * -1.8s) infinite;
+}
+.alchemy[data-brewing='true'] .steam i {
+  background: radial-gradient(color-mix(in srgb, var(--potion) 50%, #fff4e2) 0, transparent 68%);
+  animation-duration: 1.6s;
+}
+.alchemy .steam b {
+  position: absolute;
+  bottom: 18%;
+  left: calc(14% + var(--i) * 17%);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffe7a8;
+  box-shadow: 0 0 5px 1px #ffb54a;
+  opacity: 0;
+  animation: alchemy-mote calc(4.2s + var(--i) * 0.7s) ease-in-out calc(var(--i) * -1.9s) infinite;
+}
+.alchemy[data-brewing='true'] .steam b,
+.alchemy[data-over='true'] .steam b {
+  animation-duration: 1.3s;
+}
+@keyframes alchemy-mote {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  60% {
+    transform: translate(calc(var(--u) * 6), calc(var(--u) * -48));
+  }
+  100% {
+    transform: translate(calc(var(--u) * -4), calc(var(--u) * -96));
+    opacity: 0;
+  }
+}
+@keyframes alchemy-steam {
+  0% {
+    transform: translateY(10%) scale(0.5);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-120%) scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* ---------- Vials ---------- */
+.alchemy .vials {
+  position: absolute;
+  inset: 0;
+}
+.alchemy .vial {
+  position: absolute;
+  top: calc(var(--u) * 22);
+  width: calc(var(--u) * 57.6);
+  height: calc(var(--u) * 190);
+  border-radius: 10px;
+  z-index: 1;
+}
+.alchemy .tube {
+  position: absolute;
+  left: calc(var(--u) * 13.8);
+  top: calc(var(--u) * 12);
+  width: calc(var(--u) * 30);
+  height: calc(var(--u) * 112);
+  border: 1.5px solid #ffe9c87a;
+  border-top: none;
+  border-radius: 0 0 calc(var(--u) * 15) calc(var(--u) * 15);
+  background:
+    linear-gradient(90deg, #ffffff18, #fff3 16%, #ffffff0a 34%, transparent 62%, #00000026 80%, #ffffff22),
+    #ffd9a51c;
+  box-shadow:
+    inset 0 -3px 6px #0005,
+    0 4px 8px #0006;
+  overflow: hidden;
+}
+/* Etched graduation marks at 25, 50 and 75 % of the vial. */
+.alchemy .tube::after {
+  content: '';
+  position: absolute;
+  right: calc(var(--u) * 2.5);
+  top: calc(var(--u) * 16);
+  bottom: calc(var(--u) * 3);
+  width: calc(var(--u) * 6);
+  background:
+    linear-gradient(#ffe9c4b0, #ffe9c4b0) 0 25% / 100% 1px no-repeat,
+    linear-gradient(#ffe9c4e0, #ffe9c4e0) 0 50% / 100% 1px no-repeat,
+    linear-gradient(#ffe9c4b0, #ffe9c4b0) 0 75% / 100% 1px no-repeat;
+  z-index: 2;
+}
+.alchemy .tube::before {
+  content: '';
+  position: absolute;
+  left: 9%;
+  width: 16%;
+  top: 4%;
+  bottom: 10%;
+  border-radius: 99px;
+  background: linear-gradient(#fff8, #fff2 60%, transparent);
+  z-index: 2;
+  pointer-events: none;
+}
+.alchemy .fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--u) * 16);
+  bottom: calc(var(--u) * 3);
+}
+.alchemy .liquid {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: calc(var(--u) * -3);
+  height: calc(var(--level, 0) * 1% + var(--u) * 3);
+  background:
+    linear-gradient(90deg, #ffffff38, transparent 32%, #00000030 76%, #ffffff26),
+    linear-gradient(transparent 60%, #0000002e),
+    var(--liquid);
+  box-shadow:
+    inset 0 2px 0 #ffffffa0,
+    inset 0 5px 6px -3px #ffffff60,
+    0 0 12px color-mix(in srgb, var(--liquid) 70%, transparent);
+  overflow: hidden;
+}
+.alchemy .liquid i {
+  position: absolute;
+  bottom: 0;
+  left: 30%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  border: 1px solid #fffa;
+  opacity: 0;
+  animation: alchemy-rise 3.8s linear infinite;
+}
+.alchemy .liquid i + i {
+  left: 58%;
+  animation-duration: 5.1s;
+  animation-delay: -2.3s;
+}
+.alchemy .vial[data-color='U'] .liquid i {
+  animation-delay: -1.1s;
+}
+.alchemy .vial[data-color='R'] .liquid i {
+  animation-delay: -2.7s;
+}
+.alchemy .vial[data-color='G'] .liquid i {
+  animation-delay: -0.4s;
+}
+@keyframes alchemy-rise {
+  10% {
+    opacity: 0.8;
+  }
+  80% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(calc(var(--u) * -40));
+    opacity: 0;
+  }
+}
+.alchemy .cork {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 0;
+  height: calc(var(--u) * 12);
+  border-radius: 2px 2px 4px 4px;
+  background: linear-gradient(90deg, #8a5a35, #c69563 40%, #7a4a2a);
+  box-shadow: inset 0 -2px 2px #0005;
+  transform: translateY(-110%);
+  opacity: 0;
+  transition:
+    transform 0.4s cubic-bezier(0.3, 1.4, 0.5, 1),
+    opacity 0.2s;
+}
+.alchemy:not([data-brewing='true']) .vial[data-missing='true'] .cork {
+  transform: none;
+  opacity: 1;
+}
+.alchemy .vial[data-missing='true'] .tube {
+  background:
+    linear-gradient(90deg, #ffffff12, #fff2 16%, transparent 40%, #00000026 80%, #ffffff14),
+    #ffd9a50c;
+}
+.alchemy .seal {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * 139);
+  width: max(21px, calc(var(--u) * 22));
+  height: max(21px, calc(var(--u) * 22));
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #fff8, var(--mana) 66%);
+  border: 1.5px solid #c8955a;
+  color: #261c18;
+  font: 600 max(12px, calc(var(--u) * 12.5)) / 1 Georgia, serif;
+  box-shadow: 0 1px 3px #0008;
+}
+.alchemy .vial[data-color='B'] .seal {
+  color: #f3dfc7;
+  background: radial-gradient(circle at 35% 25%, #79667d, var(--mana));
+}
+.alchemy .pct {
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  top: calc(var(--u) * 164);
+  font-size: max(12px, calc(var(--u) * 13.4));
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  transition: opacity 0.25s;
+}
+.alchemy .vial[aria-pressed='true'] .seal {
+  box-shadow:
+    0 0 0 2px #2b151b,
+    0 0 0 4px #ffe2a0,
+    0 0 12px #f4ac48;
+}
+.alchemy .vial[aria-pressed='true'] .pct {
+  color: #ffe7b0;
+}
+.alchemy .vial[aria-pressed='true'] .pct::after {
+  content: '';
+  display: block;
+  width: 36%;
+  height: 2px;
+  margin: 2px auto 0;
+  border-radius: 2px;
+  background: currentColor;
+}
+.alchemy .vial[aria-pressed='true'] .tube {
+  border-color: #ffe7b0d0;
+  box-shadow:
+    inset 0 -3px 6px #0005,
+    0 0 0 1px #ffe2a055,
+    0 0 14px #f4ac4866;
+}
+@media (hover: hover) {
+  .alchemy .vial:hover .tube {
+    border-color: #ffe7b0;
+  }
+}
+.alchemy .leader {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--u) * -6);
+  color: #ffe2a0;
+  font-size: max(14px, calc(var(--u) * 15));
+  line-height: 1;
+  text-shadow:
+    0 0 6px #ffb44a,
+    0 0 14px #ff9b2f;
+  animation:
+    alchemy-leader 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both,
+    alchemy-twinkle 2.6s ease-in-out 0.6s infinite alternate;
+}
+@keyframes alchemy-leader {
+  from {
+    transform: scale(0) rotate(-90deg);
+    opacity: 0;
+  }
+}
+@keyframes alchemy-twinkle {
+  to {
+    opacity: 0.6;
+    transform: scale(0.85);
+  }
+}
+
+/* ---------- Streams of liquid ---------- */
+.alchemy .streams {
+  z-index: 2;
+}
+.alchemy .streams g {
+  --offset: 26;
+}
+.alchemy .streams path {
+  fill: none;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-dasharray: 26 300;
+  stroke-dashoffset: var(--offset);
+}
+.alchemy .streams .halo {
+  stroke-width: 10;
+  opacity: 0.28;
+}
+/* A bright droplet leads each stream. */
+.alchemy .streams .head {
+  stroke: #fffbea;
+  stroke-width: 6.5;
+  stroke-dasharray: 2 300;
+  stroke-dashoffset: calc(var(--offset) - var(--head, 0));
+}
+
+/* ---------- Cauldron label and drop zone ---------- */
+.alchemy .tag {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * 280);
+  z-index: 2;
+  padding: 3px 10px 4px;
+  min-width: calc(var(--u) * 70);
+  text-align: center;
+  font-size: max(12px, calc(var(--u) * 12.5));
+  font-weight: 700;
+  color: var(--ink);
+  background: url('../paper-grain.webp') center / cover #ecd3a0;
+  border-radius: 2px;
+  box-shadow:
+    0 3px 5px #0009,
+    inset 0 0 0 1px #8a643c55;
+  transform: translateX(-50%) rotate(-3deg);
+  transform-origin: 50% -14px;
+  animation: alchemy-swing 1.5s ease-out calc(var(--brew) * 0.16) both;
+  pointer-events: none;
+}
+.alchemy .tag::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  height: calc(var(--u) * 18);
+  border-left: 1.5px solid #d9b27a;
+}
+@keyframes alchemy-swing {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-40%) rotate(14deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  30% {
+    transform: translateX(-50%) rotate(-11deg);
+  }
+  55% {
+    transform: translateX(-50%) rotate(5deg);
+  }
+  78% {
+    transform: translateX(-50%) rotate(-5deg);
+  }
+}
+.alchemy .zone {
+  position: absolute;
+  left: calc(var(--u) * 65);
+  top: calc(var(--u) * 119);
+  width: calc(var(--u) * 230);
+  height: calc(var(--u) * 230);
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 0.25s ease-out,
+    transform 0.45s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.alchemy[data-holding='true'] .zone {
+  opacity: 1;
+  transform: none;
+}
+.alchemy .ring {
+  position: absolute;
+  inset: 0;
+  transform: perspective(520px) rotateX(64deg);
+  opacity: 0.75;
+  transition: opacity 0.2s;
+}
+.alchemy .ring svg {
+  width: 100%;
+  height: 100%;
+  animation: alchemy-spin 16s linear infinite;
+}
+.alchemy[data-over='true'] .ring {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px #ffb84d);
+}
+.alchemy[data-over='true'] .ring svg {
+  animation-duration: 3.5s;
+}
+@keyframes alchemy-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.alchemy .pillar {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 48%;
+  height: 46%;
+  background: radial-gradient(ellipse 50% 100% at 50% 100%, #ffd98c70, #ffd98c18 60%, transparent 75%);
+  opacity: 0.35;
+  transition: opacity 0.25s;
+}
+.alchemy[data-over='true'] .pillar {
+  opacity: 1;
+}
+
+/* A burst of sparks as the parchment dissolves. */
+.alchemy .burst {
+  position: absolute;
+  left: calc(var(--u) * 180);
+  top: calc(var(--u) * 234);
+  z-index: 4;
+  pointer-events: none;
+}
+.alchemy .burst::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--u) * -70);
+  top: calc(var(--u) * -40);
+  width: calc(var(--u) * 140);
+  height: calc(var(--u) * 80);
+  border-radius: 50%;
+  background: radial-gradient(#fff4c8, #ffcf6e88 30%, transparent 70%);
+  opacity: 0;
+  animation: alchemy-flash 0.7s ease-out calc(var(--brew) * 0.15) both;
+}
+.alchemy .burst i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+  background: #fff6d8;
+  box-shadow:
+    0 0 4px 1px var(--c),
+    0 0 8px var(--c);
+  opacity: 0;
+  animation: alchemy-spark 0.85s cubic-bezier(0.15, 0.7, 0.3, 1) calc(var(--brew) * 0.15) both;
+}
+@keyframes alchemy-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+@keyframes alchemy-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0) scale(1.3);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--d) * var(--u) * -1)) scale(0.3);
+  }
+}
+
+/* ---------- The desk with its parchments ---------- */
+.alchemy .desk {
+  position: relative;
+  z-index: 5;
+  padding: 10px 14px 18px;
+  background:
+    linear-gradient(#170b0866, #170b08a0),
+    url('../mana-walnut.webp') center / cover no-repeat,
+    #46281c;
+  border-top: 3px solid #c99453;
+  box-shadow:
+    inset 0 1px #ffe4a0,
+    inset 0 10px 16px #0008;
+}
+.alchemy .hint {
+  margin: 0 0 10px;
+  min-height: 18px;
+  text-align: center;
+  font-size: 13px;
+  color: #f6e3c8;
+  transition: color 0.2s;
+}
+.alchemy[data-holding='true'] .hint {
+  color: #ffe2a0;
+}
+.alchemy .sheets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.alchemy .parchment {
+  position: relative;
+  min-height: 62px;
+  border-radius: 6px;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.alchemy .parchment[aria-pressed='true'] {
+  cursor: default;
+}
+.alchemy .parchment::before {
+  content: 'im Kessel';
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed #e9cfa580;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #e9cfa5c0;
+  opacity: 0;
+}
+.alchemy .parchment[aria-pressed='true']::before {
+  opacity: 1;
+  transition: opacity 0.3s calc(var(--brew) * 0.12);
+}
+/* While held, the empty slot shows where the sheet can be put back. */
+.alchemy .parchment[data-held='true']::before {
+  content: '';
+  opacity: 0.7;
+}
+.alchemy .parchment[data-held='true'] {
+  z-index: 6;
+  cursor: grabbing;
+}
+.alchemy .sheet {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform: var(--rest);
+}
+.alchemy .parchment[aria-pressed='false'] .sheet {
+  animation: alchemy-materialize 0.55s ease-out both;
+}
+.alchemy .parchment[aria-pressed='true'] .sheet {
+  opacity: 0;
+}
+@keyframes alchemy-materialize {
+  from {
+    opacity: 0;
+    scale: 0.85;
+    filter: brightness(1.6) sepia(0.4);
+  }
+}
+@media (hover: hover) {
+  .alchemy .parchment[aria-pressed='false']:hover .sheet {
+    translate: 0 -2px;
+  }
+}
+.alchemy .shadow {
+  position: absolute;
+  inset: 6px 4px 0;
+  border-radius: 4px;
+  box-shadow: 0 4px 7px #000a;
+  transition: box-shadow 0.2s;
+}
+.alchemy .parchment[data-held='true'] .shadow {
+  box-shadow: 0 20px 22px #000a;
+}
+.alchemy[data-over='true'] .parchment[data-held='true'] .shadow {
+  box-shadow:
+    0 0 16px 5px #ffc86acc,
+    0 16px 22px #0009;
+}
+.alchemy .paper {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: #3a2018;
+  background: url('../paper-grain.webp') center / cover #ecd3a0;
+  clip-path: polygon(
+    0 6%,
+    9% 0,
+    23% 4%,
+    38% 1%,
+    54% 3%,
+    70% 0,
+    86% 4%,
+    100% 1%,
+    98% 28%,
+    100% 52%,
+    97% 76%,
+    100% 97%,
+    84% 100%,
+    66% 96%,
+    49% 100%,
+    31% 97%,
+    15% 100%,
+    1% 96%,
+    3% 71%,
+    0 47%,
+    2% 24%
+  );
+  box-shadow: inset 0 0 14px #8a5a2c55;
+}
+.alchemy .paper b {
+  font-size: 25px;
+  line-height: 1;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+.alchemy .parchment:first-child .paper b {
+  font-size: 19px;
+}
+.alchemy .paper small {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6d4430;
+}
+
+/* ---------- Brief (shared look with the Astrolabium) ---------- */
+.alchemy .brief {
+  color: var(--ink);
+  background: linear-gradient(125deg, #fff4d9, #efdbbd);
+  margin: 14px 12px 12px;
+  border: 1px solid #f3cf95;
+  box-shadow:
+    inset 0 0 0 4px #f6e6cb,
+    inset 0 0 0 5px #c6a5798a;
+  border-radius: 14px;
+}
+.alchemy summary {
+  cursor: pointer;
+  list-style: none;
+}
+.alchemy summary::-webkit-details-marker {
+  display: none;
+}
+.alchemy .brief summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  min-height: 79px;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 660;
+  letter-spacing: -0.25px;
+}
+.alchemy .brief summary:focus-visible {
+  outline: 3px solid #723046;
+  border-radius: 14px;
+  outline-offset: -4px;
+}
+.alchemy .brief small {
+  font-size: 11px;
+  color: #793248;
+  text-transform: uppercase;
+  letter-spacing: 1.45px;
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 750;
+}
+.alchemy .brief em {
+  display: block;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 450;
+  color: #674d4a;
+  margin-top: 2px;
+}
+.alchemy .brief[open] summary svg {
+  transform: rotate(180deg);
+}
+.alchemy .recipe {
+  list-style: none;
+  margin: 0 16px;
+  padding: 0;
+  font-size: 14px;
+}
+.alchemy .recipe li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid #76364638;
+  padding: 8px 0;
+  font-weight: 650;
+}
+.alchemy .recipe i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mana);
+  border: 1px solid #8a643c;
+}
+.alchemy .recipe span {
+  margin-left: auto;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 440;
+  color: #674d4a;
+}
+.alchemy .recipe b {
+  display: block;
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 650;
+}
+.alchemy .note {
+  margin: 4px 16px 14px;
+  padding-top: 8px;
+  border-top: 1px solid #76364638;
+  font-size: 12px;
+  color: #674d4a;
+}
+
+/* ---------- Tuning (shared look with the Astrolabium) ---------- */
+.alchemy .tuning {
+  margin: 0 16px;
+}
+.alchemy .tuning summary,
+.alchemy .tuning label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.alchemy .tuning summary {
+  color: var(--gold);
+  font-weight: 600;
+}
+.alchemy .tuning summary:before {
+  content: '+';
+  font-size: 20px;
+}
+.alchemy .tuning[open] summary:before {
+  content: '−';
+}
+.alchemy .tuning span {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--cream);
+}
+.alchemy .tuning input {
+  accent-color: var(--gold);
+  margin: 0;
+  cursor: pointer;
+}
+.alchemy .tuning input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+}
+.alchemy .tuning .adjust {
+  flex-wrap: wrap;
+  gap: 0;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff20;
+}
+.alchemy .tuning input[type='range'] {
+  width: 100%;
+  height: 44px;
+}
+.alchemy .tuning p {
+  font-size: 14px;
+  color: #ebd5c7;
+}
+.alchemy .tuning button {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  color: var(--gold);
+  margin-top: 8px;
+}
+.alchemy footer {
+  text-align: center;
+  color: #cfb7ad;
+  font-size: 12px;
+  padding: 8px 0 16px;
+}
+.alchemy .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.alchemy-page {
+  padding: clamp(8px, 2vw, 24px) 0;
+  background: radial-gradient(ellipse at 50% 35%, #48252f, #1d151b 72%);
+  min-height: calc(100svh - 69px);
+}
+@media (max-width: 480px) {
+  .alchemy-page {
+    min-height: calc(100svh - 109px);
+  }
+  .playground-nav:has(+ .alchemy-page) {
+    gap: 4px;
+    padding: 6px;
+  }
+  .playground-nav:has(+ .alchemy-page) button {
+    padding: 4px 6px;
+    font-size: 13px;
+  }
+}
+@container (max-width: 335px) {
+  .alchemy .mast {
+    padding: 12px 12px 10px;
+    gap: 8px;
+  }
+  .alchemy .desk {
+    padding-inline: 10px;
+  }
+  .alchemy .sheets {
+    gap: 10px;
+  }
+  .alchemy .brief {
+    margin-inline: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alchemy .lab-embers,
+  .alchemy .pop,
+  .alchemy .steam i,
+  .alchemy .steam b,
+  .alchemy .liquid i,
+  .alchemy .leader,
+  .alchemy .tag,
+  .alchemy .ring svg,
+  .alchemy .swirl,
+  .alchemy .sheet {
+    animation: none !important;
+  }
+  .alchemy .pop,
+  .alchemy .steam i,
+  .alchemy .steam b,
+  .alchemy .liquid i {
+    display: none;
+  }
+  .alchemy .zone,
+  .alchemy .cork,
+  .alchemy .potion {
+    transition: none;
+  }
+}

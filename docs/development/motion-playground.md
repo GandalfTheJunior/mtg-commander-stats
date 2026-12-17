@@ -66,6 +66,55 @@ API and build. Physical handset checks, especially an older mid-range phone,
 remain pending. CPU throttling does not reproduce a phone's graphics hardware,
 speakers or vibration motor.
 
+## Mana colour alchemy
+
+Open `/dev/lounge.html` and choose **Alchemie**. This companion to the
+Astrolabium shows the Mana colour win rates as six vials above a cauldron. It
+uses the synthetic snapshots of `manaData.ts` (see the
+[Mana statistics experiment](#mana-statistics-experiment-138)), with all player
+counts and 2–6 players, and works offline after page load.
+
+Six parchments lie on a desk below the cauldron. Drag one upwards: once the
+finger has moved 6 px, the sheet lifts and sways with the hand. A rune circle
+then opens over the cauldron. Over the generous drop area the sheet is drawn
+gently towards the cauldron's mouth. Releasing there brews; releasing anywhere
+else, Escape, a cancelled pointer or losing focus returns the sheet to its
+place. A tap, Enter or Space brews directly. The sheet in the cauldron leaves a
+dashed slot and cannot be picked up. Only the parchments block native scrolling
+(`touch-action: none`); scroll from the lab or the margins.
+
+The new statistics apply at once: vial labels, the cauldron's tag, the
+selected-colour summary and the ranked recipe. The brew is presentation only.
+It takes 2.4 s by default and can be tuned from 1.2 s to 4.2 s. The sheet
+dissolves into the cauldron in sparks, the old liquids flow back, the colours
+swirl, and streams fill each vial. During the brew, numbers count with the
+liquid and fade while a vial is empty, so a transition never looks like a
+measured zero. A missing colour stays empty and corked and reads “—”, while a
+measured zero reads “0 %”. A star marks every colour sharing the best exact
+ratio. A new parchment mid-brew continues from the painted levels. One bounded
+frame clock drives the liquids and is stopped at rest; sparks, steam and
+bubbles are CSS. Reduced motion or a hidden page settles immediately and
+silently. A soft bubbling sound and a short vibration at the drop and at the
+end are optional, off by default and reuse the Astrolabium's feedback hook.
+
+### Phone check
+
+1. Record device, browser, viewport and motion preference. Start with defaults.
+2. Drag “4” slowly to the cauldron and back without releasing over it, then
+   drag it in. Check that the sheet follows the finger without the page
+   scrolling, that the circle is easy to hit with a thumb, and that the brew
+   reads as dissolve → drain → mix → fill.
+3. Tap “6”, then drag “2” in while the vials are still filling. Check the
+   corked white and black vials at six players and the measured white zero
+   at five.
+4. Repeat with sound and vibration, then with reduced motion and after
+   hiding Safari mid-brew. Note visible stalls separately from the
+   deliberate phases.
+
+Run `npm run test -- src/playground/alchemy` in `frontend/` for the timeline,
+drag and settle checks. Physical phones, VoiceOver and PO visual acceptance
+remain pending; the experiment approves no production design.
+
 ## Interaction implementation
 
 - No new runtime dependencies. MUI and the existing theme; exploratory CSS is imported only
