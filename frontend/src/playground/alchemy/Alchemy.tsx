@@ -15,6 +15,7 @@ import { manaColors, manaDataset, manaNames, manaPercent, type ManaFilter } from
 import { brewDurations, brewFrame, defaultDuration, leaders, levelsOf, phases, potionColor, type BrewFrame } from './brew'
 import { mouth, scene, streamPath, vialX } from './geometry'
 import { FlaskIcon, LabBack, LabFront, RuneCircle } from './LabArt'
+import { createCurrents, type CurrentsState } from './currents'
 import { createBloop } from './sound'
 import './alchemy.css'
 
@@ -94,6 +95,11 @@ export function Alchemy() {
   const stopClock = useRef<(() => void) | undefined>(undefined)
   const drag = useRef<Drag | null>(null)
   const swallowClick = useRef(false)
+  const vialCanvases = useRef<HTMLCanvasElement[]>([])
+  const potionCanvas = useRef<HTMLCanvasElement>(null)
+  const flow = useRef<CurrentsState>({ levels: [...painted.current, 100], stir: [0, 0, 0, 0, 0, 0, 0], heat: 0 })
+  const agitation = useRef(0)
+  const currents = useRef<ReturnType<typeof createCurrents> | null>(null)
   const rows = manaDataset(filter)
   const top = leaders(rows)
 
@@ -120,8 +126,16 @@ export function Alchemy() {
         stream.style.setProperty('--head', progress > 0 ? '24' : '0')
       }
     })
-    lab.current?.style.setProperty('--heat', frame ? Math.max(frame.heat, 0.6 * frame.dissolve * (1 - frame.drain)).toFixed(3) : '0')
+    const heat = frame ? Math.max(frame.heat, 0.6 * frame.dissolve * (1 - frame.drain)) : 0
+    lab.current?.style.setProperty('--heat', heat.toFixed(3))
     painted.current = levels
+    // Pouring streams shake their vial; the cauldron churns with the brew.
+    flow.current = {
+      levels: [...levels, 100],
+      stir: [...levels.map((_, i) => (frame?.streams[i] ? 1 : 0)), 0],
+      heat: Math.max(heat, frame && !frame.done && frame.drain > 0 ? 0.5 : 0, agitation.current),
+    }
+    if (!frame) currents.current?.still()
   }
 
   const settle = useEffectEvent(() => {
@@ -160,6 +174,47 @@ export function Alchemy() {
       sheet.style.transform = ''
     })
   }, [filter])
+
+  // Shimmering flakes in every vial and on the cauldron's surface.
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined' || !potionCanvas.current) return
+    const canvases = [...vialCanvases.current, potionCanvas.current]
+    const shimmer = createCurrents(
+      canvases.map((canvas, i) => ({
+        canvas,
+        tint: i < 6 ? liquid(manaColors[i]) : potionColor(manaDataset('all')),
+        shape: i < 6 ? 'vial' : 'cauldron',
+      })),
+      () => flow.current,
+    )
+    currents.current = shimmer
+    let visible = true
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => (visible && !motionOff() ? shimmer.start() : shimmer.stop())
+    // Nobody watches flakes that are scrolled away or in a background tab.
+    const seen = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      update()
+    })
+    seen?.observe(lab.current!)
+    reduced.addEventListener('change', update)
+    document.addEventListener('visibilitychange', update)
+    update()
+    return () => {
+      seen?.disconnect()
+      reduced.removeEventListener('change', update)
+      document.removeEventListener('visibilitychange', update)
+      shimmer.dispose()
+      currents.current = null
+    }
+  }, [])
+  useEffect(() => {
+    currents.current?.retint(6, potionColor(manaDataset(filter)))
+  }, [filter])
+  useEffect(() => {
+    agitation.current = over ? 0.6 : holding ? 0.3 : 0
+    if (!stopClock.current) flow.current = { ...flow.current, heat: agitation.current }
+  }, [holding, over])
 
   const dropHeld = useEffectEvent(() => {
     if (drag.current) putBack(drag.current, !motionOff())
@@ -346,6 +401,7 @@ export function Alchemy() {
             }
           >
             <div className="swirl" style={{ background: swirl }} />
+            <canvas className="currents" ref={potionCanvas} />
             {[0, 1, 2, 3].map((i) => (
               <i key={i} className="pop" style={{ left: 18 + i * 19 + '%', '--i': i } as CSSProperties} />
             ))}
@@ -379,8 +435,7 @@ export function Alchemy() {
                   <span className="tube" ref={(el) => void (vials.current[i] = el!)}>
                     <span className="fill">
                       <span className="liquid">
-                        <i />
-                        <i />
+                        <canvas className="currents" ref={(el) => void (vialCanvases.current[i] = el!)} />
                       </span>
                     </span>
                     <span className="cork" />

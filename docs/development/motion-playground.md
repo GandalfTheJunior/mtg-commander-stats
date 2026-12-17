@@ -92,9 +92,21 @@ liquid and fade while a vial is empty, so a transition never looks like a
 measured zero. A missing colour stays empty and corked and reads “—”, while a
 measured zero reads “0 %”. A star marks every colour sharing the best exact
 ratio. A new parchment mid-brew continues from the painted levels. One bounded
-frame clock drives the liquids and is stopped at rest; sparks, steam and
-bubbles are CSS. Reduced motion or a hidden page settles immediately and
-silently. A soft bubbling sound and a short vibration at the drop and at the
+frame clock drives the brew and is stopped at rest; sparks, steam and the
+cauldron's bubbles are CSS. Reduced motion or a hidden page settles immediately
+and silently.
+
+The liquids hold shimmering flakes, like a vial of water, glycerine and
+pearlescent pigment (`currents.ts`). Flakes follow a divergence-free flow from
+an analytic stream function, catch the light as they turn and leave fading
+trails, so the currents draw visible swirls. A pouring stream shakes its vial
+into lively vortices that calm over a few seconds into a slow silky drift; the
+cauldron's surface turns as a whirlpool. Each vial and the cauldron have one
+canvas, drawn by a single loop at about 30 Hz, including at rest. It pauses
+while the lab is scrolled away or the page is hidden. Reduced motion shows one
+still frame. In headless Chromium with 4× CPU throttling and no GPU, the
+resting page kept a 16.7 ms median frame interval; during a brew the median
+stayed 16.7 ms, with a p95 of 50 ms against 33 ms without flakes. A soft bubbling sound and a short vibration at the drop and at the
 end are optional, off by default and reuse the Astrolabium's feedback hook.
 
 ### Phone check
@@ -106,7 +118,8 @@ end are optional, off by default and reuse the Astrolabium's feedback hook.
    reads as dissolve → drain → mix → fill.
 3. Tap “6”, then drag “2” in while the vials are still filling. Check the
    corked white and black vials at six players and the measured white zero
-   at five.
+   at five. Watch the flakes swirl after each fill and calm down; note
+   battery warmth after a few minutes at rest.
 4. Repeat with sound and vibration, then with reduced motion and after
    hiding Safari mid-brew. Note visible stalls separately from the
    deliberate phases.
