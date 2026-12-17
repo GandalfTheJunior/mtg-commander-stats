@@ -46,7 +46,7 @@ type Frame = { t: number; data: string }
  * Records the screencast while `act` starts a motion, then blocks the main thread for {@link BLOCK}ms once
  * `moving` (evaluated in the page) holds, `after` ms into the motion. Returns the frames with the block's span.
  */
-async function recordBlocked(page: Page, act: () => Promise<unknown>, moving: string, sheet: string, after: number, sabotage?: string) {
+async function recordBlocked(page: Page, act: () => Promise<unknown>, moving: string, sheet: string, after: number, sabotage?: string, block = BLOCK) {
   const cdp = await page.context().newCDPSession(page)
   const frames: Frame[] = []
   cdp.on('Page.screencastFrame', frame => {
@@ -71,7 +71,7 @@ async function recordBlocked(page: Page, act: () => Promise<unknown>, moving: st
     const end = performance.now() + block
     while (performance.now() < end) { /* busy main thread */ }
     return { start, from, to: Date.now() / 1000, box: { x, y, width, height } }
-  }, { moving, sheet, after, block: BLOCK, sabotage })
+  }, { moving, sheet, after, block, sabotage })
   await act()
   const span = await blocked
   await page.waitForTimeout(900)
@@ -203,6 +203,57 @@ test('the player card roll stays on the reveal edge while the main thread is blo
     `document.querySelector('[data-parchment-unroll]')?.getAnimations().length > 0`, '[data-parchment-unroll]', 80)
   await expect(page.locator('[data-parchment-unroll]')).toHaveCount(0)
   await expectRollOnEdge(page, info, 'card-unroll', recording, 'x')
+})
+
+/**
+ * #548: the roll's position (its top edge, in CSS px) in every frame of a recording in which it shows, and the frame's
+ * time in ms from the start of the recording.
+ */
+async function rollPath(page: Page, recording: Recording) {
+  const { frames, span } = recording
+  const { x, y, height } = span.box
+  const scans = await scan(page, frames, { axis: 'y', at: x + span.box.width / 2, from: y - 30, to: y + height + 30 })
+  return frames.flatMap((frame, i) => scans[i].roll ? [{ t: (frame.t - span.start) * 1000, y: scans[i].roll![0] }] : []).sort((a, b) => a.t - b.t)
+}
+
+test('the dialog roll-up takes 450ms and decelerates until the roll reaches the bottom edge (#548)', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockApi(page)
+  await page.goto('/playgroups')
+  await page.addStyleTag({ content: testPaint })
+  const create = page.getByRole('button', { name: 'Playgroup erstellen' }).first()
+  await create.click()
+  const dialog = page.locator('.MuiDialog-paper')
+  await expect(dialog).toHaveAttribute('data-phase', 'open')
+  const box = (await dialog.boundingBox())!
+  // Recorded without blocking the main thread: the frames show the motion as the compositor draws it.
+  const recording = await recordBlocked(page, () => page.keyboard.press('Escape'),
+    `document.querySelector('.MuiDialog-paper[data-rolling-up]') !== null`, '.MuiDialog-paper', 0, undefined, 0)
+  await expect(dialog).toHaveCount(0)
+  const path = await rollPath(page, { ...recording, span: { ...recording.span, box } })
+  // From the last frame before the roll moves (the content fades first) to the last frame that shows the roll.
+  const from = path.findIndex(point => point.y > path[0].y + 3) - 1
+  const moving = path.slice(Math.max(0, from))
+  const described = moving.map(point => `${Math.round(point.t)}ms:${point.y}`).join(' ')
+  info.annotations.push({ type: 'roll-up path', description: described })
+  expect(moving.length, `frames of the roll-up: ${described}`).toBeGreaterThanOrEqual(12)
+  const start = moving[0].t, end = moving.at(-1)!.t
+  // The roll leaves about 450ms after it started, near the sheet's bottom edge (one frame of tolerance each way).
+  expect(end - start, described).toBeGreaterThan(450 - 2 * 17 - 40)
+  expect(end - start, described).toBeLessThan(450 + 2 * 17)
+  expect(moving.at(-1)!.y).toBeGreaterThan(box.y + box.height - 40)
+  // Speed (px per 60 Hz frame) between consecutive frames.
+  const steps = moving.slice(1).map((point, i) => ({ t: point.t - start, speed: (point.y - moving[i].y) / (point.t - moving[i].t) * 1000 / 60 }))
+  const mean = (list: typeof steps) => list.reduce((sum, step) => sum + step.speed, 0) / list.length
+  const third = (end - start) / 3
+  const brisk = steps.filter(step => step.t <= 2 * third), last = steps.filter(step => step.t > 2 * third)
+  // Decelerating over the last third: slower than before, slowing down within it, and only a few pixels per frame at the end.
+  expect(mean(last)).toBeLessThan(mean(brisk) * 0.6)
+  const halves = [last.slice(0, Math.ceil(last.length / 2)), last.slice(Math.ceil(last.length / 2))]
+  expect(mean(halves[1])).toBeLessThan(mean(halves[0]))
+  expect(steps.at(-1)!.speed).toBeLessThan(6)
+  // Never moving backwards.
+  expect(steps.filter(step => step.speed < -1)).toEqual([])
 })
 
 // The check itself: losing either paint layer while the sheet travels must be noticed.

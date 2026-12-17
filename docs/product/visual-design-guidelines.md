@@ -1077,9 +1077,14 @@ This supersedes the pilot's right-to-left motion.
   testing (for example from assistive technology). Escape and the backdrop
   still close it.
 - **Closing:** the seals lift off and the content fades out (120 ms), then the
-  blank sheet rolls back down in **350 ms** (ease-in), its edge hidden by the
-  roll as one unit with it (#543), then the dialog
-  disappears while the backdrop fades out. Every close path (×, "Schließen",
+  blank sheet rolls back down in **450 ms**
+  ([#548](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/548)),
+  its edge hidden by the roll as one unit with it (#543), then the dialog
+  disappears while the backdrop fades out alongside. The roll-up starts
+  briskly, keeps its pace for about two thirds of the way and decelerates over
+  roughly its last third until the roll reaches the bottom edge; it never ends
+  at full speed, so its last frames move only a few pixels. A sheet still blank
+  rolls down at once (450 ms in total). Every close path (×, "Schließen",
   Escape, backdrop) does this; the owner keeps the dialog mounted until it has
   left and the focus returns at once. Closing during the content fade or the
   seal stamp fades content and seals out from their current opacity; a seal
@@ -1087,6 +1092,12 @@ This supersedes the pilot's right-to-left motion.
   blank sheet down from its visible position at once, without showing its
   content; reopening a sheet that is still rolling down reverses it from its
   visible position (#507).
+- **Quiet page while a sheet rolls up (#548):** while a parchment sheet rolls
+  up, nothing the close triggers moves or re-lays out the page beneath it: no
+  main-thread-driven animation or transition (such as a collapsing card or a
+  button's colour change) and no layout-changing update. Such updates wait
+  until the sheet has left. The close itself does only what starting the
+  roll-up needs.
 - **Wax seals:** "Link kopieren" and, where the browser offers native sharing,
   "Link teilen" are 72px `WaxSealButton`s side by side with a copy / share relief
   symbol and a short visible caption below ("Link kopieren", "Link teilen").
@@ -1235,12 +1246,28 @@ reduced-motion and forced-colours rules apply unchanged.
   (#509). A member can be chosen only once the member sheet shows its
   content, so a deck sheet never covers a sheet that is still opening; the deck
   sheet then runs the whole opening sequence, also when the member's decks are
-  already loaded. Both sheets close on the same schedule: when they close
-  together while the deck sheet is still blank, it stays blank while the member
-  sheet's content fades, then both roll down and leave together. From a standalone
+  already loaded. When both close together, **only the deck sheet rolls up**
+  (#548, replacing "both roll down together"): a revealed deck sheet fades its
+  content and then rolls up, a deck sheet that is still blank rolls up at once.
+  The member sheet beneath has no animation of its own: it stays visible and
+  still until the deck sheet starts to roll up and then disappears at once;
+  both backdrops fade out until the deck sheet has left. From a standalone
   deck picker the deck sheet leaves before the member sheet opens. Direct deck changes and returns from cancelled deck creation open a
   single deck sheet. Creating a quick profile or choosing a former member
   with a recorded deck closes only the member sheet.
+- **Seat update after choosing a deck (#548):** choosing a deck, in the stacked
+  pickers or a standalone deck picker, changes only the dialogs at first: while
+  the deck sheet rolls up, the seat card and the rest of the editor stay as
+  they were. Once the sheet has left, the seat shows the chosen deck and
+  collapses as before, starting in the frame after the sheet's last frame so
+  that this update cannot hold up the end of the roll-up. The focus still returns at once: to the seat's toggle,
+  or, when a member was chosen just now and the seat has no toggle yet, to the
+  seat's unchanged "Deck auswählen" button without scrolling the page, and on
+  to the toggle once the seat shows the deck (PO decision, 2026-12-17). A save,
+  validation or any other change to the seats while the sheet rolls up uses
+  the chosen deck, which is applied exactly once and to its own seat; leaving
+  the editor discards it with the rest of the draft. Under reduced motion the
+  pickers leave and the seat updates at once.
 - **Scope:** the dialogs listed above; the playgroup and profile-claim dialogs
   follow [their own rules](#approved-parchment-dialogs-in-the-playgroup-and-profile-claim-areas)
   (#457). The full card view follows [its own rules](#approved-parchment-full-card-view)

@@ -69,6 +69,11 @@ export const sheetUp = travel('roll-offset', overshoot, atRest)
 export const paintUp = travel('paint-offset', paintOvershoot, paintAtRest)
 export const sheetDown = rollDown('roll-offset', atRest)
 export const paintDown = rollDown('paint-offset', paintAtRest)
+/**
+ * #548: a covered sheet closing beneath another one disappears at once, without rolling up. Hidden rather than
+ * transparent, so it is not raised onto a layer of its own that would have to be painted again as the close starts.
+ */
+export const vanish = keyframes({ from: { visibility: 'hidden' }, to: { visibility: 'hidden' } })
 
 // Ink fades in on the settled sheet and out again before it rolls down;
 // seals lift off the paper while the ink fades. Both leave from the state

@@ -5,7 +5,7 @@ import { ThemeProvider, type SxProps, type Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { parchmentTheme } from '../../theme/theme'
 import { rollingParchmentPaper } from './parchmentPaper'
-import { closedRollTop, holdClosed, inkHeldAtRest, inkIn, inkOut, paintDown, paintUp, rollTrackSx, sealOff, sheetDown, sheetUp, topRollSx, verticalWindow, waitPrepared } from './parchmentUnroll'
+import { closedRollTop, holdClosed, inkHeldAtRest, inkIn, inkOut, paintDown, paintUp, rollTrackSx, sealOff, sheetDown, sheetUp, topRollSx, vanish, verticalWindow, waitPrepared } from './parchmentUnroll'
 import { sealActionsSx } from './parchmentDialogSx'
 import { WaxSealButton, type WaxSealButtonProps } from './WaxSealButton'
 import { INK_FADE, REVEALED_AT_REST, RevealedAt, useStampDelay } from './dialogStamp'
@@ -24,10 +24,15 @@ export const PREPARE_LIMIT = 500
 export const CLOSED_HOLD = 100
 /** #509: 550 ms of travel and 100 ms of settling of the blank sheet. */
 export const TRAVEL_DURATION = 650
-export const ROLL_UP_DURATION = 350
+/** #548: the blank sheet rolls up in 450 ms. */
+export const ROLL_UP_DURATION = 450
 /** #509: a revealed dialog fades its content, then rolls down, then leaves. */
 export const CLOSE_DURATION = INK_FADE + ROLL_UP_DURATION
-const closingEasing = 'cubic-bezier(.36, 0, .66, .72)'
+/**
+ * #548: the roll-up starts briskly, keeps its pace for about two thirds of the way and then decelerates until the roll
+ * reaches the bottom edge, so its last frames move only a few pixels instead of ending at full speed.
+ */
+export const ROLL_UP_EASING = 'cubic-bezier(.5, .55, .65, 1)'
 const rollSelector = '& > [data-roll-track] > [data-parchment-roll]'
 const ink = '& > :not([data-roll-track])'
 // #543: the paper's paint, which moves against the sheet so that the paper stays still while the roll travels.
@@ -78,50 +83,75 @@ const motionSx = {
   },
   '&[data-phase="reveal"]': { [ink]: { animation: `${inkIn} ${INK_FADE}ms ease-out both` } },
   '&[data-rolling-up]': {
-    animation: `${sheetDown} ${ROLL_UP_DURATION}ms ${closingEasing} var(--roll-delay, 0ms) both`,
-    [paint]: { animation: `${paintDown} ${ROLL_UP_DURATION}ms ${closingEasing} var(--roll-delay, 0ms) both` },
+    animation: `${sheetDown} ${ROLL_UP_DURATION}ms ${ROLL_UP_EASING} var(--roll-delay, 0ms) both`,
+    [paint]: { animation: `${paintDown} ${ROLL_UP_DURATION}ms ${ROLL_UP_EASING} var(--roll-delay, 0ms) both` },
   },
-  // A revealed sheet first lifts its seals and fades its content; a sheet still blank rolls down at once, unless it
-  // closes together with a revealed sheet beneath it: then it stays blank while that sheet's content fades.
-  '&[data-rolling-up][data-hold-blank]': { '--roll-delay': `${INK_FADE}ms` },
+  // A revealed sheet first lifts its seals and fades its content; a sheet still blank rolls down at once.
   '&[data-rolling-up]:is([data-phase="reveal"], [data-phase="open"])': {
     '--roll-delay': `${INK_FADE}ms`,
     [ink]: { ...inkHeldAtRest, animation: `${inkOut} ${INK_FADE}ms ease-in forwards` },
     '& .wax-seal': { animation: `${sealOff} ${INK_FADE}ms ease-in forwards` },
   },
+  // #548: a covered sheet closing beneath another one rests still and disappears at once when that sheet starts to roll up.
+  '&[data-vanishing]': { animation: `${vanish} 1ms var(--vanish-delay, 0ms) forwards` },
+  '&[data-vanishing="revealed"]': { '--vanish-delay': `${INK_FADE}ms` },
 } as const
 
 /**
  * Drives the sheet through its phases once the paper exists (#509) and reverses an interrupted close (#507).
  * Read the outgoing animation only on reversal, before switching keyframes; the sheet and its paint share its lifetime.
  */
-function DialogRoll({ open, phase, onPhase }: { open: boolean; phase: Phase; onPhase: (phase: Phase) => void }) {
+function DialogRoll({ open, vanishes, phase, onPhase }: { open: boolean; vanishes: boolean; phase: Phase; onPhase: (phase: Phase) => void }) {
   const ref = useRef<HTMLSpanElement>(null)
   const paper = () => ref.current!.parentElement!.parentElement!
+  const rollsUp = !open && !vanishes
   useLayoutEffect(() => {
     const sheet = paper()
-    if (sheet.hasAttribute('data-rolling-up') === !open) return
-    if (!open) {
+    if (sheet.hasAttribute('data-rolling-up') === rollsUp) return
+    // #548: everything is read before anything is written, so the close forces at most one style and layout pass, and
+    // only what the roll-up needs is read: a sheet at rest has no running ink fade and its roll is where it rests.
+    const writes: [ElementCSSInlineStyle, string, string | null][] = []
+    if (rollsUp) {
       // Ink still fading in and seals not yet stamped leave from where they are instead of jumping back to fully visible.
-      const fading = [...Array.from(sheet.children).filter(child => !child.hasAttribute('data-roll-track')), ...Array.from(sheet.querySelectorAll('.wax-seal'))]
-      for (const element of fading as (HTMLElement | SVGElement)[]) {
-        const style = getComputedStyle(element)
-        element.style.setProperty('--fade-from', style.opacity || '1')
-        if (element.classList.contains('wax-seal')) element.style.setProperty('--seal-from', style.transform || 'none')
+      const ink = Array.from(sheet.children).filter(child => !child.hasAttribute('data-roll-track')) as HTMLElement[]
+      for (const element of ink) {
+        writes.push([element, '--fade-from', phase === 'reveal' ? getComputedStyle(element).opacity || '1' : null])
+      }
+      for (const seal of Array.from(sheet.querySelectorAll<HTMLElement | SVGElement>('.wax-seal'))) {
+        const style = getComputedStyle(seal)
+        writes.push([seal, '--fade-from', style.opacity || '1'], [seal, '--seal-from', style.transform || 'none'])
       }
     }
     // #543: a sheet whose roll is not at rest leaves from where it and its paint are.
-    if (sheet.matches('[data-rolling-up], [data-phase="waiting"], [data-phase="closed"], [data-phase="travel"]')) {
-      sheet.style.setProperty('--roll-offset', getComputedStyle(sheet).transform || 'none')
-      sheet.style.setProperty('--paint-offset', getComputedStyle(sheet, '::after').transform || 'none')
-    } else {
-      sheet.style.removeProperty('--roll-offset')
-      sheet.style.removeProperty('--paint-offset')
-    }
+    const moving = sheet.matches('[data-rolling-up], [data-phase="waiting"], [data-phase="closed"], [data-phase="travel"]')
+    writes.push([sheet, '--roll-offset', moving ? getComputedStyle(sheet).transform || 'none' : null],
+      [sheet, '--paint-offset', moving ? getComputedStyle(sheet, '::after').transform || 'none' : null])
     // #543: the content fading out on a revealed sheet stays where it rests while the sheet stands lifted (`inkHeldAtRest`).
-    if (!open) sheet.style.setProperty('--travel', `${sheet.getBoundingClientRect().height}px`)
-    sheet.toggleAttribute('data-rolling-up', !open)
-  }, [open])
+    // #548: its height is kept current while it is revealed; measured here only where that cannot be observed.
+    if (rollsUp && !hidden(phase) && !sheet.style.getPropertyValue('--travel')) {
+      writes.push([sheet, '--travel', `${sheet.getBoundingClientRect().height}px`])
+    }
+    for (const [element, property, value] of writes) {
+      if (value === null) element.style.removeProperty(property)
+      else element.style.setProperty(property, value)
+    }
+    sheet.toggleAttribute('data-rolling-up', rollsUp)
+    // The phase is read when the sheet starts or stops rolling up, not followed while it rolls.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rollsUp])
+  // #548: the revealed sheet's height follows its size after each layout, so starting the roll-up forces no layout.
+  const revealed = open && !hidden(phase)
+  useEffect(() => {
+    if (!revealed || typeof ResizeObserver === 'undefined') return
+    const sheet = paper()
+    const observer = new ResizeObserver(([entry]) => {
+      // Unrounded border-box height: the sheet's own transform percentages use its fractional size.
+      const height = entry.borderBoxSize?.[0]?.blockSize ?? sheet.getBoundingClientRect().height
+      sheet.style.setProperty('--travel', `${height}px`)
+    })
+    observer.observe(sheet)
+    return () => observer.disconnect()
+  }, [revealed])
   // Keep the bounds the sheet had when its closed roll appeared until it has settled: content that arrives meanwhile is
   // laid out inside them and cannot resize, restart or skip the unroll. The settled sheet takes its content's size.
   // While it still waits for its content, the invisible sheet follows the content's size.
@@ -196,10 +226,14 @@ export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDu
    */
   pending?: boolean
   /**
-   * This sheet covers a revealed parchment sheet and closes together with it (#509): if it closes while still blank, it
-   * waits while that sheet's content fades, so both roll down and leave together. Read when the dialog closes.
+   * #548: this covered sheet closes together with the sheet covering it, which was `blank` or `revealed` when they
+   * closed. It does not roll up: it rests still beneath that sheet and disappears at once as that sheet starts to roll
+   * up (after its content fade if it was revealed); its backdrop fades until that sheet has left. Read when the dialog
+   * closes.
    */
-  closesWithCovered?: boolean
+  closesUnder?: 'blank' | 'revealed'
+  /** Called while the dialog is open whenever its content starts or stops showing, for example for `closesUnder`. */
+  onRevealedChange?: (revealed: boolean) => void
 }
 
 /**
@@ -210,24 +244,26 @@ export type ParchmentDialogProps = Omit<DialogProps, 'slotProps' | 'transitionDu
  * the blank sheet down from where it is. Under reduced motion it appears and leaves at once. Content uses
  * `parchmentTheme` (dark ink). Focus handling, Escape and backdrop closing are the MUI dialog's own; the dialog is
  * named and focused from the start; until its content rests and its seals are stamped on, no click, Enter or Space
- * activates anything in it.
+ * activates anything in it. A covered sheet closing together with the sheet above it disappears beneath it instead
+ * of rolling up (`closesUnder`, #548).
  * While the sheet rolls up it is no longer modal (#462): the page is exposed to assistive technology again and the
  * owner may move the focus back at once, while the closing dialog is hidden, its sheet inert and further close
  * requests ignored, so a stale click, Escape or backdrop click can never repeat the action that closed it. The fading
  * backdrop still takes pointer input until the dialog has left.
  */
-export function ParchmentDialog({ paperSx: extra, covered = false, pending = false, closesWithCovered = false, onExited, onEntered, onClose, children, ...props }: ParchmentDialogProps) {
+export function ParchmentDialog({ paperSx: extra, covered = false, pending = false, closesUnder, onRevealedChange, onExited, onEntered, onClose, children, ...props }: ParchmentDialogProps) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   const atRest = reducedMotion || !followsAnimations()
   const inert = !props.open || covered
   // #462: each opening gets its own content. #509: a closed dialog that is still rolling down reverses from where
   // it is instead of starting from the closed roll again.
-  const [opening, setOpening] = useState({ open: props.open, count: 0, present: props.open, holdBlank: false })
+  const [opening, setOpening] = useState<{ open: boolean; count: number; present: boolean; under?: 'blank' | 'revealed' }>(
+    { open: props.open, count: 0, present: props.open })
   const [phase, setPhase] = useState<Phase>(props.open && !atRest ? pending ? 'waiting' : 'closed' : 'open')
   const [revealedAt, setRevealedAt] = useState<number | null>(props.open && atRest ? REVEALED_AT_REST : null)
   if (opening.open !== props.open) {
     setOpening({ open: props.open, count: opening.count + (props.open ? 1 : 0), present: opening.present || props.open,
-      holdBlank: !props.open && closesWithCovered && hidden(phase) })
+      under: props.open ? undefined : closesUnder })
     if (props.open) {
       setPhase(atRest ? 'open' : opening.present ? 'travel' : pending ? 'waiting' : 'closed')
       setRevealedAt(atRest ? REVEALED_AT_REST : null)
@@ -241,8 +277,10 @@ export function ParchmentDialog({ paperSx: extra, covered = false, pending = fal
     if (next === 'reveal') setRevealedAt(performance.now())
   })
   const revealed = !hidden(phase)
-  const holdBlank = !props.open && opening.holdBlank
-  const closeDuration = reducedMotion ? 0 : revealed || holdBlank ? CLOSE_DURATION : ROLL_UP_DURATION
+  useEffect(() => { if (props.open) onRevealedChange?.(revealed) }, [props.open, revealed, onRevealedChange])
+  const under = props.open ? undefined : opening.under
+  // #548: a sheet vanishing beneath another leaves when that sheet has rolled up.
+  const closeDuration = reducedMotion ? 0 : (under ? under === 'revealed' : revealed) ? CLOSE_DURATION : ROLL_UP_DURATION
   // #509: nothing is activated before it is visible: not during the opening or the content fade, nor a seal before its
   // stamp. This also covers clicks dispatched straight to a control, which skip the hit test. Escape still closes.
   const unready = (target: EventTarget | null) => phase !== 'open' || unstampedSeal(target)
@@ -260,7 +298,7 @@ export function ParchmentDialog({ paperSx: extra, covered = false, pending = fal
         transition: { easing: { exit: 'step-end' }, onEntered, onExited: () => { setOpening(current => current.open ? current : { ...current, present: false }); onExited?.() } },
         backdrop: { transitionDuration: reducedMotion ? 0 : { enter: CLOSED_HOLD, exit: closeDuration } },
         paper: {
-          inert, 'aria-hidden': inert || undefined, 'data-phase': phase, 'data-hold-blank': holdBlank || undefined,
+          inert, 'aria-hidden': inert || undefined, 'data-phase': phase, 'data-vanishing': under,
           onKeyDownCapture: (event: KeyboardEvent) => { if (activates(event) && unready(event.target)) swallow(event) },
           onKeyUpCapture: (event: KeyboardEvent) => { if (activates(event) && unready(event.target)) swallow(event) },
           // Also guard synthetic clicks dispatched directly to a stale or hidden control.
@@ -268,7 +306,7 @@ export function ParchmentDialog({ paperSx: extra, covered = false, pending = fal
           sx: [paperSx, reducedMotion ? null : motionSx, ...(Array.isArray(extra) ? extra : [extra])],
         } as object,
       }}>
-      <DialogRoll open={props.open} phase={phase} onPhase={advance} />
+      <DialogRoll open={props.open} vanishes={under !== undefined} phase={phase} onPhase={advance} />
       <RevealedAt.Provider value={revealedAt}>
         <Opening key={opening.count}>{children}</Opening>
       </RevealedAt.Provider>

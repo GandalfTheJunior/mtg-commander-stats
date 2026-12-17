@@ -30,7 +30,8 @@ export async function selectGameDeck(slot: number, deck: DeckSelection) {
   await dialogsSettled()
   fireEvent.click(entry)
   const card = gameCard(slot)
-  expect(card.getByRole('button', { name: `Spieler ${slot} bearbeiten` })).toBeInTheDocument()
+  // #548: with motion allowed, the seat takes the deck once the deck sheet has rolled up and left.
+  expect(await card.findByRole('button', { name: `Spieler ${slot} bearbeiten` }, { timeout: 3000 })).toBeInTheDocument()
   // The card shows the commanders, not the deck name (#382).
   expect(card.getByText(commanderNames(deck))).toBeInTheDocument()
 }
