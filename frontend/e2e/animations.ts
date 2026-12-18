@@ -92,7 +92,8 @@ export function rollUp(dialog: Locator) {
       return Math.round(offset * 100) / 100
     }
     const delay = Math.max(0, ...animations.map(animation => Number(animation.effect!.getTiming().delay)))
-    return { count: animations.length, start: rollAt(0), middle: rollAt(175), end: rollAt(349), inert: paper.hasAttribute('inert'),
+    // #548: the roll-up takes 450ms.
+    return { count: animations.length, start: rollAt(0), middle: rollAt(225), end: rollAt(449), inert: paper.hasAttribute('inert'),
       mounted: paper.isConnected, height: paper.getBoundingClientRect().height, delay, fading }
   })
 }
@@ -126,3 +127,4 @@ export function stampsAfterInk(dialog: Locator) {
       stamps: stamps.filter(started).map(animation => Number(animation.startTime) + Number(animation.effect!.getTiming().delay) - inkEnd) }
   })
 }
+

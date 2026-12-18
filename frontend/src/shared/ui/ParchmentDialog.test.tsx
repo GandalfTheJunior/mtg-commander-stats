@@ -4,7 +4,7 @@ import { animateDialogs } from '../../test/motion'
 import Button from '@mui/material/Button'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
-import { CLOSE_DURATION, CLOSED_HOLD, DialogSeal, DialogSealActions, INK_FADE, ROLL_UP_DURATION, ParchmentDialog, PREPARE_LIMIT, TRAVEL_DURATION } from './ParchmentDialog'
+import { CLOSE_DURATION, CLOSED_HOLD, DialogSeal, DialogSealActions, INK_FADE, ROLL_UP_DURATION, ROLL_UP_EASING, ParchmentDialog, PREPARE_LIMIT, TRAVEL_DURATION } from './ParchmentDialog'
 import { useRetained } from './useRetained'
 import { holdClosed, inkIn, inkOut, paintUp, sealOff, sheetDown, sheetUp, waitPrepared } from './parchmentUnroll'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
@@ -259,32 +259,31 @@ test('closing while the content fades in leaves from where ink and seals are, ne
   for (const fade of [inkOut, sealOff]) expect(fade.styles).toMatch(/from\{opacity:var\(--fade-from, 1\)/)
 })
 
-function Stacked({ open, closesWithCovered }: { open: boolean; closesWithCovered: boolean }) {
-  return <AppThemeProvider>
-    <ParchmentDialog open={open} covered aria-labelledby="lower-title"><DialogTitle id="lower-title">Gruppenmitglied</DialogTitle></ParchmentDialog>
-    <ParchmentDialog open={open} closesWithCovered={closesWithCovered} aria-labelledby="upper-title"><DialogTitle id="upper-title">Deck</DialogTitle></ParchmentDialog>
-  </AppThemeProvider>
-}
+test('the roll-up takes 450ms and decelerates to the bottom edge (#548)', () => {
+  const { rerender } = render(<Sample />)
+  const sheet = screen.getByRole('dialog')
+  settle(sheet)
+  rerender(<Sample open={false} />)
+  expect(ROLL_UP_DURATION).toBe(450)
+  expect(CLOSE_DURATION).toBe(INK_FADE + 450)
+  for (const animated of [getComputedStyle(sheet).animation, getComputedStyle(sheet, '::after').animation]) {
+    expect(animated).toContain(`${ROLL_UP_DURATION}ms ${ROLL_UP_EASING}`)
+  }
+  // Starts briskly (no ease-in) and ends at rest: the curve's last control point lies on the end point's level.
+  const [x1, y1, , y2] = ROLL_UP_EASING.match(/[\d.]+/g)!.map(Number)
+  expect(y1 / x1).toBeGreaterThanOrEqual(1)
+  expect(y2).toBe(1)
+})
 
-test.each([true, false])('a blank sheet closing with the revealed sheet it covers waits for its fade and leaves with it: %s (#509)', closesWithCovered => {
-  vi.useFakeTimers()
-  const { rerender } = render(<Stacked open closesWithCovered={closesWithCovered} />)
-  const [lower, upper] = screen.getAllByRole('dialog', { hidden: true })
-  settle(lower)
-  startTravel(upper)
-  rerender(<Stacked open={false} closesWithCovered={closesWithCovered} />)
-  expect(getComputedStyle(lower).getPropertyValue('--roll-delay')).toBe(`${INK_FADE}ms`)
-  expect(getComputedStyle(upper).getPropertyValue('--roll-delay')).toBe(closesWithCovered ? `${INK_FADE}ms` : '')
-  expect(upper.hasAttribute('data-hold-blank')).toBe(closesWithCovered)
-  // The upper sheet stays blank while it waits.
-  for (const element of ink(upper)) expect(element).toHaveStyle({ opacity: '0' })
-  act(() => { vi.advanceTimersByTime(ROLL_UP_DURATION + 1) })
-  expect(upper.isConnected).toBe(closesWithCovered)
-  act(() => { vi.advanceTimersByTime(CLOSE_DURATION - ROLL_UP_DURATION - 2) })
-  expect(lower.isConnected).toBe(true)
-  expect(upper.isConnected).toBe(closesWithCovered)
-  act(() => { vi.advanceTimersByTime(2) })
-  expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument()
+test('closing a sheet at rest reads no computed style of its content (#548)', () => {
+  const { rerender } = render(<Sample />)
+  const sheet = screen.getByRole('dialog')
+  settle(sheet)
+  const read = vi.spyOn(window, 'getComputedStyle')
+  rerender(<Sample open={false} />)
+  expect(sheet).toHaveAttribute('data-rolling-up')
+  expect(read.mock.calls.filter(([element]) => ink(sheet).includes(element))).toEqual([])
+  for (const element of ink(sheet)) expect((element as HTMLElement).style.getPropertyValue('--fade-from')).toBe('')
 })
 
 test('on close the content fades before the blank sheet rolls down, then the dialog reports that it has left (#456, #509)', () => {
