@@ -272,134 +272,130 @@ for (const [action, seal, done] of [['Archivieren', 'Deck archivieren', 'archivi
   })
 }
 
-/**
- * Records the transition and deck opening in real time. With `releaseOnTravel`, the recorder
- * calls the page's exposed `releaseDecks` from the first frame the sheet travels, so a held deck response arrives
- * while the sheet still travels however slowly the browser polls or renders.
- */
-const recordOpening = (page: Page, releaseOnTravel = false) => page.evaluate(async releaseOnTravel => {
-  const frames: { t: number; phase: string | null; top: number; height: number; width: number; rollTop: number; ink: number; list: boolean }[] = []
-  let deck: HTMLElement | null = null
-  const started = performance.now()
-  while (performance.now() - started < 5000) {
-    await new Promise(requestAnimationFrame)
-    deck ??= document.querySelector<HTMLElement>('[aria-labelledby^="deck-picker"]')
-    const sheets = document.querySelectorAll('[data-parchment-dialog]')
-    if (sheets.length !== 1) throw Error(`Expected one picker, got ${sheets.length}`)
-    const backdrop = sheets[0].querySelector('.MuiBackdrop-root')!
-    if (getComputedStyle(backdrop).opacity !== '1') throw Error('Backdrop faded during picker switch')
-    if (!deck) continue
-    if (releaseOnTravel && deck.getAttribute('data-phase') === 'travel') {
-      releaseOnTravel = false
-      void (window as unknown as { releaseDecks: () => Promise<void> }).releaseDecks()
+for (const [width, height] of [[320, 640], [390, 844], [1280, 844], [640, 320]]) {
+  test.describe(`continuous picker at ${width}×${height}px`, () => {
+    test.use({ viewport: { width, height }, isMobile: width < 1000, hasTouch: width < 1000 })
+    test('keeps the roll, paper, focus and dimming throughout both steps (#550)', async ({ page }, info) => {
+      await mockApi(page)
+      await page.goto(`/playgroups/${group.id}/games/new`)
+      await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
+      const members = page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+      const decks = page.getByRole('dialog', { name: 'Deck auswählen' })
+      await unrolled(members)
+      const rest = await unrollAt(members)
+      expect(rest).toMatchObject({ count: 0, rollTop: -7, clip: 'none', phase: 'open', ink: 1 })
+      expect(rest.viewportTop).toBeGreaterThanOrEqual(8)
+      expect(rest.rollWidth).toBeCloseTo(rest.width, 0)
+      await shot(page, info, `members-rest-${width}`)
+      const choice = members.getByRole('button', { name: /^Aragorn · / })
+      await choice.focus()
+      // Measure from activation to the first hit-testable deck on the real browser timeline.
+      const measurement = await choice.evaluate(async entry => {
+        const paper = entry.closest<HTMLElement>('[role="dialog"]')!
+        const roll = paper.querySelector('[data-parchment-roll]')!
+        const backdrop = paper.closest('[data-parchment-dialog]')!.querySelector('.MuiBackdrop-root')!
+        const top = roll.getBoundingClientRect().top
+        const start = performance.now()
+        if (!(entry instanceof HTMLElement)) throw Error('Expected a member button')
+        entry.click()
+        do {
+          await new Promise(requestAnimationFrame)
+          if (!paper.isConnected || !roll.isConnected || !backdrop.isConnected || getComputedStyle(backdrop).opacity !== '1' ||
+              paper.dataset.phase !== 'open' || paper.inert || Math.abs(roll.getBoundingClientRect().top - top) > 1 ||
+              document.querySelectorAll('[data-parchment-dialog]').length !== 1 || !paper.contains(document.activeElement)) {
+            throw Error('Picker continuity lost')
+          }
+          const target = paper.querySelector<HTMLElement>('[aria-label^="Commander Aragorn"]')
+          if (!target || target.closest('[data-turning]')) continue
+          const box = target.getBoundingClientRect()
+          if (target.contains(document.elementFromPoint(box.x + 20, box.y + 20))) return performance.now() - start
+        } while (performance.now() - start < 3000)
+        throw Error('Deck never became usable')
+      })
+      info.annotations.push({ type: 'usable deck', description: `${Math.round(measurement)} ms` })
+      await expect(decks.getByRole('heading', { name: 'Deck auswählen' })).toBeFocused()
+      await expect(decks.getByRole('button', { name: /^Gandalf/ })).toHaveCount(0)
+      expect(await decks.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      await shot(page, info, `deck-rest-${width}`)
+      await decks.getByRole('button', { name: 'Anderes Mitglied auswählen' }).click()
+      await expect(choice).toBeFocused()
+      await expect(members.locator('[data-turning]')).toHaveCount(0)
+      if (width === 1280) {
+        const close = members.getByRole('button', { name: 'Schließen' })
+        await close.focus()
+        await page.keyboard.press('Shift+Tab')
+        await expect(members.getByRole('button', { name: 'Schnellprofil erstellen' })).toBeFocused()
+      }
+      await choice.press('Enter')
+      await expect(decks.getByRole('heading', { name: 'Deck auswählen' })).toBeFocused()
+      await expect(decks.locator('[data-turning]')).toHaveCount(0)
+      await expectRollUp(decks)
+      await leftAll(page)
+      await expect(page.getByRole('button', { name: 'Deck auswählen' })).toBeFocused()
+    })
+  })
+}
+
+test('back and dismissal retire delayed responses, including an access error (#550)', async ({ page }, info) => {
+  await mockApi(page)
+  const requests: (() => void)[] = []
+  await page.route('**/members/*/decks', async route => {
+    if (!route.request().url().includes(id(1))) return route.fallback()
+    await new Promise<void>(resolve => requests.push(resolve))
+    await route.fulfill({ status: 403, json: {} })
+  })
+  await page.goto(`/playgroups/${group.id}/games/new`)
+  await page.getByRole('button', { name: 'Spieler 1 auswählen' }).tap()
+  const members = page.getByRole('dialog', { name: 'Gruppenmitglied auswählen' })
+  const decks = page.getByRole('dialog', { name: 'Deck auswählen' })
+  await unrolled(members)
+  for (const action of ['back', 'dismiss']) {
+    await members.getByRole('button', { name: /^Aragorn · / }).tap()
+    await expect(decks.getByRole('status')).toContainText('werden geladen')
+    await expect(decks.locator('[data-turning]')).toHaveCount(0)
+    await expect.poll(() => requests.length).toBeGreaterThan(0)
+    if (action === 'back') {
+      await shot(page, info, 'deck-loading')
+      await decks.getByRole('button', { name: 'Anderes Mitglied auswählen' }).tap()
+      await expect(members.getByRole('button', { name: /^Aragorn/ })).toBeFocused()
+    } else {
+      await decks.getByRole('button', { name: 'Schließen' }).tap()
+      await leftAll(page)
+      await expect(page.getByRole('button', { name: 'Deck auswählen' })).toBeFocused()
+      await page.getByRole('button', { name: 'Mitglied ändern' }).tap()
+      await unrolled(members)
     }
-    const roll = deck.querySelector('[data-parchment-roll]')!.getBoundingClientRect()
-    // WebKit can sample the compositor transform and the client rect at different instants.
-    // Read the untransformed layout position directly, relative to the stationary dialog container.
-    const parent = deck.offsetParent
-    const top = deck.offsetTop + (parent?.getBoundingClientRect().top ?? 0)
-    const ink = Array.from(deck.children).filter(child => !child.hasAttribute('data-roll-track'))
-    frames.push({ t: performance.now(), phase: deck.getAttribute('data-phase'), top, height: deck.offsetHeight, width: deck.offsetWidth, rollTop: roll.top - top,
-      ink: Math.max(...ink.map(child => Number(getComputedStyle(child).opacity))), list: !!deck.querySelector('[aria-label^="Decks von"]') })
-    if (deck.getAttribute('data-phase') === 'open') break
+    // StrictMode may also have mounted and aborted a probe request.
+    for (const release of requests.splice(0)) release()
   }
-  return frames
-}, releaseOnTravel)
+  await members.getByRole('button', { name: /^Gandalf/ }).tap()
+  await decks.getByRole('button', { name: /Commander Gandalf/ }).tap()
+  await expect(page.getByRole('button', { name: 'Spieler 1 bearbeiten' })).toBeFocused()
+})
 
-for (const [width, height] of [[320, 640], [1280, 844], [640, 320]]) {
-  test(`member rolls up before deck unrolls with uninterrupted dimming at ${width}×${height}px (#480, #509, #548)`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height })
-    let release = () => {}
-    let held = true
-    await mockApi(page, { memberDecks: () => held ? new Promise<void>(resolve => { release = resolve }) : undefined })
-    await page.exposeFunction('releaseDecks', () => { held = false; release() })
-    await page.goto(`/playgroups/${group.id}/games/new`)
-    await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
-    const members = page.locator('[aria-labelledby^="member-picker"]')
-    const decks = page.locator('[aria-labelledby^="deck-picker"]')
-    await unrolled(members)
-    const rest = await unrollAt(members)
-    expect(rest).toMatchObject({ count: 0, rollTop: -7, clip: 'none', phase: 'open', ink: 1 })
-    expect(rest.viewportTop).toBeGreaterThanOrEqual(8)
-    expect(rest.rollWidth).toBeCloseTo(rest.width, 0)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await shot(page, info, `members-rest-${width}`)
-
-    // The deck list answers only while the blank sheet travels: later than the sheet waits for it. The recorder
-    // releases it from the first travel frame; a release timed from the test process could land after the travel.
-    const recording = recordOpening(page, true)
-    await members.getByRole('button', { name: /^Aragorn · / }).click()
-    const frames = await recording
-    await expect(decks.getByRole('button', { name: /Commander Aragorn/ })).toBeVisible()
-    await expect(page.getByRole('dialog')).toHaveCount(1)
-    await expect(members).toHaveCount(0)
-
-    // Every phase in order: an invisible bounded wait for the decks, then a closed roll at the bottom that the browser
-    // displayed.
-    const phases = frames.map(frame => frame.phase).filter((phase, i, all) => phase !== all[i - 1])
-    expect(phases).toEqual(['waiting', 'closed', 'travel', 'reveal', 'open'])
-    const waiting = frames.filter(frame => frame.phase === 'waiting')
-    expect(waiting.at(-1)!.t - waiting[0].t).toBeLessThan(500 + 150)
-    const closed = frames.filter(frame => frame.phase === 'closed'), travel = frames.filter(frame => frame.phase === 'travel')
-    expect(closed[0].rollTop).toBeGreaterThan(closed[0].height - 20)
-    // Blank and with stable bounds while it travels and settles, although the list arrived meanwhile.
-    expect(travel.some(frame => !frame.list) && travel.some(frame => frame.list)).toBe(true)
-    for (const frame of [...closed, ...travel]) {
-      expect(frame.ink).toBe(0)
-      expect(frame).toMatchObject({ height: closed[0].height, width: closed[0].width })
-      expect(frame.top).toBe(closed[0].top)
-    }
-    // The roll travels continuously upwards, then settles at the top edge.
-    const rolls = travel.map(frame => frame.rollTop)
-    expect(rolls.at(-1)).toBeLessThan(0)
-    expect(rolls.filter((roll, i) => i && roll > rolls[i - 1] + 3)).toEqual([])
-    const opening = frames.at(-1)!.t - closed[0].t
-    const intervals = travel.slice(1).map((frame, i) => frame.t - travel[i].t)
-    info.annotations.push({ type: 'deck opening', description: `${Math.round(opening)} ms; travel frames ${travel.length}, longest interval ${Math.round(Math.max(...intervals))} ms` })
-    expect(opening).toBeGreaterThanOrEqual(100 + 650 + 120 - 50)
-    expect(opening).toBeLessThan(3000)
-    await shot(page, info, `deck-rest-${width}`)
-
-    // Stop the exit timer while inspecting the deck sheet and capturing the same point in their motion.
-    await page.clock.install()
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000))
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(decks).toHaveAttribute('inert')
-    expect(await unrollAt(decks, 0)).toMatchObject({ count: 3, rollTop: -7 })
-    const closing = await unrollAt(decks, 120 + 300)
-    expect(closing.rollTop).toBeGreaterThan(0)
-    expect(closing.rollTop).toBeLessThan(closing.height - 11)
-    await shot(page, info, `deck-closing-${width}`)
-    await page.clock.runFor(700)
-    await leftAll(page)
-    await expect(page.getByRole('button', { name: 'Deck auswählen' })).toBeFocused()
-  })
-}
-
-for (const [width, height] of [[390, 844], [1280, 844]]) {
-  test(`a deck sheet whose decks answer promptly unrolls straight to the size of the list at ${width}×${height}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height })
-    await mockApi(page, { memberDecks: () => new Promise<void>(resolve => setTimeout(resolve, 150)) })
-    await page.goto(`/playgroups/${group.id}/games/new`)
-    await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
-    const members = page.locator('[aria-labelledby^="member-picker"]')
-    await unrolled(members)
-    const recording = recordOpening(page)
-    await members.getByRole('button', { name: /^Aragorn · / }).click()
-    const frames = await recording
-    const phases = frames.map(frame => frame.phase).filter((phase, i, all) => phase !== all[i - 1])
-    expect(phases).toEqual(['closed', 'travel', 'reveal', 'open'])
-    // The list is in place when the closed roll appears; from then on the sheet never changes its bounds.
-    const shown = frames.filter(frame => frame.phase !== 'waiting')
-    const rest = shown.at(-1)!
-    for (const frame of shown) {
-      expect(frame.list).toBe(true)
-      expect(frame).toMatchObject({ height: rest.height, width: rest.width })
-      expect(frame.top).toBe(rest.top)
-    }
-  })
-}
+test('reduced motion skips both directions and keeps long filtered deck lists internal (#550)', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 320, height: 640 })
+  const username = 'AlexandriaWithAnExceptionallyLongName'
+  await mockApi(page, { members: [{ ...group.members[0], username }, ...group.members.slice(1)] })
+  await page.route('**/members/*/decks', route => route.fulfill({ json: Array.from({ length: 20 }, (_, i) =>
+    ({ ...deck(1), id: id(200 + i), name: `Edition ${i + 1}` })) }))
+  await page.goto(`/playgroups/${group.id}/games/new`)
+  await page.getByRole('button', { name: 'Spieler 1 auswählen' }).tap()
+  const sheet = page.getByRole('dialog')
+  const choice = sheet.getByRole('button', { name: new RegExp(username) })
+  await choice.tap()
+  const search = sheet.getByRole('searchbox', { name: 'Deck suchen' })
+  await expect(search).toBeVisible()
+  await expect(sheet.getByRole('heading', { name: username })).toBeVisible()
+  expect(await sheet.evaluate(paper => paper.scrollWidth <= paper.clientWidth + 1 && !paper.querySelector('[data-turning]'))).toBe(true)
+  await shot(page, info, 'deck-long-320')
+  await search.fill('Edition 20')
+  await expect(sheet.getByRole('button', { name: /Commander Aragorn/ })).toHaveCount(1)
+  await sheet.getByRole('button', { name: 'Anderes Mitglied auswählen' }).tap()
+  await expect(choice).toBeFocused()
+  await expect(sheet.locator('[data-turning]')).toHaveCount(0)
+})
 
 /**
  * Starts watching for a parchment dialog and returns how to read the state it was first committed in, observed before
@@ -420,6 +416,29 @@ async function watchFirstState(page: Page, selector: string) {
   }, selector)
   return () => page.evaluate(() => (window as unknown as { firstState: Promise<unknown> }).firstState)
 }
+
+test('a standalone deck picker still waits for data and keeps its unroll bounds (#509)', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await mockApi(page, { memberDecks: () => held })
+  await page.goto(`/playgroups/${group.id}/games/${game.id}/edit`)
+  await page.getByRole('button', { name: 'Spieler 1 bearbeiten' }).click()
+  const first = await watchFirstState(page, '[aria-labelledby^="deck-picker"]')
+  await page.getByRole('button', { name: 'Deck ändern' }).click()
+  expect(await first()).toMatchObject({ phase: 'waiting', ink: 0 })
+  const paper = page.getByRole('dialog', { name: 'Deck auswählen' })
+  await expect(paper).toHaveAttribute('data-phase', 'travel')
+  const start = await unrollAt(paper, 0)
+  expect(start).toMatchObject({ count: 3, phase: 'travel', ink: 0 })
+  expect(start.rollTop).toBeGreaterThan(start.height - 20)
+  release()
+  await expect(paper.getByRole('button', { name: /Commander Aragorn/ })).toBeAttached()
+  const middle = await unrollAt(paper, 300)
+  expect(middle).toMatchObject({ height: start.height, width: start.width, ink: 0, phase: 'travel' })
+  expect(middle.rollTop).toBeLessThan(start.rollTop)
+  await unrolled(paper)
+  await expect(paper.getByRole('button', { name: /Commander Aragorn/ })).toBeVisible()
+})
 
 test('repeated and cached openings run the whole sequence; closing during the opening never shows the content (#509)', async ({ page }) => {
   await mockApi(page)
@@ -491,7 +510,7 @@ test('another member returns to the same filtered list, scroll position and choi
   await search.fill('Hobbit')
   const choice = members.getByRole('button', { name: /^Hobbit 10 · / })
   await choice.scrollIntoViewIfNeeded()
-  const scroll = () => members.locator('.MuiDialogContent-root').evaluate(list => list.scrollTop)
+  const scroll = () => members.locator('[data-page=member] .MuiDialogContent-root').evaluate(list => list.scrollTop)
   const position = await scroll()
   expect(position).toBeGreaterThan(0)
   await choice.click()
@@ -630,37 +649,35 @@ test('dismissing while the content fades in never makes ink or an unstamped seal
   expect(Math.max(...frames.map(frame => frame.seal))).toBe(0)
 })
 
-test('Escape while the deck sheet still unrolls rolls it up at once (#548)', async ({ page }) => {
+test('a repeated activation during the transition is ignored while Escape dismisses the edit picker (#550)', async ({ page }) => {
   await mockApi(page)
-  await page.goto(`/playgroups/${group.id}/games/new`)
-  await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()
-  const members = page.locator('[aria-labelledby^="member-picker"]')
-  const decks = page.locator('[aria-labelledby^="deck-picker"]')
-  await unrolled(members)
-  await members.getByRole('button', { name: /^Aragorn · / }).click()
-  await expect(decks).toHaveAttribute('data-phase', 'travel')
-  const closing = await page.evaluate(async () => {
-    const upper = document.querySelector('[aria-labelledby^="deck-picker"]')!
-    upper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  await page.goto(`/playgroups/${group.id}/games/${game.id}/edit`)
+  await page.getByRole('button', { name: 'Spieler 1 bearbeiten' }).click()
+  const seat = page.getByRole('region', { name: 'Spieler 1' })
+  await seat.getByRole('button', { name: 'Mitglied ändern' }).click()
+  const sheet = page.getByRole('dialog')
+  await unrolled(sheet)
+  // The recorded deck is ready synchronously. Try both click and MUI keyboard
+  // activation in the same task, before even a slow frame can finish the flight.
+  const closing = await sheet.evaluate(async paper => {
+    paper.querySelector<HTMLElement>('[aria-label^="Aragorn ·"]')!.click()
+    await Promise.resolve()
+    const row = paper.querySelector<HTMLElement>('[aria-label^="Commander Aragorn"]')!
+    const turning = !!row.closest('[data-turning]')
+    row.click()
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await Promise.resolve()
+    const stillOpen = !paper.hasAttribute('inert')
+    paper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await new Promise(resolve => setTimeout(resolve, 0))
-    const delay = (sheet: Element) => Math.max(...sheet.getAnimations({ subtree: true })
-      .filter(animation => (animation.effect as KeyframeEffect).target === sheet).map(animation => Number(animation.effect!.getTiming().delay)))
-    const rollDelay = delay(upper)
-    const started = performance.now()
-    let upperInk = 0
-    while (upper.isConnected && performance.now() - started < 3000) {
-      await new Promise(requestAnimationFrame)
-      if (upper.isConnected) upperInk = Math.max(upperInk, ...Array.from(upper.children)
-        .filter(child => !child.hasAttribute('data-roll-track')).map(child => Number(getComputedStyle(child).opacity)))
-    }
-    return { rollDelay, upperInk, left: !upper.isConnected }
+    return { turning, stillOpen, inert: paper.hasAttribute('inert'), rolling: paper.hasAttribute('data-rolling-up') }
   })
-  expect(closing).toEqual({ rollDelay: 0, upperInk: 0, left: true })
-  await expect(members).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Deck auswählen' })).toBeFocused()
+  expect(closing).toEqual({ turning: true, stillOpen: true, inert: true, rolling: true })
+  await leftAll(page)
+  await expect(seat.getByRole('button', { name: 'Deck ändern' })).toBeFocused()
 })
 
-test('choosing a deck rolls up only the deck sheet while nothing beneath moves; then the seat takes the deck (#548)', async ({ page }) => {
+test('choosing a deck rolls up the continuous sheet while nothing beneath moves; then the seat takes the deck (#548)', async ({ page }) => {
   await mockApi(page)
   await page.goto(`/playgroups/${group.id}/games/new`)
   await page.getByRole('button', { name: 'Spieler 1 auswählen' }).click()

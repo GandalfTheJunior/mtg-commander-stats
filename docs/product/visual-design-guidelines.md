@@ -1235,18 +1235,24 @@ reduced-motion and forced-colours rules apply unchanged.
   or repeated activation can never repeat its action. The non-modal roll-up is
   part of the shared parchment dialog, so it also applies to the invitation
   dialog (#456) and the playgroup and profile-claim dialogs (#457).
-- **Consecutive pickers (#480, #548, revised by the PO in PR #549):** in both
-  game editors, choosing a member starts loading their decks while the member
-  sheet fades its content and rolls up completely. Only then does the deck
-  sheet start its full opening sequence, even if the decks are already loaded.
-  The extra closing time is intentional. Keep the backdrop at its normal
-  dimming level throughout the switch, including any wait for data. The same
-  sequence applies in reverse for "Anderes Mitglied auswählen". Restore the
-  previous member filter, scroll position and focus on the chosen entry when
-  returning to the list. A standalone deck picker returns to a fresh list.
-  Reduced motion switches immediately. Direct deck changes and returns from
-  cancelled deck creation open a single deck sheet. Creating a quick profile
-  or choosing a former member with a recorded deck closes only the member sheet.
+- **Consecutive pickers ([#550](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/550),
+  superseding the switch in #548, [motion study](../design/550/)):** in both game editors, keep the same open
+  parchment, roll and dimmed backdrop while choosing a member and their deck.
+  Start loading decks on selection. Let the other ink soften and soak away
+  unevenly over 145 ms. The chosen medallion and name glide from the actual
+  row to the centred burgundy heading in 310 ms, trailing fine gold flecks.
+  From about 95 ms draw the divider outwards with a glint and reveal “Deck
+  auswählen” and the deck rows like spreading ink. Stagger rows by about
+  12 ms with a cap so ready decks are usable within about 350 ms.
+  Keep scrolling inside the sheet. Show loading, retry and empty states below
+  the name. Always offer “Anderes Mitglied auswählen” on this step. Reverse
+  the transition to the filtered member list at the same scroll position
+  and focus the selected row. Under reduced motion switch immediately.
+  Dismissal and final selection use the shared roll-up. Creating a quick
+  profile or choosing a former member with a recorded deck still closes the
+  member sheet directly. Direct deck changes and returns from cancelled deck
+  creation still open a standalone deck picker. Its return action rolls up
+  before opening a fresh member list with continuous dimming.
 - **Seat update after choosing a deck (#548):** choosing a deck in either
   flow changes only the dialog at first. While
   the deck sheet rolls up, the seat card and the rest of the editor stay as

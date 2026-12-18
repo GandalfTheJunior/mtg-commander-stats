@@ -3,6 +3,7 @@ import {
   Alert, Box, Button, DialogActions, DialogContent, DialogContentText, DialogTitle,
   FormControlLabel, IconButton, List, ListItemButton, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery,
 } from '@mui/material'
+import { turningSx, usePickerTransition } from './usePickerTransition'
 import { ApiError } from '../../shared/http/client'
 import { commanderNames, createDeck, listDecks, type Deck } from '../decks/api'
 import { createQuickProfile, createQuickProfileDeck, listQuickProfileDecks, type GroupDetails, type GroupMember } from '../groups/api'
@@ -25,8 +26,8 @@ import { browserTimeZone, futurePlayedOn, invalidPlayedOn, missingPlayedOnZone }
 
 type Assignment = { key: number; userId: string; deckId: string; expanded: boolean; added?: boolean; outcome: OutcomeDraft }
 type Choice = { status: 'loading' | 'ready' | 'error'; decks: DeckSelection[]; error?: string }
-type MemberPosition = { userId: string; query: string; scroll: number; overflow: boolean }
-type Picker = { kind: 'member' | 'toDeck' | 'deck' | 'returning'; key: number; position?: MemberPosition; continuing?: boolean }
+/** turnAt is present only while showing or returning from a chained deck page. */
+type Picker = { kind: 'member' | 'deck' | 'returning'; key: number; turnAt?: number; continuing?: boolean }
 /** #548: a deck chosen in a picker that is still rolling up; the seat takes it once the sheet has left. */
 type PendingDeck = { key: number; deckId: string }
 const withDeck = (rows: Assignment[], { key, deckId }: PendingDeck) =>
@@ -62,7 +63,7 @@ function DeckLoader({ groupId, userId, onLoaded, onAccessError }: {
 }) {
   const callbacks = useRef({ onLoaded, onAccessError })
   useLayoutEffect(() => { callbacks.current = { onLoaded, onAccessError } })
-  useEffect(() => {
+  useLayoutEffect(() => {
     let active = true
     const controller = new AbortController()
     callbacks.current.onLoaded(userId, { status: 'loading', decks: [] })
@@ -206,12 +207,19 @@ export default function GameEditor({ header, group, game, currentUserId, initial
   const [baseline] = useState(() => material(game ? rows : [], mode, playedOn))
   const [attempts, setAttempts] = useState(0)
   const attempted = attempts > 0
-  const [choices, setChoices] = useState<Record<string, Choice>>({})
+  // null marks a cancelled picker load. A missing entry still needs its initial load.
+  const [choices, setChoices] = useState<Partial<Record<string, Choice | null>>>({})
   const [retries, setRetries] = useState<Record<string, number>>({})
   // Decks created in this editor stay selectable even while the member's list reloads.
   const [createdDecks, setCreatedDecks] = useState<Record<string, DeckSelection[]>>({})
   const [pickers] = useState(createPickerStore)
   const setPicker = pickers.set
+  // Drop the outgoing deck page after the reverse animation, including its
+  // filter and tab stops. The member page retains its original DOM throughout.
+  const returned = useCallback(() => {
+    setPicker(current => current?.kind === 'member' && current.turnAt !== undefined
+      ? { kind: 'member', key: current.key } : current)
+  }, [setPicker])
   const pendingDeck = useRef<PendingDeck | null>(null)
   const [nested, setNested] = useState<{ key: number; userId: string } | null>(null)
   const [nestedGuard, setNestedGuard] = useState({ blocked: false, pending: false })
@@ -254,7 +262,11 @@ export default function GameEditor({ header, group, game, currentUserId, initial
   useLayoutEffect(moveFocus)
   useEffect(keepFocus)
   useLayoutEffect(() => { if (writeError) document.getElementById('game-write-error')?.focus() }, [writeError])
-  const loaded = useCallback((userId: string, choice: Choice) => setChoices(previous => ({ ...previous, [userId]: choice })), [])
+  const loaded = useCallback((userId: string, choice: Choice) => setChoices(previous => {
+    // The first render already shows loading. Avoid rendering every seat again before the first frame.
+    if (choice.status === 'loading' && previous[userId] === undefined) return previous
+    return { ...previous, [userId]: choice }
+  }), [])
   // The nested deck editor reports its own dirty/pending state; the match guard covers both.
   const nestedBlocked = useRef(false)
   const nestedRegister = useCallback((blocked: boolean, pending = false, _options?: EditorGuardOptions) => {
@@ -305,7 +317,16 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     settle()
     setRows(current => current.map(row => row.key === key ? change(row) : row))
   }
+  // Leaving an unfinished chained request unmounts its loader. The seat still owns the
+  // member, so explicitly restart the load even when the same member is chosen again.
+  function resumeDecks(userId: string) {
+    if (choices[userId] === null) loaded(userId, { status: 'loading', decks: [] })
+  }
   const openPicker = (next: Picker) => {
+    if (next.kind === 'deck') {
+      const target = rows.find(row => row.key === next.key)
+      if (target) resumeDecks(target.userId)
+    }
     settle()
     setPicker(next)
   }
@@ -363,8 +384,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
       focusNext.current = `game-${row.key}-select`
     } else focusNext.current = `game-${row.key}-member`
   }
-  function chooseMember(key: number, position: MemberPosition) {
-    const { userId } = position
+  function chooseMember(key: number, userId: string, turnAt: number) {
     const row = rows.find(candidate => candidate.key === key)!
     // Historical membership grants only its recorded pair. Reselecting the same person preserves the result.
     const former = !active(userId) ? original(userId) : undefined
@@ -376,8 +396,8 @@ export default function GameEditor({ header, group, game, currentUserId, initial
       focusNext.current = `game-${key}-toggle`
       return
     }
-    // Updating the row starts loading decks while the member picker finishes its exit.
-    setPicker({ kind: reducedMotion ? 'deck' : 'toDeck', key, position, continuing: true })
+    resumeDecks(userId)
+    setPicker({ kind: 'deck', key, turnAt })
   }
   function chooseDeck(key: number, deckId: string) {
     if (reducedMotion) {
@@ -542,30 +562,43 @@ export default function GameEditor({ header, group, game, currentUserId, initial
 
   // #462: dialogs that outlive the nested deck form or a picker switch, so their sheets can roll up.
   const dialogs = <Pickers store={pickers} onCommit={moveFocus} onSettle={keepFocus}>{picker => {
-    const pickerRow = picker ? rows.find(row => row.key === picker.key) : undefined
-    const pickerSlot = pickerRow ? rows.indexOf(pickerRow) + 1 : 0
-    return <>
-    <Lingering switching={picker?.kind === 'toDeck'} continuing={picker?.continuing}
-      onExited={() => setPicker(current => current?.kind === 'toDeck' ? { ...current, kind: 'deck' } : current)}>
-      {picker?.kind === 'member' && pickerRow ? <MemberPicker position={picker.position} groupName={group.name} slot={pickerSlot} busy={profile.busy} error={profile.error}
-      people={people.filter(person => !rows.some(other => other.key !== pickerRow.key && other.userId && sameId(other.userId, person.userId)))
-        .map(person => ({ userId: person.userId, name: label(person.userId),
-          kind: member(person.userId)?.quickProfile ? 'Schnellprofil' : !active(person.userId) ? 'Ehemaliges Mitglied · nur erfasste Zuordnung'
-            : sameId(person.userId, currentUserId) ? 'Mit Benutzerkonto · Du' : 'Mit Benutzerkonto' }))}
-      onClose={closeMemberPicker} onChoose={position => chooseMember(pickerRow.key, position)} onCreateProfile={() => { void addQuickProfile(pickerRow.key) }} /> : null}</Lingering>
-    <Lingering switching={picker?.kind === 'returning'} continuing={picker?.continuing} onExited={() => {
-      afterSheetLeft()
+    const row = picker ? rows.find(row => row.key === picker.key) : undefined
+    const pickerSlot = row ? rows.indexOf(row) + 1 : 0
+    const chained = picker?.turnAt !== undefined
+    const standalone = picker?.kind === 'deck' && !chained
+    const userId = row?.userId ?? ''
+    const choice = choices[userId]
+    const status = userId && original(userId) && !active(userId) ? 'ready' : choice?.status ?? 'loading'
+    const leaveDecks = (destination: 'editor' | 'members') => {
+      if (!picker) return
+      if (chained && status === 'loading') setChoices(current => ({ ...current, [userId]: null }))
+      if (destination === 'editor') closeDeckPicker(picker.key)
+      else if (standalone && !reducedMotion) setPicker({ kind: 'returning', key: picker.key })
+      else setPicker({ kind: 'member', key: picker.key, turnAt: standalone ? undefined : performance.now() })
+    }
+    return <Lingering switching={picker?.kind === 'returning'} continuing={picker?.continuing} onExited={() => {
+      if (pendingDeck.current) afterSheetLeft()
       setPicker(current => current?.kind === 'returning' ? { ...current, kind: 'member', continuing: true } : current)
     }}>
-      {picker?.kind === 'deck' && pickerRow?.userId ? <DeckPicker name={label(pickerRow.userId)}
-      kind={member(pickerRow.userId)?.quickProfile ? 'Schnellprofil' : 'Mit Benutzerkonto'} decks={decks(pickerRow)} selectedId={pickerRow.deckId}
-      historicalId={original(pickerRow.userId)?.deckId} status={original(pickerRow.userId) && !active(pickerRow.userId) ? 'ready' : choices[pickerRow.userId]?.status ?? 'loading'}
-      error={choices[pickerRow.userId]?.error} mayCreate={mayCreateDeck(pickerRow.userId)}
-      onRetry={() => setRetries(values => ({ ...values, [pickerRow.userId]: (values[pickerRow.userId] ?? 0) + 1 }))}
-      onClose={() => closeDeckPicker(pickerRow.key)} onChoose={deckId => chooseDeck(pickerRow.key, deckId)}
-      onOtherMember={() => setPicker({ ...picker, kind: reducedMotion ? 'member' : 'returning', continuing: true })}
-      onCreate={() => { setPicker(null); setNested({ key: pickerRow.key, userId: pickerRow.userId }) }} /> : null}</Lingering>
-    </>
+      {picker && row && picker.kind !== 'returning' ? <PickerDialog deck={picker.kind === 'deck'} turnAt={picker.turnAt} onReturned={returned}
+        pending={standalone && status === 'loading'} locked={profile.busy}
+        onClose={picker.kind === 'member' ? closeMemberPicker : () => leaveDecks('editor')}>
+        {!standalone && <MemberPicker groupName={group.name} slot={pickerSlot} busy={profile.busy} error={profile.error}
+          selected={chained ? userId : undefined}
+          people={people.filter(person => !rows.some(other => other.key !== row.key && other.userId && sameId(other.userId, person.userId)))
+            .map(person => ({ userId: person.userId, name: label(person.userId),
+              kind: member(person.userId)?.quickProfile ? 'Schnellprofil' : !active(person.userId) ? 'Ehemaliges Mitglied · nur erfasste Zuordnung'
+                : sameId(person.userId, currentUserId) ? 'Mit Benutzerkonto · Du' : 'Mit Benutzerkonto' }))}
+          onChoose={(id, time) => chooseMember(row.key, id, time)} onCreateProfile={() => { void addQuickProfile(row.key) }} />}
+        {(standalone || chained) && <DeckPicker key={userId} chained={chained} name={label(userId)}
+          kind={member(userId)?.quickProfile ? 'Schnellprofil' : 'Mit Benutzerkonto'} decks={decks(row)} selectedId={row.deckId}
+          historicalId={original(userId)?.deckId} status={status}
+          error={choice?.error} mayCreate={mayCreateDeck(userId)}
+          onRetry={() => setRetries(values => ({ ...values, [userId]: (values[userId] ?? 0) + 1 }))}
+          onChoose={deckId => chooseDeck(row.key, deckId)} onOtherMember={() => leaveDecks('members')}
+          onCreate={() => { setPicker(null); setNested({ key: row.key, userId }) }} />}
+      </PickerDialog> : null}
+    </Lingering>
   }}</Pickers>
   const leaveDialog = <>
     <ParchmentDialog open={nestedLeave !== null} onClose={() => setNestedLeave(null)} aria-labelledby="nested-discard-title" aria-describedby="nested-discard-description"
@@ -612,7 +645,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
       '& .MuiNativeSelect-select:disabled': { bgcolor: 'action.disabledBackground', opacity: 1 },
       '& .MuiNativeSelect-select:focus-visible': { outline: 'none' },
     }}>
-    {[...new Set(rows.map(row => row.userId).filter(id => id && active(id)))].map(userId =>
+    {[...new Set(rows.map(row => row.userId).filter(id => id && active(id) && choices[id] !== null))].map(userId =>
       <DeckLoader key={`${userId}:${retries[userId] ?? 0}`} groupId={group.id} userId={userId} onLoaded={loaded} onAccessError={onAccessError} />)}
     {/* Header, date and outcome share one continuous sheet on the table. */}
     <ParchmentSheet>
@@ -790,61 +823,109 @@ function useOverflow(content: string) {
   return [attach, overflow] as const
 }
 
-/**
- * #462: a parchment dialog without a seal; choosing a list entry is its main action. #548: its content is kept while
- * only its lingering state changes, so closing renders the dialog alone, not its content.
- */
-function PickerDialog({ id, title, subtitle, hint, search, onClose, children, actions, locked = false, pending }: {
-  id: string; title: string; subtitle: string; hint: string; search?: ReactNode; onClose: () => void; children: ReactNode; actions?: ReactNode; locked?: boolean
-  pending?: boolean
+const pickerId = (deck: boolean, unique: string) => `${deck ? 'deck' : 'member'}-picker${unique}`
+const PickerContext = createContext({ unique: '', deck: false })
+
+/** The member page sizes the sheet throughout the visit. The deck page occupies
+ * those same bounds, even while data loads or a filter shortens the deck list. */
+function PickerDialog({ deck, turnAt, onReturned, pending, locked, onClose, children }: {
+  deck: boolean; turnAt?: number; onReturned: () => void; pending: boolean; locked: boolean; onClose: () => void; children: ReactNode
 }) {
   const { open, onExited, switching, continuing } = useContext(LingerContext)
-  // A picker reopened during its roll-up briefly coexists with its closing copy: keep the ids unique.
-  const unique = `${id}${useId()}`
-  // A closing sheet is inert and ignores close requests and clicks (`ParchmentDialog`), so its content needs no update.
-  const content = useMemo(() => <>
-    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, p: 2, pb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        {/* #449: on 320px phones Gruppenmitglied must fit the title line beside the close button. */}
-        <Typography component="h2" variant="h6" id={`${unique}-title`} sx={{ fontSize: { xs: '1.25rem', sm: undefined } }}>{title}</Typography>
-        <Typography id={`${unique}-subtitle`} sx={{ color: 'text.secondary' }}>{subtitle}</Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>{hint}</Typography>
-      </Box>
-      <IconButton aria-label="Schließen" disabled={locked} onClick={onClose} sx={{ width: 48, height: 48 }}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-      </IconButton>
-    </Box>
-    {search && <Box sx={{ px: 2, pt: 1.5 }}>{search}</Box>}
-    {children}
-    {actions && <DialogActions sx={{ px: 2, pb: 2, flexWrap: 'wrap', gap: 1 }}>{actions}</DialogActions>}
-  </>, [unique, title, subtitle, hint, locked, onClose, search, children, actions])
-  return <ParchmentDialog open={open} pending={pending} switching={switching} continuing={continuing} onExited={onExited} onClose={() => { if (!locked) onClose() }} aria-labelledby={`${unique}-title`} aria-describedby={`${unique}-subtitle`}
+  const unique = useId()
+  const id = pickerId(deck, unique)
+  const context = useMemo(() => ({ unique, deck }), [unique, deck])
+  const pages = usePickerTransition(deck, turnAt, open, onReturned)
+  // MUI list items also dispatch selection directly from Enter/Space.
+  const guard = (event: React.MouseEvent | React.KeyboardEvent) => {
+    if (event.currentTarget.hasAttribute('data-turning') || (event.target as Element).closest('[inert]')) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }
+  const guardKey = (event: React.KeyboardEvent) => {
+    if (event.key === 'Enter' || event.key === ' ') guard(event)
+  }
+  return <ParchmentDialog open={open} pending={pending} switching={switching} continuing={continuing} onExited={onExited}
+    onClose={() => { if (!locked) onClose() }} aria-labelledby={`${id}-title`} aria-describedby={`${id}-subtitle`}
     fullWidth maxWidth="xs" scroll="paper" disableRestoreFocus paperSx={dialogPaper}>
-    {content}
+    <IconButton aria-label="Schließen" disabled={locked} onClick={onClose} sx={{ position: 'absolute', top: 16, right: 16, width: 48, height: 48, zIndex: 2 }}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+    </IconButton>
+    <Box ref={pages} sx={{ position: 'relative', display: 'flex', flexDirection: 'column', minHeight: 0,
+      '&[data-turning]': turningSx }}
+      onClickCapture={guard} onKeyDownCapture={guardKey} onKeyUpCapture={guardKey}>
+      <PickerContext.Provider value={context}>{children}</PickerContext.Provider>
+      {turnAt !== undefined && <Box component="svg" aria-hidden="true" data-trail="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%',
+        pointerEvents: 'none', color: 'parchment.edge', '@media (forced-colors: active)': { display: 'none' } }}>
+        <path pathLength="1" stroke="currentColor" strokeWidth="1.5" strokeDasharray="1" fill="none" opacity="0" />
+        {Array.from({ length: 10 }, (_, i) => <circle key={i} r={i % 3 ? 1.4 : 2.2} fill="currentColor" opacity="0" />)}
+      </Box>}
+    </Box>
   </ParchmentDialog>
+}
+
+function Medallion() {
+  return <Box data-medallion="" aria-hidden="true" sx={{ display: 'grid', placeItems: 'center', width: 42, height: 42, flexShrink: 0,
+    borderRadius: '50%', border: '1px solid', borderColor: 'divider', outline: '1px solid', outlineColor: 'parchment.edge',
+    outlineOffset: -4, color: 'primary.main', bgcolor: 'parchment.wash' }}>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M12 1 22 7V17L12 23 2 17V7Z M2 7 12 9 22 7 16 17H8L2 7 M12 1 8 17 12 23 16 17 12 1 M2 17H8 M16 17H22" />
+    </svg>
+  </Box>
+}
+
+function PickerPage({ deck = false, name, title, subtitle, hint, search, children, actions }: {
+  deck?: boolean; name?: string; title: string; subtitle: string; hint: string; search?: ReactNode; children: ReactNode; actions?: ReactNode
+}) {
+  const { unique, deck: showingDeck } = useContext(PickerContext)
+  const id = pickerId(deck, unique)
+  const hidden = deck !== showingDeck
+  return <Box data-page={deck ? 'deck' : 'member'} inert={hidden} aria-hidden={hidden || undefined}
+    sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflowWrap: 'anywhere',
+      visibility: hidden ? 'hidden' : 'visible', ...(name && { position: 'absolute', inset: 0, overflowY: 'auto', '& [data-name]': { transformOrigin: 'top left' } }),
+      ...(name && { '& > .MuiDialogContent-root': { minHeight: 64, borderTop: 0 } }),
+      '@media (max-height: 450px)': deck && !name ? {} : {
+        '& [data-hint]': { display: 'none' }, '& > .MuiDialogActions-root': { py: 0.5 }, '& > [data-search]': { pt: 0 },
+      },
+    }}>
+    {name ? <Box sx={{ textAlign: 'center', pt: 2 }}>
+      <Box id={`${id}-subtitle`} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, px: 6.5 }}>
+        <Medallion />
+        <Typography data-name="" component="h2" sx={{ fontWeight: 700, fontSize: name.length > 16 ? '1.18rem' : '1.5rem',
+          lineHeight: 1.2, color: 'primary.main', minWidth: 0 }}>{name}</Typography>
+      </Box>
+      <Typography data-ink="" variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>{subtitle}</Typography>
+      <Typography data-ink="" id={`${id}-title`} component="h3" tabIndex={-1} aria-describedby={`${id}-subtitle`}
+        sx={{ fontSize: '0.8rem', fontWeight: 700, color: 'primary.main', textTransform: 'uppercase', letterSpacing: '0.12em', mt: 0.5 }}>{title}</Typography>
+      <Box component="svg" data-divider="" viewBox="0 0 330 20" aria-hidden="true" sx={{ display: 'block', width: '90%', height: 22, mx: 'auto', color: 'secondary.main', '& circle': { color: 'parchment.edge' } }}>
+        <path stroke="currentColor" fill="none" d="M1 10H134Q139 10 146 6C157 0 158 15 147 10M329 10H196Q191 10 184 6C173 0 172 15 183 10M134 10Q147 18 159 10M196 10Q183 18 171 10" />
+        <path fill="currentColor" d="M165 2 167 8 173 10 167 12 165 18 163 12 157 10 163 8Z M28 7 34 10 28 13 22 10Z M302 7 308 10 302 13 296 10Z" />
+        <circle cx="165" cy="10" r="4" fill="currentColor" opacity="0" />
+      </Box>
+    </Box> : <Box data-ink="" sx={{ p: 2, pr: 8, pb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+      <Typography component="h2" variant="h6" id={`${id}-title`} sx={{ fontSize: { xs: '1.25rem', sm: undefined } }}>{title}</Typography>
+      <Typography id={`${id}-subtitle`} sx={{ color: 'text.secondary' }}>{subtitle}</Typography>
+      <Typography data-hint="" variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>{hint}</Typography>
+    </Box>}
+    {search && <Box data-ink="" data-search="" sx={{ px: 2, pt: 1.5 }}>{search}</Box>}
+    {children}
+    {actions && <DialogActions data-ink="" sx={{ px: 2, pb: name ? 1 : 2, flexWrap: 'wrap', gap: 1 }}>{actions}</DialogActions>}
+  </Box>
 }
 
 const listArrow = <Box component="span" aria-hidden="true" sx={{ color: 'text.secondary', fontSize: 24, ml: 'auto', pl: 1 }}>›</Box>
 
-function MemberPicker({ position, groupName, slot, people, busy, error, onClose, onChoose, onCreateProfile }: {
-  position?: MemberPosition; groupName: string; slot: number; people: { userId: string; name: string; kind: string }[]; busy: boolean; error: string
-  onClose: () => void; onChoose: (position: MemberPosition) => void; onCreateProfile: () => void
+function MemberPicker({ selected, groupName, slot, people, busy, error, onChoose, onCreateProfile }: {
+  selected?: string; groupName: string; slot: number; people: { userId: string; name: string; kind: string }[]; busy: boolean; error: string
+  onChoose: (id: string, time: number) => void; onCreateProfile: () => void
 }) {
-  const [query, setQuery] = useState(position?.query ?? '')
+  const [query, setQuery] = useState('')
   const [content, overflow] = useOverflow(`${people.length}:${error}`)
-  // A later search can remove and remount this entry. Only restore focus on the initial return.
-  const restored = useRef(false)
-  const restore = useCallback((entry: HTMLElement | null) => {
-    if (!entry || !position || restored.current) return
-    restored.current = true
-    const list = entry.closest('.MuiDialogContent-root')
-    if (list) list.scrollTop = position.scroll
-    entry.focus({ preventScroll: true })
-  }, [position])
   const shown = people.filter(person => person.name.toLocaleLowerCase('de').includes(query.trim().toLocaleLowerCase('de')))
-  return <PickerDialog id="member-picker" title="Gruppenmitglied auswählen" subtitle={`${groupName} · Spieler ${slot}`}
-    hint="Mitglied antippen öffnet direkt die Deckauswahl." onClose={onClose} locked={busy}
-    search={(overflow || position?.overflow) && <TextField type="search" size="small" fullWidth label="Mitglied suchen" value={query} onChange={event => setQuery(event.target.value)} />}
+  return <PickerPage title="Gruppenmitglied auswählen" subtitle={`${groupName} · Spieler ${slot}`}
+    hint="Mitglied antippen öffnet direkt die Deckauswahl."
+    search={overflow && <TextField type="search" size="small" fullWidth label="Mitglied suchen" value={query} onChange={event => setQuery(event.target.value)} />}
     actions={<Button variant="outlined" color="secondary" disabled={busy} onClick={onCreateProfile}>
       <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>+</Box>{busy ? 'Schnellprofil wird erstellt…' : 'Schnellprofil erstellen'}
     </Button>}>
@@ -854,39 +935,38 @@ function MemberPicker({ position, groupName, slot, people, busy, error, onClose,
         : shown.length === 0 ? <Typography role="status" sx={{ p: 2 }}>Kein Mitglied gefunden.</Typography>
           : <List aria-label="Gruppenmitglieder" disablePadding>
             {shown.map(person => <ListItemButton key={person.userId} disabled={busy}
-              ref={position?.userId === person.userId ? restore : undefined}
-              onClick={event => onChoose({ userId: person.userId, query, overflow: overflow || Boolean(position?.overflow),
-                scroll: event.currentTarget.closest('.MuiDialogContent-root')?.scrollTop ?? 0 })} aria-label={`${person.name} · ${person.kind}`}
+              data-chosen={person.userId === selected || undefined}
+              onClick={() => onChoose(person.userId, performance.now())} aria-label={`${person.name} · ${person.kind}`}
               sx={{ gap: 2, minHeight: 64, borderBottom: '1px solid', borderColor: 'divider', '&.Mui-focusVisible': { ...focusOutline, outlineOffset: -3 } }}>
-              <Box aria-hidden="true" sx={{ display: 'grid', placeItems: 'center', width: 44, height: 44, flexShrink: 0, borderRadius: 1, bgcolor: 'background.raised', color: 'text.secondary' }}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
-              </Box>
+              <Medallion />
               <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontWeight: 700 }}>{person.name}</Typography>
+                <Typography data-name="" sx={{ fontWeight: 700 }}>{person.name}</Typography>
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>{person.kind}</Typography>
               </Box>
               {listArrow}
             </ListItemButton>)}
           </List>}
     </DialogContent>
-  </PickerDialog>
+  </PickerPage>
 }
 
-function DeckPicker({ name, kind, decks, selectedId, historicalId, status, error, mayCreate, onRetry, onClose, onChoose, onOtherMember, onCreate }: {
-  name: string; kind: string; decks: DeckSelection[]; selectedId: string; historicalId?: string; status: Choice['status']; error?: string; mayCreate: boolean
-  onRetry: () => void; onClose: () => void; onChoose: (deckId: string) => void; onOtherMember: () => void; onCreate: () => void
+function DeckPicker({ chained, name, kind, decks, selectedId, historicalId, status, error, mayCreate, onRetry, onChoose, onOtherMember, onCreate }: {
+  chained: boolean; name: string; kind: string; decks: DeckSelection[]; selectedId: string; historicalId?: string; status: Choice['status']; error?: string; mayCreate: boolean
+  onRetry: () => void; onChoose: (deckId: string) => void; onOtherMember: () => void; onCreate: () => void
 }) {
   const [query, setQuery] = useState('')
   const [content, overflow] = useOverflow(`${status}:${decks.length}`)
   const needle = query.trim().toLocaleLowerCase('de')
   const shown = decks.filter(deck => `${commanderNames(deck)} ${deck.name}`.toLocaleLowerCase('de').includes(needle))
-  return <PickerDialog id="deck-picker" title="Deck auswählen" subtitle={`${name} · ${kind}`}
-    // A member chosen just now: the sheet waits briefly for the decks, so it unrolls to the size of the list.
-    hint="Deck antippen → Spielerkarte wird kompakt." onClose={onClose} pending={status === 'loading'}
-    search={overflow && <TextField type="search" size="small" fullWidth label="Deck suchen" value={query} onChange={event => setQuery(event.target.value)} />}
-    actions={mayCreate && status === 'ready' && <Button variant="outlined" color="secondary" onClick={onCreate}>
-      <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>+</Box>Deck erstellen
-    </Button>}>
+  const create = mayCreate && status === 'ready' && <Button variant="outlined" color="secondary" onClick={onCreate}>
+    <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>+</Box>Deck erstellen
+  </Button>
+  return <PickerPage deck name={chained ? name : undefined} title="Deck auswählen" subtitle={chained ? kind : `${name} · ${kind}`}
+    hint="Deck antippen → Spielerkarte wird kompakt."
+    search={overflow && (!chained || (status === 'ready' && decks.length > 0)) && <TextField type="search" size="small" fullWidth label="Deck suchen" value={query} onChange={event => setQuery(event.target.value)} />}
+    actions={chained ? <Button onClick={onOtherMember} sx={{ width: '100%', fontWeight: 700, fontSize: '0.875rem', px: 0.5 }}>
+      <span aria-hidden="true">←&nbsp;</span>Anderes Mitglied auswählen
+    </Button> : create}>
     <DialogContent ref={content} dividers sx={{ p: 0 }}>
       {status === 'loading' && <Typography role="status" sx={{ p: 2 }}>Decks für {name} werden geladen…</Typography>}
       {status === 'error' && <Alert severity="error" sx={{ m: 2 }}>Deckauswahl fehlgeschlagen: {error}
@@ -897,7 +977,7 @@ function DeckPicker({ name, kind, decks, selectedId, historicalId, status, error
         : <Box sx={{ p: 2, display: 'grid', gap: 1 }}>
           <Typography component="h3" sx={{ fontWeight: 700 }}>Keine Decks verfügbar</Typography>
           <Typography sx={{ color: 'text.secondary' }}>Nur {name} kann für das eigene Benutzerkonto ein Deck erstellen.</Typography>
-          <Button color="secondary" variant="outlined" sx={{ justifySelf: 'start' }} onClick={onOtherMember}>Anderes Mitglied auswählen</Button>
+          {!chained && <Button color="secondary" variant="outlined" sx={{ justifySelf: 'start' }} onClick={onOtherMember}>Anderes Mitglied auswählen</Button>}
         </Box>)}
       {status === 'ready' && decks.length > 0 && (shown.length === 0 ? <Typography role="status" sx={{ p: 2 }}>Kein Deck gefunden.</Typography>
         : <List aria-label={`Decks von ${name}`} disablePadding>
@@ -912,6 +992,7 @@ function DeckPicker({ name, kind, decks, selectedId, historicalId, status, error
             {listArrow}
           </ListItemButton>)}
         </List>)}
+      {chained && create && <Box sx={{ textAlign: 'center', p: 1 }}>{create}</Box>}
     </DialogContent>
-  </PickerDialog>
+  </PickerPage>
 }
