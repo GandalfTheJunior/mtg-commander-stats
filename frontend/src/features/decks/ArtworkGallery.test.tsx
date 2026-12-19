@@ -340,3 +340,63 @@ test('multiple artworks: an expired session during "Fertig" hands over to sign-i
   expect(screen.queryByRole('heading', { name: 'Meine Decks' })).not.toBeInTheDocument()
   expect(api.writes()).toHaveLength(1)
 })
+
+function loadImage(image: HTMLElement) {
+  Object.defineProperties(image, { naturalWidth: { value: 800 }, naturalHeight: { value: 600 } })
+  fireEvent.load(image)
+}
+
+test('framing a saved illustration is independent of discovery, waits for confirmation and survives a rejected save', async () => {
+  const api = deckApi([solo])
+  api.next(galleryPath(), () => response({}, 503))
+  showDeckApp()
+  const { dialog } = await open()
+  const adjust = within(dialog).getByRole('button', { name: 'Ausschnitt anpassen' })
+  expect(adjust).toBeDisabled()
+  loadImage(within(dialog).getByRole('img'))
+  expect(adjust).toBeEnabled()
+  fireEvent.click(adjust)
+  const crop = await screen.findByRole('dialog', { name: 'Ausschnitt anpassen' })
+  loadImage(within(crop).getByRole('img'))
+  fireEvent.click(within(crop).getByRole('button', { name: 'Bild nach unten verschieben' }))
+  fireEvent.click(within(crop).getByRole('button', { name: 'Vergrößern' }))
+  fireEvent.click(within(crop).getByRole('button', { name: 'Übernehmen' }))
+  expect(api.writes()).toHaveLength(0)
+  const confirm = within(dialog).getByRole('button', { name: 'Fertig' })
+  api.next(writePath(), () => response({ detail: 'Save failed' }, 503), 'PUT')
+  fireEvent.click(confirm)
+  expect(await within(dialog).findByText('Save failed')).toBeVisible()
+  const framing = { artworkPositionX: 0.5, artworkPositionY: 0.45, artworkZoom: 1.1 }
+  api.next(writePath(), () => response({ ...solo, commanders: [{ ...first, ...framing }] }), 'PUT')
+  fireEvent.click(confirm)
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(api.writes().map(([, init]) => JSON.parse(init!.body as string))).toEqual(
+    Array(2).fill({ scryfallCardId: first.scryfallCardId, ...framing }))
+})
+
+test('the adjustment action stays disabled when the saved image fails', async () => {
+  const api = deckApi([solo])
+  api.next(galleryPath(), () => response([]))
+  showDeckApp()
+  const { dialog } = await open()
+  fireEvent.error(within(dialog).getByRole('img'))
+  expect(within(dialog).getByRole('button', { name: 'Ausschnitt anpassen' })).toBeDisabled()
+  expect(within(dialog).getByRole('img')).toHaveAccessibleName('Keine Illustration für First verfügbar')
+})
+
+test('switching illustration faces starts centered and leaves the other saved slots alone', async () => {
+  const framed = { ...first, artworkFaceIndex: 0, artworkPositionX: 0.1, artworkPositionY: 0.7, artworkZoom: 2 }
+  const front = { ...trio, commanders: [framed, second] }
+  const back = { ...option, scryfallCardId: first.scryfallCardId }
+  const api = deckApi([front])
+  api.next(galleryPath(), () => response([framed, back]))
+  showDeckApp()
+  const { dialog } = await open()
+  await pickIn(dialog, 'Commander', first.name, /Illustration 2, Seite 2/)
+  const reset = { artworkPositionX: 0.5, artworkPositionY: 0.5, artworkZoom: 1 }
+  api.next(writePath(), () => response(withArt(front, 1, { ...back, ...reset })), 'PUT')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(api.writes().map(([path]) => path)).toEqual([writePath()])
+  expect(JSON.parse(api.writes()[0][1]!.body as string)).toEqual({ scryfallCardId: first.scryfallCardId, artworkFaceIndex: 1, ...reset })
+})

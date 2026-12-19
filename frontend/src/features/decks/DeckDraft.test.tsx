@@ -216,3 +216,39 @@ test('first-use reconciliation keeps permitted artwork while reverting and locki
   await screen.findByText(`${deck.name} wurde gespeichert.`)
   expect(body(api, 1)).toEqual({ name: deck.name, commanders: [{ selectionRef: saved.commanders[0].selectionRef, artwork: { scryfallCardId: uid(904) } }] })
 })
+
+test('resetting only a Companion crop guards the editor, discards cleanly and writes explicit defaults on save', async () => {
+  const framing = { artworkPositionX: 0.6, artworkPositionY: 0.1, artworkZoom: 2 }
+  const saved = { ...deck, colorIdentity: ['B', 'R'] as Deck['colorIdentity'], commanders: [savedCommander('Karn', ['B', 'R'])],
+    companion: { ...savedCompanion, ...framing } }
+  const api = deckApi([saved])
+  showDeckApp()
+  await editDeck()
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const load = (img: HTMLElement) => {
+    Object.defineProperties(img, { naturalWidth: { value: 800 }, naturalHeight: { value: 600 } })
+    fireEvent.load(img)
+  }
+  for (const action of ['Abbrechen', 'Fertig']) {
+    api.next(artworksPath(savedCompanion.scryfallCardId), () => response([]))
+    click(`Artwork für Companion ${obosh.name} wählen`)
+    const gallery = screen.getByRole('dialog')
+    load(within(gallery).getByRole('img'))
+    click('Ausschnitt anpassen')
+    const crop = screen.getByRole('dialog', { name: 'Ausschnitt anpassen' })
+    load(within(crop).getByRole('img'))
+    expect(within(crop).getByRole('slider')).toHaveValue('200')
+    click('Zurücksetzen')
+    click('Übernehmen')
+    click(action)
+    expect(api.writes()).toHaveLength(0)
+  }
+  click('Abbrechen')
+  expect(await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' })).toBeVisible()
+  click('Weiter bearbeiten')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  click('Änderungen speichern')
+  await waitFor(() => expect(api.writes()).toHaveLength(1))
+  expect(body(api)).toEqual({ name: deck.name, companion: { selectionRef: savedCompanion.selectionRef,
+    artworkPositionX: 0.5, artworkPositionY: 0.5, artworkZoom: 1 } })
+})
