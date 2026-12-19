@@ -25,7 +25,8 @@ import { PageNotice } from '../../shared/ui/ParchmentNotice'
 import { archiveDeck, createDeck, deleteDeck, listDecks, magicColors, scryfallUnavailable, searchCommanders, searchCompanions, updateDeck, type Artwork, type ArtworkSelection, type CommanderChoice, type CompanionChoice, type Deck, type DeckFormat, type DeckInput, type MagicColor } from './api'
 import { DraftArtworkGallery } from './ArtworkGallery'
 import { CardSearch } from './CardSearch'
-import { DeckArtworkPreview, type PreviewArt, type PreviewCard } from './DeckArtworkPreview'
+import { centered, framingOf, sameFraming } from '../../shared/ui/artworkFraming'
+import { DeckArtworkPreview, type PreviewCard } from './DeckArtworkPreview'
 import { colorNames } from './deckColors'
 import { EditorLeave, useEditorGuard, type EditorGuardOptions } from '../../app/editorGuard'
 import { ManaSymbols } from './ManaSymbols'
@@ -35,25 +36,23 @@ import { randomUuid } from '../../app/navigationToken'
 export type DeckOverview = '/decks'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-type CommanderSlot = { choice: CommanderChoice; chosenColor: MagicColor | null; art: PreviewArt | null }
-type CompanionSlot = { choice: CompanionChoice; art: PreviewArt | null }
+type CommanderSlot = { choice: CommanderChoice; chosenColor: MagicColor | null; art: Artwork | null }
+type CompanionSlot = { choice: CompanionChoice; art: Artwork | null }
 type Draft = { name: string; manaBoxUrl: string; format: DeckFormat; commanders: CommanderSlot[]; companion: CompanionSlot | null }
 type Target = { kind: 'commander'; index: number } | { kind: 'companion' }
 
 const blank: Draft = { name: '', manaBoxUrl: '', format: 'COMMANDER', commanders: [], companion: null }
-const savedArt = (card: { scryfallCardId: string; artworkFaceIndex: number | null; artCropUrl: string | null }): PreviewArt =>
-  ({ scryfallCardId: card.scryfallCardId, artworkFaceIndex: card.artworkFaceIndex, artCropUrl: card.artCropUrl })
 const draftOf = (deck?: Deck): Draft => deck ? {
   name: deck.name, manaBoxUrl: deck.manaBoxUrl ?? '', format: deck.format ?? 'COMMANDER',
-  commanders: deck.commanders.map(card => ({ choice: { ...card, thumbnailUrl: null }, chosenColor: card.chosenColor, art: savedArt(card) })),
-  companion: deck.companion ? { choice: { ...deck.companion, thumbnailUrl: null }, art: savedArt(deck.companion) } : null,
+  commanders: deck.commanders.map(card => ({ choice: { ...card, thumbnailUrl: null }, chosenColor: card.chosenColor, art: card })),
+  companion: deck.companion ? { choice: { ...deck.companion, thumbnailUrl: null }, art: deck.companion } : null,
 } : blank
-const artKey = (art: PreviewArt | null) => art ? `${art.scryfallCardId}:${art.artworkFaceIndex}` : 'default'
+const artKey = (art: Artwork | null) => art ? JSON.stringify([art.scryfallCardId, art.artworkFaceIndex, framingOf(art)]) : 'default'
 const refKey = (choice: { selectionRef: unknown }) => JSON.stringify(choice.selectionRef)
 const keyOf = (draft: Draft) => JSON.stringify([draft.name, draft.manaBoxUrl, draft.format,
   draft.commanders.map(slot => [refKey(slot.choice), slot.chosenColor, artKey(slot.art)]),
   draft.companion && [refKey(draft.companion.choice), artKey(draft.companion.art)]])
-const artworkInput = (art: PreviewArt): ArtworkSelection => ({ scryfallCardId: art.scryfallCardId, ...(art.artworkFaceIndex === null ? {} : { artworkFaceIndex: art.artworkFaceIndex }) })
+const artworkInput = (art: Artwork): ArtworkSelection => ({ scryfallCardId: art.scryfallCardId, ...(art.artworkFaceIndex === null ? {} : { artworkFaceIndex: art.artworkFaceIndex }) })
 const identityOf = (commanders: CommanderSlot[]) => magicColors.filter(color => commanders.some(slot => slot.choice.colorIdentity.includes(color) || slot.chosenColor === color))
 const identityComplete = (commanders: CommanderSlot[]) => commanders.every(slot => !slot.choice.requiresChosenColor || slot.chosenColor)
 const supportsPair = (choice?: CommanderChoice) => Boolean(choice && (choice.pairing.roles.length || choice.pairing.partnerWith.length || choice.pairing.variants.length))
@@ -85,22 +84,24 @@ const guardOptions: EditorGuardOptions = { copy: {
 /** Build the explicit write: unchanged parts are omitted, removals are explicit (never implicit server clearing). */
 function payloadOf(draft: Draft, saved?: Deck): DeckInput {
   const baseline = saved ? draftOf(saved) : undefined
-  const commanderArt = (slot: CommanderSlot, index: number) => {
-    const before = baseline?.commanders[index]
-    const changed = slot.art && (!before || refKey(before.choice) !== refKey(slot.choice) || artKey(before.art) !== artKey(slot.art))
-    return changed && slot.art ? { artwork: artworkInput(slot.art) } : {}
+  function changes(slot: CommanderSlot | CompanionSlot, before?: CommanderSlot | CompanionSlot | null) {
+    const art = slot.art
+    if (!art) return {}
+    const previous = before && refKey(before.choice) === refKey(slot.choice) ? before.art : null
+    const replaced = previous?.scryfallCardId !== art.scryfallCardId || previous.artworkFaceIndex !== art.artworkFaceIndex
+    // A replacement resets on the server. An explicit reset on the same image needs all three defaults.
+    return { ...(replaced ? { artwork: artworkInput(art) } : {}),
+      ...(!sameFraming(art, replaced ? centered : previous) ? framingOf(art) : {}) }
   }
   const commanders = draft.commanders.map((slot, index) => ({ selectionRef: slot.choice.selectionRef,
-    ...(slot.choice.requiresChosenColor && slot.chosenColor ? { chosenColor: slot.chosenColor } : {}), ...commanderArt(slot, index) }))
-  const companion = draft.companion && { selectionRef: draft.companion.choice.selectionRef,
-    ...(draft.companion.art && (!baseline?.companion || refKey(baseline.companion.choice) !== refKey(draft.companion.choice)
-      || artKey(baseline.companion.art) !== artKey(draft.companion.art)) ? { artwork: artworkInput(draft.companion.art) } : {}) }
+    ...(slot.choice.requiresChosenColor && slot.chosenColor ? { chosenColor: slot.chosenColor } : {}), ...changes(slot, baseline?.commanders[index]) }))
+  const companion = draft.companion && { selectionRef: draft.companion.choice.selectionRef, ...changes(draft.companion, baseline?.companion) }
   if (!baseline) return { name: draft.name, format: draft.format, ...(draft.manaBoxUrl !== '' ? { manaBoxUrl: draft.manaBoxUrl } : {}),
     commanders, ...(companion ? { companion } : {}) }
-  const commandersChanged = commanders.length !== baseline.commanders.length || commanders.some((input, index) => 'artwork' in input
+  const commandersChanged = commanders.length !== baseline.commanders.length || commanders.some((input, index) => 'artwork' in input || 'artworkZoom' in input
     || refKey(input) !== refKey(baseline.commanders[index].choice) || (input.chosenColor ?? null) !== (baseline.commanders[index].chosenColor ?? null))
   const companionChanged = Boolean(baseline.companion) !== Boolean(companion)
-    || Boolean(companion && ('artwork' in companion || refKey(companion) !== refKey(baseline.companion!.choice)))
+    || Boolean(companion && ('artwork' in companion || 'artworkZoom' in companion || refKey(companion) !== refKey(baseline.companion!.choice)))
   return { name: draft.name,
     ...(draft.manaBoxUrl !== baseline.manaBoxUrl ? { manaBoxUrl: draft.manaBoxUrl === '' ? null : draft.manaBoxUrl } : {}),
     ...(draft.format !== baseline.format ? { format: draft.format } : {}),
@@ -132,7 +133,7 @@ function withSavedArt(saved: Deck, current: Draft): Draft {
 /** Whether an authoritative deck reflects an attempted draft (printings may differ after artwork changes). */
 function reflects(deck: Deck, attempt: Draft) {
   const fresh = draftOf(deck)
-  const sameArt = (wanted: PreviewArt | null, actual: PreviewArt | null) => !wanted || artKey(wanted) === artKey(actual)
+  const sameArt = (wanted: Artwork | null, actual: Artwork | null) => !wanted || artKey(wanted) === artKey(actual)
   return fresh.name === attempt.name && fresh.manaBoxUrl === attempt.manaBoxUrl && fresh.format === attempt.format
     && fresh.commanders.length === attempt.commanders.length && attempt.commanders.every((slot, index) => fresh.commanders[index].choice.name === slot.choice.name
       && fresh.commanders[index].chosenColor === slot.chosenColor && sameArt(slot.art, fresh.commanders[index].art))
@@ -523,9 +524,8 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
     setGallery(null)
     requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus() })
   }
-  const chooseArt = (artwork: Artwork) => {
+  const chooseArt = (art: Artwork) => {
     if (!gallery || frozen) return
-    const art = savedArt(artwork)
     const target = gallery.target
     change(current => target.kind === 'companion' ? { ...current, companion: current.companion && { ...current.companion, art } }
       : { ...current, commanders: current.commanders.map((slot, index) => index === target.index ? { ...slot, art } : slot) })
@@ -686,7 +686,7 @@ export function DeckForm({ deck, getReturnTo, onUnauthorized, onFinished, contex
     {/* #441: the same parchment sheet, place and lifetime as the app notice. */}
     <PageNotice open={locked} kind="info" message={lockedNotice} onClose={() => setLocked(false)} />
     {gallery && galleryCard && <DraftArtworkGallery name={galleryCard.choice.name} reference={galleryCard.choice.selectionRef}
-      current={galleryCard.art ?? { scryfallCardId: galleryCard.choice.selectionRef.scryfallCardId, artworkFaceIndex: null }}
+      current={galleryCard.art}
       onSelect={chooseArt} onClose={closeGallery} onUnauthorized={onUnauthorized} />}
     <Menu id="deck-menu" anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}>
       {actions.map(action => <MenuItem key={action} onClick={() => { setMenu(null); setDestructive(action) }}>{action === 'archive' ? 'Archivieren' : 'Löschen'}</MenuItem>)}

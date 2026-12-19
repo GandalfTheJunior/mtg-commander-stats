@@ -145,10 +145,10 @@ UI work is separate (#196, #198, #199, #201).
   success. See [#201](frontend-redesign.md#personal-decks-collection-and-deck-editor-201)
   for which actions the editor menu offers.
 - The deck name, ManaBox link and selected artwork remain editable, including after use or
-  archival. On Meine Decks each saved Commander/Companion image opens its own
-  immediate-save gallery; in the editor, artwork choices are part of the draft and
-  saved atomically with the deck. Selecting front/back artwork never changes the
-  gameplay Commander.
+  archival. The pencil on Meine Decks opens the [artwork gallery](frontend-redesign.md#personal-decks-collection-and-deck-editor-201).
+  Only a single direct illustration choice saves immediately. Framing always
+  requires confirmation. In the editor, artwork and framing are saved atomically
+  with the deck. Selecting front/back artwork never changes the gameplay Commander.
 - Commander and color identity may change until the deck is first used in a
   recorded game; they become immutable after first use, including any pregame chosen color.
 - Decks remain used forever after their first committed game, even if all games

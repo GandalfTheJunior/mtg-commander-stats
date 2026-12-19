@@ -1,38 +1,14 @@
-import { useEffect, useState } from 'react'
+import { usePreviewArtwork } from './usePreviewArtwork'
 import { Box, ButtonBase } from '@mui/material'
-import { listArtworks, type CommanderSelectionRef } from './api'
+import type { Artwork, CommanderSelectionRef } from './api'
 import { CommanderArtwork } from '../../shared/ui/CommanderArtwork'
 import { PencilBadge } from './SavedDeckCard'
 
-export type PreviewArt = { scryfallCardId: string; artworkFaceIndex: number | null; artCropUrl: string | null }
-export type PreviewCard = { key: string; name: string; label: string; selectionRef: CommanderSelectionRef; art: PreviewArt | null }
+export type PreviewCard = { key: string; name: string; label: string; selectionRef: CommanderSelectionRef; art: Artwork | null }
 
-// The server initially saves the selected printing's artwork. Look it up once per selection for the preview.
-const defaults = new Map<string, Promise<PreviewArt | null>>()
-function defaultArtwork(reference: CommanderSelectionRef): Promise<PreviewArt | null> {
-  const key = JSON.stringify(reference)
-  let pending = defaults.get(key)
-  if (!pending) {
-    pending = listArtworks(reference).then(options => options.find(option => option.scryfallCardId === reference.scryfallCardId &&
-      (reference.gameplayFaceIndex === undefined || option.artworkFaceIndex === null || option.artworkFaceIndex === reference.gameplayFaceIndex))
-      ?? options.find(option => option.scryfallCardId === reference.scryfallCardId) ?? null)
-      .catch(() => { defaults.delete(key); return null })
-    defaults.set(key, pending)
-  }
-  return pending
-}
-
-function Artwork({ card }: { card: PreviewCard }) {
-  const [fallback, setFallback] = useState<{ key: string; art: PreviewArt | null } | null>(null)
-  const key = JSON.stringify(card.selectionRef)
-  useEffect(() => {
-    if (card.art) return
-    let active = true
-    void defaultArtwork(card.selectionRef).then(art => { if (active) setFallback({ key, art }) })
-    return () => { active = false }
-  }, [card.art, card.selectionRef, key])
-  const art = card.art ?? (fallback?.key === key ? fallback.art : null)
-  return <CommanderArtwork commander={{ name: card.name, artCropUrl: art?.artCropUrl ?? null }} />
+function PreviewImage({ card }: { card: PreviewCard }) {
+  const art = usePreviewArtwork(card.selectionRef, card.art)
+  return <CommanderArtwork commander={{ ...art, name: card.name, artCropUrl: art?.artCropUrl ?? null }} />
 }
 
 /**
@@ -49,7 +25,7 @@ export function DeckArtworkPreview({ commanders, companion, onEdit, disabled = f
     sx={{ position: 'absolute', overflow: 'hidden', borderRadius: 1, border: '1px solid', borderColor: 'interaction.border', boxSizing: 'border-box',
       bgcolor: 'background.raised', '&:hover': { outline: '2px solid', outlineColor: 'secondary.main' },
       '&:focus-visible, &.Mui-focusVisible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: 2, zIndex: 3 }, ...sx }}>
-    <Artwork card={card} />
+    <PreviewImage card={card} />
     <PencilBadge />
   </ButtonBase>
   return <Box role="group" aria-label="Artwork-Vorschau" sx={{ position: 'relative', height: 160, p: 1, boxSizing: 'border-box',

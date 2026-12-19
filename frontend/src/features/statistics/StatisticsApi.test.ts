@@ -23,12 +23,13 @@ test('uses the credentialed GET contract and abort signal, strips extras and pre
 
 test('parses saved Companions and explicit null while accepting older rows without the field', async () => {
   const data = statistics()
-  const card = { ...savedCommander('Lurrus of the Dream-Den', ['W', 'B']), artCropUrl: 'https://cards.scryfall.io/lurrus.jpg' }
+  const framing = { artworkPositionX: 0.42, artworkPositionY: 0.12, artworkZoom: 2 }
+  const card = { ...savedCommander('Lurrus of the Dream-Den', ['W', 'B']), ...framing, artCropUrl: 'https://cards.scryfall.io/lurrus.jpg' }
   data.decks[0].companion = card
   data.decks[1].companion = null
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(data)))
   const { decks } = await getGroupStatistics(group.id)
-  expect(decks[0].companion).toMatchObject({ name: card.name, artCropUrl: card.artCropUrl, selectionRef: card.selectionRef })
+  expect(decks[0].companion).toMatchObject({ ...framing, name: card.name, artCropUrl: card.artCropUrl, selectionRef: card.selectionRef })
   expect(decks[0].companion).not.toHaveProperty('position')
   expect(decks[1].companion).toBeNull()
   expect(decks[2].companion).toBeUndefined()

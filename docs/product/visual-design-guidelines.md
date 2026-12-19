@@ -98,9 +98,10 @@ landing and report rows and M (64×47px) on player seats, deck picker rows
 and games history. L (112×82px) is used on deck cards and game details
 participant cards ([#525](#deck-cards-and-game-details-525)).
 
-Use a quiet recessed theme surface with no dashed line. Scale each image
-to fit without cropping, with a thin ink border, small radius and subtle
-shadow. Keep each slot fixed during loading and on artwork fallback.
+Use a quiet recessed theme surface with no dashed line. Scale unadjusted images
+to fit without cropping. For a [custom framing](#artwork-framing-575), fill the
+slot around the saved focal point instead. Keep the thin ink border, small radius
+and subtle shadow. Keep each slot fixed during loading and on artwork fallback.
 Offsets below are measured from the frame's top left as percentages of
 its width and height. Scale both dimensions by the same fraction.
 
@@ -153,6 +154,21 @@ game details participant cards.
   the Companion line and the deck name with its ManaBox link. The Companion
   line replaces the Companion information popover (`Ⓒ`), and the Companion
   artwork behind the Commanders is gone.
+
+### Artwork framing (#575)
+
+The existing gallery offers **Ausschnitt anpassen** for the current illustration,
+including the default. Keep the action disabled until the image is usable.
+Use the gallery theme for the nested dialog. Start with a wide draggable image
+and support two-finger pinch, arrow keys and individual directional buttons.
+Show the zoom percentage beside a 100–300% slider and minus/plus buttons.
+Preview wide, square and portrait crops together below the controls. Keep
+**Zurücksetzen** separate from the bottom **Abbrechen** and **Übernehmen** actions.
+
+Use the [same point and zoom](decks-api.md#artwork-framing) for all cropped
+views of a slot, including read-only views and previous games. Clamp the
+display at the edges without changing the saved point. Apply custom framing
+to all three signet sizes. Keep the original options and full cards unchanged.
 
 ## Approved: parchment player cards in the game editor
 

@@ -144,7 +144,9 @@ test('group members carry the optional quick-profile marker and reject a malform
 
 test('quick-profile creation and its deck routes use the group-scoped API with CSRF', async () => {
   const profile = { userId: uid(5), username: 'Hairy Zombie', role: 'MEMBER', quickProfile: true }
+  const framing = { artworkPositionX: 0.42, artworkPositionY: 0.12, artworkZoom: 2 }
   const saved = { ...deckFor(5), everUsed: false, archived: false, manaBoxUrl: null }
+  Object.assign(saved.commanders[0], framing)
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/csrf') return response({ headerName: 'X-CSRF-TOKEN', token: 'token' })
     if (path === `/api/groups/${group.id}/quick-profiles` && init?.method === 'POST') return response(profile, 201)
@@ -155,8 +157,10 @@ test('quick-profile creation and its deck routes use the group-scoped API with C
   expect(await createQuickProfile(group.id)).toEqual(profile)
   expect(fetchMock.mock.calls[1][1]).toEqual(expect.objectContaining({ method: 'POST', headers: { 'X-CSRF-TOKEN': 'token' } }))
   expect(fetchMock.mock.calls[1][1]).not.toHaveProperty('body')
-  expect((await createQuickProfileDeck(group.id, uid(5), { name: 'Deck 5' })).id).toBe(saved.id)
-  expect((await listQuickProfileDecks(group.id, uid(5))).map(deck => deck.id)).toEqual([saved.id])
+  const input = { name: 'Deck 5', commanders: [{ selectionRef: saved.commanders[0].selectionRef, ...framing }] }
+  expect(await createQuickProfileDeck(group.id, uid(5), input)).toEqual(saved)
+  expect(JSON.parse(fetchMock.mock.calls.at(-1)![1]!.body as string)).toEqual(input)
+  expect(await listQuickProfileDecks(group.id, uid(5))).toEqual([saved])
   vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/csrf' ? response({ headerName: 'X', token: 't' }) : response({ ...profile, quickProfile: false }, 201)))
   await expect(createQuickProfile(group.id)).rejects.toThrow()
 })
@@ -181,4 +185,15 @@ test.each(['POST', 'PUT'])('%s transports the date and IANA zone unchanged and p
     const writes = api.fetchMock.mock.calls.filter(([, init]) => init?.method === method)
     expect(JSON.parse(writes.at(-1)![1]!.body as string)).toEqual({ ...base, ...dateFields })
   }
+})
+
+test('current framing reaches member views, the picker, dashboard, history and recorded game details', async () => {
+  const framing = { artworkPositionX: 0.3, artworkPositionY: 0.15, artworkZoom: 1.75 }
+  const game = recorded()
+  const { deck } = game.participants[0]
+  Object.assign(deck.commanders[0], framing)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([deck])).mockResolvedValueOnce(response([game])).mockResolvedValueOnce(response(game)))
+  expect((await memberDecks(group.id, uid(2)))[0].commanders[0]).toMatchObject(framing)
+  expect((await listGames(group.id))[0].participants[0].deck.commanders[0]).toMatchObject(framing)
+  expect((await getGame(group.id, game.id)).participants[0].deck.commanders[0]).toMatchObject(framing)
 })

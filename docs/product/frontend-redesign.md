@@ -140,6 +140,13 @@ manual-text, WUBRG-selector draft of this section. In summary:
   and/or a Companion the gallery shows one collapsed section per card (one expanded at a time),
   keeps the choices as a draft and saves only the changed cards with **Fertig**
   (**Abbrechen** discards them).
+- [Framing](visual-design-guidelines.md#artwork-framing-575) is optional for each
+  Commander and Companion. **Zurücksetzen** centers at 100%. Cancel, Escape and
+  backdrop dismissal discard the active dialog's changes. **Übernehmen** stages
+  framing in the gallery, including for a single saved Commander. **Fertig**
+  saves in the collection or returns the result to the editor draft. Only the
+  editor save persists that draft. A different printing or face starts centered
+  at 100%. A failed write keeps the unsaved choices for retry.
 - One scrolling create/edit form: Deckname → Deckformat (Commander / Pauper Commander) →
   artwork preview (after the first Commander) → Commander(s) with per-Commander chosen color →
   optional genuine Companion → optional ManaBox link → Abbrechen / Save. Inline autocomplete

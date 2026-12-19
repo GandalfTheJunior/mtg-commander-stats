@@ -1,3 +1,4 @@
+import { framingOf, sameFraming, type Framing } from '../../shared/ui/artworkFraming'
 import { ApiError, checkedResponse, errorMessage, isRecord, isUuid, requestDefaults, unsafeRequest } from '../../shared/http/client'
 
 export const magicColors = ['W', 'U', 'B', 'R', 'G'] as const
@@ -29,13 +30,13 @@ export type CommanderChoice = {
   requiresChosenColor: boolean; canBeSoleCommander: boolean; thumbnailUrl: string | null
 }
 export type CardFace = { faceIndex: number | null; name: string; typeLine: string | null; oracleText: string | null; imageUrl: string | null }
-export type SavedCompanion = Pick<SavedCommander, 'oracleId' | 'name' | 'selectionRef' | 'scryfallCardId' | 'colorIdentity' | 'artworkFaceIndex' | 'artCropUrl' | 'illustrationId' | 'artist' | 'scryfallUri' | 'cardFaces'>
+export type SavedCompanion = Partial<Framing> & Pick<SavedCommander, 'oracleId' | 'name' | 'selectionRef' | 'scryfallCardId' | 'colorIdentity' | 'artworkFaceIndex' | 'artCropUrl' | 'illustrationId' | 'artist' | 'scryfallUri' | 'cardFaces'>
 /**
  * Saved Scryfall-linked token printing of a Commander (#234). Only the primary `imageUrl` is displayed (#235);
  * `cardFaces` is kept as delivered and never drives a token flip.
  */
 export type RelatedToken = { scryfallCardId: string; name: string; typeLine: string | null; imageUrl: string | null; layout: string; cardFaces: CardFace[] | null }
-export type SavedCommander = Omit<CommanderChoice, 'thumbnailUrl'> & {
+export type SavedCommander = Omit<CommanderChoice, 'thumbnailUrl'> & Partial<Framing> & {
   cardFaces?: CardFace[] | null
   /** Commander-only: null = legacy/unknown/pending, [] = resolved without links; absent in older responses. */
   relatedTokens?: RelatedToken[] | null
@@ -44,8 +45,8 @@ export type SavedCommander = Omit<CommanderChoice, 'thumbnailUrl'> & {
 }
 export type DeckInput = {
   name: string; manaBoxUrl?: string | null; format?: DeckFormat
-  commanders?: { selectionRef: CommanderSelectionRef; chosenColor?: MagicColor; artwork?: ArtworkSelection }[]
-  companion?: { selectionRef: CommanderSelectionRef; artwork?: ArtworkSelection } | null
+  commanders?: (Partial<Framing> & { selectionRef: CommanderSelectionRef; chosenColor?: MagicColor; artwork?: ArtworkSelection })[]
+  companion?: (Partial<Framing> & { selectionRef: CommanderSelectionRef; artwork?: ArtworkSelection }) | null
 }
 export const commanderNames = (deck: { commanders: { name: string }[] }) => deck.commanders.map(card => card.name).join(' / ')
 export const scryfallUnavailable = 'Scryfall is currently imprisoned in the moon… Please try again later.'
@@ -201,6 +202,14 @@ function relatedTokensFrom(value: unknown): RelatedToken[] | null {
   })
 }
 
+function framingFrom(value: Record<string, unknown>): Partial<Framing> {
+  const { artworkPositionX: x, artworkPositionY: y, artworkZoom: zoom } = value
+  if (x === undefined && y === undefined && zoom === undefined) return {} // Legacy snapshot.
+  if (typeof x !== 'number' || !(x >= 0 && x <= 1) || typeof y !== 'number' || !(y >= 0 && y <= 1)
+    || typeof zoom !== 'number' || !(zoom >= 1 && zoom <= 3)) throw new Error('The server returned invalid artwork framing.')
+  return { artworkPositionX: x, artworkPositionY: y, artworkZoom: zoom }
+}
+
 export function companionFrom(value: unknown): SavedCompanion | null {
   if (value === null) return null
   if (!isRecord(value) || !isUuid(value.oracleId) || !isUuid(value.scryfallCardId) || typeof value.name !== 'string' || !value.name ||
@@ -210,7 +219,7 @@ export function companionFrom(value: unknown): SavedCompanion | null {
   }
   const selectionRef = referenceFrom(value.selectionRef)
   if (selectionRef.scryfallCardId !== value.scryfallCardId) throw new Error('The server returned inconsistent Companion printing data.')
-  return { oracleId: value.oracleId, name: value.name, selectionRef, scryfallCardId: value.scryfallCardId,
+  return { ...framingFrom(value), oracleId: value.oracleId, name: value.name, selectionRef, scryfallCardId: value.scryfallCardId,
     colorIdentity: colorsFrom(value.colorIdentity), artworkFaceIndex: value.artworkFaceIndex as number | null,
     artCropUrl: value.artCropUrl as string | null, illustrationId: value.illustrationId as string | null,
     artist: value.artist as string | null, scryfallUri: value.scryfallUri as string | null,
@@ -232,7 +241,7 @@ export function commandersFrom(value: unknown): SavedCommander[] {
     }
     const { thumbnailUrl: _thumbnail, ...metadata } = choice
     void _thumbnail
-    return { ...metadata, ...('cardFaces' in card ? { cardFaces: cardFacesFrom(card.cardFaces) } : {}),
+    return { ...metadata, ...framingFrom(card), ...('cardFaces' in card ? { cardFaces: cardFacesFrom(card.cardFaces) } : {}),
       ...('relatedTokens' in card ? { relatedTokens: relatedTokensFrom(card.relatedTokens) } : {}), position: index + 1, oracleId: card.oracleId, chosenColor: card.chosenColor as MagicColor | null,
       effectiveColorIdentity: colorsFrom(card.effectiveColorIdentity), artworkFaceIndex: card.artworkFaceIndex as number | null,
       artCropUrl: nullableText('artCropUrl'), illustrationId: nullableText('illustrationId'), artist: nullableText('artist'), scryfallUri: nullableText('scryfallUri') }
@@ -262,7 +271,7 @@ export async function searchCompanions(query: string, signal?: AbortSignal): Pro
   })
 }
 
-export type Artwork = Pick<SavedCommander, 'scryfallCardId' | 'artworkFaceIndex' | 'artCropUrl' | 'illustrationId' | 'artist' | 'scryfallUri'>
+export type Artwork = Partial<Framing> & Pick<SavedCommander, 'scryfallCardId' | 'artworkFaceIndex' | 'artCropUrl' | 'illustrationId' | 'artist' | 'scryfallUri'>
 
 export async function listArtworks(reference: CommanderSelectionRef, signal?: AbortSignal): Promise<Artwork[]> {
   const context = reference.gameplayFaceIndex === undefined ? '' : `?gameplayFaceIndex=${reference.gameplayFaceIndex}`
@@ -282,13 +291,18 @@ export async function listArtworks(reference: CommanderSelectionRef, signal?: Ab
   })
 }
 
+function artworkWrite(saved: Artwork, artwork: Artwork) {
+  return { scryfallCardId: artwork.scryfallCardId, ...(artwork.artworkFaceIndex === null ? {} : { artworkFaceIndex: artwork.artworkFaceIndex }),
+    ...(artwork.artworkZoom !== undefined || !sameFraming(saved, artwork) ? framingOf(artwork) : {}) }
+}
+
 export async function updateCommanderArtwork(deckId: string, commander: SavedCommander, artwork: Artwork, signal?: AbortSignal): Promise<Deck> {
   const deck = await deckResponse(await unsafeRequest('PUT',
     `/api/decks/${encodeURIComponent(deckId)}/commanders/${commander.position}/artwork`,
-    { scryfallCardId: artwork.scryfallCardId, ...(artwork.artworkFaceIndex === null ? {} : { artworkFaceIndex: artwork.artworkFaceIndex }) }, signal),
+    artworkWrite(commander, artwork), signal),
   'Artwork konnte nicht gespeichert werden.', 200)
   const slot = deck.commanders.find(card => card.position === commander.position)
-  if (deck.id !== deckId || slot?.oracleId !== commander.oracleId || slot.scryfallCardId !== artwork.scryfallCardId || slot.artworkFaceIndex !== artwork.artworkFaceIndex) {
+  if (deck.id !== deckId || slot?.oracleId !== commander.oracleId || slot.scryfallCardId !== artwork.scryfallCardId || slot.artworkFaceIndex !== artwork.artworkFaceIndex || !sameFraming(slot, artwork)) {
     throw new Error('The artwork save could not be confirmed.')
   }
   return deck
@@ -296,9 +310,9 @@ export async function updateCommanderArtwork(deckId: string, commander: SavedCom
 
 export async function updateCompanionArtwork(deckId: string, companion: SavedCompanion, artwork: Artwork, signal?: AbortSignal): Promise<Deck> {
   const deck = await deckResponse(await unsafeRequest('PUT', `/api/decks/${encodeURIComponent(deckId)}/companion/artwork`,
-    { scryfallCardId: artwork.scryfallCardId, ...(artwork.artworkFaceIndex === null ? {} : { artworkFaceIndex: artwork.artworkFaceIndex }) }, signal),
+    artworkWrite(companion, artwork), signal),
   'Artwork konnte nicht gespeichert werden.', 200)
   if (deck.id !== deckId || deck.companion?.oracleId !== companion.oracleId || deck.companion.scryfallCardId !== artwork.scryfallCardId ||
-    deck.companion.artworkFaceIndex !== artwork.artworkFaceIndex) throw new Error('The artwork save could not be confirmed.')
+    deck.companion.artworkFaceIndex !== artwork.artworkFaceIndex || !sameFraming(deck.companion, artwork)) throw new Error('The artwork save could not be confirmed.')
   return deck
 }
