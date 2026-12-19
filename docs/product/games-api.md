@@ -390,6 +390,8 @@ receive `403` without revealing whether a particular game or target exists.
 Commander arrays in the examples abbreviate the full saved snapshot contract.
 Each item contains all fields documented in [Deck API](decks-api.md#saved-snapshots-and-updates),
 including choice, base/effective colors and nullable artwork/attribution snapshots.
+Commander and Companion entries include the deck’s current
+[artwork framing](decks-api.md#artwork-framing), including for earlier games.
 Owner-authorized decks, game list/detail/write deck displays and member deck
 selection additionally include nullable `companion`, using the full
 [Companion snapshot](decks-api.md#optional-mtg-companion). It is independent of

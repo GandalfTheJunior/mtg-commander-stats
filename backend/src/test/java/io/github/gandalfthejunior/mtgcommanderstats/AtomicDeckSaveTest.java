@@ -12,6 +12,7 @@ import java.util.concurrent.Future;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.ArtworkInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CommanderInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CompanionInput;
+import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.ArtworkFraming;
 import io.github.gandalfthejunior.mtgcommanderstats.scryfall.domain.CommanderSelectionRef;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,21 @@ class AtomicDeckSaveTest extends GameTestSupport {
                 List.of(new CommanderInput(new CommanderSelectionRef(gameplayId, null), null))));
         expect(owner, "PUT", path, stale, 400);
         assertThat(read(owner, id(created)).path("commanders")).isEqualTo(created.path("commanders"));
+
+        String artworkPath = path + "/commanders/1/artwork";
+        ObjectNode edit = frame(json.createObjectNode().put("scryfallCardId", artId.toString())
+                .put("artworkFaceIndex", 1), 0.1, 0.3, 2);
+        int beforeFraming = provider.calls.get();
+        JsonNode framed = expect(owner, "PUT", artworkPath, edit.toString(), 200);
+        assertFrame(framed.at("/commanders/0"), 0.1, 0.3, 2);
+        assertThat(provider.calls.get()).isEqualTo(beforeFraming);
+        assertFrame(expect(owner, "PUT", artworkPath, json.writeValueAsString(input.artwork()), 200)
+                .at("/commanders/0"), 0.1, 0.3, 2);
+        String frontSelection = json.writeValueAsString(new ArtworkInput(artId, 0));
+        assertFrame(expect(owner, "PUT", artworkPath, frontSelection, 200).at("/commanders/0"), 0.5, 0.5, 1);
+        assertFrame(expect(owner, "PUT", artworkPath, edit.toString(), 200).at("/commanders/0"), 0.1, 0.3, 2);
+        String original = json.writeValueAsString(new ArtworkInput(gameplayId, null));
+        assertFrame(expect(owner, "PUT", artworkPath, original, 200).at("/commanders/0"), 0.5, 0.5, 1);
     }
 
     @Test
@@ -86,6 +102,10 @@ class AtomicDeckSaveTest extends GameTestSupport {
         provider.offline = true;
         JsonNode repeated = expect(owner, "PUT", "/api/decks/" + id(created), body, 200);
         assertThat(repeated).isEqualTo(created);
+        ObjectNode edit = frame(json.createObjectNode().put("scryfallCardId", printingId.toString()), 0.2, 0.4, 3);
+        JsonNode updated = expect(owner, "PUT", "/api/decks/" + id(created) + "/commanders/1/artwork", edit.toString(), 200);
+        assertFrame(updated.at("/commanders/0"), 0.2, 0.4, 3);
+        assertThat(updated.at("/commanders/0/artworkFaceIndex").asInt()).isEqualTo(1);
         assertThat(provider.calls.get()).isEqualTo(calls);
         provider.offline = false;
     }
@@ -391,6 +411,134 @@ class AtomicDeckSaveTest extends GameTestSupport {
         provider.offline = false;
         assertThat(saved.path("commanders").get(0).path("relatedTokens").isNull()).isTrue();
         assertThat(saved.path("commanders").get(1).path("scryfallCardId").asText()).isEqualTo(artId.toString());
+    }
+
+    @Test
+    void partnerAndCompanionFramingIsIndependentAtomicAndPreservedOnReplay() throws Exception {
+        Actor owner = register("owner", "Owner");
+        ObjectNode first = card("First", "Partner");
+        ObjectNode second = card("Second", "Partner");
+        ObjectNode companion = card("Companion", "Companion — Test condition.");
+        first.putArray("keywords").add("Partner");
+        second.putArray("keywords").add("Partner");
+        companion.putArray("keywords").add("Companion");
+        UUID firstId = store(first);
+        UUID secondId = store(second);
+        UUID companionId = store(companion);
+        ObjectNode draft = json.createObjectNode().put("name", "Partners");
+        ObjectNode left = draft.putArray("commanders").addObject();
+        left.putObject("selectionRef").put("scryfallCardId", firstId.toString());
+        ObjectNode right = draft.withArray("commanders").addObject();
+        right.putObject("selectionRef").put("scryfallCardId", secondId.toString());
+        ObjectNode extra = draft.putObject("companion");
+        extra.putObject("selectionRef").put("scryfallCardId", companionId.toString());
+        String defaults = draft.toString();
+        frame(left, 0, 1, 3);
+        frame(extra, 0.1, 0.2, 1.5);
+        String key = UUID.randomUUID().toString();
+        HttpResponse<String> created = send(owner, "POST", "/api/decks", draft.toString(), key);
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        JsonNode saved = json.readTree(created.body());
+        UUID deck = id(saved);
+        String path = "/api/decks/" + deck;
+        assertFrame(saved.at("/commanders/0"), 0, 1, 3);
+        assertFrame(saved.at("/commanders/1"), 0.5, 0.5, 1);
+        assertFrame(saved.path("companion"), 0.1, 0.2, 1.5);
+        JsonNode other = expect(owner, "POST", "/api/decks", defaults, 201);
+        assertFrame(other.at("/commanders/0"), 0.5, 0.5, 1);
+
+        int calls = provider.calls.get();
+        provider.offline = true;
+        assertThat(expect(owner, "PUT", path, defaults, 200)).isEqualTo(saved);
+        frame(left, 0.5, 0.5, 1);
+        frame(right, 1, 0, 2);
+        JsonNode adjusted = expect(owner, "PUT", path, draft.toString(), 200);
+        assertFrame(adjusted.at("/commanders/0"), 0.5, 0.5, 1);
+        assertFrame(adjusted.at("/commanders/1"), 1, 0, 2);
+        ObjectNode edit = frame(json.createObjectNode().put("scryfallCardId", companionId.toString()), 0.2, 0.8, 2.5);
+        JsonNode updated = expect(owner, "PUT", path + "/companion/artwork", edit.toString(), 200);
+        assertFrame(updated.path("companion"), 0.2, 0.8, 2.5);
+        assertThat(updated.path("commanders")).isEqualTo(adjusted.path("commanders"));
+        HttpResponse<String> replay = send(owner, "POST", "/api/decks", defaults, key);
+        assertThat(replay.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(replay.body())).isEqualTo(updated);
+        assertThat(provider.calls.get()).isEqualTo(calls);
+        provider.offline = false;
+
+        // A valid first replacement followed by an incompatible second printing must roll back both.
+        UUID alternate = store(first.deepCopy().put("id", UUID.randomUUID().toString()));
+        left.putObject("artwork").put("scryfallCardId", alternate.toString());
+        right.putObject("artwork").put("scryfallCardId", firstId.toString());
+        expect(owner, "PUT", path, draft.toString(), 400);
+        assertThat(read(owner, deck)).isEqualTo(updated);
+        assertThat(read(owner, id(other))).isEqualTo(other);
+    }
+
+    @Test
+    void framingRequiresThreeStrictBoundedNumbersOnBothWritePaths() throws Exception {
+        Actor owner = register("owner", "Owner");
+        UUID printing = store(card("Commander", ""));
+        String selection = "{\"scryfallCardId\":\"" + printing + "\"}";
+        String draft = "{\"name\":\"Deck\",\"commanders\":[{\"selectionRef\":" + selection;
+        JsonNode created = expect(owner, "POST", "/api/decks", draft + "}]}", 201);
+        String path = "/api/decks/" + id(created);
+        String fields = "\"artworkPositionX\":0.5,\"artworkPositionY\":0.4,\"artworkZoom\":2";
+        for (String invalid : List.of("\"artworkZoom\":1", fields.replace("0.5", "null"),
+                fields.replace("0.5", "-0.1"), fields.replace("0.4", "1.1"), fields.replace("0.4", "true"),
+                fields.replace(":2", ":\"2\""), fields.replace(":2", ":0.9"), fields.replace(":2", ":3.01"),
+                fields.replace(":2", ":1e400"), fields + ",\"unexpected\":0")) {
+            expect(owner, "PUT", path, draft + "," + invalid + "}]}", 400);
+            expect(owner, "PUT", path + "/commanders/1/artwork", selection.replace("}", "," + invalid + "}"), 400);
+        }
+        expect(owner, "PUT", path, draft + ",\"artwork\":" + selection.replace("}", "," + fields + "}") + "}]}", 400);
+        assertThat(read(owner, id(created))).isEqualTo(created);
+    }
+
+    @Test
+    void delegatedFramingIsVisibleInExistingGamesAndStatistics() throws Exception {
+        Fixture f = fixture();
+        String group = "/api/groups/" + f.groupId();
+        String profiles = group + "/quick-profiles";
+        UUID profile = UUID.fromString(expect(f.member(), "POST", profiles, "", 201).get("userId").asText());
+        String decksPath = profiles + "/" + profile + "/decks";
+        UUID printing = store(card("Commander", ""));
+        CommanderInput slot = new CommanderInput(new CommanderSelectionRef(printing, null), null, null,
+                new ArtworkFraming(0.1, 0.2, 1.5));
+        String body = json.writeValueAsString(Map.of("name", "Guest", "commanders", List.of(slot)));
+        JsonNode created = expect(f.member(), "POST", decksPath, body, 201);
+        assertFrame(created.at("/commanders/0"), 0.1, 0.2, 1.5);
+        JsonNode memberDecks = expect(f.creator(), "GET", f.selection(profile), "", 200);
+        assertFrame(memberDecks.at("/0/commanders/0"), 0.1, 0.2, 1.5);
+        UUID deck = id(created);
+        JsonNode game = expect(f.member(), "POST", f.path(), body(List.of(assignment(profile, deck),
+                assignment(f.member().id(), f.memberDeck())), "WIN", profile), 201);
+        String path = decksPath + "/" + deck;
+        expect(f.member(), "POST", path + "/archive", "", 200);
+        String edit = frame(json.createObjectNode().put("scryfallCardId", printing.toString()), 0.3, 0.7, 3).toString();
+        path += "/commanders/1/artwork";
+        expect(f.outsider(), "PUT", path, edit, 403);
+        provider.offline = true;
+        JsonNode updated = expect(f.owner(), "PUT", path, edit, 200);
+        assertFrame(updated.at("/commanders/0"), 0.3, 0.7, 3);
+        assertThat(expect(f.creator(), "GET", decksPath, "", 200).get(0)).isEqualTo(updated);
+        JsonNode history = expect(f.owner(), "GET", f.path() + "/" + id(game), "", 200);
+        JsonNode participant = history.path("participants").valueStream()
+                .filter(p -> p.path("deckId").asText().equals(deck.toString())).findFirst().orElseThrow();
+        assertFrame(participant.at("/deck/commanders/0"), 0.3, 0.7, 3);
+        JsonNode stats = expect(f.member(), "GET", group + "/statistics", "", 200);
+        JsonNode row = stats.path("decks").valueStream()
+                .filter(d -> d.path("deckId").asText().equals(deck.toString())).findFirst().orElseThrow();
+        assertFrame(row.at("/commanders/0"), 0.3, 0.7, 3);
+    }
+
+    private ObjectNode frame(ObjectNode slot, double x, double y, double zoom) {
+        return slot.put("artworkPositionX", x).put("artworkPositionY", y).put("artworkZoom", zoom);
+    }
+
+    private void assertFrame(JsonNode slot, double x, double y, double zoom) {
+        assertThat(slot.get("artworkPositionX").doubleValue()).isEqualTo(x);
+        assertThat(slot.get("artworkPositionY").doubleValue()).isEqualTo(y);
+        assertThat(slot.get("artworkZoom").doubleValue()).isEqualTo(zoom);
     }
 
     private JsonNode read(Actor owner, UUID deckId) throws Exception {

@@ -4,13 +4,17 @@ import java.util.List;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
+import io.github.gandalfthejunior.mtgcommanderstats.deck.application.ArtworkFramingInput;
+import io.github.gandalfthejunior.mtgcommanderstats.deck.application.ArtworkInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CommanderInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CompanionInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CompanionSummary;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CommanderSummary;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.ManageDecks;
+import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.ArtworkFraming;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.Deck;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.DeckFormat;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.InvalidDeckFormatException;
@@ -79,61 +83,30 @@ public class DeckController {
     @PutMapping("/api/decks/{deckId}/commanders/{position}/artwork")
     public DeckResponse changeArtwork(@AuthenticationPrincipal UserPrincipal user, @PathVariable UUID deckId,
             @PathVariable int position, @RequestBody ArtworkRequest request) {
-        if (position < 1 || position > 2 || request.scryfallCardId == null) {
+        if (position < 1 || position > 2 || request.artwork() == null) {
             throw new InvalidCommanderException();
         }
         return DeckResponse.from(decks.changeArtwork(user.getId(), deckId, position,
-                request.scryfallCardId, request.artworkFaceIndex));
+                request.artwork(), request.framing()));
     }
 
     @PutMapping("/api/decks/{deckId}/companion/artwork")
     public DeckResponse changeCompanionArtwork(@AuthenticationPrincipal UserPrincipal user, @PathVariable UUID deckId,
             @RequestBody ArtworkRequest request) {
-        if (request.scryfallCardId == null) {
+        if (request.artwork() == null) {
             throw new InvalidCompanionSelectionException("Provide a Companion artwork printing UUID in scryfallCardId.");
         }
         return DeckResponse.from(decks.changeCompanionArtwork(user.getId(), deckId,
-                request.scryfallCardId, request.artworkFaceIndex));
+                request.artwork(), request.framing()));
     }
 
-    public static class ArtworkRequest {
-        private UUID scryfallCardId;
-        private Integer artworkFaceIndex;
-
-        @JsonSetter
-        public void setScryfallCardId(JsonNode value) {
-            if (!value.isString()) {
-                throw new InvalidCommanderException();
-            }
-            try {
-                scryfallCardId = UUID.fromString(value.asString());
-                if (!scryfallCardId.toString().equalsIgnoreCase(value.asString())) {
-                    throw new InvalidCommanderException();
-                }
-            } catch (IllegalArgumentException exception) {
-                throw new InvalidCommanderException();
-            }
-        }
-
-        UUID scryfallCardId() {
-            return scryfallCardId;
-        }
-
-        Integer artworkFaceIndex() {
-            return artworkFaceIndex;
-        }
-
-        @JsonSetter(nulls = Nulls.FAIL)
-        public void setArtworkFaceIndex(JsonNode value) {
-            if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < 0) {
-                throw new InvalidCommanderException();
-            }
-            artworkFaceIndex = value.intValue();
-        }
-
-        @JsonAnySetter
-        public void rejectUnknownField(String field, Object value) {
-            throw new InvalidCommanderException();
+    public record ArtworkRequest(ArtworkInput artwork, ArtworkFraming framing) {
+        @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+        public static ArtworkRequest from(JsonNode value) {
+            ArtworkFramingInput slot = ArtworkFramingInput.from(value);
+            // Keep the Companion endpoint's specific missing-printing error.
+            ArtworkInput artwork = slot.selection().has("scryfallCardId") ? ArtworkInput.from(slot.selection()) : null;
+            return new ArtworkRequest(artwork, slot.framing());
         }
     }
 

@@ -65,22 +65,22 @@ public class QuickProfileDeckController {
     public DeckResponse changeArtwork(@AuthenticationPrincipal UserPrincipal user, @PathVariable UUID groupId,
             @PathVariable UUID profileId, @PathVariable UUID deckId, @PathVariable int position,
             @RequestBody ArtworkRequest request) {
-        if (position < 1 || position > 2 || request.scryfallCardId() == null) {
+        if (position < 1 || position > 2 || request.artwork() == null) {
             throw new InvalidCommanderException();
         }
         return DeckResponse.from(decks.changeArtwork(user.getId(), groupId, profileId, deckId, position,
-                request.scryfallCardId(), request.artworkFaceIndex()));
+                request.artwork(), request.framing()));
     }
 
     @PutMapping("/{deckId}/companion/artwork")
     public DeckResponse changeCompanionArtwork(@AuthenticationPrincipal UserPrincipal user,
             @PathVariable UUID groupId, @PathVariable UUID profileId, @PathVariable UUID deckId,
             @RequestBody ArtworkRequest request) {
-        if (request.scryfallCardId() == null) {
+        if (request.artwork() == null) {
             throw new InvalidCompanionSelectionException("Provide a Companion artwork printing UUID in scryfallCardId.");
         }
         return DeckResponse.from(decks.changeCompanionArtwork(user.getId(), groupId, profileId, deckId,
-                request.scryfallCardId(), request.artworkFaceIndex()));
+                request.artwork(), request.framing()));
     }
 
     @DeleteMapping("/{deckId}")

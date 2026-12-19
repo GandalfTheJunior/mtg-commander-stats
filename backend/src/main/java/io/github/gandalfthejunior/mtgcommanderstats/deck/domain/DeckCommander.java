@@ -20,6 +20,7 @@ import io.github.gandalfthejunior.mtgcommanderstats.scryfall.domain.RelatedToken
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Embeddable;
+import jakarta.persistence.Embedded;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -58,6 +59,9 @@ public class DeckCommander {
 
     @Column(name = "scryfall_card_id", nullable = false)
     private UUID scryfallCardId;
+
+    @Embedded
+    private ArtworkFraming framing = ArtworkFraming.DEFAULT;
 
     @Column(name = "artwork_face_index")
     private Integer artworkFaceIndex;
@@ -172,6 +176,7 @@ public class DeckCommander {
         this.tokenAttempts = previous.tokenAttempts;
         this.tokenClaim = previous.tokenClaim;
         this.tokenLastFailure = previous.tokenLastFailure;
+        this.framing = previous.framing;
         this.artworkFaceIndex = previous.artworkFaceIndex;
         this.usableArtworkFaces = previous.usableArtworkFaces;
         this.artCropUrl = previous.artCropUrl;
@@ -180,9 +185,22 @@ public class DeckCommander {
         this.scryfallUri = previous.scryfallUri;
     }
 
+    public ArtworkFraming getFraming() {
+        return framing;
+    }
+
+    public void applyFraming(ArtworkFraming adjustment) {
+        if (adjustment != null) {
+            framing = adjustment;
+        }
+    }
+
     public void changeArtwork(CommanderSelectionRef reference, Artwork artwork, List<CardFace> cardFaces,
             int usableArtworkFaces) {
         this.cardFaces = new CardFaces(cardFaces);
+        if (!scryfallCardId.equals(reference.scryfallCardId()) || !Objects.equals(artworkFaceIndex, artwork.artworkFaceIndex())) {
+            framing = ArtworkFraming.DEFAULT;
+        }
         this.scryfallCardId = reference.scryfallCardId();
         // This selector is printing-local; remap it to the same immutable Oracle identity.
         this.gameplayFaceIndex = reference.gameplayFaceIndex();

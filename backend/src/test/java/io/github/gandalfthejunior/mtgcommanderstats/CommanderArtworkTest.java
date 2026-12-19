@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import io.github.gandalfthejunior.mtgcommanderstats.deck.application.ArtworkInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CommanderInput;
 import io.github.gandalfthejunior.mtgcommanderstats.game.domain.GameResult;
 import io.github.gandalfthejunior.mtgcommanderstats.scryfall.domain.CommanderSelectionRef;
@@ -197,10 +198,10 @@ class CommanderArtworkTest extends GameTestSupport {
         assertThat(used.path("everUsed").asBoolean()).isTrue();
         assertThat(used.path("commanders").get(0).path("scryfallCardId").asText()).isEqualTo(print.toString());
         assertThat(used.path("commanders").get(1)).isEqualTo(initial.path("commanders").get(1));
-        race(() -> deckService.changeArtwork(f.creator().id(), f.creatorDeck(), 1, inputs.get(0).selectionRef().scryfallCardId(), null),
+        race(() -> deckService.changeArtwork(f.creator().id(), f.creatorDeck(), 1, new ArtworkInput(inputs.get(0).selectionRef().scryfallCardId(), null), null),
                 () -> expect(f.creator(), "PUT", "/api/decks/" + f.creatorDeck(), "{\"name\":\"Renamed\"}", 200));
         assertThat(read(f.creator(), f.creatorDeck()).path("commanders")).isEqualTo(initial.path("commanders"));
-        race(() -> deckService.changeArtwork(f.creator().id(), f.creatorDeck(), 1, print, null),
+        race(() -> deckService.changeArtwork(f.creator().id(), f.creatorDeck(), 1, new ArtworkInput(print, null), null),
                 () -> expect(f.creator(), "PUT", "/api/decks/" + f.creatorDeck(), json.writeValueAsString(Map.of("name", "Stale", "commanders", inputs)), 400));
         assertThat(read(f.creator(), f.creatorDeck()).path("commanders")).isEqualTo(used.path("commanders"));
     }

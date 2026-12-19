@@ -3,9 +3,11 @@ package io.github.gandalfthejunior.mtgcommanderstats.quickprofile.application;
 import java.util.List;
 import java.util.UUID;
 
+import io.github.gandalfthejunior.mtgcommanderstats.deck.application.ArtworkInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CommanderInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CompanionInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.ManageDecks;
+import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.ArtworkFraming;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.Deck;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.DeckFormat;
 import io.github.gandalfthejunior.mtgcommanderstats.group.application.QuickProfileAccess;
@@ -50,15 +52,13 @@ public class ManageQuickProfileDecks {
     }
 
     public Deck changeArtwork(UUID actorId, UUID groupId, UUID profileId, UUID deckId, int position,
-            UUID printingId, Integer artworkFaceIndex) {
-        return decks.changeArtwork(authorize(actorId, groupId, profileId), deckId, position, printingId,
-                artworkFaceIndex);
+            ArtworkInput artwork, ArtworkFraming framing) {
+        return decks.changeArtwork(authorize(actorId, groupId, profileId), deckId, position, artwork, framing);
     }
 
-    public Deck changeCompanionArtwork(UUID actorId, UUID groupId, UUID profileId, UUID deckId, UUID printingId,
-            Integer artworkFaceIndex) {
-        return decks.changeCompanionArtwork(authorize(actorId, groupId, profileId), deckId, printingId,
-                artworkFaceIndex);
+    public Deck changeCompanionArtwork(UUID actorId, UUID groupId, UUID profileId, UUID deckId,
+            ArtworkInput artwork, ArtworkFraming framing) {
+        return decks.changeCompanionArtwork(authorize(actorId, groupId, profileId), deckId, artwork, framing);
     }
 
     public void delete(UUID actorId, UUID groupId, UUID profileId, UUID deckId) {

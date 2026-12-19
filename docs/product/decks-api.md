@@ -157,6 +157,44 @@ The service has no full decklists: it does not certify Commons in the other
 games are unrestricted. No game-format write field, matching restriction,
 format-specific result calculation or PDH statistics filter is introduced.
 
+## Artwork framing
+
+Each saved Commander and Companion has independent framing, even when decks
+share a printing. V28 adds three non-null numbers to each slot. Existing slots
+and new selections without explicit framing start at the defaults.
+
+| Field | Inclusive range | Default |
+| --- | --- | --- |
+| `artworkPositionX` | 0 to 1 from the left | 0.5 |
+| `artworkPositionY` | 0 to 1 from the top | 0.5 |
+| `artworkZoom` | 1 to 3 times the scale needed to cover the frame | 1 |
+
+The position is a point in the original illustration. Views center it as far
+as the edges permit without exposing blank space. All aspect ratios share the
+same stored values. The full card, attribution and image URL are unchanged.
+
+On deck POST and PUT, supply all three directly on a Commander or Companion
+entry alongside `selectionRef`, outside the optional `artwork` object.
+This also works with the default illustration.
+
+```json
+{"name":"Goblins","commanders":[{"selectionRef":{"scryfallCardId":"<printing UUID>"},"artworkPositionX":0.45,"artworkPositionY":0.25,"artworkZoom":1.5}]}
+```
+
+On either slot-specific artwork PUT, supply the same three fields alongside
+`scryfallCardId` and the applicable face selector. All routes, including quick
+profiles, reject partial triples, nulls, strings, non-finite numbers and
+out-of-range values with `400`. Omission preserves framing for unchanged
+artwork. Changing card, printing or resolved image face resets the framing
+unless the request supplies new values. Send the defaults to reset manually.
+
+A framing edit to the current saved image with matching selectors uses the
+saved snapshot offline, including an omitted face when the saved printing
+has exactly one usable image. A slot PUT without framing retains the existing
+online refresh behavior. Normal validation still applies to new selections.
+Framing shares the enclosing write transaction, authorization and lifecycle
+rules. Replaying a keyed create returns current settings.
+
 ## Saved snapshots and updates
 
 Every owner-authorized deck response contains `id`, `name`, `commanders`, `colorIdentity`,
@@ -170,6 +208,7 @@ Every owner-authorized deck response contains `id`, `name`, `commanders`, `color
 | `pairing` | Snapshotted sets of pairing roles, reciprocal counterpart names and normalized variant labels |
 | `canBeSoleCommander`, `requiresChosenColor` | Saved normalized selection capabilities |
 | `colorIdentity`, `chosenColor`, `effectiveColorIdentity` | Base WUBRG, nullable per-card choice, derived effective WUBRG |
+| `artworkPositionX`, `artworkPositionY`, `artworkZoom` | [Current framing](#artwork-framing) |
 | `artworkFaceIndex`, `artCropUrl`, `illustrationId`, `artist`, `scryfallUri` | Nullable displayed-illustration/printing snapshots |
 | `cardFaces` | Nullable [full-card display snapshot](#full-card-display-snapshots) |
 | `relatedTokens` | Commander-only nullable [linked token snapshot](#linked-commander-token-snapshots) |
@@ -315,7 +354,7 @@ and distinguishes omission (preserve), explicit null (remove) and a selection
 {"name":"My deck","companion":{"selectionRef":{"scryfallCardId":"<printing UUID>"}}}
 ```
 
-`selectionRef` and optional `artwork` are writable, with the same exceptional gameplay-face selector
+`selectionRef`, optional `artwork` and [framing](#artwork-framing) are writable, with the same exceptional gameplay-face selector
 rules as Commander references. Names, colors, Oracle identities, pairing/chosen
 colors and image URLs are never client inputs. New/replaced selections are freshly
 resolved online regardless of prior search results. They require the genuine
@@ -349,6 +388,7 @@ DTOs and [statistics deck rows](statistics-api.md) include `companion: null` or 
 | `oracleId`, `name` | Stable Oracle gameplay identity and authoritative English name |
 | `selectionRef`, `scryfallCardId` | Saved printing and its gameplay-face selector when applicable |
 | `colorIdentity` | Canonical full/base WUBRG, never added to deck colors |
+| `artworkPositionX`, `artworkPositionY`, `artworkZoom` | [Current framing](#artwork-framing) |
 | `artworkFaceIndex`, `artCropUrl`, `illustrationId`, `artist`, `scryfallUri` | Nullable artwork/attribution/source snapshots |
 | `cardFaces` | Nullable [full-card display snapshot](#full-card-display-snapshots) |
 
@@ -359,8 +399,8 @@ snapshots unnecessary. Game write requests and statistics calculations are uncha
 
 `PUT /api/decks/{deckId}/companion/artwork` uses the Commander `ArtworkRequest`
 shape and face/image rules from [artwork updates](#artwork-only-updates-and-gallery).
-No saved Companion returns `404`. The owner may update used/archived decks. The
-backend freshly verifies the same saved Oracle identity, requires usable `art_crop`,
+No saved Companion returns `404`. The owner may update used/archived decks.
+Except for [framing-only edits](#artwork-framing), the backend freshly verifies the same saved Oracle identity, requires usable `art_crop`,
 and atomically stores the printing-local reference, image and attribution while
 preserving all gameplay snapshots and locks, even if the card was later banned.
 Use the existing Scryfall artworks route for discovery. Failure changes nothing.
@@ -453,6 +493,7 @@ missing selectors for multiple images return `400`. No usable `art_crop` means
 the artwork write is rejected, while initial Commander creation remains allowed.
 Unknown fields, including image URLs, attribution and gameplay selectors, fail.
 The response is the complete updated deck, after the transaction succeeds.
+[Framing fields](#artwork-framing) are optional and allow offline adjustment of the saved image.
 
 The owner can update unused, permanently used and archived decks. The service
 locks the same deck row as full updates and first-game writes, fetches the new

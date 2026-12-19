@@ -1,6 +1,7 @@
 package io.github.gandalfthejunior.mtgcommanderstats.deck.domain;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import io.github.gandalfthejunior.mtgcommanderstats.deck.persistence.ColorIdentityConverter;
@@ -13,6 +14,7 @@ import io.github.gandalfthejunior.mtgcommanderstats.scryfall.domain.GameplayCard
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Embeddable;
+import jakarta.persistence.Embedded;
 
 /** Authoritative gameplay identity and a separately stored printing/artwork snapshot. */
 @Embeddable
@@ -32,6 +34,9 @@ public class DeckCompanion {
 
     @Column(name = "scryfall_card_id", nullable = false)
     private UUID scryfallCardId;
+
+    @Embedded
+    private ArtworkFraming framing = ArtworkFraming.DEFAULT;
 
     @Column(name = "artwork_face_index")
     private Integer artworkFaceIndex;
@@ -75,9 +80,22 @@ public class DeckCompanion {
         this.scryfallUri = art.scryfallUri();
     }
 
+    public ArtworkFraming getFraming() {
+        return framing;
+    }
+
+    public void applyFraming(ArtworkFraming adjustment) {
+        if (adjustment != null) {
+            framing = adjustment;
+        }
+    }
+
     public void changeArtwork(CommanderSelectionRef reference, Artwork artwork, List<CardFace> cardFaces,
             int usableArtworkFaces) {
         this.cardFaces = new CardFaces(cardFaces);
+        if (!scryfallCardId.equals(reference.scryfallCardId()) || !Objects.equals(artworkFaceIndex, artwork.artworkFaceIndex())) {
+            framing = ArtworkFraming.DEFAULT;
+        }
         this.scryfallCardId = reference.scryfallCardId();
         // This selector is printing-local; remap it to the same immutable Oracle identity.
         this.gameplayFaceIndex = reference.gameplayFaceIndex();
