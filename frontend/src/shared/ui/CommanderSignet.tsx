@@ -1,9 +1,10 @@
 import { Box, Typography } from '@mui/material'
+import type { Framing } from './artworkFraming'
 import { CommanderArtwork } from './CommanderArtwork'
 
 const visuallyHidden = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
 
-type Artwork = { name: string; artCropUrl: string | null }
+type Artwork = Partial<Framing> & { name: string; artCropUrl: string | null }
 export type CommanderSignetSource = {
   commanders: (Artwork & { position: number })[]
   companion?: Artwork | null
