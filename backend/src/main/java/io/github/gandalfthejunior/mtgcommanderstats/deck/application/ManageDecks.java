@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.ArtworkFraming;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.Deck;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.DeckName;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.DeckFormat;
@@ -135,6 +136,7 @@ public class ManageDecks {
         if (companion != null && companion.artwork() != null) {
             applyCompanionArtwork(deck.getCompanion(), companion.artwork(), false, tokenDeadline, requestCards);
         }
+        applyFraming(deck, commanders, companion);
         if (deferTokens) {
             enrichChangedCommanders(deck.getCommanders(), Map.of(), requestCards, tokenDeadline);
         }
@@ -232,11 +234,24 @@ public class ManageDecks {
                     && savedCompanion.getOracleId().equals(deck.getCompanion().getOracleId()), tokenDeadline,
                     requestCards);
         }
+        applyFraming(deck, commanders, companionSupplied ? companion : null);
         if (deferTokens) {
             enrichChangedCommanders(deck.getCommanders(), savedCommanders, requestCards, tokenDeadline);
         }
         deck.rename(canonicalName);
         return deck;
+    }
+
+    private static void applyFraming(Deck deck, List<CommanderInput> commanders, CompanionInput companion) {
+        // Apply explicit adjustments after artwork replacement has reset any previous framing.
+        if (commanders != null) {
+            for (int i = 0; i < commanders.size(); i++) {
+                deck.getCommanders().get(i).applyFraming(commanders.get(i).framing());
+            }
+        }
+        if (companion != null) {
+            deck.getCompanion().applyFraming(companion.framing());
+        }
     }
 
     private static boolean hasArtwork(List<CommanderInput> commanders, CompanionInput companion) {
@@ -298,29 +313,27 @@ public class ManageDecks {
     }
 
     @Transactional
-    public Deck changeArtwork(UUID ownerId, UUID deckId, int position, UUID printingId, Integer artworkFaceIndex) {
+    public Deck changeArtwork(UUID ownerId, UUID deckId, int position, ArtworkInput artwork, ArtworkFraming framing) {
         Deck deck = ownedDeck(ownerId, deckId);
         DeckCommander commander = deck.getCommanders().stream().filter(slot -> slot.getPosition() == position)
                 .findFirst().orElseThrow(DeckNotFoundException::new);
-        ResolvedArtwork resolved = scryfall.resolveArtworkOnline(printingId, commander.getOracleId().toString(),
-                commander.getGameplayFaceIndex(), artworkFaceIndex, true);
-        commander.changeArtwork(resolved.selectionRef(), resolved.artwork(), resolved.cardFaces(),
-                resolved.usableArtworkFaces());
-        commander.replaceRelatedTokens(resolved.relatedTokens(), resolved.tokenRetryNotBefore());
+        // Selection-only requests still refresh the provider snapshot, even for the same printing.
+        applyCommanderArtwork(commander, artwork, framing != null, System.nanoTime() + TOKEN_BUDGET_NANOS,
+                new HashMap<>(), false);
+        commander.applyFraming(framing);
         return deck;
     }
 
     @Transactional
-    public Deck changeCompanionArtwork(UUID ownerId, UUID deckId, UUID printingId, Integer artworkFaceIndex) {
+    public Deck changeCompanionArtwork(UUID ownerId, UUID deckId, ArtworkInput artwork, ArtworkFraming framing) {
         Deck deck = ownedDeck(ownerId, deckId);
         DeckCompanion companion = deck.getCompanion();
         if (companion == null) {
             throw new DeckNotFoundException();
         }
-        ResolvedArtwork resolved = scryfall.resolveArtworkOnline(printingId, companion.getOracleId().toString(),
-                companion.getGameplayFaceIndex(), artworkFaceIndex);
-        companion.changeArtwork(resolved.selectionRef(), resolved.artwork(), resolved.cardFaces(),
-                resolved.usableArtworkFaces());
+        applyCompanionArtwork(companion, artwork, framing != null, System.nanoTime() + TOKEN_BUDGET_NANOS,
+                new HashMap<>());
+        companion.applyFraming(framing);
         return deck;
     }
 

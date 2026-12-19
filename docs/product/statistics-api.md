@@ -27,6 +27,8 @@ Success is `200` with four top-level arrays:
 IDs are UUID strings; usernames and deck names are current saved display data.
 `commanders` contains ordered [saved Commander snapshots](decks-api.md#saved-snapshots-and-updates),
 including artwork and chosen-color fields which can be null. `archived` is boolean.
+Commander and Companion entries include the deck’s current
+[artwork framing](decks-api.md#artwork-framing), including for earlier games.
 `companion` is the [saved Companion snapshot](decks-api.md#optional-mtg-companion)
 returned by game reads, or `null` when absent. Statistics read it directly from
 the deck without provider requests, including for archived decks and deleted

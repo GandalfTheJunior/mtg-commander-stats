@@ -57,7 +57,8 @@ public class DeckErrors {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 "Provide a valid deck UUID, nonblank name and one standalone Commander or a legal pair of distinct Commanders with each required color."
                         + " Format must be COMMANDER or PAUPER_COMMANDER, never null. Artwork requires a printing UUID"
-                        + " and an available image side; archive requests must be empty.");
+                        + " and an available image side. Supply artworkPositionX and artworkPositionY from 0 to 1"
+                        + " together with artworkZoom from 1 to 3, or omit all three. Archive requests must be empty.");
     }
 
     @ExceptionHandler({DeckLifecycleConflictException.class, DataIntegrityViolationException.class,

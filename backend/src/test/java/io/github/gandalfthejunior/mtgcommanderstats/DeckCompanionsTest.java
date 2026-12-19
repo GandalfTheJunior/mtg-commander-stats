@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import io.github.gandalfthejunior.mtgcommanderstats.deck.application.ArtworkInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CommanderInput;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.CompanionInput;
 import io.github.gandalfthejunior.mtgcommanderstats.game.domain.GameResult;
@@ -32,9 +33,12 @@ class DeckCompanionsTest extends GameTestSupport {
         UUID printing = store(card("Companion", List.of("R")));
         JsonNode deck = create(owner, CommanderTestProvider.inputs("Krenko", List.of("R")), printing);
         int calls = provider.calls.get();
-        JsonNode error = expect(owner, "PUT", artPath(id(deck)), "{}", 400);
-        assertThat(error.path("code").asText()).isEqualTo("INVALID_COMPANION");
-        assertThat(error.path("detail").asText()).contains("Companion", "scryfallCardId").doesNotContain("Commander");
+        for (String request : List.of("{}", "{\"artworkFaceIndex\":1}",
+                "{\"artworkPositionX\":0.5,\"artworkPositionY\":0.5,\"artworkZoom\":1}")) {
+            JsonNode error = expect(owner, "PUT", artPath(id(deck)), request, 400);
+            assertThat(error.path("code").asText()).isEqualTo("INVALID_COMPANION");
+            assertThat(error.path("detail").asText()).contains("Companion", "scryfallCardId").doesNotContain("Commander");
+        }
         assertThat(provider.calls.get()).isEqualTo(calls);
         assertThat(read(owner, id(deck))).isEqualTo(deck);
     }
@@ -368,7 +372,7 @@ class DeckCompanionsTest extends GameTestSupport {
                 () -> update(f.creator(), f.creatorDeck(), "\"companion\":" + inputJson(companion), 200));
         ObjectNode original = (ObjectNode) provider.card(companion);
         UUID art = store(original.deepCopy().put("id", UUID.randomUUID().toString()).put("artist", "Concurrent art"));
-        race(() -> deckService.changeCompanionArtwork(f.creator().id(), f.creatorDeck(), art, null),
+        race(() -> deckService.changeCompanionArtwork(f.creator().id(), f.creatorDeck(), new ArtworkInput(art, null), null),
                 () -> update(f.creator(), f.creatorDeck(), "\"companion\":" + inputJson(companion), 400));
         assertThat(read(f.creator(), f.creatorDeck()).path("companion").path("artist").asText()).isEqualTo("Concurrent art");
         race(() -> createGame(f.owner().id(), f.groupId(), List.of(assignment(f.owner().id(), f.ownerDeck()),
