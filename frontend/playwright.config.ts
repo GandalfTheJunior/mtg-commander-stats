@@ -19,7 +19,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:5173', viewport: { width: 390, height: 600 },
     isMobile: true, hasTouch: true,
-    video: process.env.CI ? 'on' : 'off', trace: 'retain-on-failure', screenshot: 'only-on-failure',
+    video: process.env.SOAK_FAILURE_VIDEO ? 'retain-on-failure' : process.env.CI ? 'on' : 'off', trace: 'retain-on-failure', screenshot: 'only-on-failure',
   },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium', launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {} } },

@@ -290,36 +290,51 @@ confirmed and is not a new candidate.
 
 ## Nightly soak run
 
-The [Soak workflow](../../.github/workflows/soak.yaml) runs on the default branch
-every night at 01:23 UTC and via manual dispatch. It measures intermittent
-failures away from PRs: the complete Vitest suite five times, and every
-Playwright spec three times per engine (`--repeat-each=3`), with quarantined
-tests included. Its jobs (`vitest soak`, `browser soak (chromium|webkit)`) are
-not PR checks and cannot satisfy `frontend` or the browser jobs.
+The [Soak workflow](../../.github/workflows/soak.yaml) runs daily at 01:23 UTC
+on the default branch. For a pre-merge check, open **Actions → Soak → Run
+workflow**, choose the repository branch and start the run. Check the trigger,
+ref and SHA in the summary against the selected commit. All jobs check out the
+event SHA with read-only permissions. Manual runs never count toward scheduled
+nights or replace PR checks.
 
-Each job summary lists every test that failed at least once with its failure
-count, runs, quarantine end date and first error line; a job fails when any
-repetition failed. Parametrized Vitest cases that share a title path are counted
-separately, labeled by their position in the file. **Errors outside tests**
-lists failures that are not attributed to a test, such as a throwing
-`beforeAll` or a spec that fails to load; the affected tests may not have run.
-A **Quarantine status** section then lists every entry in force for that job's
-runner, green or not: its result that night, failed and run repetitions out of
-the expected ones and days left. The expected repetitions come from the run
-plan in the workflow (`VITEST_RUNS`, `PLAYWRIGHT_REPEATS`), not from the reports
-that exist, so a repetition that crashed before writing its report still
-counts and is listed as an error outside tests. `incomplete` means some
-repetitions did not execute the test; `not run` means none did, usually because
-of an error outside tests or a renamed test whose entry must be corrected.
+The Vitest job collects both full test lists and runs Vitest five times.
+Playwright distributes three repetitions per engine across two Chromium and
+three WebKit shards, each with one worker and a 75-minute limit. Quarantined
+tests run in both suites. The summary compares Vitest case counts per title
+and run and checks each Playwright repetition ID against the unsharded list.
+A declared runtime skip (for example a Chromium-only gesture on WebKit) is
+listed separately and never counts as a pass. An unexplained skip, interrupted
+test, missing or duplicate result, invalid report or error outside a test makes
+execution incomplete.
 
-The `vitest-soak-results` and `browser-soak-results-<engine>` artifacts keep the
-JSON reports and, for browser failures, traces, error context and Playwright's
-failure screenshots for 14 days. Screenshots that tests write to their own
-output directory are not uploaded; the trace records every step of a failed
-test. Use these counts to prioritize investigations and to count the green
-nights before removing a quarantine entry. A newly added workflow may not
-be dispatchable until it exists on the default branch; an unrun soak is not
-evidence of stability.
+**Read execution and failures separately.** An assertion failure with all
+results present leaves execution complete. Either failures or incomplete
+execution fail the workflow. The failure table shows the first error, failure
+frequency and quarantine expiry. Vitest cases sharing a title are numbered by
+position. Check the quarantine table per runner and follow the
+[three-green-night rule](#quarantine-for-known-flaky-tests). Only complete
+scheduled nights with every required repetition of that test passing count.
+A missed or partial night breaks the sequence.
+
+Download artifacts from the run page within 14 days. `soak-results-vitest`
+contains the inventories, reports and errors outside tests.
+`soak-results-<engine>-<shard>` contains the browser JSON. For a failed shard,
+open the matching `soak-evidence-<engine>-<shard>` for available failure
+screenshots, error context, videos and traces. From `frontend/`, run
+`npx playwright show-trace /path/to/trace.zip`. Passing media and custom
+screenshots are excluded.
+
+Review failures the next working day. Check missing evidence and runner logs
+first. Record reproducing regressions separately from intermittent failures,
+linking the run, SHA, test and relevant shard. Follow the
+[quarantine criteria](#recognizing-quarantine-candidates) before proposing a
+registry change.
+
+For [#588](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/588),
+record the run link, SHA, duration and planned versus executed counts (including
+separate skip counts) per runner for three consecutive complete scheduled
+nights after merge. Record assertion failures alongside the counts. They do
+not break this execution check, but still prevent a green result for the test.
 
 ## Invitation request quota isolation
 

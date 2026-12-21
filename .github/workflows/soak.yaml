@@ -1,8 +1,5 @@
 name: Soak
 
-# Repeats the complete frontend suites on the default branch, off the pull
-# request path, to measure which tests fail intermittently. Quarantined tests
-# are included. See docs/development/testing.md.
 on:
   workflow_dispatch:
   schedule:
@@ -13,15 +10,13 @@ permissions:
 
 env:
   RUN_QUARANTINED: '1'
-  # The run plan. The summary expects exactly these repetitions, so a run that
-  # leaves no report counts as missing instead of shrinking the denominator.
   VITEST_RUNS: '5'
   PLAYWRIGHT_REPEATS: '3'
 
 jobs:
   vitest-soak:
     name: vitest soak
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -30,40 +25,47 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - name: Run the complete Vitest suite VITEST_RUNS times
+      - name: Collect unsharded inventories and run all Vitest repetitions
         run: |
+          mkdir -p soak-results
           failed=0
+          npx playwright test --list --repeat-each="$PLAYWRIGHT_REPEATS" --reporter=json > soak-results/playwright-plan.json || failed=1
+          npx vitest list --json=soak-results/vitest-plan.json || failed=1
           for run in $(seq 1 "$VITEST_RUNS"); do
-            npx vitest run --reporter=default --reporter=json --outputFile.json="soak-results/vitest-$run.json" || failed=1
+            export SOAK_REPORT="soak-results/vitest-$run"
+            npx vitest run --reporter=default --reporter=json --reporter=../tools/ci/soak-errors.mjs --outputFile.json="$SOAK_REPORT.json" || failed=1
           done
           exit "$failed"
-      - name: Summarize failures per test
-        if: always()
-        run: node ../tools/ci/flake-summary.mjs soak-results --expect "vitest=$VITEST_RUNS" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: vitest-soak-results
+          name: soak-results-vitest
           path: frontend/soak-results/
           retention-days: 14
+          if-no-files-found: error
 
   browser-soak:
-    name: browser soak (${{ matrix.browser }})
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    name: browser soak (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
-    # Same image and single worker as the browser job.
+        include:
+          - {browser: chromium, shard: 1, shards: 2}
+          - {browser: chromium, shard: 2, shards: 2}
+          - {browser: webkit, shard: 1, shards: 3}
+          - {browser: webkit, shard: 2, shards: 3}
+          - {browser: webkit, shard: 3, shards: 3}
     container: mcr.microsoft.com/playwright:v1.64.1-noble
     defaults:
       run:
@@ -71,33 +73,58 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
-          fetch-depth: 0
-      - name: Trust browser checkout
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - name: Run every browser spec PLAYWRIGHT_REPEATS times
+      - name: Run browser shard
         env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: soak-results/playwright-${{ matrix.browser }}.json
-        run: npx playwright test --project=${{ matrix.browser }} --repeat-each="$PLAYWRIGHT_REPEATS" --reporter=list,json
-      - name: Summarize failures per test
-        if: always()
-        run: node ../tools/ci/flake-summary.mjs soak-results --expect "playwright/${{ matrix.browser }}=$PLAYWRIGHT_REPEATS" | tee -a "$GITHUB_STEP_SUMMARY"
+          PLAYWRIGHT_JSON_OUTPUT_NAME: soak-results/report.json
+          SOAK_FAILURE_VIDEO: '1'
+        run: >-
+          npx playwright test --project=${{ matrix.browser }}
+          --shard=${{ matrix.shard }}/${{ matrix.shards }}
+          --workers=1 --repeat-each="$PLAYWRIGHT_REPEATS" --reporter=list,json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-soak-results-${{ matrix.browser }}
-          # Reports and failure evidence only. Passing tests also leave videos and
-          # their own screenshots in test-results; Playwright names the screenshot
-          # it takes on failure test-failed-N.png, and traces record every step.
+          name: soak-results-${{ matrix.browser }}-${{ matrix.shard }}
+          path: frontend/soak-results/
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: soak-evidence-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
-            frontend/soak-results/
             frontend/test-results/**/trace.zip
             frontend/test-results/**/error-context.md
             frontend/test-results/**/test-failed-*.png
+            frontend/test-results/**/video*.webm
           retention-days: 14
+          if-no-files-found: ignore
+
+  summary:
+    needs: [vitest-soak, browser-soak]
+    if: always() && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: soak-results-*
+          path: reports
+      - name: Compare all reports with the run plan
+        if: always()
+        shell: bash
+        run: node tools/ci/soak-summary.mjs reports | tee -a "$GITHUB_STEP_SUMMARY"
