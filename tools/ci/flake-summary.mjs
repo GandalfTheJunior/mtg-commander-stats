@@ -3,7 +3,7 @@
 // errors outside tests, and the status of every quarantine entry in force.
 // Reads Vitest and Playwright JSON reports. See docs/development/testing.md.
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
-import {join, relative} from 'node:path';
+import {basename, join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const frontend = fileURLToPath(new URL('../../frontend/', import.meta.url));
@@ -50,7 +50,7 @@ function* vitestOutcomes(report, repetition) {
 /** Errors outside any test in one Vitest report: a failed file without a failed test. */
 function* vitestErrors(report) {
   for (const file of report.testResults) {
-    if (file.status === 'failed' && !file.assertionResults.some(assertion => assertion.status === 'failed')) {
+    if (file.message || (file.status === 'failed' && !file.assertionResults.some(assertion => assertion.status === 'failed'))) {
       yield {runner: 'vitest', file: relative(frontend, file.name), message: firstLine(file.message) || 'file failed outside its tests'};
     }
   }
@@ -62,16 +62,22 @@ function* vitestErrors(report) {
  * `--repeat-each` repetition is listed as its own spec with that identity and
  * counts as its own repetition.
  */
-function* playwrightOutcomes(report, reportIndex) {
-  const directory = relative(frontend, report.config.rootDir);
+export function* playwrightOutcomes(report, reportIndex) {
+  // Container and host workspaces have different absolute paths.
+  const directory = basename(report.config.rootDir);
   let attempt = 0;
   function* walk(suite, titles) {
     for (const spec of suite.specs ?? []) {
       for (const test of spec.tests) {
         const result = test.results.at(-1);
-        const status = !result || result.status === 'skipped' ? 'skipped' : result.status === 'passed' ? 'passed' : 'failed';
+        const status = !result || ['skipped', 'interrupted'].includes(result.status) ? 'skipped' : result.status === 'passed' ? 'passed' : 'failed';
         yield {
           runner: `playwright ${test.projectName}`,
+          id: spec.id,
+          validStatus: ['passed', 'failed', 'timedOut', 'skipped', 'interrupted'].includes(result?.status),
+          resultCount: test.results.length,
+          excluded: result?.status === 'skipped' && test.expectedStatus === 'skipped'
+            && test.annotations?.some(annotation => annotation.type === 'skip'),
           file: join(directory, spec.file),
           test: [...titles, spec.title].join(titleSeparator),
           case: 1,
@@ -125,7 +131,10 @@ export function summarize(reports, planned = new Map()) {
     // Projects that ran; with no test listed at all (a load error), every configured project.
     const ran = new Set(outcomes.map(outcome => outcome.runner.slice('playwright '.length)));
     for (const project of report.config.projects ?? []) {
-      if (ran.size === 0 || ran.has(project.name)) expect(`playwright ${project.name}`, project.repeatEach ?? 1);
+      if (ran.size && !ran.has(project.name)) continue;
+      const runner = `playwright ${project.name}`;
+      // Each shard covers a subset of the same repetitions.
+      if (!report.config.shard || !expected.has(runner)) expect(runner, project.repeatEach ?? 1);
     }
   });
   // With a plan, exactly the planned runners are expected.
@@ -173,7 +182,8 @@ const daysUntil = (day, today) => Math.round((Date.parse(day) - Date.parse(today
  * them failed. The night is green only when every expected repetition ran and
  * none failed.
  */
-function quarantineResult(entry, runner, {attempts, expected}) {
+function quarantineResult(entry, runner, summary) {
+  const {attempts, expected} = summary;
   const repetitions = new Map();
   for (const attempt of attempts) {
     if (attempt.runner !== runner || !matches(entry, attempt)) continue;
@@ -188,8 +198,9 @@ function quarantineResult(entry, runner, {attempts, expected}) {
   const total = expected.get(runner) ?? 0;
   const result = failed > 0 ? 'red'
     : ran === 0 ? 'not run: check the title path and errors outside tests'
-    : ran < total ? `incomplete: ${ran} of ${total} repetitions ran`
-    : 'green';
+    : ran !== total ? `incomplete: ${ran} of ${total} repetitions ran`
+    : summary.incomplete ? 'incomplete run'
+    : summary.manual ? 'passed (manual)' : 'green';
   return {result, failed, ran, total};
 }
 
