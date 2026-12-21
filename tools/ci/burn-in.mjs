@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Repeats the test files a change added or modified so a timing-sensitive test
-// fails in the pull request that introduces it. See docs/development/testing.md.
+// fails before the branch that introduces it is merged. See docs/development/testing.md.
 import {spawn, execFileSync} from 'node:child_process';
 import {availableParallelism} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -17,7 +17,7 @@ const suites = {
 // single-worker runs as CI has workers: 5 rounds of 4 runs execute a file 20 times.
 export const vitestRuns = 20;
 export const vitestParallelRuns = 4;
-// Keep in sync with the one-based browser-burn-in matrix in ci.yaml.
+// Keep in sync with the one-based browser-burn-in matrix in burn-in.yaml.
 const playwrightParts = 3;
 export const playwrightRepeats = 10;
 export const playwrightRepeatsForManyFiles = 3;

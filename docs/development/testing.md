@@ -48,9 +48,8 @@ A failing test is a signal to investigate, not an obstacle to remove. Do not mak
 checks pass by deleting relevant tests, disabling tests, weakening assertions
 without justification, suppressing lint/type/security rules without justification,
 adding arbitrary retries for flaky tests, or changing expected behavior merely
-to match the implementation. The only sanctioned way to take a test out of the
-PR checks before its cause is fixed is the time-boxed
-[quarantine](#quarantine-for-known-flaky-tests).
+to match the implementation. Do not exclude individual tests from their
+configured checks before their cause is fixed except through the time-boxed [quarantine](#quarantine-for-known-flaky-tests).
 
 If requirements changed and an existing expectation is now incorrect, update it
 and explain why the previous expectation is no longer valid. Investigate the
@@ -59,8 +58,9 @@ underlying cause of flaky tests.
 ## Burn-in for added or changed tests
 
 A test that fails once in a few hundred runs passes its own PR and then fails
-unrelated ones. To surface it where its author still has the context, PR CI
-repeats every frontend test file the PR adds, modifies or renames:
+unrelated ones. The optional [Burn-in workflow](../../.github/workflows/burn-in.yaml)
+repeats frontend test files a branch adds, modifies or renames against its merge
+base with `main`:
 
 - **Vitest** (`frontend burn-in`): 20 runs of each changed `src/**/*.test.ts(x)`
   file, as 5 rounds of 4 concurrent single-worker runs. The concurrency matches
@@ -76,15 +76,25 @@ repeats every frontend test file the PR adds, modifies or renames:
   passed escaped and anchored; a name such as `member (mobile).pw.ts` selects
   exactly that file.
 
-Every repetition must pass; this is the opposite of a retry. The `changed tests`
-job counts the files and the burn-in jobs are skipped when none changed. They do
-not run on pushes to `main`. A failed browser burn-in uploads
-`browser-burn-in-evidence-<engine>-<part>` with reports, traces and videos.
+Every repetition must pass; this is the opposite of a retry. Open **Actions →
+Burn-in → Run workflow**, select the feature branch, and choose `both`, `vitest`
+or `playwright`. The `changed tests` job pins the dispatch SHA, computes its
+merge base with `main` using full history, and counts changed files across all
+branch commits. Check the SHA and merge base in its summary. The selected jobs
+run on that same SHA and use that same base; a suite with no changed files is
+skipped. A failed classification fails the workflow. Burn-in never runs
+automatically on PRs or pushes. The new workflow is available for dispatch once
+it exists on the default branch. A failed or cancelled browser burn-in attempts
+to upload
+`browser-burn-in-evidence-<engine>-<part>` with reports, traces and videos for
+14 days. Failed Vitest repetitions are printed in the job log.
 
 A burn-in failure means the changed test, or the behavior it exercises, is not
 deterministic. Find and fix the cause before merge; a green rerun is not a fix.
 Burn-in does not cover unchanged tests that a product-code change destabilizes,
-nor specs affected only through a changed helper module.
+nor specs affected only through a changed helper module. Nightly repetition is
+not a substitute for targeted burn-in: five Vitest runs and three Playwright
+repetitions per engine do not reproduce the higher changed-file counts.
 
 Reproduce locally against committed changes from the repository root after
 `npm ci` in `frontend/`:
@@ -98,10 +108,18 @@ BURN_IN_PART=1 node tools/ci/burn-in.mjs playwright origin/main -- --project=web
 Set `BURN_IN_PART` to 1, 2 or 3 to reproduce a single job for the selected
 engine. Omit it to run all repetitions sequentially.
 
-The burn-in jobs are not part of the `protect-main` required checks; adding them
-is a PO decision.
+The burn-in jobs are optional, not part of the `protect-main` required checks.
+Use them before merge for new or changed frontend tests, particularly timing-,
+interaction- or animation-sensitive cases.
 
 ## Required checks
+
+PRs targeting `main` and pushes to `main` run the `changes` classifier and the
+parallel required `backend` and `frontend` jobs only (except a positively
+classified documentation-only change). The backend includes PostgreSQL
+integration tests; the frontend includes tooling, Vitest, lint, typecheck,
+application and Storybook builds. Browser regressions may first surface after
+merge; the full suites and Windows demo checks are scheduled nightly.
 
 Run checks relevant to the changed code before declaring completion. The
 [verification section](local-development.md#verification) owns the exact
@@ -124,20 +142,17 @@ claim an unexecuted or unsuccessful check passed. Follow the
 [workflow handoff standard](workflow.md#verification-and-handoff); required CI
 checks remain required even when local verification is limited.
 
-### Browser tests in CI
+### Browser tests before merge
 
-The Playwright specs in `frontend/e2e/` run in the `browser (<engine>, <n>/<shards>)`
-jobs. Each engine has its own shard count: Chromium runs as two shards
-(`browser (chromium, <n>/2)`, `--shard=<n>/2`) and WebKit, which takes about
-1.4 times as long, as three (`browser (webkit, <n>/3)`, `--shard=<n>/3`, #498).
-Every shard keeps a single worker, because timing-, animation- and
-pixel-sensitive tests must not run in parallel. Each shard uploads
-`browser-evidence-<engine>-<n>-of-<shards>` (for example
-`browser-evidence-chromium-1-of-2` or `browser-evidence-webkit-3-of-3`) with the
-HTML report, failure traces/screenshots and videos (14-day retention). The jobs
-keep a 20-minute limit; when an engine's shards approach it, add a shard for
-that engine rather than raising the limit.
-Locally, `npm run test:browser` runs the complete suite unsharded.
+Playwright specs in `frontend/e2e/` are no longer automatic PR or push checks.
+Run appropriate browser specs locally (from `frontend/`, for example
+`npm run test:browser -- --project=webkit e2e/example.pw.ts`) before merging
+changes to browser-visible behavior, CSS, touch/keyboard interactions,
+browser-specific code, browser tests, or their helpers/fixtures. For broad or
+cross-engine changes, manually dispatch [Soak](#nightly-soak-run) on the feature
+branch to run both complete browser suites; for changed test files, use
+[targeted burn-in](#burn-in-for-added-or-changed-tests) as well.
+Locally, `npm run test:browser` runs the complete regular suite unsharded.
 
 The development-only motion playground is not covered by browser tests (#397);
 only its Vitest unit tests remain. Its browser verification notes in
@@ -146,9 +161,9 @@ are historical.
 
 ## Quarantine for known flaky tests
 
-A test that fails intermittently on unrelated changes blocks every PR until its
-cause is found. The PO accepted (16 November 2026) that such a test may leave
-the PR checks for a limited time while the investigation runs. Quarantine is not
+An intermittently failing test can obscure unrelated changes or failures. The
+PO accepted (16 November 2026) that such a test may leave regular test runs for
+a limited time while the investigation runs. Quarantine is not
 a retry and not a fix: the test keeps running every night in the
 [soak run](#nightly-soak-run), and its tracking issue stays open.
 
@@ -180,12 +195,12 @@ a retry and not a fix: the test keeps running every night in the
   runs, the entry and its end date, and owns the root-cause fix.
 - `since` and `until` are the first and last quarantined day (UTC), at most 14
   days apart. After `until` the entry stops applying by itself and the test
-  gates PRs again. Extending it is a new reviewed change to the registry.
+  runs normally again. Extending it is a new reviewed change to the registry.
 - Adding or extending an entry needs explicit PO approval. Use it for tests
   with recorded intermittent failures on unrelated changes, never for a test
   that fails deterministically or that the same PR adds or changes.
 
-A quarantined test returns to the PR checks only after its fix is confirmed.
+A quarantined test returns to regular (non-soak) runs only after its fix is confirmed.
 The PO decided (17 November 2026) on one rule for test and product fixes alike,
 because a single PR run or burn-in cannot rule out a rare failure:
 
@@ -295,7 +310,10 @@ on the default branch. For a pre-merge check, open **Actions → Soak → Run
 workflow**, choose the repository branch and start the run. Check the trigger,
 ref and SHA in the summary against the selected commit. All jobs check out the
 event SHA with read-only permissions. Manual runs never count toward scheduled
-nights or replace PR checks.
+nights or replace required PR checks. Windows demo tooling runs only on the
+scheduled event, independently of the browser/Vitest summary: demo guardrails,
+real Java shutdown and fixture acknowledgement, and Docker Compose discovery
+without a daemon. Its job result is separate from browser results.
 
 The Vitest job collects both full test lists, expanding parameterized cases,
 and runs Vitest five times within a 45-minute limit.
@@ -327,8 +345,8 @@ available failure screenshots, error context, videos and traces. From
 `npx playwright show-trace /path/to/trace.zip`. Passing media and custom
 screenshots are excluded.
 
-Review failures the next working day. Check missing evidence and runner logs
-first. Record reproducing regressions separately from intermittent failures,
+Review failures the next working day. Check the separate Windows job result,
+then the soak summary for missing evidence and runner logs first. Record reproducing regressions separately from intermittent failures,
 linking the run, SHA, test and relevant shard. Follow the
 [quarantine criteria](#recognizing-quarantine-candidates) before proposing a
 registry change.
@@ -389,9 +407,10 @@ failures still do. No external coverage service or additional required job is us
 PRs to `main` and pushes to `main` run the required `frontend` job with
 `npm run test`: the complete, uninstrumented Vitest suite, after install,
 lint and typecheck and before build. Demo tooling and Codespaces safety checks
-remain in that job. The required `backend` job (including JaCoCo), Windows
-tooling checks and Chromium/WebKit `browser` jobs remain unchanged. A failing
-test fails its job; coverage does not replace or conditionally skip these gates.
+remain in that job. The required `backend` job (including JaCoCo) remains unchanged. Windows
+tooling checks and Chromium/WebKit tests run in [Soak](#nightly-soak-run).
+A failing test fails its job; coverage does not replace or conditionally skip
+the required gates.
 Only [documentation-only changes](#documentation-only-changes) skip them.
 
 **PR checks no longer produce frontend coverage artifacts.** The separate
@@ -433,7 +452,7 @@ alternatives, and function (frontend) / method (backend) coverage counts invoked
 functions/methods. Their denominators differ. JaCoCo and V8 use different language,
 compiler and instrumentation rules, so backend/frontend percentages are not
 directly comparable. A covered line or branch need not have a meaningful
-assertion. Playwright's `browser` jobs and their evidence remain separate
+assertion. Playwright's nightly/browser-dispatch jobs and their evidence remain separate
 and are not incorporated into Vitest coverage.
 
 The implementation PR records the first actual baseline with its commit SHA,
@@ -451,12 +470,13 @@ documentation-only when every changed path is under `docs/`, is a Markdown file
 tooling check reads these paths; a check that starts reading one must remove
 that path from the classifier in the same change.
 
-For such a change `backend`, `frontend`, `demo tooling (Windows)` and the
-`browser` jobs are reported as skipped, which satisfies the required
-`backend` and `frontend` checks. Any other changed path, including workflow and
-tooling files, runs every job as before. A file moved between code and
-documentation counts as code. The gate fails open: if `changes` fails, is
-cancelled or cannot classify a push of several commits, every job runs.
+For such a change `backend` and `frontend` are reported as skipped, which
+satisfies the required checks. Any other changed path, including workflow and
+tooling files, runs both jobs. A file moved between code and documentation
+counts as code. The gate fails open: unless `changes` succeeds and positively
+reports `code=false`, both jobs run (unless the workflow is cancelled). A push
+of several commits at once runs both jobs. Nightly and manual workflows do not
+use this classifier.
 
 When verifying a PR, treat skipped jobs as passed only if the `changes` job
 succeeded on that revision and its log shows `code=false`.
