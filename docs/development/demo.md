@@ -497,7 +497,8 @@ Docker daemon:
 node tools/demo/compose-smoke.mjs
 ```
 
-Windows CI also runs this smoke check. It reports an explicit **SKIP** if Docker
+The scheduled [nightly Soak run](testing.md#nightly-soak-run) also runs this smoke
+check on Windows; PR checks do not. It reports an explicit **SKIP** if Docker
 or its Compose plugin is not installed/discoverable in the ordinary shell. If the
 ordinary `docker compose version` works but the sanitized invocation fails, the
 check fails. A skipped check is not proof of successful plugin discovery.

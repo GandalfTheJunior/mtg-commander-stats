@@ -186,7 +186,7 @@ a retry and not a fix: the test keeps running every night in the
   title and the test title, joined by ` › `, as `npx playwright test --list`
   prints it after the file name. A top-level test is just its title. The match
   is exact, so a test whose title merely contains the quarantined title, or
-  adds an inline `@tag` to it, stays in the PR checks. Inline `@tag` text is
+  adds an inline `@tag` to it, stays in regular runs. Inline `@tag` text is
   part of the title. Specs that declare tags with Playwright's `tag` option
   cannot be matched exactly and are rejected by the registry validation. Vitest
   cases that share one title path (for example from `it.each` with a fixed
@@ -214,7 +214,7 @@ because a single PR run or burn-in cannot rule out a rare failure:
 3. A separate small PR then removes the entry and closes the tracking issue
    (`Closes #123`).
 4. If `until` arrives first, the PO decides whether to extend the quarantine
-   (a new entry with new approval) or let it lapse so the test gates PRs again.
+   (a new entry with new approval) or let it lapse so the test runs normally again.
 
 Review quarantine weekly: open the latest soak run's summary and the
 [quarantine board](#quarantine-board), and decide for each entry whether it is
