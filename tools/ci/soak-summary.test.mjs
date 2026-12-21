@@ -117,3 +117,16 @@ test('malformed JSON does not hide a failure in another shard', () => {
   assert.equal(summary.failing.length, 1);
   assert.match(renderSoak(summary, [], event), /Invalid report soak-results-webkit-2/);
 });
+
+test('expanded Vitest cases sharing a title must all run each time', () => {
+  const files = fixture();
+  const plan = files[vitest + 'vitest-plan.json'];
+  plan.push({...plan[0]});
+  for (let run = 1; run <= 5; run++) {
+    const cases = files[vitest + `vitest-${run}.json`].testResults[0].assertionResults;
+    cases.push({...cases[0]});
+  }
+  assert.equal(collect(files).incomplete, false);
+  files[vitest + 'vitest-4.json'].testResults[0].assertionResults.pop();
+  assert.ok(collect(files).incomplete);
+});

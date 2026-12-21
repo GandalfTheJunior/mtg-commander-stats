@@ -297,7 +297,8 @@ ref and SHA in the summary against the selected commit. All jobs check out the
 event SHA with read-only permissions. Manual runs never count toward scheduled
 nights or replace PR checks.
 
-The Vitest job collects both full test lists and runs Vitest five times.
+The Vitest job collects both full test lists, expanding parameterized cases,
+and runs Vitest five times within a 45-minute limit.
 Playwright distributes three repetitions per engine across two Chromium and
 three WebKit shards, each with one worker and a 75-minute limit. Quarantined
 tests run in both suites. The summary compares Vitest case counts per title

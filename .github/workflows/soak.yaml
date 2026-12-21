@@ -18,7 +18,7 @@ jobs:
     name: vitest soak
     if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: frontend
@@ -38,7 +38,8 @@ jobs:
           mkdir -p soak-results
           failed=0
           npx playwright test --list --repeat-each="$PLAYWRIGHT_REPEATS" --reporter=json > soak-results/playwright-plan.json || failed=1
-          npx vitest list --json=soak-results/vitest-plan.json || failed=1
+          # Static discovery leaves parameterized titles unexpanded.
+          npx vitest list --no-static-parse --json=soak-results/vitest-plan.json || failed=1
           for run in $(seq 1 "$VITEST_RUNS"); do
             export SOAK_REPORT="soak-results/vitest-$run"
             npx vitest run --reporter=default --reporter=json --reporter=../tools/ci/soak-errors.mjs --outputFile.json="$SOAK_REPORT.json" || failed=1
