@@ -3,6 +3,7 @@ import {join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {playwrightOutcomes, renderMarkdown, summarize} from './flake-summary.mjs';
 
+// Match the browser-soak matrix in .github/workflows/soak.yaml.
 const shards = {chromium: 2, webkit: 3};
 const identity = row => JSON.stringify([row.runner, row.file, row.test]);
 const vitestKey = (file, name) => JSON.stringify([file, name]);
@@ -64,7 +65,7 @@ export function aggregate(files, runs, repeats) {
       reports.push(report);
     });
   }
-  coverage.push({runner: 'vitest', tests: [...inventory.values()].reduce((a, b) => a + b, 0), excluded: 0});
+  coverage.push({runner: 'vitest', tests: [...inventory.values()].reduce((a, b) => a + b, 0)});
 
   // Playwright assigns a distinct stable ID to every project/test/repeat.
   // Sharding may distribute repetitions of the same test across workers.
@@ -135,13 +136,13 @@ export function renderSoak(summary, quarantine, env) {
     '',
     `Execution: **${summary.incomplete ? 'incomplete' : 'complete'}** · Failing tests: **${summary.failing.length}**`,
     '',
-    '| Runner | Planned tests | Repeats | Planned results | Executed | Explicit skips |',
+    '| Runner | Planned tests | Repeats | Planned results | Executed | Explicit Playwright skips |',
     '| --- | ---: | ---: | ---: | ---: | ---: |',
   ];
   for (const {runner, tests, excluded} of summary.coverage) {
     const repeats = summary.expected.get(runner);
     const executed = summary.attempts.filter(row => row.runner === runner && row.status !== 'skipped').length;
-    lines.push(`| ${runner} | ${tests} | ${repeats} | ${tests * repeats} | ${executed} | ${excluded} |`);
+    lines.push(`| ${runner} | ${tests} | ${repeats} | ${tests * repeats} | ${executed} | ${excluded ?? '—'} |`);
   }
   return lines.join('\n') + '\n\n' + renderMarkdown({...summary, manual: event !== 'schedule'}, quarantine);
 }

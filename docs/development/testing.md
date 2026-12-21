@@ -303,10 +303,11 @@ Playwright distributes three repetitions per engine across two Chromium and
 three WebKit shards, each with one worker and a 75-minute limit. Quarantined
 tests run in both suites. The summary compares Vitest case counts per title
 and run and checks each Playwright repetition ID against the unsharded list.
-A declared runtime skip (for example a Chromium-only gesture on WebKit) is
-listed separately and never counts as a pass. An unexplained skip, interrupted
-test, missing or duplicate result, invalid report or error outside a test makes
-execution incomplete.
+The summary lists explicit Playwright skips separately, such as a Chromium-only
+gesture on WebKit. They never count as passes. Vitest discovery excludes static
+skips. A planned Vitest case skipped at runtime makes execution incomplete.
+An unexplained skip, interrupted test, missing or duplicate result, invalid
+report or error outside a test makes execution incomplete.
 
 **Read execution and failures separately.** An assertion failure with all
 results present leaves execution complete. Either failures or incomplete
@@ -319,9 +320,10 @@ A missed or partial night breaks the sequence.
 
 Download artifacts from the run page within 14 days. `soak-results-vitest`
 contains the inventories, reports and errors outside tests.
-`soak-results-<engine>-<shard>` contains the browser JSON. For a failed shard,
-open the matching `soak-evidence-<engine>-<shard>` for available failure
-screenshots, error context, videos and traces. From `frontend/`, run
+`soak-results-<engine>-<shard>` contains the browser JSON.
+For a failed or cancelled shard, check `soak-evidence-<engine>-<shard>` for
+available failure screenshots, error context, videos and traces. From
+`frontend/`, run
 `npx playwright show-trace /path/to/trace.zip`. Passing media and custom
 screenshots are excluded.
 
@@ -330,12 +332,6 @@ first. Record reproducing regressions separately from intermittent failures,
 linking the run, SHA, test and relevant shard. Follow the
 [quarantine criteria](#recognizing-quarantine-candidates) before proposing a
 registry change.
-
-For [#588](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/588),
-record the run link, SHA, duration and planned versus executed counts (including
-separate skip counts) per runner for three consecutive complete scheduled
-nights after merge. Record assertion failures alongside the counts. They do
-not break this execution check, but still prevent a green result for the test.
 
 ## Invitation request quota isolation
 

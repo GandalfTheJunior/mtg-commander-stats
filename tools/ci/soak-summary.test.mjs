@@ -104,7 +104,11 @@ test('only explicitly annotated skips are accounted for and never count as passe
   result.annotations = [{type: 'skip'}];
   const summary = collect(files);
   assert.equal(summary.incomplete, false);
-  assert.match(renderSoak(summary, quarantine, event), /incomplete: 2 of 3 repetitions ran/);
+  const output = renderSoak(summary, quarantine, event);
+  assert.ok(output.includes('| vitest | 1 | 5 | 5 | 5 | — |'));
+  assert.ok(output.includes('| playwright chromium | 2 | 3 | 6 | 5 | 1 |'));
+  assert.ok(output.includes('| playwright webkit | 2 | 3 | 6 | 6 | 0 |'));
+  assert.match(output, /incomplete: 2 of 3 repetitions ran/);
 });
 
 test('malformed JSON does not hide a failure in another shard', () => {
