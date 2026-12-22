@@ -178,6 +178,18 @@ are loaded with a read-only query hint so converted color identities do not caus
 incidental dirty-checking writes; the locking deck mutation/usage queries remain
 writable. See [Games API](../product/games-api.md).
 
+`ManageRunningGames` owns games in progress (V29) in `running_games` and
+`running_game_seats`, separate from completed `games`. It uses the same group lock
+followed by deck locks in UUID order. An explicit version rejects stale clients, and
+stored idempotency keys make starting and saving repeatable. Saving writes the game,
+the first-use flags and the completed state in one transaction. Seats exist only
+while a game is open and store the Commander identities from the start. Their
+deck reference becomes null when a deck is deleted, so they never block deck
+changes. Both time limits are evaluated on each request without a scheduled job.
+Group departure, profile deletion and claims update open games through
+`GameParticipations` under the group lock. See the
+[Running games API](../product/running-games-api.md).
+
 `ReadGroupStatistics` in the game application layer derives group-scoped player,
 deck, table-size-separated seat and saved Mana-color appearance counts from the
 same repository's participant-fetching history query.

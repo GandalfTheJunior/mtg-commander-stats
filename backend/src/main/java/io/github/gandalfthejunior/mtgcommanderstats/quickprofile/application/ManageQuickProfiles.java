@@ -50,7 +50,7 @@ public class ManageQuickProfiles {
     }
 
     /**
-     * OWNER/ADMIN only. Without games, the profile and its decks are physically deleted. With games, it is
+     * OWNER/ADMIN only. Without saved or running games, the profile and its decks are physically deleted. Otherwise it is
      * anonymized: name replaced, membership deactivated and decks archived, so history stays intact.
      */
     public void delete(UUID actorId, UUID groupId, UUID profileId) {
@@ -60,7 +60,7 @@ public class ManageQuickProfiles {
         }
         User profile = access.activeProfile(groupId, profileId);
         invitations.revokeForProfileDeletion(profileId);
-        if (participations.hasPlayed(profileId)) {
+        if (participations.isReferenced(profileId)) {
             decks.archiveAllOwnedBy(profileId);
             access.deactivate(profile);
             profiles.anonymize(profile);

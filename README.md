@@ -127,6 +127,7 @@ and the full [verification commands](docs/development/local-development.md#verif
 - [Post-MVP Commander companion concept](docs/product/post-mvp-commander-companion.md)
 - [Play groups API](docs/product/groups-api.md)
 - [Commander games API](docs/product/games-api.md)
+- [Running games API](docs/product/running-games-api.md)
 - [Group statistics API](docs/product/statistics-api.md)
 - [Deck lifecycle API](docs/product/decks-api.md)
 - [Scryfall card lookup API](docs/product/scryfall-api.md)

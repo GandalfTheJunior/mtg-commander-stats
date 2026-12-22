@@ -166,6 +166,11 @@ public class DeckCommander {
                 && effectiveColorIdentity().canonicalValue().equals(other.effectiveColorIdentity().canonicalValue());
     }
 
+    /** Stable gameplay identity of this slot, without position or presentation. */
+    String identity() {
+        return chosenColor == null ? oracleId.toString() : oracleId + ":" + chosenColor;
+    }
+
     void preserveArtwork(DeckCommander previous) {
         this.scryfallCardId = previous.scryfallCardId;
         this.gameplayFaceIndex = previous.gameplayFaceIndex;

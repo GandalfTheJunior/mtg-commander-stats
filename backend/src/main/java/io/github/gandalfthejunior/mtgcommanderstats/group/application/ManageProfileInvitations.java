@@ -122,7 +122,7 @@ public class ManageProfileInvitations {
             throw new ProfileClaimConflictException();
         }
         decks.moveForClaim(profileId, accountId);
-        participations.moveForClaim(profileId, accountId);
+        participations.moveForClaim(groupId, profileId, accountId);
         GroupMembership existing = memberships.findByGroupIdAndUserId(groupId, accountId).orElse(null);
         if (existing == null) {
             memberships.save(GroupMembership.member(groupId, accountId));

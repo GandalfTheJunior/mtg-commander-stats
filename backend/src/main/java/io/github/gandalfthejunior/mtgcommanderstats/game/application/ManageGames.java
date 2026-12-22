@@ -177,6 +177,11 @@ public class ManageGames {
         }
     }
 
+    /** Call after group authorization, while holding the group lock. */
+    public GameDetails summary(Game game) {
+        return details(game);
+    }
+
     private GameDetails details(Game game) {
         return details(game, false);
     }
@@ -205,14 +210,14 @@ public class ManageGames {
                 })
                 .toList();
         return new GameDetails(game.getId(), game.getGroupId(), game.getCreatorId(), game.getRecordedAt(),
-                game.getPlayedOn(), game.getResult(), game.isAlternateWinCon(), game.getWinnerUserId(), summaries);
+                game.getPlayedOn(), game.getDurationMillis(), game.getResult(), game.isAlternateWinCon(), game.getWinnerUserId(), summaries);
     }
 
     public record HistoryPage(List<GameDetails> games, String nextCursor) {
     }
 
-    public record GameDetails(UUID id, UUID groupId, UUID creatorId, Instant recordedAt, LocalDate playedOn, GameResult result,
-            boolean alternateWinCon, UUID winnerUserId, List<ParticipantDetails> participants) {
+    public record GameDetails(UUID id, UUID groupId, UUID creatorId, Instant recordedAt, LocalDate playedOn,
+            Long durationMillis, GameResult result, boolean alternateWinCon, UUID winnerUserId, List<ParticipantDetails> participants) {
     }
 
     public record ParticipantDetails(UUID userId, String username, boolean quickProfile, boolean deleted,

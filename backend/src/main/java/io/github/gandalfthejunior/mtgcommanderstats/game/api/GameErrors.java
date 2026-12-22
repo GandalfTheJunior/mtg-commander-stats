@@ -3,8 +3,10 @@ package io.github.gandalfthejunior.mtgcommanderstats.game.api;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.application.InvalidDeckAssignmentException;
 import io.github.gandalfthejunior.mtgcommanderstats.game.application.GameNotFoundException;
 import io.github.gandalfthejunior.mtgcommanderstats.game.application.InvalidHistoryCursorException;
+import io.github.gandalfthejunior.mtgcommanderstats.game.application.RunningGameSeatConflictException;
 import io.github.gandalfthejunior.mtgcommanderstats.game.domain.InvalidGameException;
 import io.github.gandalfthejunior.mtgcommanderstats.game.domain.InvalidPlayedOnException;
+import io.github.gandalfthejunior.mtgcommanderstats.game.domain.RunningGameConflictException;
 import io.github.gandalfthejunior.mtgcommanderstats.group.application.GroupAccessDeniedException;
 import io.github.gandalfthejunior.mtgcommanderstats.group.application.GroupNotFoundException;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -16,7 +18,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-@RestControllerAdvice(assignableTypes = GameController.class)
+@RestControllerAdvice(assignableTypes = {GameController.class, RunningGameController.class})
 public class GameErrors {
     @ExceptionHandler({InvalidGameException.class, InvalidDeckAssignmentException.class,
             HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
@@ -59,5 +61,31 @@ public class GameErrors {
     public ProblemDetail conflict() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "The request conflicts with persisted state. Reload and retry.");
+    }
+
+    @ExceptionHandler(InvalidRunningGameRequestException.class)
+    public ProblemDetail invalidRunningGameRequest(InvalidRunningGameRequestException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    @ExceptionHandler(RunningGameConflictException.class)
+    public ProblemDetail runningGameConflict(RunningGameConflictException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, switch (exception.code()) {
+            case "RUNNING_GAME_STALE" -> "The running game changed in the meantime. Reload it and retry.";
+            case "RUNNING_GAME_CLOSED" -> "The running game is already completed, cancelled or expired.";
+            default -> "The running game does not allow this step in its current state.";
+        });
+        problem.setProperty("code", exception.code());
+        problem.setProperty("state", exception.state());
+        return problem;
+    }
+
+    @ExceptionHandler(RunningGameSeatConflictException.class)
+    public ProblemDetail runningGameSeatConflict(RunningGameSeatConflictException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Confirm or replace the listed decks before saving the result. Nothing was saved.");
+        problem.setProperty("code", "RUNNING_GAME_DECK_CONFLICT");
+        problem.setProperty("conflicts", exception.conflicts());
+        return problem;
     }
 }
