@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b20">
+  <title>Commander Scan · Testlabor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/scan.css">
+  <script defer src="/cards.js"></script>
+  <script defer src="/pipeline.js"></script>
+  <script defer src="/scan.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><svg viewBox="0 0 42 46" width="36" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 14V3h11M29 3h11v11M40 32v11H29M13 43H2V32"/><path d="m21 9 10 14-10 14-10-14Z"/><path d="m21 16 4 7-4 7-4-7Z" fill="currentColor"/></svg>
+    <div><small>TESTLABOR</small><h1>Commander Scan</h1></div></div>
+  </header>
+  <section id="capture">
+    <div class="controls">
+      <div class="count"><button id="minus" aria-label="Weniger Karten">−</button><strong id="count"></strong><button id="plus" aria-label="Mehr Karten">+</button></div>
+      <div class="sources">
+        <button id="demo">Beispiel</button><label class="button" for="file">Foto laden<input id="file" type="file" accept="image/*"></label><button id="camera">Kamera</button>
+      </div>
+    </div>
+    <div class="stage">
+      <video playsinline muted id="video" hidden></video>
+      <canvas id="view" aria-label="Kartenrahmen in Startreihenfolge. Rahmen auf dem Foto einzeln verschieben."></canvas>
+    </div>
+    <div class="legend"><span>1 · Startspieler</span><span id="source"></span></div>
+    <div id="partners">
+      <div class="pairTools">
+        <label><input id="manualPairs" type="checkbox"> Partner manuell</label>
+        <span id="pairInfo" role="status"></span>
+        <button id="pairDemo">Partner-Beispiel</button>
+      </div>
+      <div id="links" hidden></div>
+      <p id="demoHint" hidden>Beispiel mit eigener Testliste · Karn, Thrasios + Tymna und Breya. Deine Einträge bleiben unverändert.</p>
+    </div>
+    <div id="detail" hidden>
+      <div class="summary"><strong id="detailName"></strong><button id="stackToggle">Partner darunter</button><button id="refit">Namen neu einpassen</button></div>
+      <canvas id="zoom" width="640" height="150" aria-label="Vergrößerter Kartenname. Grüne Punkte ziehen oder das Namensfeld verschieben."></canvas>
+    </div>
+    <p id="guide">Klicke eine Karte an, um Größe und Ecken anzupassen. Ziehe die grünen Punkte um den Namen, ohne Manasymbole. Fehlt bei einem Stapel der zweite Name, klicke die hintere Karte an und wähle „Partner darunter“.</p>
+    <div class="tune">
+      <button id="detect">Karten finden</button>
+      <select id="target" aria-label="Rahmen auswählen"></select>
+      <label>Größe <input id="scale" type="range" min="35" max="165" value="100"></label>
+      <button id="reset">Zentrieren</button>
+      <button class="primary" id="scan">Namen lesen →</button>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+  <section id="review" hidden>
+    <div class="summary"><h2>Startreihenfolge</h2><span id="time"></span></div>
+    <p id="reviewHint">Prüfe die Vorschläge und wähle bei Bedarf ein anderes Deck.</p>
+    <div id="seats"></div>
+    <div class="summary"><strong id="progress" role="status"></strong><button id="back">Zur Aufnahme</button></div>
+  </section>
+  <details id="settings">
+    <summary>Testgruppe bearbeiten <span id="deckCount"></span></summary>
+    <p>Eine Zeile pro Deck. Verwende eindeutige Spielernamen. Weitere Kartennamen kannst du mit | anhängen. Änderungen gelten bis zum Neuladen.</p>
+    <p>Schreibe beide Partner in eine Zeile und trenne die Kartennamen mit +. Wiederhole bei Übersetzungen beide Namen in derselben Reihenfolge. Auf dem Foto darf die Reihenfolge wechseln.</p>
+    <code>Ada | Duo | Tymna the Weaver + Thrasios, Triton Hero</code>
+    <label>Spieler | Deck | Englisch | Deutsch
+    <textarea id="roster" rows="9" spellcheck="false"></textarea></label>
+  </details>
+  <footer>Die Erkennung läuft lokal auf diesem PC. Fotos bleiben im Browser. Kein Spiel wird gespeichert. <a href="/evaluate.html">Messreihe auswerten</a></footer>
+</main>
+</body>
+</html>

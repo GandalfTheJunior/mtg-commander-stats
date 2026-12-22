@@ -1,0 +1,381 @@
+{
+  "version": 1,
+  "rosters": {
+    "table": [
+      {"player":"Ada","deck":"Constructs","commanders":["Karn, Silver Golem"],"german":["Karn, der Silbergolem"]},
+      {"player":"Ada","deck":"Angels","commanders":["Akroma, Angel of Wrath"],"german":["Akroma, Engel des Zorns"]},
+      {"player":"Ada","deck":"Rabbits","commanders":["Kwain, Itinerant Meddler"],"german":["Kwain, hoppelnder Einmischer"]},
+      {"player":"Bruno","deck":"Goblins","commanders":["Krenko, Mob Boss"],"german":["Krenko der Boss"]},
+      {"player":"Bruno","deck":"Partners","commanders":["Tymna the Weaver","Thrasios, Triton Hero"],"german":["Tymna die Weberin","Thrasios, Held der Tritonier"]},
+      {"player":"Cleo","deck":"Graveyard","commanders":["Meren of Clan Nel Toth"],"german":["Meren vom Klan Nel Toth"]},
+      {"player":"Dara","deck":"Artifacts","commanders":["Breya, Etherium Shaper"],"german":["Breya, Ätheriumformerin"]},
+      {"player":"Dara","deck":"Card Draw","commanders":["Kwain, Itinerant Meddler"],"german":["Kwain, hoppelnder Einmischer"]},
+      {"player":"Emil","deck":"Lands","commanders":["Omnath, Locus of Rage"],"german":["Omnath, der Sammelpunkt des Zorns"]},
+      {"player":"Emil","deck":"Dragons and Zombies","commanders":["Kraum, Ludevic's Opus","Ishai, Ojutai Dragonspeaker"],"german":["Kraum, Ludevics Opus","Ishai, Ojutai-Drachensprecherin"]},
+      {"player":"Faye","deck":"Court","commanders":["Queen Marchesa"],"german":["Königin Marchesa"]},
+      {"player":"Faye","deck":"Dragons","commanders":["The Ur-Dragon"],"german":["Der Ur-Drache"]}
+    ],
+    "pairs": [
+      {"player":"Ada","deck":"One","commanders":["Tymna the Weaver","Thrasios, Triton Hero"],"german":["Tymna die Weberin","Thrasios, Held der Tritonier"]},
+      {"player":"Bruno","deck":"Two","commanders":["Kraum, Ludevic's Opus","Ishai, Ojutai Dragonspeaker"],"german":["Kraum, Ludevics Opus","Ishai, Ojutai-Drachensprecherin"]},
+      {"player":"Cleo","deck":"Three","commanders":["Akiri, Line-Slinger","Silas Renn, Seeker Adept"],"german":["Akiri, Seilschleuderin","Silas Renn, Meistersucher"]},
+      {"player":"Dara","deck":"Four","commanders":["Vial Smasher the Fierce","Sidar Kondo of Jamuraa"],"german":["Vollgrimm die Phiolenwerferin","Sidar Kondo von Jamuraa"]},
+      {"player":"Emil","deck":"Five","commanders":["Bruse Tarl, Boorish Herder","Ikra Shidiqi, the Usurper"],"german":["Bruse Tarl, ungehobelter Hirte","Ikra Shidiqi, die Thronräuberin"]},
+      {"player":"Faye","deck":"Six","commanders":["Reyhan, Last of the Abzan","Ludevic, Necro-Alchemist"],"german":["Reyhan, die letzte Abzan","Ludevic, Nekro-Alchemist"]}
+    ]
+  },
+  "cases": [
+    {
+      "id": "two-players", "kind": "synthetic", "roster": "table",
+      "conditions": ["2 seats","english"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"}
+      ]
+    },
+    {
+      "id": "three-players", "kind": "synthetic", "roster": "table",
+      "conditions": ["3 seats","german"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Karn, der Silbergolem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko der Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren vom Klan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "four-players", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","english"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Etherium Shaper"],"deck":"Dara | Artifacts"},
+        {"grouping":"single","titles":["Omnath, Locus of Rage"],"deck":"Emil | Lands"}
+      ]
+    },
+    {
+      "id": "five-players", "kind": "synthetic", "roster": "table",
+      "conditions": ["5 seats","german"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Krenko der Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren vom Klan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Ätheriumformerin"],"deck":"Dara | Artifacts"},
+        {"grouping":"single","titles":["Omnath, der Sammelpunkt des Zorns"],"deck":"Emil | Lands"},
+        {"grouping":"single","titles":["Königin Marchesa"],"deck":"Faye | Court"}
+      ]
+    },
+    {
+      "id": "six-players", "kind": "synthetic", "roster": "table",
+      "conditions": ["6 seats","mixed languages"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko der Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Ätheriumformerin"],"deck":"Dara | Artifacts"},
+        {"grouping":"single","titles":["Omnath, Locus of Rage"],"deck":"Emil | Lands"},
+        {"grouping":"single","titles":["Königin Marchesa"],"deck":"Faye | Court"}
+      ]
+    },
+    {
+      "id": "six-uneven", "kind": "synthetic", "roster": "table",
+      "conditions": ["6 seats","uneven spacing"],
+      "render": {"uneven":true},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko der Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Ätheriumformerin"],"deck":"Dara | Artifacts"},
+        {"grouping":"single","titles":["Omnath, Locus of Rage"],"deck":"Emil | Lands"},
+        {"grouping":"single","titles":["Königin Marchesa"],"deck":"Faye | Court"}
+      ]
+    },
+    {
+      "id": "tilt-3", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","skew"],
+      "render": {"tilt":3},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Etherium Shaper"],"deck":"Dara | Artifacts"}
+      ]
+    },
+    {
+      "id": "tilt-8", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","skew"],
+      "render": {"tilt":-8},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Etherium Shaper"],"deck":"Dara | Artifacts"}
+      ]
+    },
+    {
+      "id": "shadow", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","shadow"],
+      "render": {"shadow":true},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Etherium Shaper"],"deck":"Dara | Artifacts"}
+      ]
+    },
+    {
+      "id": "low-light", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","low light"],
+      "render": {"light":0.35},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Etherium Shaper"],"deck":"Dara | Artifacts"}
+      ]
+    },
+    {
+      "id": "glare", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","glare"],
+      "render": {"glare":1},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Etherium Shaper"],"deck":"Dara | Artifacts"}
+      ]
+    },
+    {
+      "id": "clutter", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","background shapes"],
+      "render": {"clutter":true},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Etherium Shaper"],"deck":"Dara | Artifacts"}
+      ]
+    },
+    {
+      "id": "small-image", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","small image"],
+      "render": {"width":1280,"height":960},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Etherium Shaper"],"deck":"Dara | Artifacts"}
+      ]
+    },
+    {
+      "id": "six-small-image", "kind": "synthetic", "roster": "table",
+      "conditions": ["6 seats","small image"],
+      "render": {"width":1600,"height":1200},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko der Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Ätheriumformerin"],"deck":"Dara | Artifacts"},
+        {"grouping":"single","titles":["Omnath, Locus of Rage"],"deck":"Emil | Lands"},
+        {"grouping":"single","titles":["Königin Marchesa"],"deck":"Faye | Court"}
+      ]
+    },
+    {
+      "id": "portrait", "kind": "synthetic", "roster": "table",
+      "conditions": ["3 seats","portrait"],
+      "render": {"width":3024,"height":4032},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "missing-name", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","missing name"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":[null],"deck":null},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Etherium Shaper"],"deck":"Dara | Artifacts"}
+      ]
+    },
+    {
+      "id": "covered-card", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","missing name","covered card edge"],
+      "render": {"covered":1},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":[null],"deck":null},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Breya, Etherium Shaper"],"deck":"Dara | Artifacts"}
+      ]
+    },
+    {
+      "id": "unknown-card", "kind": "synthetic", "roster": "table",
+      "conditions": ["3 seats","unknown card"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Sisay, Weatherlight Captain"],"deck":null},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "owner-by-exclusion", "kind": "synthetic", "roster": "table",
+      "conditions": ["2 seats","ambiguous owner"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Akroma, Angel of Wrath"],"deck":"Ada | Angels"},
+        {"grouping":"single","titles":["Kwain, Itinerant Meddler"],"deck":"Dara | Card Draw"}
+      ]
+    },
+    {
+      "id": "owner-stays-open", "kind": "synthetic", "roster": "table",
+      "conditions": ["3 seats","ambiguous owner"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Kwain, Itinerant Meddler"],"deck":null},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "adjacent-pair", "kind": "synthetic", "roster": "table",
+      "conditions": ["3 seats","adjacent partners"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"adjacent","titles":["Tymna the Weaver","Thrasios, Triton Hero"],"deck":"Bruno | Partners"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "stacked-pair", "kind": "synthetic", "roster": "table",
+      "conditions": ["3 seats","stacked partners"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"stacked","titles":["Tymna the Weaver","Thrasios, Triton Hero"],"deck":"Bruno | Partners"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "three-singles-one-stack", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","stacked partners"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"single","titles":["Krenko, Mob Boss"],"deck":"Bruno | Goblins"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"stacked","titles":["Kraum, Ludevic's Opus","Ishai, Ojutai Dragonspeaker"],"deck":"Emil | Dragons and Zombies"}
+      ]
+    },
+    {
+      "id": "stacked-pair-german-swapped", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","stacked partners","german"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Karn, der Silbergolem"],"deck":"Ada | Constructs"},
+        {"grouping":"stacked","titles":["Thrasios, Held der Tritonier","Tymna die Weberin"],"deck":"Bruno | Partners"},
+        {"grouping":"single","titles":["Meren vom Klan Nel Toth"],"deck":"Cleo | Graveyard"},
+        {"grouping":"single","titles":["Königin Marchesa"],"deck":"Faye | Court"}
+      ]
+    },
+    {
+      "id": "two-stacks", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","stacked partners","multiple pairs"],
+      "render": {},
+      "seats": [
+        {"grouping":"stacked","titles":["Tymna the Weaver","Thrasios, Triton Hero"],"deck":"Bruno | Partners"},
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"stacked","titles":["Kraum, Ludevic's Opus","Ishai, Ojutai Dragonspeaker"],"deck":"Emil | Dragons and Zombies"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "stack-and-adjacent", "kind": "synthetic", "roster": "table",
+      "conditions": ["4 seats","stacked partners","adjacent partners","multiple pairs"],
+      "render": {},
+      "seats": [
+        {"grouping":"stacked","titles":["Tymna the Weaver","Thrasios, Triton Hero"],"deck":"Bruno | Partners"},
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"adjacent","titles":["Kraum, Ludevic's Opus","Ishai, Ojutai Dragonspeaker"],"deck":"Emil | Dragons and Zombies"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "stack-small-offset", "kind": "synthetic", "roster": "table",
+      "conditions": ["3 seats","stacked partners","small offset"],
+      "render": {"offset":150},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"stacked","titles":["Tymna the Weaver","Thrasios, Triton Hero"],"deck":"Bruno | Partners"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "stack-large-offset", "kind": "synthetic", "roster": "table",
+      "conditions": ["3 seats","stacked partners","large offset"],
+      "render": {"offset":270},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"stacked","titles":["Tymna the Weaver","Thrasios, Triton Hero"],"deck":"Bruno | Partners"},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "stack-one-name-missing", "kind": "synthetic", "roster": "table",
+      "conditions": ["3 seats","stacked partners","missing name"],
+      "render": {},
+      "seats": [
+        {"grouping":"single","titles":["Karn, Silver Golem"],"deck":"Ada | Constructs"},
+        {"grouping":"stacked","titles":["Tymna the Weaver",null],"deck":null},
+        {"grouping":"single","titles":["Meren of Clan Nel Toth"],"deck":"Cleo | Graveyard"}
+      ]
+    },
+    {
+      "id": "twelve-cards-stacked", "kind": "synthetic", "roster": "pairs",
+      "conditions": ["6 seats","12 cards","stacked partners","multiple pairs"],
+      "render": {},
+      "seats": [
+        {"grouping":"stacked","titles":["Tymna the Weaver","Thrasios, Triton Hero"],"deck":"Ada | One"},
+        {"grouping":"stacked","titles":["Kraum, Ludevic's Opus","Ishai, Ojutai Dragonspeaker"],"deck":"Bruno | Two"},
+        {"grouping":"stacked","titles":["Akiri, Line-Slinger","Silas Renn, Seeker Adept"],"deck":"Cleo | Three"},
+        {"grouping":"stacked","titles":["Vial Smasher the Fierce","Sidar Kondo of Jamuraa"],"deck":"Dara | Four"},
+        {"grouping":"stacked","titles":["Bruse Tarl, Boorish Herder","Ikra Shidiqi, the Usurper"],"deck":"Emil | Five"},
+        {"grouping":"stacked","titles":["Reyhan, Last of the Abzan","Ludevic, Necro-Alchemist"],"deck":"Faye | Six"}
+      ]
+    },
+    {
+      "id": "twelve-cards-adjacent", "kind": "synthetic", "roster": "pairs",
+      "conditions": ["6 seats","12 cards","adjacent partners","multiple pairs"],
+      "render": {},
+      "seats": [
+        {"grouping":"adjacent","titles":["Tymna the Weaver","Thrasios, Triton Hero"],"deck":"Ada | One"},
+        {"grouping":"adjacent","titles":["Kraum, Ludevic's Opus","Ishai, Ojutai Dragonspeaker"],"deck":"Bruno | Two"},
+        {"grouping":"adjacent","titles":["Akiri, Line-Slinger","Silas Renn, Seeker Adept"],"deck":"Cleo | Three"},
+        {"grouping":"adjacent","titles":["Vial Smasher the Fierce","Sidar Kondo of Jamuraa"],"deck":"Dara | Four"},
+        {"grouping":"adjacent","titles":["Bruse Tarl, Boorish Herder","Ikra Shidiqi, the Usurper"],"deck":"Emil | Five"},
+        {"grouping":"adjacent","titles":["Reyhan, Last of the Abzan","Ludevic, Necro-Alchemist"],"deck":"Faye | Six"}
+      ]
+    },
+    {
+      "id": "twelve-cards-mixed", "kind": "synthetic", "roster": "pairs",
+      "conditions": ["6 seats","12 cards","stacked partners","adjacent partners","multiple pairs","german"],
+      "render": {},
+      "seats": [
+        {"grouping":"adjacent","titles":["Tymna die Weberin","Thrasios, Held der Tritonier"],"deck":"Ada | One"},
+        {"grouping":"stacked","titles":["Kraum, Ludevic's Opus","Ishai, Ojutai Dragonspeaker"],"deck":"Bruno | Two"},
+        {"grouping":"adjacent","titles":["Akiri, Line-Slinger","Silas Renn, Seeker Adept"],"deck":"Cleo | Three"},
+        {"grouping":"stacked","titles":["Vollgrimm die Phiolenwerferin","Sidar Kondo von Jamuraa"],"deck":"Dara | Four"},
+        {"grouping":"adjacent","titles":["Bruse Tarl, Boorish Herder","Ikra Shidiqi, the Usurper"],"deck":"Emil | Five"},
+        {"grouping":"stacked","titles":["Reyhan, Last of the Abzan","Ludevic, Necro-Alchemist"],"deck":"Faye | Six"}
+      ]
+    }
+  ]
+}

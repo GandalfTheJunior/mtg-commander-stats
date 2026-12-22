@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commander Scan · Zeitmessung</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/scan.css">
+  <script defer src="/cards.js"></script>
+  <script defer src="/pipeline.js"></script>
+  <script defer src="/timing.js"></script>
+</head>
+<body>
+<main>
+  <header><div><small>TESTLABOR</small><h1>Zeitmessung</h1></div></header>
+  <section>
+    <p>Wähle bis zu 40 Fotos aus der Galerie. Sie bleiben auf diesem Gerät und werden nirgendwohin gesendet. Gemessen wird nur, wie lange das Finden der Karten dauert.</p>
+    <label class="button primary pick">Fotos wählen<input id="photos" type="file" accept="image/*" multiple></label>
+    <p id="status" role="status"></p>
+    <div class="tables"><pre id="result"></pre></div>
+  </section>
+</main>
+</body>
+</html>
