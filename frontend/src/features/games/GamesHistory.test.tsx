@@ -17,7 +17,7 @@ function show() {
       if (observing.has(this)) this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver)
     }
   })
-  return renderApp(<GameManager group={group} onUnauthorized={vi.fn()} onAccessLost={vi.fn()}
+  return renderApp(<GameManager currentUserId={uid(1)} group={group} onUnauthorized={vi.fn()} onAccessLost={vi.fn()}
     onCheckingAccess={vi.fn()} onGroupConfirmed={vi.fn()} />)
 }
 // React may flush the passive effect creating the next observer after the cards commit.
@@ -76,7 +76,7 @@ test('failed append preserves cards, retries the same cursor and deduplicates ov
   fireEvent.click(retry)
   await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(21))
   expect(screen.getByText(end)).toBeInTheDocument()
-  expect(api.fetchMock.mock.calls.map(([url]) => url)).toEqual([path, path + '?cursor=next', path + '?cursor=next'])
+  expect(api.fetchMock.mock.calls.map(([url]) => url).filter(url => url.startsWith(path))).toEqual([path, path + '?cursor=next', path + '?cursor=next'])
 })
 
 test.each([200, 401, 403])('retired append response %s cannot update a new lifetime', async status => {

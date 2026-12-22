@@ -27,7 +27,13 @@ export type PlayerSeatCardProps = {
   startSeat: number
   error?: string
   busy: boolean
-  result: { mode: OutcomeMode; draft: OutcomeDraft; count: number; hasWinner: boolean }
+  /** Omit to hide start seat and result: a game that only starts now has neither to enter (#581). */
+  result?: { mode: OutcomeMode; draft: OutcomeDraft; count: number; hasWinner: boolean }
+  /** #581: a seat of a running game. Its player and position are fixed; only the deck may change. */
+  fixed?: {
+    /** Commanders at the start of a deck deleted since then, while no other deck is chosen. */
+    deletedDeck?: string[]
+  }
   grip?: GripHandlers
   onSelect: () => void
   onToggle: () => void
@@ -73,7 +79,7 @@ export function PlayerSeatCard(props: PlayerSeatCardProps) {
   </ParchmentCard>
 }
 
-function SeatContent({ seatKey, position, count, name, deck, done, expanded, former = false, archived = false, startSeat, error, busy, result, grip,
+function SeatContent({ seatKey, position, count, name, deck, done, expanded, former = false, archived = false, startSeat, error, busy, result, fixed, grip,
   onToggle, onChangeMember, onChangeDeck, onMoveUp, onMoveDown, onRemove, onResult, onDraw }: PlayerSeatCardProps & { name: string }) {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
   // A tap on the grip (no drag) opens the move menu: the single-pointer alternative to dragging
@@ -82,9 +88,11 @@ function SeatContent({ seatKey, position, count, name, deck, done, expanded, for
   const pressed = useRef<{ x: number; y: number } | null>(null)
   const dragged = useRef(false)
   const move = (action: () => void) => { setMoveMenu(null); action() }
+  const grippable = done && !fixed
+  const deletedDeck = fixed?.deletedDeck
   return <>
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1.5, pl: done ? 1.5 : 2.5 }}>
-      {done && <Box component="button" type="button" disabled={busy} aria-label={`${name} verschieben`} aria-describedby="game-reorder-hint"
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1.5, pl: grippable ? 1.5 : 2.5 }}>
+      {grippable && <Box component="button" type="button" disabled={busy} aria-label={`${name} verschieben`} aria-describedby="game-reorder-hint"
         sx={{ flexShrink: 0, width: 44, minHeight: 64, border: 0, borderRadius: 1, bgcolor: 'transparent', color: 'text.secondary',
           cursor: busy ? 'default' : 'grab', touchAction: 'none', fontSize: 20, '&:hover': { bgcolor: 'interaction.hover' }, '&:focus-visible': focusOutline }}
         aria-haspopup="menu" aria-expanded={moveMenu ? true : undefined} aria-controls={moveMenu ? `game-${seatKey}-move` : undefined}
@@ -107,7 +115,7 @@ function SeatContent({ seatKey, position, count, name, deck, done, expanded, for
         }}>
         <span aria-hidden="true">⠿</span>
       </Box>}
-      {done && <Menu id={`game-${seatKey}-move`} anchorEl={moveMenu} open={Boolean(moveMenu)} onClose={() => setMoveMenu(null)}
+      {grippable && <Menu id={`game-${seatKey}-move`} anchorEl={moveMenu} open={Boolean(moveMenu)} onClose={() => setMoveMenu(null)}
         anchorOrigin={{ vertical: 'center', horizontal: 'right' }} transformOrigin={{ vertical: 'center', horizontal: 'left' }}
         slotProps={{ list: { 'aria-label': `${name} verschieben` } }}>
         <MenuItem disabled={busy || position === 1} aria-label={`Spieler ${position} nach oben`} onClick={() => move(onMoveUp)} sx={menuItem}>Nach oben</MenuItem>
@@ -116,11 +124,13 @@ function SeatContent({ seatKey, position, count, name, deck, done, expanded, for
       <CommanderSignet deck={deck} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography component="h4" sx={{ fontWeight: 700, fontSize: '1.0625rem' }}>{name}</Typography>
-        {deck ? <CommanderText deck={deck} /> : <Typography variant="body2" sx={{ color: 'text.secondary' }}>Noch kein Deck ausgewählt</Typography>}
+        {deck ? <CommanderText deck={deck} /> : <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          {deletedDeck ? `Beim Start: ${deletedDeck.join(' / ')}` : 'Noch kein Deck ausgewählt'}</Typography>}
+        {deletedDeck && <Typography sx={{ mt: 0.5, fontWeight: 700 }}>Deck gelöscht, bitte ein anderes wählen</Typography>}
         {former && <Typography variant="body2" sx={{ color: 'text.secondary' }}>Ehemaliges Mitglied · nur erfasste Zuordnung</Typography>}
         {deck && archived && <Typography variant="body2" sx={{ color: 'text.secondary' }}>Archiviertes Deck · nur erfasste Zuordnung</Typography>}
       </Box>
-      {done && <IconButton id={`game-${seatKey}-toggle`} disabled={busy} aria-expanded={expanded} aria-controls={`game-${seatKey}-details`}
+      {done && !(fixed && former) && <IconButton id={`game-${seatKey}-toggle`} disabled={busy} aria-expanded={expanded} aria-controls={`game-${seatKey}-details`}
         aria-label={`Spieler ${position} ${expanded ? 'einklappen' : 'bearbeiten'}`} sx={{ width: 48, height: 48, flexShrink: 0, color: 'text.primary',
           '&:hover': { bgcolor: 'interaction.hover' }, '&.Mui-focusVisible': focusOutline }}
         onClick={onToggle}>
@@ -134,19 +144,19 @@ function SeatContent({ seatKey, position, count, name, deck, done, expanded, for
         {/* Compact labels so the three actions share one row from 375px; narrower phones wrap the deck button. */}
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75 }}>
           <Stack direction="row" useFlexGap sx={{ flex: 1, minWidth: 0, gap: 0.75, flexWrap: 'wrap', '& .MuiButton-root': { px: 1, fontSize: '0.9375rem' } }}>
-            <Button id={`game-${seatKey}-member`} color="secondary" variant="outlined" disabled={busy} onClick={onChangeMember}>Mitglied ändern</Button>
+            {!fixed && <Button id={`game-${seatKey}-member`} color="secondary" variant="outlined" disabled={busy} onClick={onChangeMember}>Mitglied ändern</Button>}
             {!former && <Button id={`game-${seatKey}-deck`} color="secondary" variant={deck ? 'outlined' : 'contained'} disabled={busy}
-              onClick={onChangeDeck}>{deck ? 'Deck ändern' : 'Deck auswählen'}</Button>}
+              onClick={onChangeDeck}>{deck ? 'Deck ändern' : deletedDeck ? 'Deck wählen' : 'Deck auswählen'}</Button>}
           </Stack>
           {/* Icon-only to save width; the accessible name keeps the full wording. */}
-          <IconButton disabled={busy} aria-label={`Spieler ${position} entfernen`} onClick={onRemove}
+          {!fixed && <IconButton disabled={busy} aria-label={`Spieler ${position} entfernen`} onClick={onRemove}
             sx={{ width: 48, height: 48, flexShrink: 0, color: 'text.secondary', '&:hover': { bgcolor: 'interaction.hover' }, '&.Mui-focusVisible': focusOutline }}>
             <Trash />
-          </IconButton>
+          </IconButton>}
         </Box>
       </Stack>
     </Collapse>
-    {done && <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mx: 1.5, ml: 2.5, py: 1.25, borderTop: '1px solid', borderColor: 'divider' }}>
+    {(done || fixed) && result && <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mx: 1.5, ml: 2.5, py: 1.25, borderTop: '1px solid', borderColor: 'divider' }}>
       <Typography sx={{ color: 'text.secondary', whiteSpace: 'nowrap', flexShrink: 0 }}>Startplatz {startSeat}</Typography>
       <ResultControl key={result.mode} {...result} name={name} busy={busy} onDraw={onDraw} onResult={onResult} />
     </Box>}

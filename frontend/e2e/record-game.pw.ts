@@ -517,7 +517,8 @@ test.describe('drag and drop of player cards (#384)', () => {
 
   for (const width of [320, 375, 390, 1280]) {
     test(`the lifted overlay follows the pointer and 5 % thresholds with hysteresis decide the drop at ${width}px`, async ({ page }, info) => {
-      await page.setViewportSize({ width, height: 2000 })
+      // Taller than the whole form at 320px, so that no pointer position reaches the edge-scrolling zone.
+      await page.setViewportSize({ width, height: 2400 })
       await mockApi(page, true)
       await page.goto(`/playgroups/${group.id}/games/new`)
       for (const n of [1, 2, 3]) await choose(page, n, n)

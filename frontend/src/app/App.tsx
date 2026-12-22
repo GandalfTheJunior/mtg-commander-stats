@@ -16,6 +16,8 @@ import GameDetailsPage from '../features/games/GameDetailsPage'
 import { groupUrl } from '../features/groups/groupNavigation'
 import { isProtectedPath, isPublicPath, returnDestination } from './appRoutes'
 import GameEditorPage from '../features/games/GameEditorPage'
+import RunningGamePage from '../features/games/RunningGamePage'
+import RunningGameResultPage from '../features/games/RunningGameResultPage'
 import MemberDecksPage from '../features/groups/MemberDecksPage'
 import QuickProfileDeckPage from '../features/groups/QuickProfileDeckPage'
 import { navigationToken } from './navigationToken'
@@ -340,6 +342,8 @@ export default function App() {
               </>
             } />)}
             <Route path="/playgroups/:groupId/games/new" element={<GameEditorPage key={`game-new-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
+            <Route path="/playgroups/:groupId/games/running/:runningGameId" element={<RunningGamePage key={`running-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
+            <Route path="/playgroups/:groupId/games/running/:runningGameId/result" element={<RunningGameResultPage key={`running-result-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
             <Route path="/playgroups/:groupId/games/:gameId/edit" element={<GameEditorPage key={`game-edit-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired} onNotice={raiseNotice} />} />
             <Route path="/playgroups/:groupId/games/:gameId" element={
               <GameDetailsPage key={`game-${sessionVersion}-${location.pathname}`} currentUser={currentUser} onUnauthorized={sessionExpired}

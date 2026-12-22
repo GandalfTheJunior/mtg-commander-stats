@@ -1,6 +1,7 @@
 export const invalidPlayedOn = 'Bitte ein gültiges Spieldatum im Format JJJJ-MM-TT eingeben oder das Feld leeren.'
 export const futurePlayedOn = 'Bitte heute oder ein früheres Spieldatum wählen.'
 export const missingPlayedOnZone = 'Deine Zeitzone konnte nicht ermittelt werden. Prüfe die Zeitzoneneinstellung deines Geräts und verwende einen aktuellen Browser oder lasse das Spieldatum leer.'
+export const missingStartZone = 'Deine Zeitzone konnte nicht ermittelt werden. Prüfe die Zeitzoneneinstellung deines Geräts und verwende einen aktuellen Browser.'
 
 export function playedOnProblem(code?: string): string {
   if (code === 'PLAYED_ON_FUTURE') return futurePlayedOn

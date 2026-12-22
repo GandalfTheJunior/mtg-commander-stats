@@ -22,7 +22,9 @@ import {
   type OutcomeDraft, type OutcomeMode, type OutcomeValue,
 } from './gameOutcome'
 import { commanderLabel, publicName, sameId } from './gamePresentation'
-import { browserTimeZone, futurePlayedOn, invalidPlayedOn, missingPlayedOnZone } from './playedOn'
+import { browserTimeZone, futurePlayedOn, invalidPlayedOn, missingPlayedOnZone, missingStartZone } from './playedOn'
+import { DeckConflictDialog } from './DeckConflictDialog'
+import type { DeckConflict, RunningGame, StartInput } from './runningGames'
 
 type Assignment = { key: number; userId: string; deckId: string; expanded: boolean; added?: boolean; outcome: OutcomeDraft }
 type Choice = { status: 'loading' | 'ready' | 'error'; decks: DeckSelection[]; error?: string }
@@ -49,7 +51,30 @@ type Props = {
   writeError?: string
   playedOnWriteError?: string
   onSubmit: (input: GameInput) => void
+  /** #581: offers "Jetzt starten" beside recording a finished game. */
+  start?: { initial: boolean; onStart: (input: StartInput) => void }
+  /** #581: the result form of a running game, whose players and order are fixed. */
+  running?: RunningResult
+  /**
+   * #581: a sent start or result without a confirmed outcome. Its retry repeats the same request, so until then nothing
+   * here can be edited; this message replaces the action bar.
+   */
+  unconfirmed?: ReactNode
   onAccessError: (error: unknown) => void
+}
+
+export type RunningResult = {
+  game: RunningGame
+  /** Played time and its options, between the header and the result. */
+  time: ReactNode
+  /** A choice outside this form that would be lost with it. */
+  changed: boolean
+  /** The game runs again, so no result can be saved. */
+  paused: boolean
+  /** Decks the server refused, until dismissed; those that changed can be confirmed. */
+  conflicts: DeckConflict[] | null
+  onConfirmDecks: () => void
+  onDismissConflicts: () => void
 }
 
 const MAX_PLAYERS = 6
@@ -107,6 +132,23 @@ function showPlayers(section: Element, cards: Element[]) {
   window.scrollTo({ top: window.scrollY + offset, behavior: 'instant' })
 }
 
+/** The key is the seat: it stays the same when a newer state of the running game arrives. */
+const runningRows = (running: RunningGame): Assignment[] => running.participants
+  .map((seat, key) => ({ key, userId: seat.userId, deckId: seat.deckId ?? '', expanded: false, outcome: {} }))
+
+/**
+ * A newer state of the running game (#581): results stay wherever the player is unchanged, a chosen replacement deck
+ * stays, and a deck that was not changed here follows the server.
+ */
+function followRunning(rows: Assignment[], before: RunningGame, after: RunningGame): Assignment[] {
+  return runningRows(after).map((seat, index) => {
+    const row = rows.find(candidate => candidate.key === seat.key)
+    const known = before.participants[index]
+    if (!row || !known || !sameId(row.userId, seat.userId)) return seat
+    return { ...row, deckId: sameId(row.deckId, known.deckId ?? '') ? seat.deckId : row.deckId }
+  })
+}
+
 function initialRows(game: Game | null, initialMembers: string[] | undefined, members: GroupMember[]): Assignment[] {
   if (game) {
     return game.participants.toSorted((a, b) => a.startPosition - b.startPosition)
@@ -153,12 +195,19 @@ function Pickers({ store, children, onCommit, onSettle }: {
   return children(state)
 }
 
-export default function GameEditor({ header, group, game, currentUserId, initialMembers, entry = false, busy, completed = false, writeError, playedOnWriteError, onSubmit, onAccessError }: Props) {
+export default function GameEditor({ header, group, game, currentUserId, initialMembers, entry = false, busy, completed = false, writeError, playedOnWriteError, onSubmit, start, running, unconfirmed, onAccessError }: Props) {
+  // While a request is open or its outcome unknown, the sent values must stay as they are (#581).
+  const locked = busy || Boolean(unconfirmed)
   const [addedMembers, setAddedMembers] = useState<GroupMember[]>([])
   const members = [...group.members, ...addedMembers.filter(added => !group.members.some(member => sameId(member.userId, added.userId)))]
-  const [rows, setRows] = useState<Assignment[]>(() => initialRows(game, initialMembers, group.members))
+  const [rows, setRows] = useState<Assignment[]>(() => running ? runningRows(running.game) : initialRows(game, initialMembers, group.members))
   const rowsRef = useRef(rows)
   useLayoutEffect(() => { rowsRef.current = rows })
+  const [lineup, setLineup] = useState(running?.game)
+  if (running && lineup && running.game !== lineup) {
+    setLineup(running.game)
+    setRows(current => followRunning(current, lineup, running.game))
+  }
   const nextKey = useRef(rows.length)
   // #469: only the initial cards unroll, once; reduced motion and forced colours show them at rest.
   const [unrolling, setUnrolling] = useState<ReadonlySet<number>>(() => entry && !window.matchMedia(staticSheets).matches
@@ -185,10 +234,12 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     heading.focus({ preventScroll: true })
   }, [entry])
   const focusNext = useRef<string | null>(null)
+  const [starting, setStarting] = useState(start?.initial ?? false)
+  const [startZoneError, setStartZoneError] = useState('')
   const [mode, setMode] = useState<OutcomeMode>(gameMode(game))
   const [lastWinMode, setLastWinMode] = useState<Exclude<OutcomeMode, 'DRAW'>>(gameMode(game) === 'ALTERNATE' ? 'ALTERNATE' : 'WIN')
   // New entries start on the user's local calendar day; edits keep the stored value, including unknown.
-  const [playedOn, setPlayedOn] = useState<string | null>(() => game ? game.playedOn : localToday())
+  const [playedOn, setPlayedOn] = useState<string | null>(() => running ? running.game.startedOn : game ? game.playedOn : localToday())
   const [today, setToday] = useState(localToday)
   const [dateError, setDateError] = useState('')
   const shownDateError = dateError || playedOnWriteError || ''
@@ -204,7 +255,9 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     }
   }, [])
   useLayoutEffect(() => { if (playedOnWriteError) document.getElementById('game-played-on')?.focus() }, [playedOnWriteError])
-  const [baseline] = useState(() => material(game ? rows : [], mode, playedOn))
+  const [initial] = useState(() => material(game ? rows : [], mode, playedOn))
+  // A running game's own baseline follows its newer states: they are no change made here.
+  const baseline = running ? material(runningRows(running.game), 'WIN', running.game.startedOn) : initial
   const [attempts, setAttempts] = useState(0)
   const attempted = attempts > 0
   // null marks a cancelled picker load. A missing entry still needs its initial load.
@@ -234,8 +287,8 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     return () => controller.abort()
   }, [])
   // A pending quick-profile POST is an unacknowledged write: protect navigation like a save.
-  const dirty = (list: Assignment[]) => !completed && (material(list, mode, playedOn) !== baseline || busy || nestedGuard.blocked || profile.busy)
-  const writing = busy || nestedGuard.pending || profile.busy
+  const dirty = (list: Assignment[]) => !completed && (material(list, mode, playedOn) !== baseline || Boolean(running?.changed) || locked || nestedGuard.blocked || profile.busy)
+  const writing = locked || nestedGuard.pending || profile.busy
   useEditorGuard(dirty(rows), writing)
   const guard = useContext(EditorGuard)
   // #548: a focus target that must not scroll the page beneath a sheet that is still rolling up.
@@ -262,6 +315,8 @@ export default function GameEditor({ header, group, game, currentUserId, initial
   useLayoutEffect(moveFocus)
   useEffect(keepFocus)
   useLayoutEffect(() => { if (writeError) document.getElementById('game-write-error')?.focus() }, [writeError])
+  const open = Boolean(unconfirmed)
+  useLayoutEffect(() => { if (open) document.getElementById('game-unconfirmed')?.focus() }, [open])
   const loaded = useCallback((userId: string, choice: Choice) => setChoices(previous => {
     // The first render already shows loading. Avoid rendering every seat again before the first frame.
     if (choice.status === 'loading' && previous[userId] === undefined) return previous
@@ -283,10 +338,13 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     else setNestedLeave(() => leave)
   }, [])
 
-  const original = (userId: string) => game?.participants.find(p => sameId(p.userId, userId))
+  // The recorded pair of a player: of the edited game, or of the running game (its deck may be deleted).
+  const recordedSeats: { userId: string; username: string; deckId: string | null; deck: (DeckSelection & { archived: boolean }) | null }[] =
+    running?.game.participants ?? game?.participants ?? []
+  const original = (userId: string) => recordedSeats.find(p => sameId(p.userId, userId))
   const member = (userId: string) => members.find(candidate => sameId(candidate.userId, userId))
   const active = (userId: string) => Boolean(member(userId))
-  const people = [...members, ...(game?.participants.filter(p => !active(p.userId)) ?? [])]
+  const people = [...members, ...recordedSeats.filter(p => !active(p.userId))]
   function label(userId: string) {
     const person = member(userId) ?? original(userId)
     return person ? publicName(person, people) : 'Spieler auswählen'
@@ -296,7 +354,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     const loaded = active(row.userId) ? choices[row.userId]?.decks ?? [] : []
     const created = active(row.userId) ? (createdDecks[row.userId] ?? []).filter(deck => !loaded.some(other => sameId(other.id, deck.id))) : []
     const fresh = [...loaded, ...created]
-    return previous ? [previous.deck, ...fresh.filter(deck => !sameId(deck.id, previous.deckId))] : fresh
+    return previous?.deck ? [previous.deck, ...fresh.filter(deck => !sameId(deck.id, previous.deck!.id))] : fresh
   }
   const selectedDeck = (row: Assignment) => row.deckId ? decks(row).find(deck => sameId(deck.id, row.deckId)) : undefined
   const valid = (row: Assignment, list = rows) => Boolean(row.userId && selectedDeck(row) &&
@@ -337,7 +395,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     settle()
     const current = rowsRef.current
     const from = current.findIndex(row => row.key === key)
-    if (busy || from < 0 || target < 0 || target >= current.length || from === target) return
+    if (locked || from < 0 || target < 0 || target >= current.length || from === target) return
     const next = [...current]
     next.splice(target, 0, next.splice(from, 1)[0])
     rowsRef.current = next
@@ -346,7 +404,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
   }
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const { attachList, attachSlot, slotStyle, placeholder, grip: seatGrip, overlay: seatOverlay } = useSeatDrag({
-    order: rows.map(row => row.key), busy, reduced: reducedMotion, announce: setMovement,
+    order: rows.map(row => row.key), busy: locked, reduced: reducedMotion, announce: setMovement,
     // Commit on drop (#384): order, starting seats and the editor guard change once per valid release.
     onCommit: (keys, key) => {
       settle()
@@ -503,16 +561,21 @@ export default function GameEditor({ header, group, game, currentUserId, initial
       if (!row.userId && !row.deckId) continue
       if (list.some(other => other.key !== row.key && other.userId && sameId(other.userId, row.userId))) errors.set(row.key, 'Dieser Spieler ist bereits ausgewählt. Bitte ein anderes Mitglied wählen.')
       else if (!active(row.userId) && !original(row.userId)) errors.set(row.key, 'Bitte ein aktives Gruppenmitglied auswählen.')
-      else if (!row.deckId) errors.set(row.key, 'Bitte ein Deck auswählen oder den Spieler entfernen.')
+      else if (!row.deckId) errors.set(row.key, running ? 'Deck gelöscht, bitte ein anderes wählen.' : 'Bitte ein Deck auswählen oder den Spieler entfernen.')
       else if (!selectedDeck(row)) errors.set(row.key, 'Dieses Deck ist nicht verfügbar. Bitte ein gültiges eigenes Deck wählen.')
     }
     const complete = list.filter(row => valid(row, list))
     const countError = complete.length < 2 || complete.length > MAX_PLAYERS ? 'Bitte 2–6 Spieler mit Deck auswählen. Leere Karten werden nicht gespeichert.' : ''
-    return { errors, complete, countError, outcome: checkOutcome(complete.map(row => row.outcome), mode) }
+    return { errors, complete, countError, outcome: starting ? { error: '' as const, partial: false } : checkOutcome((running ? list : complete).map(row => row.outcome), mode) }
   }
   const { errors, complete, countError, outcome } = assess(rows)
+  // Every seat of a running game counts, also while its deck is missing (#581).
+  const seated = running ? rows : complete
 
+  // The server dates an unchanged running game itself: with the day of its start, in the zone of that start (#581).
+  const startDate = running !== undefined && playedOn === running.game.startedOn
   function validateDate() {
+    if (startDate) { setDateError(''); return { error: '', zone: undefined } }
     const currentToday = localToday()
     setToday(currentToday)
     const zone = playedOn ? browserTimeZone() : undefined
@@ -525,19 +588,19 @@ export default function GameEditor({ header, group, game, currentUserId, initial
   function send(winnerOnly: boolean, players = complete) {
     const { error, zone } = validateDate()
     if (error) return
-    onSubmit({ playedOn, ...(zone ? { playedOnTimeZone: zone } : {}), result: mode === 'DRAW' ? 'DRAW' : 'WIN', alternateWinCon: mode === 'ALTERNATE',
+    onSubmit({ ...(startDate ? {} : { playedOn }), ...(zone ? { playedOnTimeZone: zone } : {}), result: mode === 'DRAW' ? 'DRAW' : 'WIN', alternateWinCon: mode === 'ALTERNATE',
       participants: players.map(({ userId, deckId, outcome: draft }, index) => ({ userId, deckId, startPosition: index + 1, ...outcomeFields(draft, mode, winnerOnly) })) })
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (locked || running?.paused) return
     // #548: a save while a picker still rolls up includes the deck chosen in it.
     settle()
     const current = rowsRef.current
     const { errors, complete, countError, outcome } = assess(current)
     // A fresh render on every attempt applies the first-error focus, even when already attempted.
     setAttempts(value => value + 1)
-    if (validateDate().error) return
+    if (!starting && validateDate().error) return
     if (errors.size || countError || outcome.error) {
       const first = current.find(row => errors.has(row.key))
       if (first) {
@@ -545,6 +608,13 @@ export default function GameEditor({ header, group, game, currentUserId, initial
         const formerPair = !active(first.userId) && original(first.userId)
         focusNext.current = !formerPair && (!first.deckId || !selectedDeck(first)) ? `game-${first.key}-deck` : `game-${first.key}-member`
       } else focusNext.current = 'game-errors'
+      return
+    }
+    if (starting && start) {
+      const zone = browserTimeZone()
+      setStartZoneError(zone ? '' : missingStartZone)
+      if (zone) start.onStart({ participants: complete.map(({ userId, deckId }, index) => ({ userId, deckId, startPosition: index + 1 })), playedOnTimeZone: zone })
+      else focusNext.current = 'game-start-zone'
       return
     }
     if (outcome.partial) { setConfirmPartial(true); return }
@@ -592,7 +662,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
           onChoose={(id, time) => chooseMember(row.key, id, time)} onCreateProfile={() => { void addQuickProfile(row.key) }} />}
         {(standalone || chained) && <DeckPicker key={userId} chained={chained} name={label(userId)}
           kind={member(userId)?.quickProfile ? 'Schnellprofil' : 'Mit Benutzerkonto'} decks={decks(row)} selectedId={row.deckId}
-          historicalId={original(userId)?.deckId} status={status}
+          historicalId={original(userId)?.deckId ?? undefined} status={status} memberFixed={Boolean(running)}
           error={choice?.error} mayCreate={mayCreateDeck(userId)}
           onRetry={() => setRetries(values => ({ ...values, [userId]: (values[userId] ?? 0) + 1 }))}
           onChoose={deckId => chooseDeck(row.key, deckId)} onOtherMember={() => leaveDecks('members')}
@@ -639,7 +709,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     </Stack>{dialogs}{leaveDialog}</>
   }
 
-  return <><Stack component="form" aria-label={game ? 'Spiel bearbeiten' : 'Spiel erfassen'} onSubmit={submit} noValidate
+  return <><Stack component="form" aria-label={running ? 'Ergebnis eintragen' : game ? 'Spiel bearbeiten' : 'Spiel erfassen'} onSubmit={submit} noValidate
     sx={{ gap: 2, minWidth: 0, color: 'text.primary', '& .MuiCard-root': { overflowWrap: 'break-word' },
       '& :focus-visible': focusOutline,
       '& .MuiNativeSelect-select:disabled': { bgcolor: 'action.disabledBackground', opacity: 1 },
@@ -647,14 +717,32 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     }}>
     {[...new Set(rows.map(row => row.userId).filter(id => id && active(id) && choices[id] !== null))].map(userId =>
       <DeckLoader key={`${userId}:${retries[userId] ?? 0}`} groupId={group.id} userId={userId} onLoaded={loaded} onAccessError={onAccessError} />)}
+    {running && <>
+      <ParchmentSheet>{header}</ParchmentSheet>
+      <ParchmentSheet>{running.time}</ParchmentSheet>
+    </>}
     {/* Header, date and outcome share one continuous sheet on the table. */}
     <ParchmentSheet>
     <Stack sx={{ gap: 2 }}>
-    {header}
-    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
+    {!running && header}
+    {start && <Box sx={{ display: 'grid', gap: 1 }}>
+      <ToggleButtonGroup exclusive fullWidth value={starting ? 'START' : 'FINISHED'} disabled={locked} aria-label="Spiel nachtragen oder starten"
+        aria-describedby={starting ? 'game-start-hint' : undefined}
+        onChange={(_event, value: 'START' | 'FINISHED' | null) => {
+          if (!value) return
+          setStarting(value === 'START')
+          setAttempts(0)
+          setStartZoneError('')
+        }} sx={inkOutcome}>
+        <ToggleButton value="FINISHED">Fertiges Spiel</ToggleButton>
+        <ToggleButton value="START">Jetzt starten</ToggleButton>
+      </ToggleButtonGroup>
+      {starting && <Typography id="game-start-hint" sx={{ color: 'text.secondary' }}>Datum und Ergebnis trägst du nach dem Spiel ein.</Typography>}
+    </Box>}
+    {!starting && <><Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
       <Typography component="label" htmlFor="game-played-on" sx={{ fontWeight: 700, fontSize: '1.2rem' }}>Spieldatum</Typography>
       <Box sx={{ textAlign: 'right' }}>
-        <TextField id="game-played-on" type="date" size="small" value={playedOn ?? ''} disabled={busy}
+        <TextField id="game-played-on" type="date" size="small" value={playedOn ?? ''} disabled={locked}
           error={Boolean(shownDateError)}
           helperText={shownDateError || undefined}
           slotProps={{ htmlInput: { max: today, 'aria-describedby': [shownDateError ? 'game-played-on-helper-text' : '', !playedOn ? 'game-played-on-unknown' : ''].filter(Boolean).join(' ') || undefined } }}
@@ -665,29 +753,31 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     </Box>
     <Box component="fieldset" sx={{ p: 0, m: 0, border: 'none', display: 'grid', gap: 1.5, minWidth: 0 }}>
       <Typography component="legend" sx={{ fontWeight: 700, fontSize: '1.2rem', float: 'left', mb: 1.5, p: 0 }}>Spielausgang</Typography>
-      <ToggleButtonGroup exclusive fullWidth value={mode === 'DRAW' ? 'DRAW' : 'WIN'} disabled={busy} aria-label="Spielausgang"
+      <ToggleButtonGroup exclusive fullWidth value={mode === 'DRAW' ? 'DRAW' : 'WIN'} disabled={locked} aria-label="Spielausgang"
         onChange={(_event, value: 'WIN' | 'DRAW' | null) => { if (value) setMode(value === 'DRAW' ? 'DRAW' : lastWinMode) }}
         sx={inkOutcome}>
         <ToggleButton value="WIN">Sieg</ToggleButton>
         <ToggleButton value="DRAW">Unentschieden</ToggleButton>
       </ToggleButtonGroup>
-      {mode !== 'DRAW' && <FormControlLabel labelPlacement="start" label="Alternative Siegbedingung" disabled={busy}
+      {mode !== 'DRAW' && <FormControlLabel labelPlacement="start" label="Alternative Siegbedingung" disabled={locked}
         sx={{ m: 0, justifyContent: 'space-between', pt: 1, borderTop: '1px solid', borderColor: 'divider' }}
         control={<Switch checked={mode === 'ALTERNATE'} onChange={event => {
           const next = event.target.checked ? 'ALTERNATE' : 'WIN'
           setMode(next)
           setLastWinMode(next)
         }} />} />}
-    </Box>
+    </Box></>}
     </Stack>
     </ParchmentSheet>
     <ParchmentSheet>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
       <Typography component="h3" variant="h6" id="game-players-heading" ref={playersHeading} tabIndex={-1} sx={{ fontWeight: 700 }}>Spieler</Typography>
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>2–6 Teilnehmer</Typography>
-      <Typography id="game-reorder-hint" variant="body2" sx={{ color: 'text.secondary', width: '100%' }}>
-        Reihenfolge: Griff links ziehen oder antippen (Pfeiltasten hoch/runter)
-      </Typography>
+      {!running && <>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>2–6 Teilnehmer</Typography>
+        <Typography id="game-reorder-hint" variant="body2" sx={{ color: 'text.secondary', width: '100%' }}>
+          Reihenfolge: Griff links ziehen oder antippen (Pfeiltasten hoch/runter)
+        </Typography>
+      </>}
     </Box>
     </ParchmentSheet>
     <Typography role="status" aria-live="polite" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{movement}</Typography>
@@ -702,9 +792,10 @@ export default function GameEditor({ header, group, game, currentUserId, initial
         style={slotStyle(row.key)} sx={seatSlotSx}>
       <PlayerSeatCard key={row.key} seatKey={row.key} position={index + 1} count={rows.length}
         name={row.userId ? name : undefined} deck={deck} done={done} expanded={row.expanded || (Boolean(row.userId) && !done)}
-        former={Boolean(row.userId && !active(row.userId) && recorded)} archived={Boolean(deck && recorded?.deckId === row.deckId && recorded.deck.archived)}
-        startSeat={complete.indexOf(row) + 1} error={attempted ? errors.get(row.key) : undefined} busy={busy}
-        result={{ mode, draft: row.outcome, count: complete.length, hasWinner: winMode !== null && complete.some(other => outcomeValue(other.outcome, winMode) === 1) }}
+        former={Boolean(row.userId && !active(row.userId) && recorded)} archived={Boolean(deck && recorded?.deckId === row.deckId && recorded.deck?.archived)}
+        startSeat={seated.indexOf(row) + 1} error={attempted ? errors.get(row.key) : undefined} busy={locked}
+        fixed={running && { ...(!deck && { deletedDeck: running.game.participants[index]?.startedCommanders ?? [] }) }}
+        result={starting ? undefined : { mode, draft: row.outcome, count: seated.length, hasWinner: winMode !== null && seated.some(other => outcomeValue(other.outcome, winMode) === 1) }}
         grip={{
           ...seatGrip(row.key),
           onKeyDown: event => {
@@ -728,13 +819,16 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     {seatOverlay}
     {writeError && <Alert id="game-write-error" tabIndex={-1} severity="error">{writeError}</Alert>}
     {attempted && (errors.size > 0 || countError || outcome.error) && <Alert id="game-errors" tabIndex={-1} severity="error">
-      Bitte die markierten Angaben korrigieren. {countError} {outcome.error}
+      Bitte die markierten Angaben korrigieren. {!running && countError} {outcome.error}
       {rows.filter(row => errors.has(row.key)).map(row => <Typography key={row.key}>Spieler {rows.indexOf(row) + 1}: {errors.get(row.key)}</Typography>)}
     </Alert>}
-    {atPlayerLimit && <ParchmentSheet><Typography id="game-player-limit" variant="body2" sx={{ textAlign: 'center' }}>Maximal {MAX_PLAYERS} Spieler</Typography></ParchmentSheet>}
+    {starting && startZoneError && <Alert id="game-start-zone" tabIndex={-1} severity="error">{startZoneError}</Alert>}
+    {atPlayerLimit && !running && <ParchmentSheet><Typography id="game-player-limit" variant="body2" sx={{ textAlign: 'center' }}>Maximal {MAX_PLAYERS} Spieler</Typography></ParchmentSheet>}
     {/* Approved action bar (#388): add player left, save right, at the end of the form. */}
-    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, px: 1, pt: 2 }}>
-      <WaxSealButton id="game-add-player" symbol="addPlayer" label="Spieler hinzufügen" size={88} disabled={busy || atPlayerLimit}
+    {unconfirmed ?? (running ? !running.paused && <Box sx={{ display: 'flex', justifyContent: 'center', pt: 2 }}>
+      <WaxSealButton type="submit" symbol="save" label={busy ? 'Spiel wird gespeichert…' : 'Spiel speichern'} caption="Spiel speichern" size={88} busy={busy} />
+    </Box> : <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: starting ? 'flex-start' : 'center', gap: 2, px: 1, pt: 2 }}>
+      <WaxSealButton id="game-add-player" symbol="addPlayer" label="Spieler hinzufügen" size={88} disabled={locked || atPlayerLimit}
         aria-describedby={atPlayerLimit ? 'game-player-limit' : undefined}
         onClick={() => {
           const key = nextKey.current++
@@ -743,8 +837,9 @@ export default function GameEditor({ header, group, game, currentUserId, initial
           setProfile({ busy: false, error: '' })
           openPicker({ kind: 'member', key })
         }} />
-      <WaxSealButton type="submit" symbol="save" label={busy ? 'Spiel wird gespeichert…' : 'Spiel speichern'} size={88} busy={busy} />
-    </Box>
+      {starting ? <WaxSealButton type="submit" symbol="play" label={busy ? 'Spiel wird gestartet…' : 'Spiel starten'} caption="Spiel starten" size={88} busy={busy} />
+        : <WaxSealButton type="submit" symbol="save" label={busy ? 'Spiel wird gespeichert…' : 'Spiel speichern'} size={88} busy={busy} />}
+    </Box>)}
     {/* #462: a parchment dialog; "Anpassen" is the stamped seal and keeps the initial focus. */}
     <ParchmentDialog open={confirmPartial} onClose={() => setConfirmPartial(false)} aria-labelledby="partial-title" aria-describedby="partial-description partial-note"
       // #462: the initial focus is set once the dialog has opened, also where autoFocus loses to the focus trap.
@@ -760,9 +855,17 @@ export default function GameEditor({ header, group, game, currentUserId, initial
         </Typography>
       </DialogContent>
       <DialogSealActions seal={<DialogSeal id="partial-adjust" symbol="pencil" label="Anpassen" autoFocus onClick={() => { setConfirmPartial(false); focusNext.current = null }} />}>
-        <Button variant="outlined" color="secondary" disabled={busy} onClick={saveWinnerOnly}>Spiel ohne Platzierungen speichern</Button>
+        <Button variant="outlined" color="secondary" disabled={locked} onClick={saveWinnerOnly}>Spiel ohne Platzierungen speichern</Button>
       </DialogSealActions>
     </ParchmentDialog>
+    {running && <DeckConflictDialog conflicts={running.conflicts} name={label} onConfirm={running.onConfirmDecks} onClose={running.onDismissConflicts}
+      onChoose={userId => {
+        running.onDismissConflicts()
+        const row = rows.find(candidate => sameId(candidate.userId, userId))
+        // The refused deck may come from an outdated list.
+        setRetries(values => ({ ...values, [userId]: (values[userId] ?? 0) + 1 }))
+        if (row) openPicker({ kind: 'deck', key: row.key })
+      }} />}
   </Stack>{dialogs}{leaveDialog}</>
 }
 
@@ -955,7 +1058,9 @@ function MemberPicker({ selected, groupName, slot, people, busy, error, onChoose
   </PickerPage>
 }
 
-function DeckPicker({ chained, name, kind, decks, selectedId, historicalId, status, error, mayCreate, onRetry, onChoose, onOtherMember, onCreate }: {
+function DeckPicker({ chained, memberFixed, name, kind, decks, selectedId, historicalId, status, error, mayCreate, onRetry, onChoose, onOtherMember, onCreate }: {
+  /** #581: the player of a running game cannot be replaced. */
+  memberFixed: boolean
   chained: boolean; name: string; kind: string; decks: DeckSelection[]; selectedId: string; historicalId?: string; status: Choice['status']; error?: string; mayCreate: boolean
   onRetry: () => void; onChoose: (deckId: string) => void; onOtherMember: () => void; onCreate: () => void
 }) {
@@ -982,7 +1087,7 @@ function DeckPicker({ chained, name, kind, decks, selectedId, historicalId, stat
         : <Box sx={{ p: 2, display: 'grid', gap: 1 }}>
           <Typography component="h3" sx={{ fontWeight: 700 }}>Keine Decks verfügbar</Typography>
           <Typography sx={{ color: 'text.secondary' }}>Nur {name} kann für das eigene Benutzerkonto ein Deck erstellen.</Typography>
-          {!chained && <Button color="secondary" variant="outlined" sx={{ justifySelf: 'start' }} onClick={onOtherMember}>Anderes Mitglied auswählen</Button>}
+          {!chained && !memberFixed && <Button color="secondary" variant="outlined" sx={{ justifySelf: 'start' }} onClick={onOtherMember}>Anderes Mitglied auswählen</Button>}
         </Box>)}
       {status === 'ready' && decks.length > 0 && (shown.length === 0 ? <Typography role="status" sx={{ p: 2 }}>Kein Deck gefunden.</Typography>
         : <List aria-label={`Decks von ${name}`} disablePadding>

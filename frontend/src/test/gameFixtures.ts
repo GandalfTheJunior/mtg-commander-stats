@@ -36,6 +36,7 @@ export function gameApi(initial: Game[] = []) {
     const key = `${method} ${path}`
     replies.set(key, [...(replies.get(key) ?? []), reply])
   }
+  const has = (path: string, method = 'GET') => Boolean(replies.get(`${method} ${path}`)?.length)
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const reply = replies.get(`${method} ${path}`)?.shift()
@@ -48,6 +49,8 @@ export function gameApi(initial: Game[] = []) {
     if (path === `/api/groups/${group.id}`) return response(group)
     if (path === `/api/groups/${group.id}/games/history`) return response({ games: state.history.map(game => ({ ...game, playedOn: null })), nextCursor: null })
     if (path === `/api/groups/${group.id}/games` && method === 'GET') return response(state.history)
+    // #581: no open running games unless a test provides them.
+    if (/^\/api\/groups\/[^/]+\/running-games$/.test(path) && method === 'GET') return response([])
     const member = members.find((member) => path === `/api/groups/${group.id}/members/${member.userId}/decks`)
     if (member) return response([deckFor(members.indexOf(member) + 1)])
     if (path.startsWith(`/api/groups/${group.id}/games`) && ['POST', 'PUT'].includes(method)) {
@@ -72,5 +75,5 @@ export function gameApi(initial: Game[] = []) {
     throw new Error(`Unexpected request: ${method} ${path}`)
   })
   vi.stubGlobal('fetch', fetchMock)
-  return { ...state, state, next, fetchMock }
+  return { ...state, state, next, has, fetchMock }
 }

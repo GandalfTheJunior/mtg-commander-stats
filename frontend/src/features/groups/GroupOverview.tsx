@@ -7,6 +7,8 @@ import { getGroupStatistics, type GroupStatistics } from '../statistics/api'
 import { recentGames, type GamePreview } from '../games/api'
 import { publicName } from '../games/gamePresentation'
 import CompactGameCard from '../games/CompactGameCard'
+import { RunningGames } from '../games/RunningGames'
+import type { GroupDetails } from './api'
 import { groupUrl } from './groupNavigation'
 import { playerLabel, sealInitial, spotlightPlayers } from '../statistics/statisticsOrder'
 import { RateChannel, RateFigure, StatisticsSeal } from '../statistics/RateChannel'
@@ -21,7 +23,8 @@ type State<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready';
 
 // GroupPage is keyed by route and session. Both reads retire together on access
 // denial, and neither obsolete success nor error may affect the next lifetime.
-export default function GroupOverview({ groupId, onAccessError }: { groupId: string; onAccessError: (error: unknown) => void }) {
+export default function GroupOverview({ group, currentUserId, onAccessError }: { group: GroupDetails; currentUserId: string; onAccessError: (error: unknown) => void }) {
+  const groupId = group.id
   const [games, setGames] = useState<State<GamePreview[]>>({ status: 'loading' })
   const [statistics, setStatistics] = useState<State<GroupStatistics>>({ status: 'loading' })
   const [revision, setRevision] = useState(0)
@@ -53,6 +56,7 @@ export default function GroupOverview({ groupId, onAccessError }: { groupId: str
   const players = statistics.status === 'ready' ? spotlightPlayers(statistics.data.players).map(player => ({ ...player, username: playerLabel(player) })) : []
   const memory = useStatisticsMemory(groupId)
   return <Stack sx={{ gap: 3, minWidth: 0 }}>
+    <RunningGames group={group} currentUserId={currentUserId} onAccessError={onAccessError} />
     <Stack component="section" aria-labelledby="spotlight-heading" sx={{ minWidth: 0, gap: 2 }}>
       <ParchmentSheet><ParchmentHeading id="spotlight-heading" title="Statistik im Fokus" /></ParchmentSheet>
       <BronzePlate seed="spotlight">

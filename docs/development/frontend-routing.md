@@ -19,6 +19,8 @@ not force scroll reset. The fixed collection Back link targets `/playgroups`.
 | `/playgroups/:groupId/statistics` | #197 statistics landing with three fixed teasers |
 | `/playgroups/:groupId/members` | #198 Members directory and administration |
 | `/playgroups/:groupId/games/new` | Focused game creation |
+| `/playgroups/:groupId/games/running/:runningGameId` | Running game; closed games name their outcome |
+| `/playgroups/:groupId/games/running/:runningGameId/result` | Focused result entry of the starter's stopped game |
 | `/playgroups/:groupId/games/:gameId` | Freshly authorized game details |
 | `/playgroups/:groupId/games/:gameId/edit` | Focused game edit after fresh permission check |
 | `/playgroups/:groupId/statistics/reports` | #197 All Statistics chooser |
@@ -264,6 +266,12 @@ aborts reads and writes and ignores late results even if transport ignores abort
 
 ## Focused Commander game editor
 
+`RunningGamePage` and `RunningGameResultPage` (#581) load their group and running game
+on every visit, so reloads and a required sign-in return to the same state. Both use
+`useRunningGame`: it reads again when the page returns to the foreground and never
+replaces a newer `version` with an older answer. The result address redirects to the
+running game unless its starter may enter a result. `running` is not a valid game ID.
+
 `GameEditorPage` mounts the shared `GameEditor` at the focused create/edit URLs;
 the [games API browser editor section](../product/games-api.md#browser-game-editor)
 owns the #196 behavior. New games start with four blank cards; edits use exactly
@@ -318,6 +326,9 @@ synthetic API responses, including a real pointer drag on the grip, the partial
 ranking dialog, the success panel and the repeat handoff, and checks for
 horizontal overflow. It does not establish live-backend, physical-device or
 screen-reader acceptance.
+`e2e/running-games.pw.ts` covers #581 the same way at 320, 375 and 390px: start, reload,
+end and result of one game, the return to the foreground, keyboard use and every state
+of the wireframes without horizontal overflow.
 
 ### Historical game editor browser evidence
 

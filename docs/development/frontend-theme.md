@@ -304,7 +304,7 @@ The seal is used through two components that share one rendering:
 - `SEAL_COMPACT` (52px, page headings and cards) and `SEAL_PROMINENT` (80px,
   page actions) are the entry-action sizes of #471; the game editor keeps 88px
   and the invitation dialog 72px.
-- Relief symbols: `addPlayer`, `save`, `copy`, `share`, `create`, `recordGame`,
+- Relief symbols: `addPlayer`, `save`, `play`, `copy`, `share`, `create`, `recordGame`,
   `repeatGame`, `quickProfile`, `plus`, `check`, `leave`, `trash`, `recheck`,
   `pencil` and `archive`.
   Reuse the existing symbol for the same action.

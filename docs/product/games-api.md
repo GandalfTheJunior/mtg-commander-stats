@@ -544,8 +544,45 @@ The PO-approved #196 functional wireframes are archived in
   and normal WIN) and **Zur Playgroup-Übersicht**. The handoff is a one-use,
   in-memory token; reloads and other tabs restore nothing.
 
-No cross-session draft recovery, live match tracking or partial historical-game
-correction is provided.
+No cross-session draft recovery or partial historical-game correction is provided.
+
+## Running games in the browser
+
+The flow follows the [approved #581 wireframes](../design/581/README.md) and uses the
+[running games API](running-games-api.md). The server owns the clock and every state.
+
+- **Start:** the create form begins with **Fertiges Spiel | Jetzt starten** (default
+  **Fertiges Spiel**). **Jetzt starten** hides date and results and offers **Spiel
+  starten**. Players, decks and entered results survive switching. Starting needs
+  2–6 complete players and opens the running game.
+- **Laufende Spiele:** a section at the top of Overview and above the history in
+  Games. Own games come first, then those of others, each with the oldest start on
+  top. A card shows **Läuft** or **Ergebnis fehlt**, start, duration, players and
+  starter and opens the game. Without running games the section is absent. A
+  failed load stays inside the section with its own retry.
+- **Laufendes Spiel:** status, time, players and decks. Only the starter sees
+  actions: **Beenden & Ergebnis eintragen** stops immediately; a stopped game offers
+  **Ergebnis eintragen** and **Weiterspielen**. **Partie abbrechen** always asks first.
+  Others read **Nur [Name] kann diese Partie beenden.**
+- **Ergebnis eintragen:** the known editor with fixed players and seats. Only
+  another deck of the same player can be chosen. The switch **Spielzeit speichern**
+  (default on) decides about the duration. **Spieldatum** shows the day of the start;
+  left unchanged it is not sent, so the server uses its own day. After saving, the
+  usual success panel follows; its repeat action opens with **Jetzt starten**.
+- **Durations** read **unter 1 Min.**, **45 Min.** or **1 Std. 25 Min.** They follow the
+  server's start and end and are not announced while they count. After 12 hours the
+  views show **Zeit nicht gemessen** and the deadline for the result, and
+  **Weiterspielen** is gone because it could not bring back a measured time.
+- **Decks:** decks changed since the start are listed together with their
+  Commanders then and now: **Trotzdem speichern** or **Anderes Deck wählen**. A deleted
+  deck needs a replacement. If its player has also left the group, the game can only
+  be cancelled.
+- **Unconfirmed requests:** without a definite answer the form is locked and
+  **Erneut versuchen** repeats the same request, so neither a second game nor a later
+  end can result. Entered results stay.
+- **Other devices:** the views read the server again when the page returns to the
+  foreground. Changes made elsewhere keep entered results of unchanged players. A
+  game that was saved, cancelled or expired elsewhere is named and offers the way on.
 
 ## Read-only game details presentation
 

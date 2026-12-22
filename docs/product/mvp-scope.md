@@ -36,7 +36,8 @@ username or email address) is deferred until after the MVP.
   may modify or delete it while they remain active. An active group OWNER or
   ADMIN may modify or delete games in that group.
 - A [running game](running-games-api.md) can be started before the result is known.
-  Only saving its result creates a game. Its starter alone operates it.
+  Only saving its result creates a game. Its starter alone operates it. The
+  [browser flow](games-api.md#running-games-in-the-browser) covers start to result.
 - Games are hard-deleted. There is no GameEvent/event system in the MVP.
 
 Backend contracts and history/display rules are documented in the
