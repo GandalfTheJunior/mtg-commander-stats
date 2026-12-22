@@ -1,0 +1,5 @@
+# Private evaluation input and output: photos, rosters, OCR text
+/local/
+# Downloaded language data and compiled classes
+/tessdata/
+/build/

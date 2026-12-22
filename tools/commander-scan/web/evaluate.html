@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commander Scan · Messreihe</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/scan.css">
+  <script defer src="/cards.js"></script>
+  <script defer src="/pipeline.js"></script>
+  <script defer src="/score.js"></script>
+  <script defer src="/render.js"></script>
+  <script defer src="/evaluate.js"></script>
+</head>
+<body>
+<main>
+  <header><div><small>TESTLABOR</small><h1>Messreihe</h1></div><a class="button" href="/">Zum Einzelscan</a></header>
+  <section>
+    <p>Wähle den Ordner mit <code>cases.json</code> und den Fotos. Die Fotos bleiben im Browser. Nur die Namensstreifen gehen an den Testserver auf diesem Computer.</p>
+    <div class="sources">
+      <label class="button primary pick">Ordner auswerten<input id="folder" type="file" webkitdirectory multiple></label>
+      <button id="synthetic">Synthetische Fälle auswerten</button>
+    </div>
+    <p id="status" role="status"></p>
+    <ul id="problems"></ul>
+  </section>
+  <section id="output" hidden>
+    <h2>Ergebnis je Foto</h2>
+    <div class="tables"><table id="cases"></table></div>
+    <h2>Bericht</h2>
+    <p>Der Bericht enthält nur Summen und darf veröffentlicht werden. Die Einzelwerte enthalten Namen und gelesenen Text. Lege sie nur im privaten Ordner ab.</p>
+    <div class="sources"><a class="button" id="report" download="report.md">Bericht laden</a><a class="button" id="details" download="private-results.json">Private Einzelwerte laden</a></div>
+    <div class="tables"><pre id="markdown"></pre></div>
+  </section>
+</main>
+</body>
+</html>
