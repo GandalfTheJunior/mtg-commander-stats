@@ -120,7 +120,8 @@ Legacy GET/POST `/api/groups/{groupId}/join-code` routes are removed (`404`).
 
 `DELETE /api/groups/{groupId}/membership` returns `204` and deactivates the
 actor's active `MEMBER` or `ADMIN` membership. It retains the membership UUID
-and historical record. An `OWNER` cannot leave.
+and historical record. An `OWNER` cannot leave. [Running games](running-games-api.md)
+started by the actor are cancelled.
 
 ### Manage member roles
 
@@ -139,7 +140,8 @@ non-string roles and unknown fields return `400`.
 returns `204`. An active OWNER or ADMIN may remove only an active ordinary
 MEMBER. Neither can remove OWNER or ADMIN; an OWNER can first demote an ADMIN.
 Removal deactivates the stable membership, immediately revokes protected access,
-and retains games, statistics, membership UUIDs and permanent deck usage.
+retains games, statistics, membership UUIDs and permanent deck usage, and cancels
+[running games](running-games-api.md) started by the member.
 Removal is not a ban: rejoining with a valid unused invitation reactivates the same
 membership as MEMBER, never restoring ADMIN. Removal does not apply to quick
 profiles (`403`); [deleting the profile](#quick-profiles) replaces it.
@@ -216,9 +218,10 @@ The profile representation matches a member entry:
   compared case-insensitively in the #214 canonical form, returns `409` with
   `code: "QUICK_PROFILE_NAME_TAKEN"`. Account usernames never conflict with
   quick-profile names.
-- **Delete** physically removes a profile without games together with its decks
+- **Delete** physically removes a profile without games or open
+  [running games](running-games-api.md) together with its decks
   (also decks with the permanent usage lock, since no game references them). A
-  profile with games is anonymized instead: its stored name becomes the fixed
+  profile with any of these is anonymized instead: its stored name becomes the fixed
   placeholder `Deleted profile` (the previous name is not retained), it is marked
   `deleted` with a stable per-group `deletedNumber` (1, 2, …), its membership is
   deactivated and its decks are archived. It disappears from group details and
@@ -278,7 +281,7 @@ was shown), the server returns `409` with `code: "PROFILE_CLAIM_ACCOUNT_MISMATCH
 before reading the invitation: nothing is merged and the code is not consumed.
 A missing, malformed or extended body returns `400` (`Invalid request.`). It
 merges the profile into the authenticated account in one transaction. If both already participated in one
-game it returns `409` with `code: "PROFILE_CLAIM_SAME_GAME"`, changes nothing,
+game, including an open [running game](running-games-api.md#quick-profiles), it returns `409` with `code: "PROFILE_CLAIM_SAME_GAME"`, changes nothing,
 and leaves the code available until expiry. Otherwise, all decks and game
 participations move to the account, which joins the group as MEMBER unless it
 already has an active membership. An inactive membership is reactivated as

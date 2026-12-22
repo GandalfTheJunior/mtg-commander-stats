@@ -544,6 +544,8 @@ Deleting an unused deck physically removes it and its Commander/Companion snapsh
 Deleting a used deck returns `409`, with no implicit archive. Archive accepts no
 body, `null` or `{}`; fields return `400`. It is idempotent, sets only
 `archived=true`, and never marks an unused deck used. No unarchive exists.
+A [running game](running-games-api.md) does not use or lock a deck. Its starter
+resolves later Commander changes or a deletion when saving the result.
 Archived decks remain in history; they cannot be newly assigned or selected for
 games. Unchanged historical assignments can retain them.
 

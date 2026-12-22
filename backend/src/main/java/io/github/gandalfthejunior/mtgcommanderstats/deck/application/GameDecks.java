@@ -2,6 +2,7 @@ package io.github.gandalfthejunior.mtgcommanderstats.deck.application;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,6 +13,7 @@ import java.util.stream.Collectors;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.DeckFormat;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.Deck;
+import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.DeckCommander;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.InvalidManaBoxUrlException;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.ManaBoxUrl;
 import io.github.gandalfthejunior.mtgcommanderstats.deck.persistence.DeckRepository;
@@ -44,6 +46,28 @@ public class GameDecks {
             selected.add(deck);
         }
         selected.forEach(Deck::markUsed);
+    }
+
+    /** Locks the decks in the same stable order as {@link #use} and returns those that still exist. */
+    public Map<UUID, LockedDeck> lock(Collection<UUID> deckIds) {
+        Map<UUID, LockedDeck> locked = new HashMap<>();
+        for (UUID deckId : deckIds.stream().distinct().sorted().toList()) {
+            decks.findByIdForUpdate(deckId).ifPresent(deck -> locked.put(deckId, new LockedDeck(deck.getOwnerId(),
+                    deck.isArchived(), deck.commanderIdentity(),
+                    deck.getCommanders().stream().map(DeckCommander::getName).toList())));
+        }
+        return locked;
+    }
+
+    /** Call after {@link #lock} and the caller's own eligibility checks. */
+    public void markUsed(Collection<UUID> lockedDeckIds) {
+        decks.findAllById(lockedDeckIds).forEach(Deck::markUsed);
+    }
+
+    public record LockedDeck(UUID ownerId, boolean archived, String commanderIdentity, List<String> commanderNames) {
+        public boolean isSelectableFor(UUID userId) {
+            return ownerId.equals(userId) && !archived;
+        }
     }
 
     /** Call after the home-group lock; lock both owners' decks in UUID order. */

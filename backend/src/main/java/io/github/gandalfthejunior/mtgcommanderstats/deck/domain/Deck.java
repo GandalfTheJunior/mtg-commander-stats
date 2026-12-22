@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import io.github.gandalfthejunior.mtgcommanderstats.deck.persistence.ColorIdentityConverter;
 import io.github.gandalfthejunior.mtgcommanderstats.scryfall.domain.InvalidCompanionSelectionException;
@@ -192,6 +193,11 @@ public class Deck {
         this.commanders.clear();
         this.commanders.addAll(replacement);
         this.colorIdentity = prospectiveColors;
+    }
+
+    /** Changes exactly when a Commander or its chosen color changes; the order of partners is irrelevant. */
+    public String commanderIdentity() {
+        return commanders.stream().map(DeckCommander::identity).sorted().collect(Collectors.joining(","));
     }
 
     public void markUsed() {

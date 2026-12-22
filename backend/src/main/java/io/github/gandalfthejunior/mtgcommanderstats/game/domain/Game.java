@@ -37,6 +37,10 @@ public class Game {
     @Column(name = "played_on")
     private LocalDate playedOn;
 
+    /** Measured by a running game; null when unknown. Later edits keep it. */
+    @Column(name = "duration_millis", updatable = false)
+    private Long durationMillis;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "text")
     private GameResult result;
@@ -58,6 +62,12 @@ public class Game {
 
     public Game(UUID groupId, UUID creatorId, List<GameParticipant> participants, GameResult result,
             Boolean alternateWinCon, LocalDate playedOn) {
+        this(groupId, creatorId, participants, result, alternateWinCon, playedOn, null);
+    }
+
+    public Game(UUID groupId, UUID creatorId, List<GameParticipant> participants, GameResult result,
+            Boolean alternateWinCon, LocalDate playedOn, Long durationMillis) {
+        this.durationMillis = durationMillis;
         this.id = UUID.randomUUID();
         this.groupId = groupId;
         this.creatorId = creatorId;
@@ -229,6 +239,10 @@ public class Game {
 
     public LocalDate getPlayedOn() {
         return playedOn;
+    }
+
+    public Long getDurationMillis() {
+        return durationMillis;
     }
 
     public GameResult getResult() {

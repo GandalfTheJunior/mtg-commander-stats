@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import io.github.gandalfthejunior.mtgcommanderstats.displaytext.DisplayText;
+import io.github.gandalfthejunior.mtgcommanderstats.game.application.GameParticipations;
 import io.github.gandalfthejunior.mtgcommanderstats.game.application.GroupGameCounts;
 import io.github.gandalfthejunior.mtgcommanderstats.group.domain.GroupMembership;
 import io.github.gandalfthejunior.mtgcommanderstats.group.domain.GroupRole;
@@ -39,10 +40,12 @@ public class ManageGroups {
     private final InvitationRepository invitations;
     private final OwnershipTransferRepository transfers;
     private final GroupGameCounts gameCounts;
+    private final GameParticipations participations;
 
     public ManageGroups(PlayGroupRepository groups, GroupMembershipRepository memberships, UserDirectory users,
             JoinCodeGenerator codes, GroupCreationTransaction creation,
-            InvitationRepository invitations, OwnershipTransferRepository transfers, GroupGameCounts gameCounts) {
+            InvitationRepository invitations, OwnershipTransferRepository transfers, GroupGameCounts gameCounts,
+            GameParticipations participations) {
         this.groups = groups;
         this.memberships = memberships;
         this.users = users;
@@ -51,6 +54,7 @@ public class ManageGroups {
         this.invitations = invitations;
         this.transfers = transfers;
         this.gameCounts = gameCounts;
+        this.participations = participations;
     }
 
     public GroupSummary create(UUID actorId, String name) {
@@ -145,6 +149,7 @@ public class ManageGroups {
     public void leave(UUID actorId, UUID groupId) {
         groups.findByIdForUpdate(groupId).orElseThrow(GroupNotFoundException::new);
         activeMembership(groupId, actorId).leave();
+        participations.cancelRunningGamesOf(groupId, actorId);
         cancelPendingTransferTo(groupId, actorId);
     }
 
@@ -181,6 +186,7 @@ public class ManageGroups {
             throw new GroupAccessDeniedException();
         }
         target.leave();
+        participations.cancelRunningGamesOf(groupId, userId);
         cancelPendingTransferTo(groupId, userId);
     }
 

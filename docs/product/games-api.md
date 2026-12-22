@@ -4,7 +4,8 @@ The backend records free-for-all Commander games within play groups. This API
 uses the existing session authentication and CSRF semantics. The selected group
 browser experience consumes this contract; see the [usage guide](../development/local-development.md#local-development).
 The backend [group statistics API](statistics-api.md) derives current player/deck
-totals from these games. Opened browser groups display those figures and reload
+totals from these games. [Running games](running-games-api.md) measure a game first
+and then save it here. Opened browser groups display those figures and reload
 them after acknowledged game creation, replacement or deletion.
 
 ## Routes
@@ -165,6 +166,7 @@ rather than inventing a play date.
   "creatorId": "<original creator's user UUID>",
   "recordedAt": "2026-11-01T08:00:00.123456Z",
   "playedOn": "2026-10-31",
+  "durationMillis": null,
   "result": "WIN",
   "alternateWinCon": false,
   "winnerUserId": "<participating user UUID>",
@@ -210,6 +212,10 @@ rather than inventing a play date.
   ]
 }
 ```
+
+`durationMillis` is the measured length of a game saved from a
+[running game](running-games-api.md), otherwise null for unknown. It is read-only:
+writes that contain it are rejected, and later edits keep it.
 
 Display information reflects current stored public usernames and deck names;
 there is no name snapshot or deck version. Stable UUIDs distinguish identical

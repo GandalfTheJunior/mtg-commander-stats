@@ -80,7 +80,7 @@ public class GameController {
         return games.eligibleDecks(actor.getId(), groupId, userId);
     }
 
-    private static UUID uuid(String value) {
+    static UUID uuid(String value) {
         if (value == null) {
             return null;
         }
@@ -95,7 +95,7 @@ public class GameController {
         }
     }
 
-    private static Integer integer(JsonNode value, boolean required) {
+    static Integer integer(JsonNode value, boolean required) {
         if ((value == null || value.isNull()) && !required) {
             return null;
         }
@@ -105,7 +105,7 @@ public class GameController {
         return value.intValue();
     }
 
-    private static Boolean bool(JsonNode value, boolean required) {
+    static Boolean bool(JsonNode value, boolean required) {
         if (value == null && !required) {
             return null;
         }

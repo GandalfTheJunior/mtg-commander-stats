@@ -1,5 +1,6 @@
 package io.github.gandalfthejunior.mtgcommanderstats;
 
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -138,6 +139,36 @@ class GameIntegrityTest extends GameTestSupport {
             assertThat(games.count()).isZero();
             assertThat(decks.findAll()).allMatch(deck -> !deck.isEverUsed());
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"archive,false", "delete,false", "commander,false", "delete,true"})
+    void savingARunningGameWaitsForADeckChangeAndRevalidatesIt(String operation, boolean rollback) throws Exception {
+        Fixture f = fixture();
+        String path = "/api/groups/" + f.groupId() + "/running-games";
+        String lineup = json.writeValueAsString(Map.of("playedOnTimeZone", "Europe/Berlin", "participants", List.of(
+                Map.of("userId", f.creator().id(), "deckId", f.creatorDeck(), "startPosition", 1),
+                Map.of("userId", f.member().id(), "deckId", f.memberDeck(), "startPosition", 2))));
+        String target = path + "/" + id(json.readTree(send(f.owner(), "POST", path, lineup, UUID.randomUUID().toString()).body()));
+        expect(f.owner(), "POST", target + "/stop", "{\"version\":1}", OK.value());
+        String result = "{\"version\":2,\"game\":" + body(f) + "}";
+        race(() -> {
+            switch (operation) {
+                case "archive" -> deckService.archive(f.creator().id(), f.creatorDeck());
+                case "delete" -> deckService.delete(f.creator().id(), f.creatorDeck());
+                default -> deckService.update(f.creator().id(), f.creatorDeck(), "Changed", CommanderTestProvider.inputs("Atraxa", List.of("G")));
+            }
+            return null;
+        }, () -> {
+            HttpResponse<String> response = send(f.owner(), "POST", target + "/result", result, UUID.randomUUID().toString());
+            boolean saved = rollback || operation.equals("archive");
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(saved ? CREATED.value() : CONFLICT.value());
+            if (!saved) {
+                assertThat(response.body()).contains(operation.equals("delete") ? "DECK_DELETED" : "DECK_CHANGED");
+            }
+            return null;
+        }, "decks", rollback);
+        assertThat(games.count()).isEqualTo(rollback || operation.equals("archive") ? 1 : 0);
     }
 
     @Test
