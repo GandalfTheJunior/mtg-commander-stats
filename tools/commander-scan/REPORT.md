@@ -8,7 +8,7 @@ OCR costs. They are not evidence of accuracy on real cards.
 | --- | --- |
 | At most 1% false confident suggestions | Open, needs phone photos |
 | At least 80% of seats correct without correction | Open, needs phone photos |
-| At most 10 seconds from photo to suggestions | Open, needs timing on an iPhone. The OCR part takes about 2.1 seconds for 12 cards |
+| At most 10 seconds from photo to suggestions | Open, needs timing on an iPhone. The OCR part takes about 2.2 seconds for 12 cards |
 
 ## Synthetic matrix
 
@@ -42,21 +42,20 @@ added noise. Names are read one after another within a scan.
 
 | Load | Median | Maximum | CPU per scan | Memory of all OCR processes |
 | --- | --- | --- | --- | --- |
-| 2 cards | 0.4 s | 0.4 s | 0.4 s | 45 MiB |
-| 6 cards | 1.0 s | 1.1 s | 1.0 s | 45 MiB |
-| 12 cards | 2.1 s | 2.2 s | 2.1 s | 45 MiB |
-| 2 scans of 12 cards at once | 2.2 s | 2.6 s | 2.2 s | 89 MiB |
-| 4 scans at once | 5.1 s | 5.2 s | 2.5 s | 174 MiB |
-| 8 scans at once | 12.7 s | 16.9 s | 3.2 s | 339 MiB |
+| 2 cards | 0.4 s | 0.8 s | 0.4 s | 45 MiB |
+| 6 cards | 1.0 s | 1.1 s | 1.0 s | 46 MiB |
+| 12 cards | 2.2 s | 2.3 s | 2.2 s | 45 MiB |
+| 2 scans of 12 cards at once | 2.4 s | 2.7 s | 2.4 s | 89 MiB |
+| 4 scans at once | 5.0 s | 5.7 s | 2.5 s | 173 MiB |
+| 8 scans at once | 11.1 s | 12.3 s | 2.7 s | 343 MiB |
 
 - Starting a process takes about 9 ms. Loading the language data and reading one
-  name takes about 170 ms.
+  name takes about 170 to 210 ms.
 - One OCR process uses up to 46 MiB. With two scans at once, about 1.9 GiB of the
   2 GB remain for the Spring Boot process, the operating system and file cache.
   The memory use of the application itself was not measured.
-- The container was a stand-in with the same Ubuntu 24.04, Tesseract package and
-  limits but another JDK 25 build, because Docker Hub refused downloads at the
-  time. The committed `bench/Dockerfile` itself has not been built yet.
+- Results vary between runs. With 8 scans at once, an earlier run on an equivalent
+  image reached a maximum of 16.9 seconds.
 
 ## Findings
 
