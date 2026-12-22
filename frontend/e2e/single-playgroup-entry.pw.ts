@@ -29,7 +29,7 @@ async function setup(page: Page) {
     if (path === `/api/groups/${group.id}`) return route.fulfill({ json: group })
     if (path.endsWith('/statistics')) return route.fulfill({ json: stats })
     if (path.endsWith('/games/history')) return route.fulfill({ json: { games: [], nextCursor: null } })
-    if (path === '/api/decks') return route.fulfill({ json: [] })
+    if (path === '/api/decks' || path.endsWith('/running-games')) return route.fulfill({ json: [] })
     throw new Error(`Unexpected request: ${path}`)
   })
   return state

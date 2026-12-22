@@ -13,13 +13,17 @@ const base = `/api/groups/${group.id}`
 // #198 ownership-transfer status and notice reads are routed to their own spy, so the
 // Overview's own request order stays observable through the returned mock.
 const transferReads = vi.fn((path: string) => Promise.resolve(path.endsWith('/notices') ? response([]) : response({}, 404)))
+// The running games section (#581) has its own tests; here it stays empty without disturbing the request order.
+const runningReads = vi.fn(() => Promise.resolve(response([])))
 function setup(games: unknown[] = [{ ...recorded(), playedOn: '2026-11-01' }], stats = statistics()) {
   const mock = vi.fn((path: string, init?: RequestInit) => {
     void init
     return Promise.resolve(response(path === base ? group : path.endsWith('/history') ? { games, nextCursor: null } : stats))
   })
   transferReads.mockClear()
-  vi.stubGlobal('fetch', vi.fn((path: string, init?: RequestInit) => path.includes('/ownership-transfer') ? transferReads(path) : mock(path, init)))
+  runningReads.mockClear()
+  vi.stubGlobal('fetch', vi.fn((path: string, init?: RequestInit) => path.includes('/ownership-transfer') ? transferReads(path)
+    : path === `${base}/running-games` ? runningReads() : mock(path, init)))
   return mock
 }
 function show(unauthorized = vi.fn(), notice = vi.fn()) {
@@ -49,6 +53,7 @@ test('Overview shows one compact spotlight and three games with group-scoped des
   expect(screen.getByText('8,33 %', { ignore: '[aria-hidden="true"]' })).toBeInTheDocument()
   expect(within(screen.getByRole('list', { name: 'Gesamtsiegquoten' })).getAllByRole('listitem').every(row => row.querySelector('[data-rate-channel]') && row.querySelector('[data-seal]'))).toBe(true)
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([base, `${base}/games/history`, `${base}/statistics`])
+  expect(runningReads).toHaveBeenCalledOnce()
   await waitFor(() => expect(transferReads.mock.calls.map(([path]) => path).sort()).toEqual([`${base}/ownership-transfer`, `${base}/ownership-transfer/notices`]))
 })
 

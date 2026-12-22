@@ -31,7 +31,7 @@ export type GameInput = Pick<Game, 'result' | 'alternateWinCon'> & {
   participants: { userId: string; deckId: string; startPosition: number; placement?: number; winner?: true; stillInGame?: boolean }[]
 }
 
-function selectionFrom(value: unknown): DeckSelection {
+export function selectionFrom(value: unknown): DeckSelection {
   if (!isRecord(value) || !isUuid(value.id) || typeof value.name !== 'string' || !value.name ||
     !Array.isArray(value.colorIdentity) ||
     value.colorIdentity.some((color) => !magicColors.includes(color as MagicColor)) ||
@@ -42,7 +42,7 @@ function selectionFrom(value: unknown): DeckSelection {
     ...('companion' in value ? { companion: companionFrom(value.companion) } : {}) }
 }
 
-function gameFrom(value: unknown, groupId: string, gameId?: string, includeManaBox = false): Game {
+export function gameFrom(value: unknown, groupId: string, gameId?: string, includeManaBox = false): Game {
   if (!isRecord(value) || !isUuid(value.id) || (gameId !== undefined && value.id.toLowerCase() !== gameId.toLowerCase()) ||
     !isUuid(value.groupId) || value.groupId.toLowerCase() !== groupId.toLowerCase() || !isUuid(value.creatorId) || typeof value.recordedAt !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(value.recordedAt) ||

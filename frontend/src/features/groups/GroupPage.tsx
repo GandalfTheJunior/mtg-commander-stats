@@ -22,7 +22,7 @@ import StatisticsReportPage from '../statistics/StatisticsReportPage'
 import { statisticsUrl, type StatisticsView } from '../statistics/statisticsState'
 import type { Notice } from '../../app/App'
 import { groupUnavailable, groupUrl, type GroupTab } from './groupNavigation'
-import { forgetHandoff, handoffToken, offerHandoff, readHandoff } from '../games/gameHandoff'
+import { forgetHandoff, handoffLive, handoffToken, offerHandoff, readHandoff } from '../games/gameHandoff'
 import { StoneBackdrop } from '../../shared/ui/StoneBackdrop'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { inPageNavigation, isInPageNavigation } from '../../app/inPageNavigation'
@@ -57,6 +57,7 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
   // so leaving and traversing back to this history entry cannot restore it.
   const [savedToken] = useState(() => tab === 'games' ? handoffToken(location.state, 'gameSaved') : undefined)
   const [savedMembers, setSavedMembers] = useState(() => readHandoff(savedToken, 'saved', currentUser.id, groupId))
+  const [savedLive] = useState(() => handoffLive(savedToken))
   useEffect(() => { forgetHandoff(savedToken) }, [savedToken])
   // #200: brief confirmation after an explicit invitation join, shown once on the Overview.
   const [joinedToken] = useState(() => tab === 'overview' ? handoffToken(location.state, 'groupJoined') : undefined)
@@ -393,7 +394,7 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
         {joined && <Alert severity="success" role="status" onClose={() => setJoined(false)}
           slotProps={{ closeButton: { 'aria-label': 'Hinweis schließen', sx: { width: 44, height: 44 } } }}
           sx={{ alignItems: 'center', fontWeight: 600 }}>Du bist der Playgroup beigetreten.</Alert>}
-        <GroupOverview groupId={groupId} onAccessError={handleError} />
+        <GroupOverview group={details} currentUserId={currentUser.id} onAccessError={handleError} />
       </Box>}
       {tab === 'statistics' && <Box role="tabpanel" id="group-panel-statistics" aria-labelledby="group-tab-statistics" sx={{ minWidth: 0 }}>
         {statisticsView === 'landing' ? <StatisticsLanding groupId={groupId} onAccessError={handleError} />
@@ -409,10 +410,10 @@ export default function GroupPage({ tab, statisticsView = 'landing', currentUser
         </ParchmentSheet>}
       </Box>}
       </>}
-      {tab === 'games' && <GameManager group={details}
+      {tab === 'games' && <GameManager group={details} currentUserId={currentUser.id}
         savedPanel={savedMembers && <SavedGamePanel
           onAgain={() => {
-            const repeatGame = offerHandoff({ kind: 'repeat', userId: currentUser.id, groupId, memberIds: savedMembers })
+            const repeatGame = offerHandoff({ kind: 'repeat', userId: currentUser.id, groupId, memberIds: savedMembers, live: savedLive })
             void navigate(`${groupUrl(groupId, 'games')}/new`, { state: { repeatGame } })
           }}
           onDismiss={() => {

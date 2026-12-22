@@ -49,7 +49,7 @@ test('busy blocks activation and submission and marks the button busy under its 
 })
 
 test('every symbol draws its own relief (#457, #490)', () => {
-  const all = ['addPlayer', 'save', 'copy', 'share', 'plus', 'check', 'leave', 'trash', 'recheck', 'key'] as const
+  const all = ['addPlayer', 'save', 'play', 'copy', 'share', 'plus', 'check', 'leave', 'trash', 'recheck', 'key'] as const
   const { container, rerender } = render(<WaxSealButton symbol="addPlayer" label="Seal" />)
   const reliefs = all.map(symbol => {
     rerender(<WaxSealButton symbol={symbol} label="Seal" />)
@@ -79,7 +79,7 @@ test('the copy and share seals draw distinct reliefs (#456)', () => {
 })
 
 test('every symbol, including the entry-action reliefs (#471), draws a distinct relief', () => {
-  const all: WaxSealSymbol[] = ['addPlayer', 'save', 'copy', 'share', 'create', 'recordGame', 'repeatGame', 'quickProfile']
+  const all: WaxSealSymbol[] = ['addPlayer', 'save', 'play', 'copy', 'share', 'create', 'recordGame', 'repeatGame', 'quickProfile']
   const { container, rerender } = render(<WaxSealButton symbol="addPlayer" label="Seal" />)
   const reliefs = all.map(symbol => {
     rerender(<WaxSealButton symbol={symbol} label="Seal" />)

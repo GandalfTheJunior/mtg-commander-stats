@@ -5,17 +5,19 @@ import { getGroup, type GroupDetails } from '../groups/api'
 import { gamesHistoryPage, type GamePreview } from './api'
 import { Alert, Box, Button, Stack, Typography } from '@mui/material'
 import CompactGameCard from './CompactGameCard'
+import { RunningGames } from './RunningGames'
 import { EditorLeave } from '../../app/editorGuard'
 import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 import { AppThemeProvider } from '../../theme/AppThemeProvider'
 
 type Props = {
   group: GroupDetails
+  currentUserId: string
   onUnauthorized: () => void
   onAccessLost: () => void
   onCheckingAccess: (checking: boolean) => void
   onGroupConfirmed: (group: GroupDetails) => void
-  /** Nonblocking post-save panel shown directly above the history (#196). */
+  /** Nonblocking post-save panel at the top of the tab (#196), above running games (#581) and the history. */
   savedPanel?: ReactNode
 }
 
@@ -32,7 +34,7 @@ const panelFocus = {
 // Route-keyed GroupPage mounts this manager only for Games. Retiring its route,
 // group or session aborts pending history pages; generation checks fence stale
 // responses (including 401s) from a former lifetime.
-export default function GameManager({ group, savedPanel, ...handlers }: Props) {
+export default function GameManager({ group, currentUserId, savedPanel, ...handlers }: Props) {
   const leave = useContext(EditorLeave)
   const id = group.id
   const callbacks = useRef(handlers)
@@ -179,6 +181,7 @@ export default function GameManager({ group, savedPanel, ...handlers }: Props) {
       sx={{ '&:focus-visible': { outline: 'none' } }}>
       <Stack component="section" aria-labelledby={`games-${id}`} sx={{ gap: 2 }}>
         {savedPanel}
+        {access === 'confirmed' && <RunningGames group={group} currentUserId={currentUserId} onAccessError={accessFailed} />}
         <ParchmentSheet><Stack data-games-panel-focus="" sx={{ gap: 1.5, ...panelFocus }}>
           <ParchmentHeading id={`games-${id}`} title="Spielehistorie" />
           {state.status === 'loading' && <Typography role="status">Spielehistorie wird geladen…</Typography>}

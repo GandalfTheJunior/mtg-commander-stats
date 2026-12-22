@@ -15,7 +15,7 @@ import { Link, type LinkProps } from 'react-router'
  * prototype (#160) without any dependency on Playground code. Colors: `palette.wax`.
  */
 
-export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share' | 'create' | 'recordGame' | 'repeatGame' | 'quickProfile' | 'plus' | 'check' | 'leave' | 'trash' | 'recheck' | 'pencil' | 'archive' | 'cancel' | 'key'
+export type WaxSealSymbol = 'addPlayer' | 'save' | 'copy' | 'share' | 'create' | 'recordGame' | 'repeatGame' | 'quickProfile' | 'plus' | 'check' | 'leave' | 'trash' | 'recheck' | 'pencil' | 'archive' | 'cancel' | 'key' | 'play'
 
 /** #471: page-heading and card actions use the compact seal, prominent page actions the larger one. */
 export const SEAL_COMPACT = 52
@@ -280,10 +280,15 @@ function KeySymbol() {
   </>
 }
 
+/** A triangle pointing right (#581: start a game now). */
+function PlaySymbol() {
+  return <path d="M49 38 L80 59 L49 80 Z" />
+}
+
 const symbols: Record<WaxSealSymbol, ReactElement> = {
   addPlayer: <AddPlayerSymbol />, save: <SaveSymbol />, copy: <CopySymbol />, share: <ShareSymbol />,
   create: <CreateSymbol />, recordGame: <RecordGameSymbol />, repeatGame: <RepeatGameSymbol />, quickProfile: <QuickProfileSymbol />,
   plus: <PlusSymbol />, check: <CheckSymbol />, leave: <LeaveSymbol />, trash: <TrashSymbol />, recheck: <RecheckSymbol />,
   pencil: <PencilSymbol />, archive: <ArchiveSymbol />, cancel: <path d="M45 44 L75 74 M75 44 L45 74" />,
-  key: <KeySymbol />,
+  key: <KeySymbol />, play: <PlaySymbol />,
 }

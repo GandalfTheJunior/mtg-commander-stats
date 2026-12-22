@@ -29,7 +29,7 @@ export function AppShell({ user, notice, onDismissNotice, onLogout, children }: 
   const location = useLocation()
   const navigationType = useNavigationType()
   const focusedEditor = location.pathname === '/decks/new' || /^\/decks\/[^/]+\/edit$/.test(location.pathname) ||
-    /^\/playgroups\/[^/]+\/games\/(?:new|[^/]+\/edit)$/.test(location.pathname) ||
+    /^\/playgroups\/[^/]+\/games\/(?:new|[^/]+\/edit|running\/[^/]+\/result)$/.test(location.pathname) ||
     /^\/playgroups\/[^/]+\/members\/[^/]+\/decks\/new$/.test(location.pathname)
   const content = useRef<HTMLElement>(null)
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null)

@@ -3,9 +3,8 @@
 A running game lets a member start a game, put the phone away and enter the
 result later. It is separate from [saved games](games-api.md): it never counts as
 a game, marks a deck as used or changes statistics. Only saving its result writes
-one game. Direct entry of finished games stays available. The browser flow is not
-part of this API and follows in
-[#581](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/581).
+one game. Direct entry of finished games stays available. The
+[browser flow](games-api.md#running-games-in-the-browser) uses this API.
 
 ## Routes
 

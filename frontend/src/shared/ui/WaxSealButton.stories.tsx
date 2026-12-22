@@ -50,6 +50,9 @@ export const EntryActions: Story = {
   </Box>,
 }
 
+/** #581: starting a running game from the editor's action bar; a candidate until the PO approves its look. */
+export const StartGame: Story = { args: { symbol: 'play', label: 'Spiel starten', caption: 'Spiel starten' } }
+
 /** #471: the invitation trigger stays focusable while its invitation is created. */
 export const InviteBusy: Story = {
   args: { symbol: 'addPlayer', label: 'Spieler einladen', caption: 'Spieler einladen', size: SEAL_PROMINENT, busy: true, focusableWhileBusy: true },
