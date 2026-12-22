@@ -580,7 +580,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
       if (pendingDeck.current) afterSheetLeft()
       setPicker(current => current?.kind === 'returning' ? { ...current, kind: 'member', continuing: true } : current)
     }}>
-      {picker && row && picker.kind !== 'returning' ? <PickerDialog deck={picker.kind === 'deck'} turnAt={picker.turnAt} onReturned={returned}
+      {picker && row && picker.kind !== 'returning' ? <PickerDialog deck={picker.kind === 'deck'} standalone={standalone} turnAt={picker.turnAt} onReturned={returned}
         pending={standalone && status === 'loading'} locked={profile.busy}
         onClose={picker.kind === 'member' ? closeMemberPicker : () => leaveDecks('editor')}>
         {!standalone && <MemberPicker groupName={group.name} slot={pickerSlot} busy={profile.busy} error={profile.error}
@@ -767,6 +767,11 @@ export default function GameEditor({ header, group, game, currentUserId, initial
 }
 
 const dialogPaper = { m: 2, width: 'calc(100% - 32px)', maxWidth: 444, maxHeight: 'calc(100% - 32px)' } as const
+/**
+ * #554: a sheet that can continue to a member's decks is never shorter than the deck page needs for its heading,
+ * search, two full deck rows and the back action, however few members are left. A short viewport still limits it.
+ */
+const chainedPaper = { ...dialogPaper, minHeight: 'min(440px, calc(100% - 32px))' } as const
 
 /**
  * #462: keeps the last dialog element shown with `open={false}` after its owner stops rendering it, until its sheet
@@ -826,10 +831,10 @@ function useOverflow(content: string) {
 const pickerId = (deck: boolean, unique: string) => `${deck ? 'deck' : 'member'}-picker${unique}`
 const PickerContext = createContext({ unique: '', deck: false })
 
-/** The member page sizes the sheet throughout the visit. The deck page occupies
- * those same bounds, even while data loads or a filter shortens the deck list. */
-function PickerDialog({ deck, turnAt, onReturned, pending, locked, onClose, children }: {
-  deck: boolean; turnAt?: number; onReturned: () => void; pending: boolean; locked: boolean; onClose: () => void; children: ReactNode
+/** The member page sizes the sheet throughout the visit, down to the minimum of `chainedPaper`. The deck page
+ * occupies those same bounds, even while data loads or a filter shortens the deck list. */
+function PickerDialog({ deck, standalone, turnAt, onReturned, pending, locked, onClose, children }: {
+  deck: boolean; standalone: boolean; turnAt?: number; onReturned: () => void; pending: boolean; locked: boolean; onClose: () => void; children: ReactNode
 }) {
   const { open, onExited, switching, continuing } = useContext(LingerContext)
   const unique = useId()
@@ -848,11 +853,11 @@ function PickerDialog({ deck, turnAt, onReturned, pending, locked, onClose, chil
   }
   return <ParchmentDialog open={open} pending={pending} switching={switching} continuing={continuing} onExited={onExited}
     onClose={() => { if (!locked) onClose() }} aria-labelledby={`${id}-title`} aria-describedby={`${id}-subtitle`}
-    fullWidth maxWidth="xs" scroll="paper" disableRestoreFocus paperSx={dialogPaper}>
+    fullWidth maxWidth="xs" scroll="paper" disableRestoreFocus paperSx={standalone ? dialogPaper : chainedPaper}>
     <IconButton aria-label="Schließen" disabled={locked} onClick={onClose} sx={{ position: 'absolute', top: 16, right: 16, width: 48, height: 48, zIndex: 2 }}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
     </IconButton>
-    <Box ref={pages} sx={{ position: 'relative', display: 'flex', flexDirection: 'column', minHeight: 0,
+    <Box ref={pages} sx={{ position: 'relative', display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0,
       '&[data-turning]': turningSx }}
       onClickCapture={guard} onKeyDownCapture={guardKey} onKeyUpCapture={guardKey}>
       <PickerContext.Provider value={context}>{children}</PickerContext.Provider>
@@ -882,7 +887,7 @@ function PickerPage({ deck = false, name, title, subtitle, hint, search, childre
   const id = pickerId(deck, unique)
   const hidden = deck !== showingDeck
   return <Box data-page={deck ? 'deck' : 'member'} inert={hidden} aria-hidden={hidden || undefined}
-    sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflowWrap: 'anywhere',
+    sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0, overflowWrap: 'anywhere',
       visibility: hidden ? 'hidden' : 'visible', ...(name && { position: 'absolute', inset: 0, overflowY: 'auto', '& [data-name]': { transformOrigin: 'top left' } }),
       ...(name && { '& > .MuiDialogContent-root': { minHeight: 64, borderTop: 0 } }),
       '@media (max-height: 450px)': deck && !name ? {} : {

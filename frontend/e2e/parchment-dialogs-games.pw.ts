@@ -336,6 +336,73 @@ for (const [width, height] of [[320, 640], [390, 844], [1280, 844], [640, 320]])
   })
 }
 
+for (const [width, height] of [[320, 640], [390, 844], [640, 320]]) {
+  test(`the last unseated player's decks stay usable at ${width}×${height}px (#554)`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height })
+    await mockApi(page)
+    const last = Array.from({ length: 8 }, (_, i) => ({ ...deck(3), id: id(200 + i), name: `Edition ${i + 1}` }))
+    await page.route(`**/members/${id(3)}/decks`, route => route.fulfill({ json: last }))
+    await page.goto(`/playgroups/${group.id}/games/new`)
+    for (const n of [1, 2]) await choose(page, n, n)
+    await page.getByRole('button', { name: 'Spieler 3 auswählen' }).click()
+    const sheet = page.getByRole('dialog')
+    await unrolled(sheet)
+    const members = sheet.getByRole('list', { name: 'Gruppenmitglieder' }).getByRole('button')
+    await expect(members).toHaveCount(1)
+    const choice = sheet.getByRole('button', { name: /^Legolas · / })
+    const bounds = await sheet.boundingBox()
+    await shot(page, info, `last-member-${width}`)
+    // Read before any Playwright action on the deck page could scroll a control into view.
+    const settled = async () => {
+      await expect(sheet.getByRole('heading', { name: 'Deck auswählen' })).toBeFocused()
+      await expect(sheet.locator('[data-turning]')).toHaveCount(0)
+      expect(await sheet.boundingBox()).toEqual(bounds)
+      return sheet.evaluate(paper => {
+        const page = paper.querySelector<HTMLElement>('[data-page="deck"]')!, list = page.querySelector<HTMLElement>('.MuiDialogContent-root')!
+        const back = Array.from(page.querySelectorAll('button')).find(button => button.textContent!.includes('Anderes Mitglied auswählen'))!
+        const paperBox = paper.getBoundingClientRect(), pageBox = page.getBoundingClientRect(), view = list.getBoundingClientRect(), box = back.getBoundingClientRect()
+        const hits = (y: number) => back.contains(document.elementFromPoint(box.x + box.width / 2, y))
+        return {
+          rows: Array.from(list.querySelectorAll('[aria-label^="Commander Legolas"]')).map(row => row.getBoundingClientRect())
+            .filter(row => row.top >= view.top - 0.5 && row.bottom <= Math.min(view.bottom, pageBox.bottom) + 0.5).length,
+          back: box.top >= pageBox.top && box.bottom <= pageBox.bottom + 0.5 && hits(box.top + 2) && hits(box.top + box.height / 2) && hits(box.bottom - 2),
+          scrolled: page.scrollTop + list.scrollTop, internal: list.scrollHeight > list.clientHeight,
+          inViewport: paperBox.top >= 0 && paperBox.bottom <= innerHeight,
+        }
+      })
+    }
+    await choice.click()
+    const initial = await settled()
+    await shot(page, info, `last-member-decks-${width}`)
+    expect(initial).toMatchObject({ scrolled: 0, internal: true, inViewport: true })
+    if (height > 450) {
+      expect(initial.rows).toBeGreaterThanOrEqual(2)
+      expect(initial.back).toBe(true)
+    }
+
+    const back = sheet.getByRole('button', { name: 'Anderes Mitglied auswählen' })
+    await back.focus()
+    await expect(back).toBeInViewport({ ratio: 0.99 }) // Allows for subpixel rounding at the sheet's edge.
+    await back.press('Enter')
+    await expect(choice).toBeFocused()
+    await expect(sheet.locator('[data-turning]')).toHaveCount(0)
+    expect(await sheet.boundingBox()).toEqual(bounds)
+
+    await choice.press('Enter')
+    await settled()
+    const final = sheet.getByRole('button', { name: 'Commander Legolas · Edition 8' })
+    await final.focus()
+    // At short landscape heights the list is lower than one row.
+    await expect(final).toBeInViewport({ ratio: height > 450 ? 0.99 : 0.7 })
+    await final.press('Enter')
+    await leftAll(page)
+    await expect(page.getByRole('button', { name: 'Spieler 3 bearbeiten' })).toBeFocused()
+    await page.getByRole('button', { name: 'Spieler 3 bearbeiten' }).click()
+    await page.getByRole('button', { name: 'Deck ändern' }).click()
+    await expect(sheet.getByRole('button', { name: 'Commander Legolas · Edition 8' })).toHaveClass(/Mui-selected/)
+  })
+}
+
 test('back and dismissal retire delayed responses, including an access error (#550)', async ({ page }, info) => {
   await mockApi(page)
   const requests: (() => void)[] = []

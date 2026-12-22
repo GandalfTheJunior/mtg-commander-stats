@@ -1260,10 +1260,13 @@ reduced-motion and forced-colours rules apply unchanged.
   From about 95 ms draw the divider outwards with a glint and reveal “Deck
   auswählen” and the deck rows like spreading ink. Stagger rows by about
   12 ms with a cap so ready decks are usable within about 350 ms.
-  Keep scrolling inside the sheet. Show loading, retry and empty states below
-  the name. Always offer “Anderes Mitglied auswählen” on this step. Reverse
-  the transition to the filtered member list at the same scroll position
-  and focus the selected row. Under reduced motion switch immediately.
+  Keep scrolling inside the sheet. The sheet keeps one size through both steps
+  and is at least 440px high where the viewport allows it, so that two full
+  deck rows and the return action are visible even when only one member is
+  left (#554). Show loading, retry and empty states below the name. Always
+  offer “Anderes Mitglied auswählen” on this step. Reverse the transition to
+  the filtered member list at the same scroll position and focus the selected
+  row. Under reduced motion switch immediately.
   Dismissal and final selection use the shared roll-up. Creating a quick
   profile or choosing a former member with a recorded deck still closes the
   member sheet directly. Direct deck changes and returns from cancelled deck
