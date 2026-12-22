@@ -1,8 +1,15 @@
 'use strict'
 // Pure scoring of scan results against expected results. No DOM, no network.
 const Score = (() => {
+  const { median } = typeof module === 'undefined' ? Pipeline : require('./pipeline.js')
   const KINDS = ['phone', 'synthetic', 'screenshot']
   const GROUPINGS = ['single', 'adjacent', 'stacked']
+  // Only these values reach the public report. Everything else is free text and may identify someone.
+  const CONDITIONS = ['2 seats', '3 seats', '4 seats', '5 seats', '6 seats', '12 cards', 'english', 'german', 'mixed languages',
+    'uneven spacing', 'skew', 'shadow', 'low light', 'glare', 'background shapes', 'small image', 'portrait', 'missing name',
+    'covered card edge', 'unknown card', 'ambiguous owner', 'adjacent partners', 'stacked partners', 'multiple pairs',
+    'small offset', 'large offset']
+  const DEVICE = /^(iPhone (SE|X|XR|XS|\d{1,2}e?)( (mini|Plus|Pro|Pro Max|Max))?|iPhone Air|iPad|Android phone)(, iOS \d{1,2}(\.\d{1,2}){0,2}|, Android \d{1,2})?$/
   // Agreed in issue 583 before measuring. Only the PO changes these.
   const LIMITS = { falseConfident: .01, correct: .80, seconds: 10 }
 
@@ -92,7 +99,7 @@ const Score = (() => {
     const grouping = cardCount && !run.failure && seats.length === c.seats.length &&
       seats.every((s, i) => s.texts.length === c.seats[i].titles.length)
     const expectedDecks = c.seats.map(s => s.deck).filter(Boolean)
-    const result = { id: c.id, kind: c.kind, conditions: c.conditions, failure: run.failure, seconds: run.seconds, cardCount, grouping,
+    const result = { id: c.id, kind: c.kind, conditions: c.conditions, device: c.device ?? null, failure: run.failure, seconds: run.seconds, cardCount, grouping,
       order: null, seats: c.seats.length, extraSeats: Math.max(0, seats.length - c.seats.length),
       specific: 0, correct: 0, open: 0, openKept: 0, falseConfident: 0, shifted: 0, unresolved: 0, deckChoices: 0, readings: [] }
     for (let i = 0; i < Math.max(c.seats.length, seats.length); i++) {
@@ -113,7 +120,7 @@ const Score = (() => {
     const texts = seats.flatMap(s => s.texts)
     if (cardCount && texts.length === titles.length) {
       const all = decks.flatMap(d => d.commanders.map((name, i) => [name, ...(d.german ? [d.german[i]] : [])]))
-      let known = true, ordered = true
+      let known = titles.every(t => t !== null), ordered = true
       titles.forEach((title, i) => {
         if (title === null) return
         const own = similarity(texts[i], title)
@@ -132,7 +139,7 @@ const Score = (() => {
   function summarize(results) {
     const sum = pick => results.reduce((n, r) => n + Number(pick(r)), 0)
     const readings = results.flatMap(r => r.readings)
-    const times = results.map(r => r.seconds).filter(s => s != null).sort((a, b) => a - b)
+    const times = results.map(r => r.seconds).filter(s => s != null)
     const count = (test) => readings.filter(test).length
     return {
       photos: results.length, notDetected: sum(r => r.failure === 'DETECTION'), rejected: sum(r => r.failure === 'GROUPING'),
@@ -146,7 +153,7 @@ const Score = (() => {
       framePhotos: sum(r => !r.cardCount || !r.grouping),
       readings: readings.length, ownStrong: count(r => r.own >= .9), ownCandidate: count(r => r.own >= .72 && r.own < .9),
       ownLost: count(r => r.own < .72), otherCandidate: count(r => r.other >= .72), otherClose: count(r => r.other >= .72 && r.own - r.other < .12),
-      medianSeconds: times.length ? times[Math.floor((times.length - 1) / 2)] : null, maxSeconds: times.at(-1) ?? null
+      medianSeconds: median(times), maxSeconds: times.length ? Math.max(...times) : null
     }
   }
   // Only unmarked phone photos count. Latency is judged separately, on the phone and the reference target.
@@ -170,13 +177,20 @@ const Score = (() => {
       ['Titles read with similarity of at least 0.90', s => share(s.ownStrong, s.readings)], ['Titles read with 0.72 to 0.90', s => share(s.ownCandidate, s.readings)],
       ['Titles read below 0.72', s => share(s.ownLost, s.readings)], ['Another roster name reaches 0.72', s => share(s.otherCandidate, s.readings)],
       ['Another roster name within 0.12 of the right one', s => share(s.otherClose, s.readings)],
-      ['Seconds per photo on this computer, median / maximum', s => s.medianSeconds === null ? 'none' : `${s.medianSeconds.toFixed(1)} / ${s.maxSeconds.toFixed(1)}`]
+      ['Seconds per photo on this computer, median / maximum', s => s.medianSeconds === null ? 'not measured' : `${s.medianSeconds.toFixed(1)} / ${s.maxSeconds.toFixed(1)}`]
     ]
     const names = Object.keys(columns)
     return [['Measure', ...names], names.concat('').map(() => '---'), ...rows.map(([label, pick]) => [label, ...names.map(n => pick(columns[n]))])]
       .map(row => `| ${row.join(' | ')} |`).join('\n')
   }
-  // Aggregates only. Leaves out case ids, players, decks, titles and OCR text, so it can be published.
+  function publicDevices(results) {
+    const devices = [...new Set(results.map(r => r.device))]
+    const known = devices.filter(d => typeof d === 'string' && DEVICE.test(d)).sort()
+    if (devices.some(d => d !== null && !known.includes(d))) known.push('other')
+    if (devices.includes(null)) known.push('not recorded')
+    return known.join('; ')
+  }
+  // Aggregates only. Leaves out case ids, players, decks, titles, OCR text and free-form labels, so it can be published.
   function markdown(detected, simple, environment) {
     const columns = {}
     for (const kind of KINDS) {
@@ -186,21 +200,25 @@ const Score = (() => {
       columns[`${kind}, simple crops`] = summarize(pick(simple))
     }
     const v = verdict(detected), word = ok => ok ? 'met' : 'missed'
-    const lines = ['# Commander Scan evaluation', '', ...Object.entries(environment).map(([k, value]) => `- ${k}: ${value}`), '',
+    const lines = ['# Commander Scan evaluation', '', ...Object.entries(environment).map(([k, value]) => `- ${k}: ${value}`),
+      `- Capture devices: ${publicDevices(detected)}`, '',
       '## Limits', '', v ? `Phone photos: false confident suggestions **${word(v.falseConfident)}** (at most 1%), correct seats **${word(v.correct)}** (at least 80%). Latency is judged separately.`
         : 'No phone photos were evaluated. There is no go/no-go result.', '', '## Results', '', table(columns)]
     for (const kind of KINDS) {
       const list = detected.filter(r => r.kind === kind)
-      const conditions = [...new Set(list.flatMap(r => r.conditions))].sort()
-      if (!conditions.length) continue
+      const used = new Set(list.flatMap(r => r.conditions))
+      const conditions = CONDITIONS.filter(c => used.has(c))
+      const other = [...used].filter(c => !CONDITIONS.includes(c)).length
+      if (!used.size) continue
       lines.push('', `## Conditions, ${kind}`, '', '| Condition | Photos | Correct card count | Correct seats | False confident |', '| --- | --- | --- | --- | --- |')
       for (const condition of conditions) {
         const s = summarize(list.filter(r => r.conditions.includes(condition)))
         lines.push(`| ${condition} | ${s.photos} | ${share(s.cardCount, s.photos)} | ${share(s.correct, s.specific)} | ${share(s.falseConfident, s.seats)} |`)
       }
+      if (other) lines.push('', `${other} other condition tag(s) are left out because they are free text.`)
     }
     return lines.join('\n') + '\n'
   }
-  return { LIMITS, normalize, similarity, deckKey, rosterRows, validate, parse, scoreCase, summarize, verdict, markdown }
+  return { CONDITIONS, LIMITS, normalize, similarity, deckKey, rosterRows, validate, parse, scoreCase, summarize, verdict, markdown }
 })()
 if (typeof module !== 'undefined') module.exports = Score

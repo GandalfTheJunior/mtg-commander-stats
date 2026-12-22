@@ -2,12 +2,14 @@
 const $ = id => document.getElementById(id)
 const FAILURES = { DETECTION: 'Keine klare Kartenreihe', FRAMES: 'Rahmen unplausibel', GROUPING: 'Partner mehrdeutig', OCR: 'OCR-Fehler' }
 
+let tesseract = null
 async function recognize(strips, stacks, rows) {
   const response = await fetch('/scan', { method: 'POST', headers: { 'X-Local-Scan': '1', 'X-Partners': 'auto', 'X-Stacks': String(stacks) },
     body: Pipeline.request(strips, rows) })
   const text = await response.text()
   if (response.status === 422) return { failure: 'GROUPING' }
   if (!response.ok) return { failure: 'OCR' }
+  tesseract = response.headers.get('X-Tesseract')
   return { failure: null, text, ocrMillis: Number(response.headers.get('X-Ocr-Millis')) }
 }
 // The scan runs without manual help, exactly as the first suggestion a user would see.
@@ -18,8 +20,8 @@ async function scan(open, decks) {
   const { frames, reason } = Pipeline.detect(gray, photo.width, photo.height)
   const seconds = () => (performance.now() - start) / 1000
   if (reason) {
-    const none = { failure: 'DETECTION', cards: null, seats: [], seconds: seconds() }
-    return { detected: none, simple: none }
+    const none = { failure: 'DETECTION', cards: null, seats: [] }
+    return { detected: { ...none, seconds: seconds() }, simple: none }
   }
   const finish = async (list) => {
     if (!Pipeline.plausible(list)) return { failure: 'FRAMES', cards: list.length, seats: [] }
@@ -29,6 +31,7 @@ async function scan(open, decks) {
   }
   const detected = await finish(frames)
   detected.seconds = seconds()
+  // Simple crops reuse the loaded photo and detected cards, so a time for them would not be comparable.
   const simple = await finish(frames.map(Pipeline.simpleCrop))
   return { detected, simple }
 }
@@ -79,9 +82,8 @@ function show(data, detected, simple, runs) {
   }
   $('cases').replaceChildren(line('th', ['Fall', 'Karten', 'Gruppen', 'Plätze richtig', 'Sicher falsch', 'Offen', 'Hinweis']),
     ...detected.map(r => line('td', [r.id, r.cardCount ? '✓' : '✗', r.grouping ? '✓' : '✗', `${r.correct} / ${r.specific}`, r.falseConfident, r.unresolved, FAILURES[r.failure] ?? ''])))
-  const devices = [...new Set(data.cases.map(c => c.device).filter(Boolean))]
   const markdown = Score.markdown(detected, simple, { Date: new Date().toISOString().slice(0, 10), 'Evaluation browser': navigator.userAgent,
-    'Capture devices': devices.join(', ') || 'not recorded' })
+    OCR: tesseract ?? 'not used', ...(data.cases.some(c => c.render) ? { 'Font of drawn cards': Render.font(Pipeline.canvas) } : {}) })
   $('markdown').textContent = markdown
   link('report', markdown, 'text/markdown')
   link('details', JSON.stringify({ detected, simple, runs }, null, 2), 'application/json')

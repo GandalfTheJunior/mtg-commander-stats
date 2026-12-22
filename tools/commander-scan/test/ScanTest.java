@@ -115,6 +115,7 @@ public class ScanTest {
         check(seats.getLast().choices().equals(List.of(six.getLast())));
     }
     public static void main(String[] args) throws Exception {
+        check(Benchmark.median(List.of(1L, 9L)) == 5 && Benchmark.median(List.of(1L, 2L, 9L)) == 2);
         partners();
         sharedCommander();
         var a = UUID.randomUUID();

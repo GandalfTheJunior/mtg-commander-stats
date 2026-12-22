@@ -47,6 +47,19 @@ test('swapped cards are a wrong order, unreadable ones leave it open', () => {
   assert.equal(score([karn, krenko], answer('REVIEW\tKrenko der Boss\t1', 'REVIEW\tKarn, Silver Golem\t0')).order, false)
   assert.equal(score([karn, krenko], answer('UNKNOWN\t', 'REVIEW\tKrenko der Boss\t1')).order, null)
 })
+test('without readable titles the order stays open', () => {
+  const blank = single(null, null)
+  assert.equal(score([blank, blank], answer('UNKNOWN\t', 'UNKNOWN\t')).order, null)
+  assert.equal(score([karn, blank], answer('SUGGESTED\tKarn, Silver Golem\t0', 'UNKNOWN\t')).order, null)
+  assert.equal(score([karn, krenko, blank], answer('REVIEW\tKrenko der Boss\t1', 'REVIEW\tKarn, Silver Golem\t0', 'UNKNOWN\t')).order, false)
+})
+test('the median averages the two middle values', () => {
+  const timed = seconds => ({ ...score([karn, krenko], []), seconds })
+  assert.equal(Score.summarize([9, 1].map(timed)).medianSeconds, 5)
+  assert.equal(Score.summarize([9, 1, 2].map(timed)).medianSeconds, 2)
+  assert.equal(Score.summarize([9, 1, 2, 4].map(timed)).medianSeconds, 3)
+  assert.equal(Score.summarize([timed(undefined)]).medianSeconds, null)
+})
 test('a failed detection leaves every seat unresolved', () => {
   const r = score([karn, duo], [], null, 'DETECTION')
   assert.deepEqual([r.cardCount, r.grouping, r.order, r.unresolved, r.falseConfident, r.deckChoices], [false, false, null, 2, 0, 2])
@@ -64,6 +77,18 @@ test('the report contains no names, titles or ids', () => {
   assert.doesNotMatch(text, /Ada|Bruno|Golem|Krenk|private-id/)
   assert.match(text, /1 of 2 \(50\.0%\)/)
 })
+test('free-form device names and tags stay out of the report', () => {
+  const base = score([karn, krenko], [])
+  const report = (device, ...conditions) => Score.markdown([{ ...base, device, conditions }], [{ ...base, device, conditions }], {})
+  const text = report("Ada's iPhone", 'glare', 'friday-at-dara')
+  assert.doesNotMatch(text, /Ada|friday|dara/i)
+  assert.match(text, /Capture devices: other/)
+  assert.match(text, /\| glare \|/)
+  assert.match(text, /1 other condition tag/)
+  assert.match(report('iPhone 15 Pro, iOS 26.1', 'glare'), /Capture devices: iPhone 15 Pro, iOS 26\.1\n/)
+  for (const device of ['iPhone 15 of Ada', 'iPhone 15, iOS 26\nAda', 'Ada iPhone 15']) assert.match(report(device), /Capture devices: other\n/)
+  assert.match(report(null), /Capture devices: not recorded/)
+})
 test('validation names every problem', () => {
   const bad = { version: 1, rosters: { r: [decks[0], decks[0]] }, cases: [photo([karn, { ...duo, titles: ['Tymna'] }, { grouping: 'single', titles: ['X'] }], { kind: 'other' })] }
   const text = Score.validate(bad).join('\n')
@@ -77,5 +102,6 @@ test('the synthetic matrix is valid and covers the agreed range', () => {
   assert.deepEqual([...seats].sort(), [2, 3, 4, 5, 6])
   assert.equal(Math.max(...cards), 12)
   const conditions = new Set(data.cases.flatMap(c => c.conditions))
+  assert.deepEqual([...conditions].filter(c => !Score.CONDITIONS.includes(c)), [])
   for (const c of ['german', 'english', 'shadow', 'glare', 'uneven spacing', 'skew', 'missing name', 'background shapes', 'small image', 'adjacent partners', 'stacked partners', 'multiple pairs', 'ambiguous owner']) assert.ok(conditions.has(c), c)
 })

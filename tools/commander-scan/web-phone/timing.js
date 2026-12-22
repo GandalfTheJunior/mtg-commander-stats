@@ -25,10 +25,10 @@ $('photos').onchange = async e => {
       rows.push({ size: 'unreadable', load: 0, find: 0, total: null, cards: '-' })
     }
   }
-  const times = rows.map(r => r.total).filter(t => t !== null).sort((a, b) => a - b)
+  const times = rows.map(r => r.total).filter(t => t !== null)
   const ms = t => Math.round(t)
   $('result').textContent = ['Browser: ' + navigator.userAgent, `Photos: ${rows.length}, unreadable: ${rows.length - times.length}`,
-    times.length ? `Total ms, median / maximum: ${ms(times[Math.floor((times.length - 1) / 2)])} / ${ms(times.at(-1))}` : 'No timing', '',
+    times.length ? `Total ms, median / maximum: ${ms(Pipeline.median(times))} / ${ms(Math.max(...times))}` : 'No timing', '',
     'photo  size       load ms  find ms  cards',
     ...rows.map((r, i) => `${i + 1}  ${r.size}  ${ms(r.load)}  ${ms(r.find)}  ${r.cards}`)].join('\n')
   $('status').textContent = 'Fertig. Kopiere den Text oder mache einen Screenshot.'

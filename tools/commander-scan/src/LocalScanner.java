@@ -16,6 +16,8 @@ public class LocalScanner {
     private static final int WIDTH = 960, HEIGHT = 120, PIXELS = WIDTH * HEIGHT;
     private static final int MAX_BYTES = 1 + 12 * PIXELS + 64000;
 
+    private static String tesseract;
+
     public static void main(String[] args) throws Exception {
         System.setProperty("sun.net.httpserver.maxReqTime", "45");
         System.setProperty("sun.net.httpserver.maxRspTime", "60");
@@ -25,6 +27,10 @@ public class LocalScanner {
             if (!output.lines().toList().containsAll(List.of("eng", "deu")) || languages.waitFor() != 0) {
                 throw new IOException("Install both eng and deu for Tesseract. Check TESSDATA_PREFIX.");
             }
+        }
+        var version = new ProcessBuilder("tesseract", "--version").redirectErrorStream(true).start();
+        try (var output = version.inputReader()) {
+            tesseract = output.lines().findFirst().orElse("unknown").strip();
         }
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", PORT), 4);
         server.createContext("/", LocalScanner::handle);
@@ -81,6 +87,7 @@ public class LocalScanner {
                     return;
                 }
                 headers.set("X-Ocr-Millis", String.valueOf((System.nanoTime() - started) / 1_000_000));
+                headers.set("X-Tesseract", tesseract);
                 reply(exchange, 200, result);
             } else {
                 reply(exchange, 403, "Forbidden");

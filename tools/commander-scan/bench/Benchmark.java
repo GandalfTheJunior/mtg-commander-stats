@@ -67,7 +67,7 @@ public class Benchmark {
             }
             times.sort(null);
             System.out.printf("%d scans of 12 cards at once: median %d ms, maximum %d ms, failed %d of %d, %.1f scans per second, OCR CPU %d ms per scan, OCR memory %d MiB%n",
-                    parallel, times.get((times.size() - 1) / 2), times.getLast(), failed.get(), times.size(),
+                    parallel, median(times), times.getLast(), failed.get(), times.size(),
                     times.size() * 1000.0 / millis(start), (childCpuMillis() - cpu) / times.size(), PEAK_ALL.get() / 1024);
         }
         sampler.interrupt();
@@ -96,7 +96,7 @@ public class Benchmark {
         long first = times.getFirst();
         times.sort(null);
         System.out.printf("%s: first %d ms, median %d ms, maximum %d ms, wrong %d of %d, OCR CPU %d ms, OCR memory %d MiB%n", label, first,
-                times.get((runs - 1) / 2), times.getLast(), failed, runs, used, PEAK_ALL.get() / 1024);
+                median(times), times.getLast(), failed, runs, used, PEAK_ALL.get() / 1024);
     }
 
     private static void hang(String kind, List<BufferedImage> strips, List<Deck> decks) throws Exception {
@@ -134,6 +134,10 @@ public class Benchmark {
         return image;
     }
 
+    static long median(List<Long> sorted) {
+        int middle = sorted.size() / 2;
+        return sorted.size() % 2 == 1 ? sorted.get(middle) : Math.round((sorted.get(middle - 1) + sorted.get(middle)) / 2.0);
+    }
     private static long millis(long start) {
         return (System.nanoTime() - start) / 1_000_000;
     }

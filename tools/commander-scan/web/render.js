@@ -2,6 +2,7 @@
 // Draws synthetic card rows for cases without a photo. Deterministic apart from the installed fonts.
 const Render = (() => {
   const RATIO = 894 / 640
+  const FONTS = ['Liberation Serif', 'Times New Roman', 'Georgia']
   const COLORS = ['#7ba1b1', '#c26443', '#769569', '#c19655', '#7f668d', '#b07588']
 
   function card(g, title, width, color) {
@@ -16,7 +17,7 @@ const Render = (() => {
     g.fillStyle = '#17171a'
     g.textBaseline = 'middle'
     if (title) {
-      g.font = 'bold 36px Georgia, "Times New Roman", serif'
+      g.font = `bold 36px ${FONTS.map(f => `"${f}"`).join(', ')}, serif`
       g.fillText(title, 48, 77, 440)
     }
     // Stand-ins for mana symbols, which must stay outside the title strip.
@@ -92,5 +93,11 @@ const Render = (() => {
     }
     return photo
   }
-  return { row }
+  // The first installed font of the list. A font counts as installed when it changes the text width.
+  function font(canvas) {
+    const g = canvas(10, 10).getContext('2d')
+    const width = family => { g.font = `40px ${family}`; return g.measureText('Vollgrimm die Phiolenwerferin').width }
+    return FONTS.find(f => width(`"${f}", monospace`) !== width('monospace')) ?? 'system serif, results are not comparable'
+  }
+  return { row, font }
 })()

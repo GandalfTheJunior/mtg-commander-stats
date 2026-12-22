@@ -24,6 +24,9 @@ async function main() {
     console.log(report)
     assert.match(report, /No phone photos were evaluated/)
     assert.doesNotMatch(report, /Karn|Tymna|Ada/)
+    assert.match(report, /- OCR: tesseract \d/)
+    // Only the path from photo to suggestions is timed, not the comparison with simple crops.
+    assert.match(report, /Seconds per photo on this computer, median \/ maximum \| [\d.]+ \/ [\d.]+ \| not measured \|/)
     const save = async (id, name) => {
       const [download] = await Promise.all([page.waitForEvent('download'), page.click('#' + id)])
       assert.equal(download.suggestedFilename(), name)
@@ -45,9 +48,10 @@ async function main() {
     mkdirSync(path.join(input, 'photos'), { recursive: true })
     writeFileSync(path.join(input, 'photos', 'one.jpg'), Buffer.from(jpeg, 'base64'))
     const write = cases => writeFileSync(path.join(input, 'cases.json'), JSON.stringify({ ...example, cases }))
-    write([{ ...source, kind: 'phone', image: 'photos/one.jpg' }])
+    write([{ ...source, kind: 'phone', image: 'photos/one.jpg', device: "Ada's iPhone", conditions: ['private-tag'] }])
     await page.setInputFiles('#folder', input)
     await finished()
+    assert.doesNotMatch(await page.textContent('#markdown'), /Ada|private-tag/)
     assert.match(await page.textContent('#markdown'), /false confident suggestions \*\*met\*\*.*correct seats \*\*met\*\*/)
 
     write([{ ...source, kind: 'phone', image: 'photos/missing.jpg' }])

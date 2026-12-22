@@ -168,12 +168,15 @@ const Cards = (() => {
     if(first>=0 && first<98)left=Math.max(42,first-7)
     if(right===535 && last>420) right=Math.min(585,last+7)
     // A shifted sleeve can leave a second dark frame before the name.
-    // Only trim an edge that spans more than the height of a letter.
+    // Only trim an edge that spans more than the height of a letter and ends a dark area wider
+    // than a stroke. Otherwise the l in a name would count as an edge and cut off its start.
     if(stacked)for(let x=38;x<124;x++){
       let edge=0
       for(let y=center-16;y<=center+16;y++){
         const i=y*640+x
-        if(data[i+4]-data[i]>30)edge++
+        let brightest=0
+        for(let k=0;k<=12;k++)brightest=Math.max(brightest,data[i-k])
+        if(data[i+4]-brightest>30)edge++
       }
       if(edge>=26 && x+5<right-60)left=Math.max(left,x+5)
     }

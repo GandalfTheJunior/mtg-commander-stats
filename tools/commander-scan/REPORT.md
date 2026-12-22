@@ -8,19 +8,19 @@ OCR costs. They are not evidence of accuracy on real cards.
 | --- | --- |
 | At most 1% false confident suggestions | Open, needs phone photos |
 | At least 80% of seats correct without correction | Open, needs phone photos |
-| At most 10 seconds from photo to suggestions | Open, needs timing on an iPhone. The OCR part takes about 2.2 seconds for 12 cards |
+| At most 10 seconds from photo to suggestions | Open, needs timing on an iPhone. The OCR part takes about 2.1 seconds for 12 cards |
 
 ## Synthetic matrix
 
-32 drawn photos with 2–6 seats and up to 12 cards, run in headless Chromium 159
-on Linux with Tesseract 5.3.4. Drawn cards have clean text and simple shapes, so
-real photos will give worse results.
+32 drawn photos with 2–6 seats and up to 12 cards, run in the
+[reference environment](README.md#reference-environment). Drawn cards have clean
+text and simple shapes, so real photos will give worse results.
 
 | Measure | Detected strips | Simple crops |
 | --- | --- | --- |
 | Correct card count | 30 of 32 | 30 of 32 |
 | Correct grouping | 30 of 32 | 28 of 32 |
-| Correct order, where readings allow a statement | 29 of 29 | 27 of 27 |
+| Correct order, where readings allow a statement | 28 of 28 | 26 of 26 |
 | Whole scan rejected for ambiguous pairs | 0 of 32 | 1 of 32 |
 | False confident suggestions | 3 of 128 (2.3%) | 4 of 128 (3.1%) |
 | Correct without manual correction | 119 of 123 (96.7%) | 71 of 123 (57.7%) |
@@ -28,6 +28,9 @@ real photos will give worse results.
 | Photos needing a frame or pairing correction | 2 of 32 | 4 of 32 |
 | Seats needing a deck choice | 4 of 123 | 52 of 123 |
 | Titles read with similarity of at least 0.90 | 147 of 148 | 95 of 136 |
+
+Drawn with DejaVu Serif instead of Liberation Serif, the detected strips give the
+same counts. Simple crops drop to 69 of 123 correct seats.
 
 Finding the exact title position is worth its complexity: simple crops lose more
 than a third of the correct seats even on clean drawings.
@@ -42,20 +45,20 @@ added noise. Names are read one after another within a scan.
 
 | Load | Median | Maximum | CPU per scan | Memory of all OCR processes |
 | --- | --- | --- | --- | --- |
-| 2 cards | 0.4 s | 0.8 s | 0.4 s | 45 MiB |
-| 6 cards | 1.0 s | 1.1 s | 1.0 s | 46 MiB |
-| 12 cards | 2.2 s | 2.3 s | 2.2 s | 45 MiB |
-| 2 scans of 12 cards at once | 2.4 s | 2.7 s | 2.4 s | 89 MiB |
-| 4 scans at once | 5.0 s | 5.7 s | 2.5 s | 173 MiB |
-| 8 scans at once | 11.1 s | 12.3 s | 2.7 s | 343 MiB |
+| 2 cards | 0.3 s | 0.4 s | 0.3 s | 44 MiB |
+| 6 cards | 1.0 s | 1.0 s | 1.0 s | 44 MiB |
+| 12 cards | 2.1 s | 2.1 s | 2.0 s | 44 MiB |
+| 2 scans of 12 cards at once | 2.1 s | 2.2 s | 2.0 s | 86 MiB |
+| 4 scans at once | 4.4 s | 4.6 s | 2.1 s | 172 MiB |
+| 8 scans at once | 9.5 s | 12.5 s | 2.4 s | 340 MiB |
 
-- Starting a process takes about 9 ms. Loading the language data and reading one
-  name takes about 170 to 210 ms.
+- Starting a process takes about 8 ms. Loading the language data and reading one
+  name takes about 160 to 210 ms.
 - One OCR process uses up to 46 MiB. With two scans at once, about 1.9 GiB of the
   2 GB remain for the Spring Boot process, the operating system and file cache.
   The memory use of the application itself was not measured.
-- Results vary between runs. With 8 scans at once, an earlier run on an equivalent
-  image reached a maximum of 16.9 seconds.
+- Results vary between runs. Earlier runs reached 2.7 seconds with 2 scans at once
+  and 16.9 seconds with 8.
 
 ## Findings
 
@@ -79,6 +82,14 @@ added noise. Names are read one after another within a scan.
    should return the readings and leave only the grouping open.
 5. **Correcting on a phone is untested.** The prototype corrected frames on the
    PC only. That belongs to #586.
+
+6. **Fixed here: names in stacks could lose their first letters.** The search for
+   the edge of a shifted sleeve mistook upright strokes, for example in l, d or h,
+   for that edge. "Vollgrimm die Phiolenwerferin" became "rimm die Phiolenwerferin".
+   Whether it happened depended on the font: with DejaVu Serif the previous code got
+   115 of 123 seats right, with Liberation Serif 119. The edge must now end a dark
+   area wider than a letter stroke. A geometry test covers strokes and sleeves.
+   This is the only change to the recognition of the original prototype.
 
 ## Matching thresholds for #584
 

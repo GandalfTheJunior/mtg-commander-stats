@@ -60,6 +60,10 @@ const Pipeline = (() => {
   function request(strips, rosterRows) {
     return new Blob([new Uint8Array([strips.length]), ...strips, rosterRows.join('\n')])
   }
-  return { canvas, load, gray, detect, stackMask, plausible, simpleCrop, request }
+  function median(values) {
+    const sorted = [...values].sort((a, b) => a - b), middle = sorted.length >> 1
+    return sorted.length ? (sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2) : null
+  }
+  return { median, canvas, load, gray, detect, stackMask, plausible, simpleCrop, request }
 })()
 if (typeof module !== 'undefined') module.exports = Pipeline

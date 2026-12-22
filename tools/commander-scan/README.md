@@ -78,9 +78,10 @@ node run.mjs setup
 - `titles`: exactly as printed. Use `null` when a person cannot read the name on the photo.
 - `deck`: `"Player | Deck"`, or `null` when the seat must stay open, for example
   for an unknown card or two possible owners.
-- `conditions`: free tags. Use the tags in
-  [synthetic-cases.json](web/synthetic-cases.json) where they fit, because the
-  report groups by them.
+- `conditions`: tags for grouping. The report shows only the tags listed as
+  `CONDITIONS` in [score.js](web/score.js). It leaves out all others and states how many.
+- `device`: optional. The report shows model and system version, for example
+  `iPhone 15 Pro, iOS 26.1` or `Android phone, Android 16`. Any other text appears as `other`.
 
 A useful set of about 40 photos covers 2–6 players, up to 12 cards, both
 languages, shadow, glare, uneven spacing, skew, hidden names, other rectangular
@@ -97,10 +98,12 @@ The evaluation takes the first automatic result, before any manual correction.
   The base is all seats with one expected deck.
 - **Corrections:** the minimum a person would need, calculated from the result.
   It is not an observation of real use.
-- **Order:** evaluated only when the card count is right and every title reading
-  resembles one of the expected titles.
+- **Order:** right only when the card count is right and every title is readable and
+  resembles one of the expected titles. Otherwise it stays open and is not counted,
+  unless the readable titles already show a wrong order.
 - **Simple crops:** the same detected cards, but with an upright rectangle at the
   usual title position. No perspective correction and no search for the text.
+  Their time is not measured, because they reuse the loaded photo and detected cards.
 - **Title similarity:** the comparison the matcher uses, from 0 to 1.
 
 ## Measure the time from photo to suggestions
@@ -116,6 +119,21 @@ total is put together from three parts:
 2. **Upload, estimated:** 12 uncompressed strips are about 1.4 MB. That is about
    2.2 seconds at 5 Mbit/s.
 3. **OCR, measured:** `node run.mjs bench`.
+
+## Reference environment
+
+The synthetic results depend on fonts, browser and OCR version. The report names
+all three. The numbers in [REPORT.md](REPORT.md) come from:
+
+| Part | Version |
+| --- | --- |
+| System | Ubuntu 24.04.5, x86-64 |
+| Browser | Chrome for Testing 159.0.8154.112, headless |
+| OCR | Tesseract 5.3.4 (`tesseract-ocr` 5.3.4-1build5) with tessdata_fast 4.1.0 |
+| Font of the drawn cards | Liberation Serif Bold (`fonts-liberation` 2.1.5-3) |
+
+Without Liberation Serif the drawing falls back to Times New Roman, Georgia and
+then the system serif font. The tests should still pass, but counts can differ slightly.
 
 ## Contents and licenses
 
