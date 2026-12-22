@@ -14,6 +14,7 @@ import { publicName, sameId } from './gamePresentation'
 import { CancelGameDialog, ClosedRunningGame, GameMessage, PlayedTime, RunningGameStatus, StaleHint, UnconfirmedRequest } from './RunningGameParts'
 import { deadlineLabel, durationLabel, isMember, measurable, momentLabel, notMeasured, peopleOf, playedMillis, rangeLabel, runningGameResultUrl, starterName, unmeasured, unconfirmedSteps, useNow } from './runningGamePresentation'
 import { isOpen, type RunningGame, type RunningGameStep } from './runningGames'
+import { useRollUp } from './useRollUp'
 import { useRunningGame } from './useRunningGame'
 import { useRunningGameStep } from './useRunningGameStep'
 
@@ -29,7 +30,7 @@ export default function RunningGamePage({ currentUser, onUnauthorized, onNotice 
   const heading = useRef<HTMLHeadingElement>(null)
   const [confirm, setConfirm] = useState(false)
   // The sheet rolls up before the page leaves (#462).
-  const rolledUp = useRef<(() => void) | null>(null)
+  const rollUp = useRollUp()
   const { step, busy, unconfirmed, moved } = useRunningGameStep(running, onUnauthorized)
   const ready = view.status === 'ready' ? view : null
   const now = useNow(ready !== null)
@@ -41,14 +42,14 @@ export default function RunningGamePage({ currentUser, onUnauthorized, onNotice 
     if (kind === 'stop' && game.state === 'AWAITING_RESULT') void navigate(runningGameResultUrl(groupId, game.id))
     if (kind === 'cancel' && game.state === 'CANCELLED') {
       await exited
+      if (running.signal()?.aborted) return
       onNotice({ kind: 'success', message: 'Partie abgebrochen. Sie wurde nicht gespeichert.' })
       void navigate(groupUrl(groupId, 'games'), { replace: true, state: null })
     }
   }
   function cancel() {
-    const exited = new Promise<void>(resolve => { rolledUp.current = resolve })
     setConfirm(false)
-    void perform('cancel', exited)
+    void perform('cancel', rollUp.wait())
   }
 
   const mine = ready !== null && sameId(ready.game.starterId, currentUser.id)
@@ -94,8 +95,7 @@ export default function RunningGamePage({ currentUser, onUnauthorized, onNotice 
     </>}
     <CancelGameDialog open={confirm && mine && ready !== null && isOpen(ready.game)} onClose={() => setConfirm(false)} onConfirm={cancel}
       onExited={() => {
-        if (rolledUp.current) { rolledUp.current(); rolledUp.current = null }
-        else document.getElementById('running-game-cancel')?.focus()
+        if (!rollUp.exited()) document.getElementById('running-game-cancel')?.focus()
       }} />
   </Stack>
 }

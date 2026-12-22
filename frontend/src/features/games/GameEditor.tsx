@@ -50,7 +50,8 @@ type Props = {
   completed?: boolean
   writeError?: string
   playedOnWriteError?: string
-  onSubmit: (input: GameInput) => void
+  /** `version` is the state of the running game shown when the user asked to save (#581). */
+  onSubmit: (input: GameInput, version?: number) => void
   /** #581: offers "Jetzt starten" beside recording a finished game. */
   start?: { initial: boolean; onStart: (input: StartInput) => void }
   /** #581: the result form of a running game, whose players and order are fixed. */
@@ -278,6 +279,8 @@ export default function GameEditor({ header, group, game, currentUserId, initial
   const [nestedGuard, setNestedGuard] = useState({ blocked: false, pending: false })
   const [profile, setProfile] = useState<{ busy: boolean; error: string }>({ busy: false, error: '' })
   const [confirmPartial, setConfirmPartial] = useState(false)
+  // #581: the confirmation belongs to the state it was asked for, even if a newer one arrives while it is open.
+  const [partialVersion, setPartialVersion] = useState<number>()
   const [movement, setMovement] = useState('')
   const lifetime = useRef<AbortController | null>(null)
   const profileOperation = useRef<object | null>(null)
@@ -344,6 +347,20 @@ export default function GameEditor({ header, group, game, currentUserId, initial
   const original = (userId: string) => recordedSeats.find(p => sameId(p.userId, userId))
   const member = (userId: string) => members.find(candidate => sameId(candidate.userId, userId))
   const active = (userId: string) => Boolean(member(userId))
+  /**
+   * #581: a player who left keeps only the recorded deck, so a replacement chosen before is taken back. Checked against
+   * the rows rather than on each newer state, as a closing picker can still hand over its choice afterwards.
+   */
+  const [restored, setRestored] = useState<string[]>([])
+  const replaced = (row: Assignment) => {
+    const recorded = original(row.userId)
+    return Boolean(recorded?.deckId && !active(row.userId) && !sameId(recorded.deckId, row.deckId))
+  }
+  if (running && !locked && rows.some(replaced)) {
+    setRestored(current => [...new Set([...current, ...rows.filter(replaced).map(row => row.userId)])])
+    setRows(current => current.map(row => replaced(row) ? { ...row, deckId: original(row.userId)!.deckId!, expanded: false } : row))
+  }
+  const takenBack = running?.game.participants.filter(seat => seat.deck && !active(seat.userId) && restored.includes(seat.userId)) ?? []
   const people = [...members, ...recordedSeats.filter(p => !active(p.userId))]
   function label(userId: string) {
     const person = member(userId) ?? original(userId)
@@ -585,11 +602,13 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     if (error) focusNext.current = 'game-played-on'
     return { error, zone }
   }
-  function send(winnerOnly: boolean, players = complete) {
+  function send(winnerOnly: boolean, players = complete, version = running?.game.version) {
     const { error, zone } = validateDate()
     if (error) return
-    onSubmit({ ...(startDate ? {} : { playedOn }), ...(zone ? { playedOnTimeZone: zone } : {}), result: mode === 'DRAW' ? 'DRAW' : 'WIN', alternateWinCon: mode === 'ALTERNATE',
-      participants: players.map(({ userId, deckId, outcome: draft }, index) => ({ userId, deckId, startPosition: index + 1, ...outcomeFields(draft, mode, winnerOnly) })) })
+    const input: GameInput = { ...(startDate ? {} : { playedOn }), ...(zone ? { playedOnTimeZone: zone } : {}), result: mode === 'DRAW' ? 'DRAW' : 'WIN', alternateWinCon: mode === 'ALTERNATE',
+      participants: players.map(({ userId, deckId, outcome: draft }, index) => ({ userId, deckId, startPosition: index + 1, ...outcomeFields(draft, mode, winnerOnly) })) }
+    if (version === undefined) onSubmit(input)
+    else onSubmit(input, version)
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -617,7 +636,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
       else focusNext.current = 'game-start-zone'
       return
     }
-    if (outcome.partial) { setConfirmPartial(true); return }
+    if (outcome.partial) { setPartialVersion(running?.game.version); setConfirmPartial(true); return }
     send(false, complete)
   }
   function saveWinnerOnly() {
@@ -627,7 +646,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     // Discard every extra rank and, for alternate wins, every opponent status.
     setRows(current => current.map(row => outcomeValue(row.outcome, winMode) === 1 ? row : { ...row, outcome: withOutcome(row.outcome, winMode, undefined) }))
     setConfirmPartial(false)
-    send(true)
+    send(true, complete, partialVersion)
   }
 
   // #462: dialogs that outlive the nested deck form or a picker switch, so their sheets can roll up.
@@ -781,6 +800,9 @@ export default function GameEditor({ header, group, game, currentUserId, initial
     </Box>
     </ParchmentSheet>
     <Typography role="status" aria-live="polite" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{movement}</Typography>
+    {takenBack.length > 0 && <Alert severity="warning">{takenBack.map(seat => <Typography key={seat.userId}>
+      {label(seat.userId)} ist nicht mehr in der Gruppe. Eingetragen ist wieder das Deck vom Start: {commanderLabel(seat.deck!)}. Deine Ergebnisse bleiben erhalten.
+    </Typography>)}</Alert>}
     {/* Positioned list: drag measurements are relative to its top edge; no scroll anchoring while previews shift. */}
     <Box ref={attachList} sx={{ position: 'relative', display: 'grid', gap: 2, minWidth: 0, overflowAnchor: 'none' }}>
     {rows.map((row, index) => {
@@ -858,7 +880,7 @@ export default function GameEditor({ header, group, game, currentUserId, initial
         <Button variant="outlined" color="secondary" disabled={locked} onClick={saveWinnerOnly}>Spiel ohne Platzierungen speichern</Button>
       </DialogSealActions>
     </ParchmentDialog>
-    {running && <DeckConflictDialog conflicts={running.conflicts} name={label} onConfirm={running.onConfirmDecks} onClose={running.onDismissConflicts}
+    {running && <DeckConflictDialog conflicts={running.conflicts} name={label} mayChoose={active} onConfirm={running.onConfirmDecks} onClose={running.onDismissConflicts}
       onChoose={userId => {
         running.onDismissConflicts()
         const row = rows.find(candidate => sameId(candidate.userId, userId))

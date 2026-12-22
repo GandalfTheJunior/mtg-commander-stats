@@ -37,7 +37,7 @@ export function useRunningGame({ groupId, id, paused, onUnauthorized, onNotice }
   }, [])
 
   /** Reads the authoritative state. Null if access is gone, the read failed or it was superseded. */
-  const read = useCallback(async (background = false): Promise<RunningGame | null> => {
+  const read = useCallback(async (background = false): Promise<{ group: GroupDetails; game: RunningGame } | null> => {
     const signal = life.current?.signal
     if (!signal || signal.aborted) return null
     const turn = ++order.current
@@ -62,9 +62,9 @@ export function useRunningGame({ groupId, id, paused, onUnauthorized, onNotice }
       }
       if (!current()) return null
       setStale(false)
-      if (game) apply(game, group)
-      else setView({ status: 'missing' })
-      return game
+      if (!game) { setView({ status: 'missing' }); return null }
+      apply(game, group)
+      return { group, game }
     } catch (error) {
       if (!current()) return null
       if (error instanceof ApiError && error.status === 401) latest.current.onUnauthorized()

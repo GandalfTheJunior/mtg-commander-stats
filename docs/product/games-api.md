@@ -576,7 +576,9 @@ The flow follows the [approved #581 wireframes](../design/581/README.md) and use
 - **Decks:** decks changed since the start are listed together with their
   Commanders then and now: **Trotzdem speichern** or **Anderes Deck wählen**. A deleted
   deck needs a replacement. If its player has also left the group, the game can only
-  be cancelled.
+  be cancelled. A replacement chosen for a player who then leaves is taken back to
+  the deck of the start, with a notice. Confirmations apply to the version shown when
+  saving was requested, so a time changed on another device is never saved unseen.
 - **Unconfirmed requests:** without a definite answer the form is locked and
   **Erneut versuchen** repeats the same request, so neither a second game nor a later
   end can result. Entered results stay.

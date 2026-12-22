@@ -320,6 +320,101 @@ test('another deck can be chosen from the conflict', async () => {
   expect(server.requests[0].body).not.toHaveProperty('confirmedDecks')
 })
 
+const without2 = { ...group, members: members.filter(member => member.userId !== uid(2)) }
+const other2 = { ...deckFor(9), name: 'Other' }
+/** Player 2 gets another deck and Owner wins; then player 2 leaves the group. */
+async function replaceDeckOf2(api: ReturnType<typeof runningGamesServer>) {
+  for (let i = 0; i < 3; i++) api.next(`/api/groups/${group.id}/members/${uid(2)}/decks`, () => response([deckFor(2), other2]))
+  await resultForm()
+  selectGameWinner('Owner')
+  fireEvent.click(gameCard(2).getByRole('button', { name: 'Spieler 2 bearbeiten' }))
+  fireEvent.click(gameCard(2).getByRole('button', { name: 'Deck ändern' }))
+  await selectGameDeck(2, other2)
+  expect(gameCard(2).getByText('Commander 9')).toBeInTheDocument()
+}
+const savedDecks = (body: Record<string, unknown>) => (body.game as { participants: { deckId: string }[] }).participants.map(player => player.deckId)
+
+test('a player leaving the group gets the deck of the start back and the result can be saved', async () => {
+  const api = runningGamesServer([stopped(runningGame())])
+  await replaceDeckOf2(api)
+  api.server.group = without2
+  await returnToForeground()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Same name (…0002) ist nicht mehr in der Gruppe. Eingetragen ist wieder das Deck vom Start: Commander 2. Deine Ergebnisse bleiben erhalten.')
+  expect(gameCard(2).getByText('Commander 2')).toBeInTheDocument()
+  expect(gameCard(2).queryByRole('button', { name: /bearbeiten|Deck/ })).not.toBeInTheDocument()
+  expect(gameCard(1).getByRole('img', { name: /Sieger des Spiels/ })).toBeInTheDocument()
+  fireEvent.click(button('Spiel speichern'))
+  await screen.findByRole('heading', { name: 'Spiel erfolgreich gespeichert' })
+  expect(savedDecks(api.server.requests[0].body)).toEqual([deckFor(1).id, deckFor(2).id])
+})
+
+test('a departure noticed only while saving also restores the deck instead of offering another one', async () => {
+  const api = runningGamesServer([stopped(runningGame())])
+  await replaceDeckOf2(api)
+  api.server.group = without2
+  api.next(`${api.base}/${uid(50)}/result`, () => problem('RUNNING_GAME_DECK_CONFLICT', { conflicts: [
+    { startPosition: 2, userId: uid(2), deckId: other2.id, reason: 'DECK_NOT_ELIGIBLE', startedCommanders: ['Commander 2'] }] }), 'POST')
+  fireEvent.click(button('Spiel speichern'))
+  expect(await screen.findByText(/^Nicht gespeichert: Ein Spieler ist nicht mehr in der Gruppe/)).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(gameCard(2).getByText('Commander 2')).toBeInTheDocument()
+  fireEvent.click(button('Spiel speichern'))
+  await screen.findByRole('heading', { name: 'Spiel erfolgreich gespeichert' })
+  expect(savedDecks(api.server.requests[0].body)).toEqual([deckFor(1).id, deckFor(2).id])
+})
+
+test('a changed deck of a former member can be confirmed but not replaced', async () => {
+  const { server, next, base } = runningGamesServer([stopped(runningGame())], without2)
+  await resultForm()
+  selectGameWinner('Owner')
+  next(`${base}/${uid(50)}/result`, () => problem('RUNNING_GAME_DECK_CONFLICT', { conflicts: [changedDeck(2)] }), 'POST')
+  fireEvent.click(button('Spiel speichern'))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Deck seit dem Start geändert' }))
+  expect(dialog.queryByRole('button', { name: /Anderes Deck/ })).not.toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('button', { name: 'Trotzdem speichern' }))
+  await screen.findByRole('heading', { name: 'Spiel erfolgreich gespeichert' })
+  expect(server.requests[0].body).toMatchObject({ confirmedDecks: [{ deckId: deckFor(2).id, deckRevision: 'rev-2' }] })
+})
+
+test('confirming decks never saves a time that changed on another device meanwhile', async () => {
+  const game = stopped(runningGame())
+  const { server, put, next, base } = runningGamesServer([game])
+  await resultForm()
+  selectGameWinner('Owner')
+  next(`${base}/${uid(50)}/result`, () => problem('RUNNING_GAME_DECK_CONFLICT', { conflicts: [changedDeck(1)] }), 'POST')
+  fireEvent.click(button('Spiel speichern'))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Deck seit dem Start geändert' }))
+  // Resumed and stopped again on a second device.
+  put({ ...stopped(game, 110 * 60_000), version: 4 })
+  await returnToForeground()
+  await screen.findByText(/1 Std\. 50 Min\.$/)
+  fireEvent.click(dialog.getByRole('button', { name: 'Trotzdem speichern' }))
+  expect(await screen.findByText(/^Nicht gespeichert: Die Partie wurde auf einem anderen Gerät geändert/)).toBeInTheDocument()
+  expect(server.requests.map(request => request.body.version)).toEqual([2])
+  expect(server.games[0]).toMatchObject({ state: 'AWAITING_RESULT', version: 4 })
+  expect(gameCard(1).getByRole('img', { name: /Sieger des Spiels/ })).toBeInTheDocument()
+  fireEvent.click(button('Spiel speichern'))
+  await screen.findByRole('heading', { name: 'Spiel erfolgreich gespeichert' })
+  expect(server.requests[1].body).toMatchObject({ version: 4 })
+})
+
+test('saving without placements also keeps the state it was asked for', async () => {
+  const game = stopped(runningGame({ participants: [seatFor(1, 1), seatFor(2, 2), seatFor(3, 3)] }))
+  const { server, put } = runningGamesServer([game])
+  await resultForm()
+  selectGameWinner('Owner')
+  fireEvent.change(screen.getByRole('combobox', { name: 'Ergebnis für Same name (…0002)' }), { target: { value: '2' } })
+  fireEvent.click(button('Spiel speichern'))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Fehlende Platzierungen' }))
+  put({ ...stopped(game, 110 * 60_000), version: 4 })
+  await returnToForeground()
+  await screen.findByText(/1 Std\. 50 Min\.$/)
+  fireEvent.click(dialog.getByRole('button', { name: 'Spiel ohne Platzierungen speichern' }))
+  expect(await screen.findByText(/^Nicht gespeichert: Die Partie wurde auf einem anderen Gerät geändert/)).toBeInTheDocument()
+  expect(server.requests.map(request => request.body.version)).toEqual([2])
+  expect(server.games[0].state).toBe('AWAITING_RESULT')
+})
+
 test('a deleted deck is marked at once and needs a replacement', async () => {
   const { server } = runningGamesServer([stopped(runningGame({ participants: [seatFor(1, 1), seatFor(2, 2, { deckId: null, deck: null })] }))])
   await resultForm()

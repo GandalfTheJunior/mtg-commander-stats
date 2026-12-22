@@ -40,8 +40,9 @@ export function useRunningGameStep(running: ReturnType<typeof useRunningGame>, o
         return null
       }
       setOpen(null)
-      const game = await running.read()
-      if (signal.aborted || !game) return null
+      const read = await running.read()
+      if (signal.aborted || !read) return null
+      const { game } = read
       if (game.state === reached[kind]) return game
       setMoved(true)
       return null

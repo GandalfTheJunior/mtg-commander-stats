@@ -18,6 +18,7 @@ import { playedOnProblem } from './playedOn'
 import { CancelGameDialog, ClosedRunningGame, GameMessage, UnconfirmedRequest } from './RunningGameParts'
 import { durationLabel, isMember, measurable, notMeasured, peopleOf, rangeLabel, runningGameUrl, unconfirmedSteps, useNow } from './runningGamePresentation'
 import { DeckConflictError, isOpen, isRejected, saveRunningGameResult, type DeckConflict, type ResultInput, type RunningGame, type RunningGameStep } from './runningGames'
+import { useRollUp } from './useRollUp'
 import { useRunningGame } from './useRunningGame'
 import { useRunningGameStep } from './useRunningGameStep'
 import { WoodBackdrop } from './WoodBackdrop'
@@ -41,12 +42,11 @@ export default function RunningGameResultPage({ currentUser, onUnauthorized, onN
   const { view } = running
   const ready = view.status === 'ready' ? view : null
   const [discardDuration, setDiscardDuration] = useState(false)
-  const [conflicts, setConflicts] = useState<DeckConflict[] | null>(null)
+  const [conflicts, setConflicts] = useState<{ request: ResultInput; decks: DeckConflict[] } | null>(null)
   const [writeError, setWriteError] = useState('')
   const [dateError, setDateError] = useState('')
   const [confirmCancel, setConfirmCancel] = useState(false)
-  const rolledUp = useRef<(() => void) | null>(null)
-  const lastInput = useRef<GameInput | null>(null)
+  const rollUp = useRollUp()
   const pending = useRef(false)
   // The editor releases its guard with `completed`; only then may the page leave.
   const [destination, setDestination] = useState<{ to: string; state: object | null } | null>(null)
@@ -85,15 +85,19 @@ export default function RunningGameResultPage({ currentUser, onUnauthorized, onN
       setOpenResult(null)
       if (error instanceof DeckConflictError) {
         // The cards show the current decks behind the dialog.
-        await running.read()
-        if (!signal.aborted) setConflicts(error.conflicts)
+        const read = await running.read()
+        if (signal.aborted) return
+        // A replacement whose player has left meanwhile is no decision: the form takes it back by itself.
+        const left = read && error.conflicts.some(conflict => conflict.reason === 'DECK_NOT_ELIGIBLE' && !isMember(read.group, conflict.userId))
+        if (left) setWriteError('Nicht gespeichert: Ein Spieler ist nicht mehr in der Gruppe. Prüfe die Decks und speichere erneut.')
+        else setConflicts({ request: request.input, decks: error.conflicts })
       } else if (error.status === 400) {
         const problem = playedOnProblem(error.code)
         if (problem) setDateError(problem)
         else setWriteError('Der Server hat die Angaben abgelehnt. Bitte Eingaben prüfen.')
       } else {
-        const game = await running.read()
-        if (!signal.aborted) setWriteError(`Nicht gespeichert: Die Partie wurde auf einem anderen Gerät geändert. ${game
+        const read = await running.read()
+        if (!signal.aborted) setWriteError(`Nicht gespeichert: Die Partie wurde auf einem anderen Gerät geändert. ${read
           ? 'Du siehst jetzt den aktuellen Stand. Prüfe deine Eingaben und speichere erneut.' : 'Der aktuelle Stand konnte nicht geladen werden. Speichere erneut.'}`)
       }
     } finally {
@@ -101,12 +105,17 @@ export default function RunningGameResultPage({ currentUser, onUnauthorized, onN
       if (!signal.aborted) setSaving(false)
     }
   }
-  function save(game: GameInput, confirmed: DeckConflict[] = []) {
+  function save(game: GameInput, version?: number) {
     if (!ready) return
-    lastInput.current = game
-    void send({ key: randomUuid(), input: { version: ready.game.version, game,
-      ...(discardDuration && ready.game.durationMillis !== null ? { discardDuration: true as const } : {}),
-      ...(confirmed.length ? { confirmedDecks: confirmed.map(({ deckId, deckRevision }) => ({ deckId, deckRevision: deckRevision! })) } : {}) } })
+    void send({ key: randomUuid(), input: { version: version ?? ready.game.version, game,
+      ...(discardDuration && ready.game.durationMillis !== null ? { discardDuration: true as const } : {}) } })
+  }
+  /** Confirms the refused request itself: with its version, so a state that arrived meanwhile is never saved unseen. */
+  function confirmDecks() {
+    if (!conflicts) return
+    setConflicts(null)
+    void send({ key: randomUuid(), input: { ...conflicts.request,
+      confirmedDecks: conflicts.decks.map(({ deckId, deckRevision }) => ({ deckId, deckRevision: deckRevision! })) } })
   }
 
   async function perform(kind: RunningGameStep, exited?: Promise<void>) {
@@ -115,6 +124,7 @@ export default function RunningGameResultPage({ currentUser, onUnauthorized, onN
     if (kind === 'resume') setDestination({ to: runningGameUrl(groupId, game.id), state: null })
     if (kind === 'cancel') {
       await exited
+      if (running.signal()?.aborted) return
       onNotice({ kind: 'success', message: 'Partie abgebrochen. Sie wurde nicht gespeichert.' })
       setDestination({ to: groupUrl(groupId, 'games'), state: null })
     }
@@ -151,24 +161,17 @@ export default function RunningGameResultPage({ currentUser, onUnauthorized, onN
         game: ready.game, changed: discardDuration, paused: ready.game.state !== 'AWAITING_RESULT',
         time: stepRequest ?? <TimeSheet game={ready.game} discard={discardDuration} disabled={saving || openResult !== null || busy !== null} busy={busy}
           onDiscard={setDiscardDuration} onStop={() => { void perform('stop') }} onResume={() => leave(() => { void perform('resume') })} />,
-        conflicts, onDismissConflicts: () => setConflicts(null),
-        onConfirmDecks: () => {
-          const confirmed = conflicts
-          setConflicts(null)
-          if (confirmed && lastInput.current) save(lastInput.current, confirmed)
-        },
+        conflicts: conflicts?.decks ?? null, onDismissConflicts: () => setConflicts(null), onConfirmDecks: confirmDecks,
       }}
       unconfirmed={openResult && <UnconfirmedRequest id="game-unconfirmed" title="Speichern nicht bestätigt" busy={saving} onRetry={() => { void send(openResult) }}>
         Dabei entsteht kein zweites Spiel.</UnconfirmedRequest>} />}
     <CancelGameDialog open={confirmCancel && lost.length > 0} onClose={() => setConfirmCancel(false)}
       onConfirm={() => {
-        const exited = new Promise<void>(resolve => { rolledUp.current = resolve })
         setConfirmCancel(false)
-        void perform('cancel', exited)
+        void perform('cancel', rollUp.wait())
       }}
       onExited={() => {
-        if (rolledUp.current) { rolledUp.current(); rolledUp.current = null }
-        else document.getElementById('running-game-cancel')?.focus()
+        if (!rollUp.exited()) document.getElementById('running-game-cancel')?.focus()
       }} />
   </Stack>
 }
