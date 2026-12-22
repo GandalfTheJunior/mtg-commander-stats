@@ -120,25 +120,28 @@ for (const width of [320, 1280]) {
       await expect(trigger).toBeFocused()
     })
 
-    test('member confirmations, quick profile created and rename', async ({ page }, info) => {
+    // #592: one test per dialog. Together they came close to the time limit of a single test on slow WebKit runners.
+    for (const [row, action, title, seal, shotName] of [
+      ['Saruman', 'Zum Mitglied zurückstufen', 'Zum Mitglied zurückstufen?', 'Zurückstufung bestätigen', 'demote'],
+      ['Aragorn', 'Zum Admin ernennen', 'Zum Admin ernennen?', 'Ernennung bestätigen', 'promote'],
+      ['Aragorn', 'Aus Gruppe entfernen', 'Mitglied entfernen?', 'Mitglied entfernen', 'remove'],
+      ['Saruman', 'Eigentümerschaft übertragen', 'Eigentümerschaft anbieten?', 'Angebot senden', 'transfer'],
+      ['Flinker Waschbär', 'Schnellprofil löschen', 'Schnellprofil löschen?', 'Schnellprofil löschen', 'delete'],
+    ]) test(`member confirmation: ${action}`, async ({ page }, info) => {
       await mockApi(page)
       await page.goto(`/playgroups/${groupId}/members`)
-      for (const [row, action, title, seal, shotName] of [
-        ['Saruman', 'Zum Mitglied zurückstufen', 'Zum Mitglied zurückstufen?', 'Zurückstufung bestätigen', 'demote'],
-        ['Aragorn', 'Zum Admin ernennen', 'Zum Admin ernennen?', 'Ernennung bestätigen', 'promote'],
-        ['Aragorn', 'Aus Gruppe entfernen', 'Mitglied entfernen?', 'Mitglied entfernen', 'remove'],
-        ['Saruman', 'Eigentümerschaft übertragen', 'Eigentümerschaft anbieten?', 'Angebot senden', 'transfer'],
-        ['Flinker Waschbär', 'Schnellprofil löschen', 'Schnellprofil löschen?', 'Schnellprofil löschen', 'delete'],
-      ]) {
-        await page.getByRole('button', { name: new RegExp(`^Aktionen für ${row}`) }).click()
-        await page.getByRole('menuitem', { name: action }).click()
-        const dialog = page.getByRole('dialog', { name: title })
-        await opensSealed(page, info, dialog, [seal], `dialog-${shotName}-${width}`, ['Abbrechen'])
-        // The initial focus stays where it was (the dialog), never on the seal.
-        await expect(dialog.getByRole('button', { name: seal, exact: true })).not.toBeFocused()
-        await rollsUp(dialog)
-      }
+      await page.getByRole('button', { name: new RegExp(`^Aktionen für ${row}`) }).click()
+      await page.getByRole('menuitem', { name: action }).click()
+      const dialog = page.getByRole('dialog', { name: title })
+      await opensSealed(page, info, dialog, [seal], `dialog-${shotName}-${width}`, ['Abbrechen'])
+      // The initial focus stays where it was (the dialog), never on the seal.
+      await expect(dialog.getByRole('button', { name: seal, exact: true })).not.toBeFocused()
+      await rollsUp(dialog)
+    })
 
+    test('quick profile rename and created', async ({ page }, info) => {
+      await mockApi(page)
+      await page.goto(`/playgroups/${groupId}/members`)
       await page.getByRole('button', { name: /Aktionen für Flinker Waschbär/ }).click()
       await page.getByRole('menuitem', { name: 'Schnellprofil umbenennen' }).click()
       const rename = page.getByRole('dialog', { name: 'Schnellprofil umbenennen' })
