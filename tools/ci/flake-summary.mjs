@@ -244,7 +244,7 @@ export function renderMarkdown(summary, quarantine = [], today = new Date().toIS
     }));
   if (status.length > 0) {
     lines.push('', '## Quarantine status', '',
-      'A night counts as green only when every expected repetition ran and passed. A quarantined test returns to the PR checks after three consecutive green nights in every soak job that runs it.', '',
+      'A night counts as green only when every expected repetition ran and passed. A quarantined test returns to regular runs after three consecutive green nights in every soak job that runs it.', '',
       '| Runner | Test | Tonight | Failed / run repetitions | Repetitions run | Quarantined until | Issue |',
       '| --- | --- | --- | --- | --- | --- | --- |', ...status);
   }

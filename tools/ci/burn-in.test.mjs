@@ -153,13 +153,23 @@ test('counts added, modified and renamed test files since the base, ignoring del
     write('frontend/e2e/added.pw.ts', 'added');
     git('add', '.');
     git('commit', '-q', '-m', 'change');
+    write('frontend/e2e/second-commit.pw.ts', 'another added spec');
+    git('add', '.');
+    git('commit', '-q', '-m', 'second change');
+    // main moves independently after this branch diverges.
+    git('checkout', '-q', 'main');
+    write('frontend/e2e/main-only.pw.ts', 'main only');
+    git('add', '.');
+    git('commit', '-q', '-m', 'main advances');
+    git('checkout', '-q', 'change');
+    const base = git('merge-base', 'HEAD', 'main').trim();
 
-    assert.equal(execFileSync(process.execPath, [script, 'count', 'main'], {encoding: 'utf8'}), 'vitest=3\nplaywright=1\n');
+    assert.equal(execFileSync(process.execPath, [script, 'count', base], {encoding: 'utf8'}), 'vitest=3\nplaywright=2\n');
     write('frontend/node_modules/@playwright/test/cli.js', 'console.log(JSON.stringify(process.argv.slice(2)));');
-    const output = execFileSync(process.execPath, [script, 'playwright', 'main', '--', '--project=webkit'],
+    const output = execFileSync(process.execPath, [script, 'playwright', base, '--', '--project=webkit'],
       {encoding: 'utf8', env: {...process.env, BURN_IN_PART: '2'}});
     assert.deepEqual(JSON.parse(output.trim().split('\n').at(-1)),
-      ['test', '--repeat-each=3', '--project=webkit', playwrightFileFilter('e2e/added.pw.ts')]);
+      ['test', '--repeat-each=3', '--project=webkit', playwrightFileFilter('e2e/added.pw.ts'), playwrightFileFilter('e2e/second-commit.pw.ts')]);
 
     git('checkout', '-q', 'main');
     assert.equal(execFileSync(process.execPath, [script, 'count', 'main'], {encoding: 'utf8'}), 'vitest=0\nplaywright=0\n');
