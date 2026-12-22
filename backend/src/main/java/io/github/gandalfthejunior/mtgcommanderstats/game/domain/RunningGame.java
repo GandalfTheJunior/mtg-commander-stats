@@ -100,6 +100,13 @@ public class RunningGame {
         change(RunningGameState.CANCELLED);
     }
 
+    public void expireIfOverdue(Instant now) {
+        if (isOpen() && stateAt(now) == RunningGameState.EXPIRED) {
+            seats.clear();
+            change(RunningGameState.EXPIRED);
+        }
+    }
+
     public void complete(UUID gameId, UUID resultKey) {
         require(RunningGameState.AWAITING_RESULT);
         this.gameId = gameId;

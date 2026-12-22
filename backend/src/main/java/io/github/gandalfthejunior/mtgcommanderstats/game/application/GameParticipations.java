@@ -48,6 +48,8 @@ public class GameParticipations {
 
     /** A running game can only be operated by its starter, so it ends when the starter loses the membership. */
     public void cancelRunningGamesOf(UUID groupId, UUID starterId) {
+        // Overdue games stay expired, whether or not anyone has read them since.
+        runningSeats.expire(groupId, cutoff());
         runningSeats.cancelStartedBy(groupId, starterId);
     }
 

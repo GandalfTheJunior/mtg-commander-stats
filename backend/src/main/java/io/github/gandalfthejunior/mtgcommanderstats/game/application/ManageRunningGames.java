@@ -77,6 +77,7 @@ public class ManageRunningGames {
         groups.lockActiveMember(groupId, actorId);
         RunningGame existing = runningGames.findByGroupIdAndStarterIdAndStartKey(groupId, actorId, key).orElse(null);
         if (existing != null) {
+            existing.expireIfOverdue(clock.instant());
             return new Outcome<>(details(existing), true);
         }
         validate(assignments);

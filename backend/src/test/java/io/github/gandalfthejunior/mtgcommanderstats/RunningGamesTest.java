@@ -250,6 +250,44 @@ class RunningGamesTest extends GameTestSupport {
         assertThat(operate(f.creator(), f, own, "stop", 409).get("state").asText()).isEqualTo("CANCELLED");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"leave", "remove"})
+    void anOverdueGameStaysExpiredWhenTheStarterDepartsBeforeAnyRead(String departure) throws Exception {
+        Fixture f = fixture();
+        JsonNode running = start(f);
+        JsonNode awaiting = stopped(f);
+        clock.now = Instant.parse(running.get("expiresAt").asText()).plusMillis(1);
+        JsonNode open = start(f);
+        // The second game started at the same time as the first, so both are overdue.
+        assertThat(awaiting.get("expiresAt")).isEqualTo(running.get("expiresAt"));
+        if (departure.equals("leave")) {
+            groupService.leave(f.creator().id(), f.groupId());
+        } else {
+            groupService.removeMember(f.owner().id(), f.groupId(), f.creator().id());
+        }
+        assertThat(get(f, running).get("state").asText()).isEqualTo("EXPIRED");
+        assertThat(get(f, awaiting).get("state").asText()).isEqualTo("EXPIRED");
+        assertThat(get(f, open).get("state").asText()).isEqualTo("CANCELLED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aStartRetryForAnOverdueGameMatchesALaterRead(boolean stopped) throws Exception {
+        Fixture f = fixture();
+        UUID key = UUID.randomUUID();
+        JsonNode started = expect(f.creator(), "POST", path(f), lineup(f), key, 201);
+        if (stopped) {
+            operate(f.creator(), f, started, "stop", 200);
+        }
+        clock.now = START.plus(Duration.ofDays(7)).plusMillis(1);
+        JsonNode replayed = expect(f.creator(), "POST", path(f), lineup(f), key, 200);
+        assertThat(replayed.get("id")).isEqualTo(started.get("id"));
+        assertThat(replayed.get("state").asText()).isEqualTo("EXPIRED");
+        assertThat(replayed.get("participants").size()).isZero();
+        assertThat(get(f, started)).isEqualTo(replayed);
+        assertThat(expect(f.creator(), "POST", path(f), lineup(f), key, 200)).isEqualTo(replayed);
+    }
+
     @Test
     void startValidatesTheLineupAndRetriesNeverCreateASecondGame() throws Exception {
         Fixture f = fixture();
