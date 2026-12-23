@@ -672,6 +672,13 @@ test.each([null, '2026-10-31'])('uses the real nullable play date %s separately 
   expect(screen.queryByText(/Gewonnen:/)).not.toBeInTheDocument()
 })
 
+test.each([[5_159_999, 'Dauer: 1 Std. 25 Min.'], [0, 'Dauer: unter 1 Min.'], [null, null]] as const)('a duration of %s ms follows the play date only when measured (#582)', async (durationMillis, line) => {
+  const api = setup(); api.state.history = [recorded({ playedOn: '2026-10-31', durationMillis })]; show()
+  await screen.findByRole('heading', { name: 'Spieldetails' })
+  if (line) expect(screen.getByText('31.10.2026').closest('p')!.nextElementSibling).toHaveTextContent(line)
+  else expect(screen.queryByText(/Dauer/)).not.toBeInTheDocument()
+})
+
 test.each([false, true])('unknown ranks and status stay unknown with alternate=%s and winner in seat four', async alternateWinCon => {
   const api = setup(), game = linkedGame()
   game.alternateWinCon = alternateWinCon

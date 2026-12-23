@@ -23,7 +23,8 @@ def statistics(n=None):
                     for i in range(1, size + 1)]) for size in sizes],
                 manaColors=[dict(color=c, games=0 if n == 6 or c == 'C' else 8,
                     wins=0 if n == 6 or c == 'C' else 3,
-                    winRatePercent=None if n == 6 or c == 'C' else 37.5) for c in 'WUBRGC'])
+                    winRatePercent=None if n == 6 or c == 'C' else 37.5) for c in 'WUBRGC'],
+                duration=dict(games=0 if n == 6 else 8, measuredGames=0, medianMillis=None, averageMillis=None))
 
 
 with sync_playwright() as p:

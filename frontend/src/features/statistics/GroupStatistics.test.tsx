@@ -202,7 +202,7 @@ test('loading is announced, failures offer a distinct retry and never show stale
   expect(api.statsCalls()).toHaveLength(2)
 })
 
-test('chooser starts collapsed, expands independently and lists exactly the four reports', async () => {
+test('chooser starts collapsed, expands independently and lists exactly the five reports', async () => {
   const api = setup()
   show()
   fireEvent.click(await screen.findByRole('link', { name: 'Alle Statistiken anzeigen' }))
@@ -219,6 +219,9 @@ test('chooser starts collapsed, expands independently and lists exactly the four
     .toEqual([reportUrl('players'), reportUrl('starting-seats'), reportUrl('mana-colors')])
   fireEvent.click(screen.getByRole('button', { name: 'Decks' }))
   expect(screen.getAllByRole('link', { name: /Gesamtsiegquote|Siegrate/ })).toHaveLength(4)
+  expect(screen.getByRole('link', { name: 'Spieldauer' })).toHaveAttribute('href', reportUrl('game-duration'))
+  expect(within(screen.getByRole('list', { name: 'Gruppe' })).getAllByRole('link').map(link => link.textContent?.replace('›', '')))
+    .toEqual(['Siegrate nach Startplatz', 'Siegrate nach Manafarbe', 'Spieldauer'])
   expect(screen.getByRole('link', { name: 'Zurück zu Statistiken' })).toHaveAttribute('href', landing)
   expect(api.statsCalls()).toHaveLength(1) // The chooser itself reads no statistics.
 })
@@ -745,4 +748,69 @@ test('colliding deck teaser identities get suffixes long enough to differ', asyn
   show()
   const rows = within(await screen.findByRole('list', { name: 'Decks mit der höchsten Siegrate' })).getAllByRole('listitem')
   expect(rows.map(row => row.textContent!.match(/\(…([0-9a-f-]+)\)/)![1])).toEqual(['1abcd', '2abcd'])
+})
+
+// #582: the usual length of the group's games.
+const minutes = (value: number) => value * 60_000
+const withDuration = (duration: Partial<GroupStatistics['duration']>, size?: number): GroupStatistics =>
+  ({ ...emptyStatistics(size), duration: { ...emptyStatistics().duration, ...duration } })
+const definitions = () => screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent])
+const halves = 'Etwa die Hälfte der Spiele war kürzer, die andere Hälfte länger.'
+
+test('the duration report shows median, average and the measured share on one plate', async () => {
+  const api = setup(withDuration({ games: 4, measuredGames: 3, medianMillis: minutes(60), averageMillis: minutes(70) }))
+  show(reportUrl('game-duration'))
+  expect(await screen.findByRole('heading', { name: 'Spieldauer', level: 3 })).toBeInTheDocument()
+  expect(screen.getByText('Vom Start bis zum Ende der Partie')).toBeInTheDocument()
+  await screen.findByText('Median')
+  expect(definitions()).toEqual([['Median', '1 Std. 0 Min.'], ['Durchschnitt', '1 Std. 10 Min.'], ['Gemessen', '3 von 4 Spielen']])
+  expect(screen.getByText(halves)).toBeInTheDocument()
+  expect(plates()).toHaveLength(1)
+  await waitFor(() => expect(api.statsCalls().toSorted()).toEqual(allFilters.toSorted()))
+})
+
+test.each([
+  ['a single measured game', { games: 1, measuredGames: 1, medianMillis: minutes(45), averageMillis: minutes(45) }, '45 Min.', '45 Min.', '1 von 1 Spiel', false],
+  ['a zero duration', { games: 2, measuredGames: 1, medianMillis: 0, averageMillis: 0 }, 'unter 1 Min.', 'unter 1 Min.', '1 von 2 Spielen', false],
+  ['times with seconds', { games: 2, measuredGames: 2, medianMillis: minutes(86) - 1, averageMillis: minutes(86) }, '1 Std. 25 Min.', '1 Std. 26 Min.', '2 von 2 Spielen', true],
+] as const)('the duration report presents %s', async (_, duration, median, average, share, explained) => {
+  setup(withDuration(duration))
+  show(reportUrl('game-duration'))
+  await screen.findByText('Median')
+  expect(definitions()).toEqual([['Median', median], ['Durchschnitt', average], ['Gemessen', share]])
+  expect(screen.queryByText(halves) !== null).toBe(explained)
+})
+
+test('the duration report tells unmeasured games from no games and follows the filter without another read', async () => {
+  const api = setup(withDuration({ games: 13, measuredGames: 1, medianMillis: minutes(30), averageMillis: minutes(30) }))
+  api.filtered.set(3, () => response(withDuration({ games: 12 }, 3)))
+  api.filtered.set(4, () => response(withDuration({ games: 1 }, 4)))
+  api.filtered.set(6, () => response(withDuration({}, 6)))
+  show(reportUrl('game-duration'))
+  await screen.findByText('1 von 13 Spielen')
+  await waitFor(() => expect(api.statsCalls()).toHaveLength(6))
+  fireEvent.click(radio('3'))
+  expect(await screen.findByRole('heading', { name: 'Noch keine Spieldauer gemessen', level: 4 })).toBeInTheDocument()
+  expect(screen.getByText('0 von 12 Spielen gemessen. Startet eine Partie mit „Jetzt starten“, dann läuft die Zeit mit.')).toBeInTheDocument()
+  expect(screen.queryByRole('term')).not.toBeInTheDocument()
+  fireEvent.click(radio('4'))
+  expect(await screen.findByText(/^0 von 1 Spiel gemessen\./)).toBeInTheDocument()
+  fireEvent.click(radio('6'))
+  expect(await screen.findByText('Keine Spiele mit 6 Spielern vorhanden.')).toBeInTheDocument()
+  expect(plates()).toHaveLength(1)
+  expect(api.statsCalls()).toHaveLength(6)
+})
+
+test('the duration report covers loading, a failed read with retry and an empty group', async () => {
+  const api = setup(withDuration({})), pending = deferred()
+  api.next(apiPath, () => pending.promise)
+  show(reportUrl('game-duration'))
+  await screen.findByText('Statistiken werden geladen…')
+  expect(plates()).toHaveLength(1)
+  expect(plates()[0]).toHaveAttribute('aria-hidden', 'true')
+  await act(async () => pending.resolve(response({}, 503)))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Die Statistiken konnten nicht geladen werden.')
+  expect(plates()).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+  expect(await screen.findByText('Noch keine Spiele aufgezeichnet.')).toBeInTheDocument()
 })

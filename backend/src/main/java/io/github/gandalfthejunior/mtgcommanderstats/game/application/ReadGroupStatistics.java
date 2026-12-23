@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import io.github.gandalfthejunior.mtgcommanderstats.deck.domain.DeckFormat;
@@ -122,7 +123,19 @@ public class ReadGroupStatistics {
             Counts counts = colorCounts.get(color);
             return new ManaColorStatistics(color, counts.games(), counts.wins(), counts.winRatePercent());
         }).toList(); // Stable stream sort retains W,U,B,R,G,C for equal rates and counts.
-        return new GroupStatistics(players, deckRows, startPositions, manaColors);
+        return new GroupStatistics(players, deckRows, startPositions, manaColors, duration(history));
+    }
+
+    // Exact stored times enter both figures; only the results are cut to whole milliseconds.
+    private static DurationStatistics duration(List<Game> history) {
+        List<Long> measured = history.stream().map(Game::getDurationMillis).filter(Objects::nonNull).sorted().toList();
+        int size = measured.size();
+        if (size == 0) {
+            return new DurationStatistics(history.size(), 0, null, null);
+        }
+        long median = (measured.get((size - 1) / 2) + measured.get(size / 2)) / 2;
+        long average = measured.stream().mapToLong(Long::longValue).sum() / size;
+        return new DurationStatistics(history.size(), size, median, average);
     }
 
     private record Counts(long games, long wins) {
@@ -140,7 +153,10 @@ public class ReadGroupStatistics {
     }
 
     public record GroupStatistics(List<PlayerStatistics> players, List<DeckStatistics> decks,
-            List<StartPositionStatistics> startPositions, List<ManaColorStatistics> manaColors) {
+            List<StartPositionStatistics> startPositions, List<ManaColorStatistics> manaColors, DurationStatistics duration) {
+    }
+
+    public record DurationStatistics(long games, long measuredGames, Long medianMillis, Long averageMillis) {
     }
 
     public record StartPositionStatistics(int playerCount, List<SeatStatistics> seats) {

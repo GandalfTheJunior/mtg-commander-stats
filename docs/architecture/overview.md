@@ -196,7 +196,7 @@ same repository's participant-fetching history query.
 It authorizes through `GameGroupAccess`, batches current public users and deck
 display through the existing feature boundaries, and returns sorted statistics
 DTOs with decimal HALF_UP percentages and null for zero observations. The optional
-`playerCount` filter applies to all four datasets. There are no new tables, counters or
+`playerCount` filter applies to all five datasets. There are no new tables, counters or
 production dependencies. Empty history skips display lookups; nonempty history
 uses seven queries regardless of game count (including the batched optional Companion snapshots). See [Statistics API](../product/statistics-api.md).
 
@@ -491,8 +491,8 @@ games played, decks by exact win rate, and starting seats for the most-observed
 table size. The separate playgroup Overview also fetches player win-rate
 spotlight data directly, without mounting the Statistics screens.
 `StatisticsChooser` shows report categories without an API request, while
-`StatisticsReportPage` hosts focused player, deck, starting-seat and Mana-color
-reports at `/playgroups/:groupId/statistics/reports/{players,decks,starting-seats,mana-colors}`.
+`StatisticsReportPage` hosts focused player, deck, starting-seat, Mana-color and
+game duration reports at `/playgroups/:groupId/statistics/reports/{players,decks,starting-seats,mana-colors,game-duration}`.
 
 The abortable `useGroupStatistics` reader validates the [statistics API](../product/statistics-api.md)
 response using `features/statistics/api.ts`; only server-supplied public rows, counts and rates

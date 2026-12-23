@@ -10,7 +10,7 @@ const protectedRoutes = [
   `/playgroups/${group}/games/running/${game}`, `/playgroups/${group}/games/running/${game}/result`,
   `/playgroups/${group}/games/${game}`, `/playgroups/${group}/games/${game}/edit`,
   `/playgroups/${group}/statistics`, `/playgroups/${group}/statistics/reports`,
-  ...['players', 'decks', 'starting-seats', 'mana-colors'].map(report => `/playgroups/${group}/statistics/reports/${report}`),
+  ...['players', 'decks', 'starting-seats', 'mana-colors', 'game-duration'].map(report => `/playgroups/${group}/statistics/reports/${report}`),
   `/playgroups/${group}/members`, `/playgroups/${group}/members/${member}/decks`,
   `/playgroups/${group}/members/${member}/decks/new`,
 ]

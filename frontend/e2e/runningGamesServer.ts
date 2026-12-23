@@ -15,7 +15,8 @@ export const deck = (n: number) => ({ id: id(100 + n), name: `Deck von ${people[
 
 const statistics = { players: [], decks: [],
   startPositions: [2, 3, 4, 5, 6].map(playerCount => ({ playerCount, seats: Array.from({ length: playerCount }, (_, i) => ({ startPosition: i + 1, games: 0, wins: 0, winRatePercent: null })) })),
-  manaColors: ['W', 'U', 'B', 'R', 'G', 'C'].map(color => ({ color, games: 0, wins: 0, winRatePercent: null })) }
+  manaColors: ['W', 'U', 'B', 'R', 'G', 'C'].map(color => ({ color, games: 0, wins: 0, winRatePercent: null })),
+  duration: { games: 0, measuredGames: 0, medianMillis: null, averageMillis: null } }
 
 export type Running = {
   id: string; groupId: string; starterId: string; version: number; state: string; startedAt: string; endedAt: string | null; durationMillis: number | null

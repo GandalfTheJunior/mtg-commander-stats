@@ -42,6 +42,8 @@ const statsData = (empty: boolean, size: number) => {
       playerCount, seats: Array.from({ length: playerCount }, (_, index) => ({ startPosition: index + 1, ...chart })),
     })),
     manaColors: ['W', 'U', 'B', 'R', 'G', 'C'].map(color => ({ color, ...chart })),
+    duration: empty ? { games: 0, measuredGames: 0, medianMillis: null, averageMillis: null }
+      : { games: 12, measuredGames: 3, medianMillis: 3_600_000, averageMillis: 4_200_000 },
   }
 }
 
@@ -217,6 +219,7 @@ const reports = [
   ['decks', '[aria-label="Deckstatistiken"]', 'Noch keine Deckstatistiken.'],
   ['starting-seats', '[aria-label="Startplätze bei 4 Spielern"]', 'Noch keine Startplätze aufgezeichnet.'],
   ['mana-colors', 'ul[aria-label="Siegrate nach Manafarbe"]', 'Noch keine Manafarben aufgezeichnet.'],
+  ['game-duration', 'dl', 'Noch keine Spiele aufgezeichnet.'],
 ] as const
 
 for (const width of [320, 375, 1280]) {

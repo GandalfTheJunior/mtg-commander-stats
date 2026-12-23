@@ -364,9 +364,10 @@ class GameIntegrityTest extends GameTestSupport {
             return;
         }
         JsonNode result = response.get();
-        assertThat(result.size()).isEqualTo(4);
+        assertThat(result.size()).isEqualTo(5);
         boolean empty = !rollback && (operation.equals("replace") || operation.equals("delete"));
         long games = empty ? 0 : !rollback && operation.equals("create") ? 2 : 1;
+        assertThat(result.get("duration").get("games").asLong()).isEqualTo(games);
         assertThat(result.get("players").size()).isEqualTo(empty ? 0 : 2);
         assertThat(result.get("decks").size()).isEqualTo(empty ? 0 : 2);
         assertThat(result.get("startPositions").size()).isEqualTo(1);

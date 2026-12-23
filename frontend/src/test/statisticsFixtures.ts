@@ -23,5 +23,6 @@ export function emptyStatistics(playerCount?: number): GroupStatistics {
     startPositions: (playerCount ? [playerCount] : [2, 3, 4, 5, 6]).map(n => ({ playerCount: n as 2 | 3 | 4 | 5 | 6,
       seats: Array.from({ length: n }, (_, i) => ({ startPosition: i + 1, games: 0, wins: 0, winRatePercent: null })) })),
     manaColors: (['W', 'U', 'B', 'R', 'G', 'C'] as const).map(color => ({ color, games: 0, wins: 0, winRatePercent: null })),
+    duration: { games: 0, measuredGames: 0, medianMillis: null, averageMillis: null },
   }
 }

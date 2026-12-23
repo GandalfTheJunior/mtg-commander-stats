@@ -191,11 +191,13 @@ async function verify(base, password, {accounts, decks, tables, recordedGames}) 
     const manifest = JSON.parse(readFileSync(new URL('./expected-results.json', import.meta.url)));
     for (const count of ['All', '2', '3', '4', '5', '6']) {
       const statistics = await session.call('GET', `/groups/${id}/statistics${count === 'All' ? '' : `?playerCount=${count}`}`);
-      assert.deepEqual(Object.keys(statistics).sort(), ['decks', 'manaColors', 'players', 'startPositions']);
+      assert.deepEqual(Object.keys(statistics).sort(), ['decks', 'duration', 'manaColors', 'players', 'startPositions']);
       const expectedGroup = (count === 'All' ? manifest.groups : manifest.filters[count]).find(g => g.group === group.key);
       const expected = expectedGroup.rows.filter(row => row.games > 0);
       assert.deepEqual(statistics.startPositions, expectedGroup.startPositions);
       assert.deepEqual(statistics.manaColors, expectedGroup.manaColors);
+      // Demo games are recorded directly, so none of them has a measured duration.
+      assert.deepEqual(statistics.duration, {games: expectedGroup.games, measuredGames: 0, medianMillis: null, averageMillis: null});
       const expectedPlayers = expected.filter(row => row.kind === 'player').map(row => ({
         userId: accounts[row.user].id, username: row.name, quickProfile: false, deleted: false, deletedNumber: null,
         games: row.games, wins: row.wins, winRatePercent: row.winRatePercent,
