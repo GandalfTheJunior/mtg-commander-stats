@@ -124,6 +124,15 @@ test.each([
   await expect(getGroupStatistics(group.id)).rejects.toThrow()
 })
 
+test.each([
+  undefined, null, {}, { games: 1, measuredGames: 2, medianMillis: 1, averageMillis: 1 }, { games: -1, measuredGames: 0, medianMillis: null, averageMillis: null },
+  { games: 2, measuredGames: 1, medianMillis: null, averageMillis: 1 }, { games: 2, measuredGames: 0, medianMillis: 0, averageMillis: 0 },
+  { games: 2, measuredGames: 1, medianMillis: 1.5, averageMillis: 1 }, { games: 2, measuredGames: 1, medianMillis: 1, averageMillis: '1' },
+])('rejects malformed duration statistics %j', async duration => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ ...emptyStatistics(), duration })))
+  await expect(getGroupStatistics(group.id)).rejects.toThrow('invalid duration statistics')
+})
+
 test('keeps deleted deck-owner metadata and rejects inconsistent owner anonymization', async () => {
   const data = statistics()
   const owner = { ...data.decks[0], ownerUsername: 'Deleted profile', ownerDeleted: true, ownerDeletedNumber: 3 }

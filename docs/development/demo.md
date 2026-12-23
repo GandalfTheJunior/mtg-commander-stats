@@ -237,7 +237,7 @@ quick-profile deck routes.
 player/deck rows (including unused decks), complete starting-seat sections and
 all six Mana categories in API order. No observations means `winRatePercent: null`;
 measured zero wins means numeric 0. Percentages use two-place decimal HALF_UP.
-The seed compares all four API datasets, saved Commander/color/artwork snapshots,
+The seed compares all five API datasets, saved Commander/color/artwork snapshots,
 and POST/detail/list winner, placement, survival and seat fields. Unit tests add
 hand-counted seat/color and 0%/100% sentinels independent of the manifest formula.
 Every five-color appearance counts once in each WUBRG category; Karn counts only C.

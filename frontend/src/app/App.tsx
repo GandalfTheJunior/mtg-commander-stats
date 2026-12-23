@@ -29,7 +29,7 @@ import ClaimPage, { claimSuccessMessage } from '../features/claims/ClaimPage'
 import { claimSegment, inviteAuthIntent, inviteAuthKey, inviteSegment } from '../features/groups/invitationLink'
 
 const statisticsRoutes: [string, StatisticsView][] = [['', 'landing'], ['/reports', 'chooser'],
-  ...(['players', 'decks', 'starting-seats', 'mana-colors'] as const).map((report): [string, StatisticsView] => [`/reports/${report}`, report])]
+  ...(['players', 'decks', 'starting-seats', 'mana-colors', 'game-duration'] as const).map((report): [string, StatisticsView] => [`/reports/${report}`, report])]
 
 /** `form`: a failed sign-in attempt, shown in the sign-in form even while the session is unverified (#370). */
 export type Notice = { kind: 'success' | 'error'; message: string; form?: true } | null

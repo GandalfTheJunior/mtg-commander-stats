@@ -44,12 +44,13 @@ export function SkeletonLines({ rows = 3 }: { rows?: number }) {
 /**
  * Report-shaped bronze placeholders (#446, #495, #496): one plate per report, its placeholder entries
  * separated by engraved lines and shaped like the compact entries: a seal row (players, Mana
- * colours), an artwork row (decks) or a table-size section of upright channels (starting seats).
+ * colours), an artwork row (decks), a table-size section of upright channels (starting seats) or the
+ * centred main figure above two lines (duration).
  */
-export function SkeletonCards({ count, shape = 'row' }: { count: number; shape?: 'row' | 'deck' | 'seats' }) {
+export function SkeletonCards({ count, shape = 'row' }: { count: number; shape?: 'row' | 'deck' | 'seats' | 'duration' }) {
   return <BronzePlate seed="skeleton-list" aria-hidden="true">
-    {Array.from({ length: count }, (_, index) => <Box key={index} sx={{ px: 2, py: shape === 'seats' ? 2 : 1.25, ...(index > 0 && engraved.top) }}>
-      {shape === 'seats' ? <SkeletonSeats /> : <SkeletonRow artwork={shape === 'deck'} />}
+    {Array.from({ length: count }, (_, index) => <Box key={index} sx={{ px: 2, py: shape === 'seats' || shape === 'duration' ? 2 : 1.25, ...(index > 0 && engraved.top) }}>
+      {shape === 'seats' ? <SkeletonSeats /> : shape === 'duration' ? <SkeletonDuration /> : <SkeletonRow artwork={shape === 'deck'} />}
     </Box>)}
   </BronzePlate>
 }
@@ -72,6 +73,15 @@ function SkeletonSeats() {
       {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} variant="rounded" width={14} height={88} sx={reducedMotion} />)}
     </Box>
   </>
+}
+
+function SkeletonDuration() {
+  return <Stack sx={{ alignItems: 'center' }}>
+    <Skeleton variant="text" width={72} sx={reducedMotion} />
+    <Skeleton variant="text" width={200} height={56} sx={reducedMotion} />
+    <Skeleton variant="text" width="80%" sx={{ ...reducedMotion, maxWidth: 420, mt: 2 }} />
+    <Skeleton variant="text" width="80%" sx={{ ...reducedMotion, maxWidth: 420, mt: 1 }} />
+  </Stack>
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {

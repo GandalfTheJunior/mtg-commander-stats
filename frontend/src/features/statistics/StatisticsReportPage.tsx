@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import { Box, Button, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material'
 import type { DeckStatistics, GroupStatistics, ManaStatistics, PlayerCount, PlayerStatistics, SeatStatistics } from './api'
 import { groupUrl } from '../groups/groupNavigation'
+import { durationLabel } from '../games/runningGamePresentation'
 import { useAllGroupStatistics } from './statisticsData'
 import {
   ambiguousDecks, ambiguousPlayers, observedSections, ownerLabel, playerLabel, rankedColors, sectionGames, sortDecks, sortPlayers,
@@ -25,6 +26,7 @@ const subtitles: Record<StatisticsReport, string> = {
   decks: 'Alle Decks mit aufgezeichneten Partien',
   'starting-seats': 'Startplätze je Tischgröße getrennt',
   'mana-colors': 'Farbidentitäten gespielter Decks',
+  'game-duration': 'Vom Start bis zum Ende der Partie',
 }
 const chartNotes = {
   'starting-seats': 'Nur Tischgrößen mit aufgezeichneten Startplätzen',
@@ -78,6 +80,7 @@ export default function StatisticsReportPage({ groupId, report, onAccessError }:
       playerCount={playerCount} sort={presentation.decks} onSort={decks => { motion.settle(); change({ decks }) }} disclosed={disclosed} onToggle={toggle} />}
     {report === 'starting-seats' && <SeatReport data={load.status === 'ready' ? load.data : null} loading={load.status === 'loading'} playerCount={playerCount} />}
     {report === 'mana-colors' && <ManaReport data={load.status === 'ready' ? load.data : null} loading={load.status === 'loading'} playerCount={playerCount} />}
+    {report === 'game-duration' && <DurationReport data={load.status === 'ready' ? load.data : null} loading={load.status === 'loading'} playerCount={playerCount} />}
     </StatisticsMotionScope>
   </Stack>
 }
@@ -456,5 +459,43 @@ function ManaRow({ row, first }: { row: ManaStatistics; first: boolean }) {
       name={<Typography sx={entryName}>{colorNames[row.color]}</Typography>}
       rate={<RateFigure value={rate} counter={counterRef} size="1.0625rem" />} />
     <ChannelLine value={rate} liquid={[row.color]} seed={row.color} fillRef={fillRef} counts={row} />
+  </Box>
+}
+
+/** "3 von 4 Spielen": the noun follows the number of all games. */
+const measuredShare = (measured: number, games: number) => `${measured} von ${games} ${games === 1 ? 'Spiel' : 'Spielen'}`
+
+/**
+ * The usual length of the group's games (#582): the median as the main figure, then the average and
+ * how many games were measured. Without games or without a measurement the plate says so instead.
+ */
+function DurationReport({ data, loading, playerCount }: ChartReport) {
+  if (!data) return loading ? <SkeletonCards count={1} shape="duration" /> : null
+  const { games, measuredGames, medianMillis, averageMillis } = data.duration
+  if (games === 0) return <EmptyState>{playerCount ? `Keine Spiele mit ${playerCount} Spielern vorhanden.` : 'Noch keine Spiele aufgezeichnet.'}</EmptyState>
+  if (medianMillis === null || averageMillis === null) return <BronzePlate seed="game-duration" p={2}>
+    <Typography component="h4" variant="h6" sx={{ fontSize: '1.125rem', lineHeight: 1.35, mb: 0.5 }}>Noch keine Spieldauer gemessen</Typography>
+    <Typography>{measuredShare(measuredGames, games)} gemessen. Startet eine Partie mit „Jetzt starten“, dann läuft die Zeit mit.</Typography>
+  </BronzePlate>
+  return <BronzePlate seed="game-duration">
+    <Box component="dl" sx={{ m: 0, p: 2, boxSizing: 'border-box', width: '100%', maxWidth: 480, mx: 'auto' }}>
+      <Box sx={{ textAlign: 'center', pb: 2 }}>
+        <Typography component="dt" sx={{ fontWeight: 600 }}>Median</Typography>
+        <Typography component="dd" sx={{ m: 0, fontSize: '2rem', fontWeight: 700, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>{durationLabel(medianMillis)}</Typography>
+        {/* A single game has no shorter and longer half. */}
+        {measuredGames > 1 && <Typography component="dd" variant="body2" sx={{ m: 0, mt: 0.5, color: 'text.secondary' }}>
+          Etwa die Hälfte der Spiele war kürzer, die andere Hälfte länger.
+        </Typography>}
+      </Box>
+      <DurationRow label="Durchschnitt">{durationLabel(averageMillis)}</DurationRow>
+      <DurationRow label="Gemessen">{measuredShare(measuredGames, games)}</DurationRow>
+    </Box>
+  </BronzePlate>
+}
+
+function DurationRow({ label, children }: { label: string; children: ReactNode }) {
+  return <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 1.5, py: 1.25, ...engraved.top }}>
+    <Typography component="dt">{label}</Typography>
+    <Typography component="dd" sx={{ m: 0, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{children}</Typography>
   </Box>
 }

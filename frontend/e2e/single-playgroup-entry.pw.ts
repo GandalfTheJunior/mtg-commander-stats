@@ -9,6 +9,7 @@ const groupPath = `/playgroups/${group.id}`
 const stats = { players: [], decks: [],
   startPositions: [2, 3, 4, 5, 6].map(playerCount => ({ playerCount, seats: Array.from({ length: playerCount }, (_, i) => ({ startPosition: i + 1, games: 0, wins: 0, winRatePercent: null })) })),
   manaColors: ['W', 'U', 'B', 'R', 'G', 'C'].map(color => ({ color, games: 0, wins: 0, winRatePercent: null })),
+  duration: { games: 0, measuredGames: 0, medianMillis: null, averageMillis: null },
 }
 
 async function setup(page: Page) {

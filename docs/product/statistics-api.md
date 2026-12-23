@@ -1,7 +1,7 @@
 # Group statistics API
 
 `GET /api/groups/{groupId}/statistics` returns the current player, deck,
-starting-seat and Mana-color statistics for exactly that play group. It uses existing session authentication.
+starting-seat, Mana-color and game duration statistics for exactly that play group. It uses existing session authentication.
 Only an active member of the path group may read it, including an active member
 who has never played. Actor identity comes exclusively from `UserPrincipal`;
 there is no actor, member or owner selector. GET needs no CSRF token. There are
@@ -11,11 +11,11 @@ this contract; see the [usage guide](../development/local-development.md#local-d
 ## Response
 
 The optional `?playerCount=N` selects games with exactly N participants and applies
-to **all four** datasets. Omit it for All table sizes. Exactly one value, `2`, `3`,
+to **all five** datasets. Omit it for All table sizes. Exactly one value, `2`, `3`,
 `4`, `5` or `6`, is accepted. Empty, repeated (even identical), signed, padded,
 non-integer, comma-separated and out-of-range values return `400`.
 
-Success is `200` with four top-level arrays:
+Success is `200` with four top-level arrays and the `duration` object:
 
 | Field | Row contract |
 | --- | --- |
@@ -23,6 +23,7 @@ Success is `200` with four top-level arrays:
 | `decks` | `{deckId, ownerUserId, ownerUsername, ownerQuickProfile, ownerDeleted, ownerDeletedNumber, name, commanders, companion, format, archived, games, wins, winRatePercent}` |
 | `startPositions` | `{playerCount, seats: [{startPosition, games, wins, winRatePercent}]}` |
 | `manaColors` | `{color, games, wins, winRatePercent}` |
+| `duration` | `{games, measuredGames, medianMillis, averageMillis}`, see [game duration](#game-duration) |
 
 IDs are UUID strings; usernames and deck names are current saved display data.
 `commanders` contains ordered [saved Commander snapshots](decks-api.md#saved-snapshots-and-updates),
@@ -68,7 +69,8 @@ the selected N section. Each contains every seat 1…N in ascending order, even
 without observations. Seats from different table sizes are never pooled.
 `manaColors` always contains all six categories W,U,B,R,G,C, ordered by the
 rules below. Empty history or an empty filtered subset returns empty player/deck
-arrays and the complete zero-observation seat/color categories.
+arrays, the complete zero-observation seat/color categories and a `duration`
+without measurements.
 
 For example, this is the complete response to `?playerCount=4` with no eligible
 four-player games, even if the group has games of other sizes:
@@ -145,7 +147,13 @@ four-player games, even if the group has games of other sizes:
       "wins": 0,
       "winRatePercent": null
     }
-  ]
+  ],
+  "duration": {
+    "games": 0,
+    "measuredGames": 0,
+    "medianMillis": null,
+    "averageMillis": null
+  }
 }
 ```
 
@@ -189,6 +197,22 @@ four-player games, even if the group has games of other sizes:
   name, then deck UUID, ascending. Strings use Java's case-sensitive natural
   order and UUID ties use Java UUID natural order. Counts do not affect order;
   these lists have no ranking or leaderboard semantics.
+
+## Game duration
+
+`duration` describes the selected games as a whole, across all their table sizes
+when no `playerCount` is given.
+
+- `games` counts all saved games of the selection, `measuredGames` those whose
+  [`durationMillis`](games-api.md) is not null. Zero is a valid measurement.
+  Games recorded directly or saved without their time are games, but not measured.
+  Running, cancelled and expired [running games](running-games-api.md) count nowhere.
+- `medianMillis` and `averageMillis` use the exact stored milliseconds. For an even
+  number of measured games the median is the mean of the two middle values. Both
+  results are rounded down to whole milliseconds after the calculation. Both are
+  `null` without a measured game.
+- Editing a game keeps its duration. Changed participants move it to the new table
+  size, and deletion removes it.
 
 ## Authorization, consistency and errors
 

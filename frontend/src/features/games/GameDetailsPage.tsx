@@ -19,6 +19,7 @@ import type { Notice } from '../../app/App'
 import { colorNames } from '../decks/deckColors'
 import { groupUnavailable, groupUrl } from '../groups/groupNavigation'
 import { gameSummary, mayManageGame, publicName, recordedTime, sameId } from './gamePresentation'
+import { durationLabel } from './runningGamePresentation'
 
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const uncertainDelete = 'Die Löschung wurde nicht bestätigt; der Ausgang kann ungewiss sein (Berechtigung, CSRF oder Übertragungsfehler). Prüfe den frisch geladenen Serverstand vor einem weiteren Versuch. Es wird nichts automatisch erneut gelöscht.'
@@ -164,6 +165,8 @@ export default function GameDetailsPage({ currentUser, onUnauthorized, onNotice,
         <Typography component="h2" variant="h4" ref={heading} tabIndex={-1}>Spieldetails</Typography>
         <Typography sx={{ color: 'text.secondary' }}>{ready.group.name}</Typography>
         <Typography sx={{ mt: 1 }}>{ready.game.playedOn ? <>Gespielt am <time dateTime={ready.game.playedOn}>{ready.game.playedOn.split('-').reverse().join('.')}</time></> : 'Spieldatum unbekannt'}</Typography>
+        {/* #582: only measured games name their duration; an unknown one leaves no line. */}
+        {ready.game.durationMillis !== null && <Typography>Dauer: {durationLabel(ready.game.durationMillis)}</Typography>}
         {ready.game.result === 'DRAW' && <Typography sx={{ mt: 1, color: 'text.secondary' }}>Unentschieden</Typography>}
       </Box>}
     </Stack></ParchmentSheet>

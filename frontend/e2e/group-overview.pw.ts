@@ -14,6 +14,7 @@ const stats = {
   players: ['Deleted profile', 'Same name', 'Same name', 'Fourth'].map((username, i) => ({ userId: id(2 + i), username, deleted: i === 0, deletedNumber: i === 0 ? 1 : null, games: 12 - i, wins: 3, winRatePercent: 25 + i })), decks: [],
   startPositions: [2, 3, 4, 5, 6].map(playerCount => ({ playerCount, seats: Array.from({ length: playerCount }, (_, i) => ({ startPosition: i + 1, games: 0, wins: 0, winRatePercent: null })) })),
   manaColors: ['W', 'U', 'B', 'R', 'G', 'C'].map(color => ({ color, games: 0, wins: 0, winRatePercent: null })),
+  duration: { games: 0, measuredGames: 0, medianMillis: null, averageMillis: null },
 }
 const games = Array.from({ length: 4 }, (_, i) => ({
   id: id(20 + i), groupId: group.id, creatorId: id(2), recordedAt: '2026-11-09T10:00:00Z', playedOn: i === 2 ? null : `2026-11-0${4 - i}`,

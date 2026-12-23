@@ -28,10 +28,13 @@ export type PlayerCount = 2 | 3 | 4 | 5 | 6
 export type StatisticsCounts = { games: number; wins: number; winRatePercent: number | null }
 export type ManaStatistics = StatisticsCounts & { color: MagicColor | 'C' }
 export type SeatStatistics = StatisticsCounts & { startPosition: number }
+/** Measured games among all games of the selection; both figures are null without a measurement (#582). */
+export type DurationStatistics = { games: number; measuredGames: number; medianMillis: number | null; averageMillis: number | null }
 export type GroupStatistics = {
   players: PlayerStatistics[]; decks: DeckStatistics[]
   startPositions: { playerCount: PlayerCount; seats: SeatStatistics[] }[]
   manaColors: ManaStatistics[]
+  duration: DurationStatistics
 }
 function chartCounts(row: Record<string, unknown>): StatisticsCounts {
   if (row.games === 0 && row.wins === 0 && row.winRatePercent === null) return { games: 0, wins: 0, winRatePercent: null }
@@ -46,6 +49,16 @@ function statisticsCounts(value: Record<string, unknown>) {
     throw new Error('The server returned invalid statistics counts.')
   }
   return { games, wins, winRatePercent }
+}
+
+const wholeNumber = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+function durationFrom(value: unknown): DurationStatistics {
+  if (!isRecord(value) || !wholeNumber(value.games) || !wholeNumber(value.measuredGames) || value.measuredGames > value.games ||
+    ![value.medianMillis, value.averageMillis].every(millis => value.measuredGames === 0 ? millis === null : wholeNumber(millis))) {
+    throw new Error('The server returned invalid duration statistics.')
+  }
+  return { games: value.games, measuredGames: value.measuredGames,
+    medianMillis: value.medianMillis as number | null, averageMillis: value.averageMillis as number | null }
 }
 
 // Optional anonymization metadata: a deleted profile carries its stable per-group number.
@@ -107,5 +120,5 @@ export async function getGroupStatistics(groupId: string, signal?: AbortSignal, 
     return { color: row.color as ManaStatistics['color'], ...chartCounts(row) }
   })
   if (manaColors.length !== 6 || new Set(manaColors.map(row => row.color)).size !== 6) throw new Error('Invalid statistics colors.')
-  return { players, decks, startPositions, manaColors }
+  return { players, decks, startPositions, manaColors, duration: durationFrom(body.duration) }
 }

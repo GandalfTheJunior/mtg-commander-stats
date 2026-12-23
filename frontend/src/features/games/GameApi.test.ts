@@ -134,6 +134,20 @@ test.each(['2026-02-30', 'not-a-date', undefined])('rejects invalid or absent pl
   await expect(getGame(group.id, uid(20))).rejects.toThrow()
 })
 
+test('details carry the measured duration, zero included, and reject a malformed one', async () => {
+  const path = `/api/groups/${group.id}/games/${uid(20)}`
+  for (const durationMillis of [0, 5_100_000, null]) {
+    const api = gameApi(); vi.stubGlobal('fetch', api.fetchMock)
+    api.next(path, () => response(recorded({ durationMillis })))
+    expect((await getGame(group.id, uid(20))).durationMillis).toBe(durationMillis)
+  }
+  for (const durationMillis of [-1, 1.5, '5100000']) {
+    const api = gameApi(); vi.stubGlobal('fetch', api.fetchMock)
+    api.next(path, () => response({ ...recorded(), durationMillis }))
+    await expect(getGame(group.id, uid(20))).rejects.toThrow('invalid game duration')
+  }
+})
+
 test('group members carry the optional quick-profile marker and reject a malformed one', async () => {
   const members = [{ userId: uid(1), username: 'Owner', role: 'OWNER', quickProfile: false }, { userId: uid(5), username: 'Hairy Zombie', role: 'MEMBER', quickProfile: true }]
   vi.stubGlobal('fetch', vi.fn(async () => response({ ...group, members })))

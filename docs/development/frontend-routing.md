@@ -24,7 +24,7 @@ not force scroll reset. The fixed collection Back link targets `/playgroups`.
 | `/playgroups/:groupId/games/:gameId` | Freshly authorized game details |
 | `/playgroups/:groupId/games/:gameId/edit` | Focused game edit after fresh permission check |
 | `/playgroups/:groupId/statistics/reports` | #197 All Statistics chooser |
-| `/playgroups/:groupId/statistics/reports/{players,decks,starting-seats,mana-colors}` | #197 focused read-only reports |
+| `/playgroups/:groupId/statistics/reports/{players,decks,starting-seats,mana-colors,game-duration}` | #197 focused read-only reports |
 | `/playgroups/:groupId/members/:memberId/decks` | #199 read-only member deck overview |
 | `/playgroups/:groupId/members/:memberId/decks/new` | #198 focused quick-profile deck editor (reuses the #196 `DeckForm` context) |
 | `/decks`, `/decks/new`, `/decks/:deckId/edit` | Personal collection and focused editors |
@@ -124,6 +124,8 @@ navigates to the landing page; browser history is otherwise untouched.
   `md` breakpoint, where the combined "Siege / Spiele" header holds both sort
   buttons. Seat sections and the compact Mana list never offer sorting. **Kennung anzeigen** appears only for
   visible rows whose displayed identity collides, keyed by stable UUIDs.
+  The duration report (#582) shows the server's median, average and measured share as a
+  description list and formats times with the running games' `durationLabel`.
 
 Filter and player/deck sorts are in-memory presentation (`statisticsState.ts`),
 scoped by `App` to the session epoch and one group, and cleared when the
@@ -143,7 +145,7 @@ Loading uses report-shaped skeletons without animation under reduced motion and
 a polite status announcement.
 
 Browser fixtures in `frontend/e2e/statistics.pw.ts` cover the landing, chooser
-and four reports at 320/375/390/1280px, horizontal overflow, the radio focus
+and five reports at 320/375/390/1280px, horizontal overflow, the radio focus
 ring and keyboard arrows, touch-target height, the 390 × 844 Mana fit and retry.
 They use intercepted non-sensitive data, not a live backend or physical device.
 

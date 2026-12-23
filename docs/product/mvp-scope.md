@@ -178,8 +178,9 @@ decks retain recorded results. Active membership is required to read statistics.
 The [#197 browser statistics experience](../development/frontend-routing.md#group-statistics-197)
 opens with three fixed, unfiltered, linked teaser cards for player win rates,
 deck win rates and starting-seat performance. **Alle Statistiken anzeigen**
-opens a request-free category chooser. Four focused reports cover players,
-decks, starting seats and Mana colors. A shared Spielerzahl control
+opens a request-free category chooser. Five focused reports cover players,
+decks, starting seats, Mana colors and the game duration (#582: median, average and
+number of measured games, following the [approved wireframes](../design/582/README.md)). A shared Spielerzahl control
 (Alle, 2–6) filters each report. Player and deck reports show compact rows
 on phones (sorting in the head of the report) and sortable semantic tables on
 desktop, with separate per-report column/direction choices; starting-seat and

@@ -186,7 +186,7 @@ class GroupStatisticsTest extends GameTestSupport {
             assertThat(sql.getEntityInsertCount()).isZero();
             assertThat(sql.getEntityDeleteCount()).isZero();
             assertThat(sql.getCollectionUpdateCount()).isZero();
-            assertThat(result.size()).isEqualTo(4);
+            assertThat(result.size()).isEqualTo(5);
             sections(result, null);
             counts(find(result.get("manaColors"), "color", "R"), 17, 1, "5.88");
             List<UUID> playerOrder = new ArrayList<>();
@@ -303,11 +303,11 @@ class GroupStatisticsTest extends GameTestSupport {
             expect(f.owner(), "POST", f.path(), body(table, "DRAW", null), CREATED.value());
         }
         JsonNode all = statistics(f.owner(), f.groupId());
-        assertThat(all.size()).isEqualTo(4);
+        assertThat(all.size()).isEqualTo(5);
         sections(all, null);
         for (int n = 2; n <= 6; n++) {
             JsonNode subset = filtered(f.owner(), f.groupId(), n);
-            assertThat(subset.size()).isEqualTo(4);
+            assertThat(subset.size()).isEqualTo(5);
             sections(subset, n);
             assertThat(subset.get("players").size()).isEqualTo(n);
             assertThat(subset.get("decks").size()).isEqualTo(n);
@@ -356,6 +356,50 @@ class GroupStatisticsTest extends GameTestSupport {
     }
 
     @Test
+    void reportsMedianAndAverageOfMeasuredGamesPerGroupAndTableSize() throws Exception {
+        Fixture f = fixture();
+        List<GameParticipant> two = assignments(f);
+        List<GameParticipant> three = List.of(two.get(0), two.get(1), assignment(f.owner().id(), f.ownerDeck()));
+        long minute = 60_000;
+        measured(f, two, null);
+        duration(statistics(f.owner(), f.groupId()), 1, 0, null, null);
+        measured(f, two, 120 * minute);
+        duration(statistics(f.owner(), f.groupId()), 2, 1, 120 * minute, 120 * minute);
+        UUID shortest = measured(f, two, 30 * minute);
+        measured(f, two, 60 * minute);
+        duration(statistics(f.owner(), f.groupId()), 4, 3, 60 * minute, 70 * minute);
+
+        // An even sample averages its two middle values; results are cut to whole milliseconds only at the end.
+        measured(f, three, 60 * minute + 1);
+        measured(f, three, 0L);
+        JsonNode all = statistics(f.owner(), f.groupId());
+        duration(all, 6, 5, 60 * minute, 54 * minute);
+        duration(filtered(f.owner(), f.groupId(), 2), 4, 3, 60 * minute, 70 * minute);
+        duration(filtered(f.owner(), f.groupId(), 3), 2, 2, 30 * minute, 30 * minute);
+        duration(filtered(f.owner(), f.groupId(), 4), 0, 0, null, null);
+
+        // Another group with the same people has its own games only.
+        UUID sunday = groupService.create(f.owner().id(), "Sunday").id();
+        duration(statistics(f.owner(), sunday), 0, 0, null, null);
+        expect(f.member(), "GET", path(sunday), "", FORBIDDEN.value());
+
+        // New participants move the game with its duration to the other table size; deletion removes it.
+        String gamePath = f.path() + "/" + shortest;
+        JsonNode edited = expect(f.owner(), "PUT", gamePath, body(three, "WIN", f.owner().id()), OK.value());
+        assertThat(edited.get("durationMillis").asLong()).isEqualTo(30 * minute);
+        duration(statistics(f.owner(), f.groupId()), 6, 5, 60 * minute, 54 * minute);
+        duration(filtered(f.owner(), f.groupId(), 2), 3, 2, 90 * minute, 90 * minute);
+        duration(filtered(f.owner(), f.groupId(), 3), 3, 3, 30 * minute, 30 * minute);
+        expect(f.owner(), "DELETE", gamePath, "", NO_CONTENT.value());
+        duration(filtered(f.owner(), f.groupId(), 3), 2, 2, 30 * minute, 30 * minute);
+        duration(statistics(f.owner(), f.groupId()), 5, 4, 60 * minute, 60 * minute);
+
+        groupService.leave(f.member().id(), f.groupId());
+        duration(statistics(f.owner(), f.groupId()), 5, 4, 60 * minute, 60 * minute);
+        expect(f.member(), "GET", path(f.groupId()), "", FORBIDDEN.value());
+    }
+
+    @Test
     void sortsColorsByUnroundedRatiosBeforeGamesAndKeepsMeasuredZeroBeforeMissingColors() throws Exception {
         Fixture f = fixture();
         UUID white = id(expect(f.owner(), "POST", "/api/decks", deckBody("White", "White commander", List.of("W")), CREATED.value()));
@@ -390,7 +434,7 @@ class GroupStatisticsTest extends GameTestSupport {
     }
 
     private void empty(JsonNode result, Integer playerCount) {
-        assertThat(result.size()).isEqualTo(4);
+        assertThat(result.size()).isEqualTo(5);
         assertThat(result.get("players").isArray()).isTrue();
         assertThat(result.get("players").isEmpty()).isTrue();
         assertThat(result.get("decks").isArray()).isTrue();
@@ -404,6 +448,28 @@ class GroupStatisticsTest extends GameTestSupport {
         assertThat(colors(result)).containsExactly("W", "U", "B", "R", "G", "C");
         for (JsonNode color : result.get("manaColors")) {
             zero(color);
+        }
+        duration(result, 0, 0, null, null);
+    }
+
+    private UUID measured(Fixture f, List<GameParticipant> table, Long millis) throws Exception {
+        UUID game = id(expect(f.owner(), "POST", f.path(), body(table, "DRAW", null), CREATED.value()));
+        jdbc.update("UPDATE games SET duration_millis = ? WHERE id = ?", millis, game);
+        return game;
+    }
+
+    private void duration(JsonNode result, long games, long measuredGames, Long median, Long average) {
+        JsonNode duration = result.get("duration");
+        assertThat(duration.size()).isEqualTo(4);
+        assertThat(duration.get("games").asLong()).isEqualTo(games);
+        assertThat(duration.get("measuredGames").asLong()).isEqualTo(measuredGames);
+        assertThat(duration.get("medianMillis").isNull()).isEqualTo(median == null);
+        assertThat(duration.get("averageMillis").isNull()).isEqualTo(average == null);
+        if (median != null) {
+            assertThat(duration.get("medianMillis").isIntegralNumber()).isTrue();
+            assertThat(duration.get("averageMillis").isIntegralNumber()).isTrue();
+            assertThat(duration.get("medianMillis").asLong()).isEqualTo(median);
+            assertThat(duration.get("averageMillis").asLong()).isEqualTo(average);
         }
     }
 

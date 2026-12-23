@@ -29,6 +29,7 @@ const stats = {
     .map((section, index) => ({ playerCount: index + 2, seats: section })),
   manaColors: [['W', 12, 7], ['U', 21, 11], ['B', 18, 6], ['R', 10, 3], ['G', 16, 7], ['C', 4, 1]]
     .map(([color, games, wins]) => ({ color, games, wins, winRatePercent: rate(wins as number, games as number) })),
+  duration: { games: 40, measuredGames: 3, medianMillis: 3_600_000, averageMillis: 4_200_000 },
 }
 
 async function serve(page: Page, mode: { failStatistics: boolean } = { failStatistics: false }) {
@@ -66,7 +67,7 @@ async function capture(page: Page, name: string, width: number, full = true) {
 }
 
 for (const width of [320, 375, 390, 1280]) {
-  test(`statistics landing, chooser and four reports at ${width}px`, async ({ page }) => {
+  test(`statistics landing, chooser and five reports at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 })
     const errors = await serve(page)
     await page.goto(base)
@@ -185,6 +186,14 @@ for (const width of [320, 375, 390, 1280]) {
       expect(last.y + last.height - first.y).toBeLessThan(844 - 72)
     }
     await capture(page, 'mana-colors', width)
+    await page.goBack()
+
+    // #582: the usual length of the group's games.
+    await page.getByRole('link', { name: 'Spieldauer' }).click()
+    await expect(page.getByRole('heading', { name: 'Spieldauer', level: 3 })).toBeVisible()
+    await expect(page.getByRole('definition').filter({ hasText: '1 Std. 0 Min.' })).toBeVisible()
+    await expect(page.getByText('3 von 40 Spielen')).toBeVisible()
+    await capture(page, 'game-duration', width)
 
     // Deliberate tab selection always returns to the landing page.
     await page.getByRole('tab', { name: 'Statistics' }).click()
@@ -566,7 +575,7 @@ test('bronze plates hold the landing teasers and the chooser, with AA ink at res
   for (const [index, plate] of (await plates(page).all()).entries()) await engravedOn(page, `chooser ${index + 1}`, plate, plate.getByRole('button'))
   await page.getByRole('button', { name: 'Gruppe' }).click()
   const category = plates(page).nth(2)
-  await expect(category.getByRole('link')).toHaveCount(2)
+  await expect(category.getByRole('link')).toHaveCount(3)
   await engravedOn(page, 'chooser, expanded', category, category.getByRole('link').first())
   expect(errors).toEqual([])
 })
@@ -865,6 +874,36 @@ test('the plate-head column picker never clips its selected label, at every phon
       const box = (await control.boundingBox())!
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
     }
+  }
+  expect(errors).toEqual([])
+})
+
+// #582: every state of the duration report, reached with the keyboard through the table-size filter.
+for (const width of [320, 375, 390, 1280]) test(`duration report states at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 })
+  const errors = await serve(page)
+  const durations: Record<string, object> = {
+    2: { games: 1, measuredGames: 1, medianMillis: 0, averageMillis: 0 },
+    3: { games: 12, measuredGames: 0, medianMillis: null, averageMillis: null },
+    4: { games: 1200, measuredGames: 1100, medianMillis: 42_900_000, averageMillis: 42_959_999 },
+    5: { games: 0, measuredGames: 0, medianMillis: null, averageMillis: null },
+    6: { games: 0, measuredGames: 0, medianMillis: null, averageMillis: null },
+  }
+  await page.route('**/api/groups/*/statistics*', route => {
+    const size = new URL(route.request().url()).searchParams.get('playerCount')
+    return route.fulfill({ json: size ? { ...stats, duration: durations[size], startPositions: stats.startPositions.filter(section => String(section.playerCount) === size) } : stats })
+  })
+  await page.goto(`${base}/reports/game-duration`)
+  await expect(page.getByText('1 Std. 10 Min.')).toBeVisible()
+  await page.getByRole('radio', { name: 'Alle' }).focus()
+  for (const [size, text] of [['2', '1 von 1 Spiel'], ['3', 'Noch keine Spieldauer gemessen'], ['4', '1100 von 1200 Spielen'], ['5', 'Keine Spiele mit 5 Spielern vorhanden.']]) {
+    await page.keyboard.press('ArrowRight')
+    await expectKeyboardRing(page.getByRole('radio', { name: size }))
+    await expect(page.getByText(text)).toBeVisible()
+    // The plate hides overflowing content, so a cut-off figure would not widen the page.
+    const field = page.locator('[data-bronze-field]')
+    expect(await field.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
+    await capture(page, `game-duration-${size}`, width)
   }
   expect(errors).toEqual([])
 })

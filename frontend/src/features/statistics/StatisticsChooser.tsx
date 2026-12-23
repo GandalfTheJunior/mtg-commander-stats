@@ -10,7 +10,7 @@ import { ParchmentSheet } from '../../shared/ui/ParchmentSheet'
 const categories: { id: ChooserCategory; label: string; reports: StatisticsReport[] }[] = [
   { id: 'players', label: 'Spieler', reports: ['players'] },
   { id: 'decks', label: 'Decks', reports: ['decks'] },
-  { id: 'group', label: 'Gruppe', reports: ['starting-seats', 'mana-colors'] },
+  { id: 'group', label: 'Gruppe', reports: ['starting-seats', 'mana-colors', 'game-duration'] },
 ]
 const focus = { '&.Mui-focusVisible, &:focus-visible': { outline: '3px solid', outlineColor: 'interaction.focus', outlineOffset: -3 } }
 

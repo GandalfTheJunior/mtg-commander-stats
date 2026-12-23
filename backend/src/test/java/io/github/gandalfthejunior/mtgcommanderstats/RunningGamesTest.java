@@ -128,6 +128,35 @@ class RunningGamesTest extends GameTestSupport {
     }
 
     @Test
+    void statisticsCountOnlySavedMeasurementsAcrossAClockChange() throws Exception {
+        Fixture f = fixture();
+        // Berlin turns its clocks back from 03:00 to 02:00 at 01:00 UTC: 01:30 to 02:30 local time are two hours.
+        clock.now = Instant.parse("2026-10-24T23:30:00Z");
+        JsonNode saved = start(f);
+        pass(Duration.ofHours(2));
+        saved = operate(f.creator(), f, saved, "stop", 200);
+        // The result is entered on a later day.
+        pass(Duration.ofDays(2));
+        assertThat(duration(f).get("games").asLong()).isZero();
+        save(f, saved, UUID.randomUUID(), result(f, saved), 201);
+        JsonNode discarded = stopped(f);
+        save(f, discarded, UUID.randomUUID(), result(f, discarded).put("discardDuration", true), 201);
+        operate(f.creator(), f, stopped(f), "cancel", 200);
+        stopped(f);
+        pass(Duration.ofDays(8));
+        start(f);
+        JsonNode duration = duration(f);
+        assertThat(duration.get("games").asLong()).isEqualTo(2);
+        assertThat(duration.get("measuredGames").asLong()).isEqualTo(1);
+        assertThat(duration.get("medianMillis").asLong()).isEqualTo(Duration.ofHours(2).toMillis());
+        assertThat(duration.get("averageMillis").asLong()).isEqualTo(Duration.ofHours(2).toMillis());
+    }
+
+    private JsonNode duration(Fixture f) throws Exception {
+        return expect(f.owner(), "GET", "/api/groups/" + f.groupId() + "/statistics", "", 200).get("duration");
+    }
+
+    @Test
     void ordinaryGamesHaveAnUnknownDuration() throws Exception {
         Fixture f = fixture();
         JsonNode saved = expect(f.creator(), "POST", f.path(), body(f), 201);

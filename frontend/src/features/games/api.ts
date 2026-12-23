@@ -18,6 +18,8 @@ export type Game = {
   creatorId: string
   recordedAt: string
   playedOn: string | null
+  /** The measured length of a game saved from a running game, otherwise null for unknown. */
+  durationMillis: number | null
   participants: GameParticipant[]
   result: 'WIN' | 'DRAW'
   alternateWinCon: boolean
@@ -51,6 +53,10 @@ export function gameFrom(value: unknown, groupId: string, gameId?: string, inclu
     (value.result !== 'WIN' && value.result !== 'DRAW') || typeof value.alternateWinCon !== 'boolean' || (value.result === 'DRAW' && value.alternateWinCon)) {
     throw new Error('The server returned invalid game data. Refresh games before continuing.')
   }
+  const durationMillis = value.durationMillis ?? null
+  if (durationMillis !== null && (typeof durationMillis !== 'number' || !Number.isSafeInteger(durationMillis) || durationMillis < 0)) {
+    throw new Error('The server returned an invalid game duration.')
+  }
   const participantCount = value.participants.length
   const participants = value.participants.map((participant: unknown): GameParticipant => {
     if (!isRecord(participant) || !isUuid(participant.userId) || !isUuid(participant.deckId) ||
@@ -76,7 +82,7 @@ export function gameFrom(value: unknown, groupId: string, gameId?: string, inclu
     (value.result === 'DRAW' && value.winnerUserId !== null)) {
     throw new Error('The server returned an invalid game result.')
   }
-  return { id: value.id, groupId, creatorId: value.creatorId, recordedAt: value.recordedAt, playedOn: value.playedOn,
+  return { id: value.id, groupId, creatorId: value.creatorId, recordedAt: value.recordedAt, playedOn: value.playedOn, durationMillis,
     participants, result: value.result, alternateWinCon: value.alternateWinCon, winnerUserId: value.winnerUserId as string | null }
 }
 

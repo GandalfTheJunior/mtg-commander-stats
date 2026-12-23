@@ -3,13 +3,14 @@ import type { PlayerCount } from './api'
 import { groupUrl } from '../groups/groupNavigation'
 import type { DeckColumn, PlayerColumn, ReportSort } from './statisticsOrder'
 
-export type StatisticsReport = 'players' | 'decks' | 'starting-seats' | 'mana-colors'
+export type StatisticsReport = 'players' | 'decks' | 'starting-seats' | 'mana-colors' | 'game-duration'
 export type StatisticsView = 'landing' | 'chooser' | StatisticsReport
 export const reportTitles: Record<StatisticsReport, string> = {
   players: 'Gesamtsiegquote pro Spieler',
   decks: 'Gesamtsiegquote pro Deck',
   'starting-seats': 'Siegrate nach Startplatz',
   'mana-colors': 'Siegrate nach Manafarbe',
+  'game-duration': 'Spieldauer',
 }
 export const statisticsUrl = (groupId: string, view: StatisticsView = 'landing') =>
   `${groupUrl(groupId, 'statistics')}${view === 'landing' ? '' : view === 'chooser' ? '/reports' : `/reports/${view}`}`

@@ -611,7 +611,9 @@ facts, colors, archived decks and former-member indicators remain secondary.
 
 The top date uses nullable `playedOn` (DD.MM.YYYY), or exactly
 `Spieldatum unbekannt`; immutable `recordedAt` appears as `Erfasst am` after the
-participants. A permitted valid ManaBox URL from the fresh authorized detail
+participants. A measured game shows **Dauer: 1 Std. 25 Min.** directly below the date,
+in the wording of [running games](#running-games-in-the-browser); without a measured
+duration the line is absent (#582). A permitted valid ManaBox URL from the fresh authorized detail
 response has an external-link icon immediately beside the deck name, opening
 directly in a safe new tab. Suppressed links are never reconstructed.
 

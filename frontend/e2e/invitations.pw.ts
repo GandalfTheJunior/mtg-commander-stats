@@ -47,7 +47,8 @@ async function mockApi(page: Page, options: Options = {}) {
     else if (path === `${base}/games/history`) await route.fulfill({ json: { games: [], nextCursor: null } })
     else if (path === `${base}/statistics`) await route.fulfill({ json: { players: [], decks: [],
       startPositions: [2, 3, 4, 5, 6].map(n => ({ playerCount: n, seats: Array.from({ length: n }, (_, i) => ({ startPosition: i + 1, games: 0, wins: 0, winRatePercent: null })) })),
-      manaColors: ['W', 'U', 'B', 'R', 'G', 'C'].map(color => ({ color, games: 0, wins: 0, winRatePercent: null })) } })
+      manaColors: ['W', 'U', 'B', 'R', 'G', 'C'].map(color => ({ color, games: 0, wins: 0, winRatePercent: null })),
+      duration: { games: 0, measuredGames: 0, medianMillis: null, averageMillis: null } } })
     else await route.fulfill({ json: [] })
   })
   return state
