@@ -711,6 +711,9 @@ test('a real Companion gets the C-ring line instead of the popover, and the sign
   expect(within(card).getAllByRole('button', { name: /anzeigen/ })).toEqual([frame])
   expect(frame.firstElementChild).toHaveStyle({ width: '112px', height: '82px' })
   expect(frame.firstElementChild!.children[2]).toHaveStyle({ left: '30%', top: '55%' })
+  // The page focuses its heading in a passive effect once loaded (#306). Without this wait, a slow runner lets that
+  // focus land while the dialog opens, which then returns the focus to the heading.
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Spieldetails' })).toHaveFocus())
   frame.focus(); fireEvent.click(frame)
   const dialog = await screen.findByRole('dialog', { name: 'Commander 2' })
   fireEvent.click(within(dialog).getByRole('tab', { name: 'Saved Companion, Companion' }))
