@@ -712,10 +712,14 @@ async function serveReordered(page: Page) {
 for (const [report, list, serveReport] of [['mana-colors', 'Siegrate nach Manafarbe', serveMana], ['players', 'Spielerstatistiken', serveReordered],
   ['decks', 'Deckstatistiken', serveReordered]] as const)
 test(`crossing ${report} rows occlude each other: the moving row carries an opaque copy of the plate`, async ({ page }) => {
-  // Tall enough that the whole list stays clear of the bottom navigation.
-  await page.setViewportSize({ width: 390, height: 2400 })
+  // Tall enough that the whole list stays clear of the bottom navigation, and no taller: WebKit paints more slowly the
+  // taller the window is.
+  await page.setViewportSize({ width: 390, height: 1400 })
   const errors = await serveReport(page)
   await page.goto(`${base}/reports/${report}`)
+  // #592: headless WebKit needs up to seconds per frame to paint the stone wall and its firelight, and a move always takes
+  // 20 frames under load (`startBoundedFrameClock`). The wall lies behind the plate under test, so it is left out here.
+  await page.addStyleTag({ content: ':root { background: #333 !important } [data-stone-firelight] * { display: none !important }' })
   const rows = page.getByRole('list', { name: list }).getByRole('listitem')
   await expect(rows.locator('[data-rate-channel]').first()).toBeVisible()
   const before = await rows.allInnerTexts()
