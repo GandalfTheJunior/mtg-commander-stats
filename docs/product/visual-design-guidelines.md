@@ -87,7 +87,7 @@ main actions, the personal deck editor’s stone backdrop, parchment surfaces an
 wax-seal actions, the stone wall and parchment surfaces of the personal deck collection, the stone wall, parchment surfaces and edit/delete wax seals of the game details page, the stone wall, parchment sheets and wax-seal main actions of the
 public sign-in, invitation and claim pages, the parchment full card view, the Mana liquid channels of the statistics reports, which adopt
 presentation only and no material, and the bronze plates of the statistics
-teasers, the overview spotlight, the report chooser and the four reports.
+teasers, the overview spotlight, the report chooser and the five reports.
 
 ## Approved: Commander signet
 
@@ -763,6 +763,25 @@ material, ink, inlays, colours and interaction of the plates are unchanged.
 
 Contrast of the new elements is recorded in the
 [theme guidance](../development/frontend-theme.md#bronze-plates).
+
+## Approved: game duration report
+
+On 2026-12-23 the PO approved the look of the duration report from screenshots,
+specified in [#582](https://github.com/GandalfTheJunior/mtg-commander-stats/issues/582)
+and its [wireframes](../design/582/README.md). It is one more
+[bronze plate](#approved-bronze-plates-for-the-statistics-cards) with unchanged
+material and ink, and without seals, channels or motion.
+
+- **Main figure:** "Median" stands centred above its value, which is large
+  (2rem) and bold. The explaining sentence follows centred in smaller text.
+- **Further figures:** "Durchschnitt" and "Gemessen" are one line each, separated
+  by engraved lines, with the label on the left and the bold value on the right.
+- **Width:** the figures form a centred column of at most 480px, so labels and
+  values stay close together on desktop.
+- **Without a measurement:** a short heading and a sentence on the plate, aligned
+  left, replace the figures.
+
+This approves a centred main figure for this report only.
 
 ## Approved: stone wall backdrop on the playgroups and group pages
 
