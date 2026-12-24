@@ -3,7 +3,7 @@ import { AppThemeProvider } from '../../theme/AppThemeProvider'
 import { selectTab } from '../../test/groupEntry'
 import { statistics, emptyStatistics } from '../../test/statisticsFixtures'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest'
 import { allowMotion, preferReducedMotion } from '../../test/motion'
 import App from '../../app/App'
 import { renderApp } from '../../test/renderApp'
@@ -37,6 +37,9 @@ async function dirty() {
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Deck auswählen' })).getByRole('button', { name: 'Schließen' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 }
+// Recording a game and then going through another route takes up to 4.9 s of the default five seconds on passing CI
+// runs and sometimes exceeds it. Such flows get ten seconds, never less than the configured default (as in #472).
+const longFlow = { timeout: Math.max(10_000, inject('testTimeout')) }
 beforeEach(preferReducedMotion)
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -265,7 +268,7 @@ test('a failed access check positions nothing; the successful retry lands on the
   expect(document.querySelectorAll('[data-parchment-unroll]')).toHaveLength(4)
 })
 
-test('the success panel announces the save and offers the same players again', async () => {
+test('the success panel announces the save and offers the same players again', longFlow, async () => {
   const { api } = setup([])
   renderApp(<App />, editorPath)
   await screen.findByRole('form', { name: 'Spiel erfassen' })
@@ -328,7 +331,7 @@ test('the Overview tab remains available while the success panel is shown', asyn
   expect(screen.queryByRole('region', { name: 'Spiel erfolgreich gespeichert' })).not.toBeInTheDocument()
 })
 
-test('leaving the Games view retires the success panel; browser Back does not restore it', async () => {
+test('leaving the Games view retires the success panel; browser Back does not restore it', longFlow, async () => {
   setup([])
   window.history.replaceState(null, '', editorPath)
   render(<AppThemeProvider><AppRouter><App /></AppRouter></AppThemeProvider>)
