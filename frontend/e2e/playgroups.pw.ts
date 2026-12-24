@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { unrolled } from './animations.ts'
 import { fulfillNoOwnershipTransfer } from './ownershipTransfer.ts'
 
 const id = (value: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(value).padStart(12, '0')}`
@@ -82,6 +83,8 @@ for (const width of [320, 390, 1280]) {
     const dialog = page.getByRole('dialog')
     const input = dialog.getByRole('textbox', { name: 'Name der Playgroup' })
     await expect(input).toBeFocused()
+    // The boxes are read one after the other; on a slow runner the sheet travels between two reads.
+    await unrolled(dialog)
     const label = (await dialog.locator('label').boundingBox())!
     const inputBox = (await input.boundingBox())!
     const cancel = (await dialog.getByRole('button', { name: 'Abbrechen' }).boundingBox())!

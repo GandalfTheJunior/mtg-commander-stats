@@ -70,6 +70,8 @@ async function capture(page: Page, info: TestInfo, label: string, { atRest = tru
 
 /** #239: the complete card image is inside the viewport and below the sticky header at initial open. */
 async function expectWholeCardVisible(page: Page, dialog: ReturnType<Page['getByRole']>, faceName: string) {
+  // The boxes here and in the callers are read one after the other; on a slow runner the sheet travels between two reads.
+  await unrolled(dialog)
   const image = dialog.getByRole('img', { name: `Vollständige Karte: ${faceName}` })
   await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true)
   const viewport = page.viewportSize()!
