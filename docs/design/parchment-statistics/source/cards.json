@@ -1,0 +1,168 @@
+{
+  "atraxa": {
+    "name": "Atraxa, Praetors' Voice",
+    "artist": "Victor Adame Minguez",
+    "colors": [
+      "B",
+      "G",
+      "U",
+      "W"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/d/0/d0d33d52-3d28-4635-b985-51e126289259.jpg"
+  },
+  "muldrotha": {
+    "name": "Muldrotha, the Gravetide",
+    "artist": "Jason Rainville",
+    "colors": [
+      "B",
+      "G",
+      "U"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/7/0/705b4d97-2f50-47f7-9053-d748f4337553.jpg"
+  },
+  "edgar": {
+    "name": "Edgar Markov",
+    "artist": "Volkan Baǵa",
+    "colors": [
+      "B",
+      "R",
+      "W"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/a/5/a577ba08-0aa8-45be-aa83-d5078770127c.jpg"
+  },
+  "krenko": {
+    "name": "Krenko, Mob Boss",
+    "artist": "Lie Setiawan",
+    "colors": [
+      "R"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/8/2/824b2d73-2151-4e5e-9f05-8f63e2bdcaa9.jpg"
+  },
+  "tymna": {
+    "name": "Tymna the Weaver",
+    "artist": "Winona Nelson",
+    "colors": [
+      "B",
+      "W"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/b/c/bc7cbe9b-324e-42b8-94e2-36e91cb32163.jpg"
+  },
+  "kraum": {
+    "name": "Kraum, Ludevic's Opus",
+    "artist": "Aaron Miller",
+    "colors": [
+      "R",
+      "U"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/5/5/557fcd17-6cb3-414a-b2b1-ea9ae32e5aec.jpg"
+  },
+  "talrand": {
+    "name": "Talrand, Sky Summoner",
+    "artist": "Svetlin Velinov",
+    "colors": [
+      "U"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/1/b/1be3ed47-072e-481a-b3d9-dc232ac4b24f.jpg"
+  },
+  "urdragon": {
+    "name": "The Ur-Dragon",
+    "artist": "Jaime Jones",
+    "colors": [
+      "B",
+      "G",
+      "R",
+      "U",
+      "W"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/1/0/10d42b35-844f-4a64-9981-c6118d45e826.jpg"
+  },
+  "meren": {
+    "name": "Meren of Clan Nel Toth",
+    "artist": "Mark Winters",
+    "colors": [
+      "B",
+      "G"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/5/0/508b1442-bf2c-4ad6-9bcf-bd894e081ab6.jpg"
+  },
+  "kozilek": {
+    "name": "Kozilek, the Great Distortion",
+    "artist": "Aleksi Briclot",
+    "colors": [],
+    "art": "https://cards.scryfall.io/art_crop/front/c/4/c41554e7-2a07-4cc7-b01b-44deed08e588.jpg"
+  },
+  "yuriko": {
+    "name": "Yuriko, the Tiger's Shadow",
+    "artist": "Yongjae Choi",
+    "colors": [
+      "B",
+      "U"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/f/e/fe9be3e0-076c-4703-9750-2a6b0a178bc9.jpg"
+  },
+  "isshin": {
+    "name": "Isshin, Two Heavens as One",
+    "artist": "Ryan Pancoast",
+    "colors": [
+      "B",
+      "R",
+      "W"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/a/0/a062a004-984e-4b62-960c-af7288f7a3e9.jpg"
+  },
+  "lathril": {
+    "name": "Lathril, Blade of the Elves",
+    "artist": "Caroline Gariba",
+    "colors": [
+      "B",
+      "G"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/8/d/8d4e5480-a287-4a25-b855-a26dae555b1c.jpg"
+  },
+  "giada": {
+    "name": "Giada, Font of Hope",
+    "artist": "Kai Carpenter",
+    "colors": [
+      "W"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/8/a/8ae6fc26-cfad-4da8-98d9-49c27c24d293.jpg"
+  },
+  "chulane": {
+    "name": "Chulane, Teller of Tales",
+    "artist": "Victor Adame Minguez",
+    "colors": [
+      "G",
+      "U",
+      "W"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/d/1/d1499a4b-1af1-4913-8e26-57d0707264db.jpg"
+  },
+  "omnath": {
+    "name": "Omnath, Locus of Creation",
+    "artist": "Chris Rahn",
+    "colors": [
+      "G",
+      "R",
+      "U",
+      "W"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/4/e/4e4fb50c-a81f-44d3-93c5-fa9a0b37f617.jpg"
+  },
+  "prosper": {
+    "name": "Prosper, Tome-Bound",
+    "artist": "Yongjae Choi",
+    "colors": [
+      "B",
+      "R"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/d/7/d743336e-d5c7-4053-a23d-92ec7581f74e.jpg"
+  },
+  "ghalta": {
+    "name": "Ghalta, Primal Hunger",
+    "artist": "Chase Stone",
+    "colors": [
+      "G"
+    ],
+    "art": "https://cards.scryfall.io/art_crop/front/6/a/6a9c39e4-a8cf-42dd-8d0e-45634b335546.jpg"
+  }
+}
